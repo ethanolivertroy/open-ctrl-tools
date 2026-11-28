@@ -95,7 +95,6 @@ export function CrosswalkAutoFill({
         autoSuggestSource: `${s.sourceFrameworkId}:${s.sourceControlIds.slice(0, 3).join(',')}`,
         confidence: s.confidence,
         updatedAt: Date.now(),
-        linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
       });
     }
 

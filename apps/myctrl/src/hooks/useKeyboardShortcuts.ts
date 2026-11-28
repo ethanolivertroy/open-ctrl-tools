@@ -9,8 +9,6 @@ interface UseKeyboardShortcutsOptions {
   scope?: 'global' | 'framework' | 'control';
   /** Framework ID for F key (favorite toggle) */
   frameworkId?: string;
-  /** Control slug for N key (notes focus) */
-  controlSlug?: string;
 }
 
 interface UseKeyboardShortcutsReturn {
@@ -29,7 +27,7 @@ interface UseKeyboardShortcutsReturn {
 export function useKeyboardShortcuts(
   options: UseKeyboardShortcutsOptions = {}
 ): UseKeyboardShortcutsReturn {
-  const { scope = 'global', frameworkId, controlSlug } = options;
+  const { scope = 'global', frameworkId } = options;
 
   const [pendingChord, setPendingChord] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -55,16 +53,6 @@ export function useKeyboardShortcuts(
         return;
       }
 
-      // N - Focus notes (on control pages)
-      if (key === 'n' && scope === 'control') {
-        e.preventDefault();
-        // Dispatch custom event for ControlNotes to handle
-        document.dispatchEvent(
-          new CustomEvent('focus-notes', { detail: { controlSlug } })
-        );
-        return;
-      }
-
       // J - Next item
       if (key === 'j') {
         e.preventDefault();
@@ -79,7 +67,7 @@ export function useKeyboardShortcuts(
         return;
       }
     },
-    [scope, frameworkId, controlSlug]
+    [scope, frameworkId]
   );
 
   useEffect(() => {

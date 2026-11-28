@@ -43,7 +43,6 @@ const ASSESSMENT_OPTION_LABELS: Record<AssessmentFrameworkId, string> = {
 import { AssessmentControlList } from './AssessmentControlList';
 import { CrosswalkAutoFill } from './CrosswalkAutoFill';
 import { GapReportGenerator } from './GapReportGenerator';
-import { AssessmentCryptoInventory } from './AssessmentCryptoInventory';
 import { useAssessmentDashboardState } from './useAssessmentDashboardState';
 import { useAssessmentDashboardActions } from './useAssessmentDashboardActions';
 import { ActiveProjectSelect } from '@/components/projects/ActiveProjectSelect';
@@ -93,7 +92,6 @@ export function AssessmentDashboard() {
   } = useAssessmentDashboardState();
   const [score, setScore] = useState<BaselineScore | null>(null);
   const [allScores, setAllScores] = useState<{ low: BaselineScore; moderate: BaselineScore; high: BaselineScore } | null>(null);
-  const [cryptoInventoryVersion, setCryptoInventoryVersion] = useState(0);
 
   // Refresh score when active assessment changes
   const refreshScore = useCallback(async () => {
@@ -143,10 +141,6 @@ export function AssessmentDashboard() {
     replaceActiveAssessment,
     refreshScore,
   });
-
-  const handleCryptoInventoryChange = useCallback(() => {
-    setCryptoInventoryVersion((current) => current + 1);
-  }, []);
 
   // === Renders ===
 
@@ -497,12 +491,6 @@ export function AssessmentDashboard() {
                 </div>
               </CardContent>
             </Card>
-
-            <AssessmentCryptoInventory
-              assessmentId={activeAssessment.id}
-              frameworkId={getFrameworkId(activeAssessment)}
-              onInventoryChange={handleCryptoInventoryChange}
-            />
           </>
         )}
 
@@ -533,15 +521,9 @@ export function AssessmentDashboard() {
             {getAssessmentLabel(activeAssessment)}
           </Badge>
         </div>
-        <AssessmentCryptoInventory
-          assessmentId={activeAssessment.id}
-          frameworkId={getFrameworkId(activeAssessment)}
-          onInventoryChange={handleCryptoInventoryChange}
-        />
         <AssessmentControlList
           assessment={activeAssessment}
           onStatusChange={refreshScore}
-          inventoryVersion={cryptoInventoryVersion}
           onOpenAIView={(ctx, prompt) => {
             requestOpenAIChat({
               prompt,

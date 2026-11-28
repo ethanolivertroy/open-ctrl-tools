@@ -41,44 +41,44 @@ export const TECHNOLOGY_CATEGORIES: TechnologyCategoryMeta[] = [
     name: 'Identity & Access Management',
     description: 'Identity providers, SSO, MFA, and access management platforms',
     icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z',
-    path: '/guidance/identity-access-management',
+    path: '/playbooks/identity-access-management',
   },
   {
     id: 'containerized',
     name: 'Containerized & Serverless',
     description: 'Kubernetes, containers, service meshes, and serverless runtimes',
     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
-    path: '/guidance/containerized',
+    path: '/playbooks/containerized',
   },
   {
     id: 'security-tools',
-    name: 'Security Technology Guidance',
+    name: 'Security Tools',
     description: 'SIEM, EDR, vulnerability management, and security platforms',
     icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
-    path: '/guidance/security-tools',
+    path: '/playbooks/security-tools',
   },
   {
     id: 'cloud',
     name: 'Cloud Platforms',
     description: 'AWS, Azure, GCP infrastructure and cloud services',
     icon: 'M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z',
-    path: '/guidance/cloud',
-    detailPathPrefix: '/guidance/cloud',
+    path: '/playbooks/cloud',
+    detailPathPrefix: '/playbooks/cloud',
   },
   {
     id: 'devsecops',
     name: 'DevSecOps',
     description: 'CI/CD security, code scanning, and secure development tools',
     icon: 'M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4',
-    path: '/guidance/devsecops',
+    path: '/playbooks/devsecops',
   },
   {
     id: 'ai',
     name: 'AI Platforms',
     description: 'Foundation model platforms, safety tooling, and AI services',
     icon: 'M9.75 3.75h4.5M9.75 20.25h4.5M3.75 9.75v4.5M20.25 9.75v4.5M7.5 7.5h9v9h-9v-9z',
-    path: '/guidance/ai',
-    detailPathPrefix: '/guidance/ai',
+    path: '/playbooks/ai',
+    detailPathPrefix: '/playbooks/ai',
   },
 ];
 
@@ -141,14 +141,14 @@ export function getCategoryMeta(categoryId: TechnologyCategory): TechnologyCateg
 }
 
 /**
- * Get the canonical guidance path for a technology guide
+ * Get the canonical playbook path for a technology guide
  */
 export function getTechnologyPath(tech: TechnologyGuide): string {
   const categoryMeta = getCategoryMeta(tech.category);
   if (categoryMeta?.detailPathPrefix) {
     return `${categoryMeta.detailPathPrefix}/${tech.id}`;
   }
-  return `/guidance/${tech.id}`;
+  return `/playbooks/${tech.id}`;
 }
 
 /**

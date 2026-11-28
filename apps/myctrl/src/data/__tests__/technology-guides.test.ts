@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { renderGuidanceMarkdown } from '@/lib/markdown-renderer';
+import { renderPlaybooksMarkdown } from '@/lib/markdown-renderer';
 import {
   getTechnologiesForControl,
   getTechnologyById,
 } from '@/data/technology-guides';
 import { generateUnifiedSearchIndex } from '@/data/unified-search';
 
-describe('NIST CMVP API guide integration', () => {
-  it('exposes the CMVP API as a security-tools guide', () => {
+describe('NIST CMVP API playbook integration', () => {
+  it('exposes the CMVP API as a security-tools playbook', () => {
     const guide = getTechnologyById('nist-cmvp-api');
 
     expect(guide).toBeDefined();
@@ -20,8 +20,10 @@ describe('NIST CMVP API guide integration', () => {
     const guide = getTechnologyById('nist-cmvp-api');
     const text = JSON.stringify(guide);
 
-    // The hosted copy is a frozen snapshot; the guide must not present it as maintained.
+    // The hosted copy is a frozen snapshot; the playbook must not present it as maintained.
     expect(text).not.toMatch(/weekly updates/i);
+    expect(text).not.toMatch(/CMVP Explorer/i);
+    expect(text).not.toContain('PUBLIC_CMVP_API_BASE_URL');
     expect(text).toContain('Archived snapshot');
 
     // Agent instructions: a prompt that points a coding agent at the pipeline's skill.
@@ -29,7 +31,7 @@ describe('NIST CMVP API guide integration', () => {
     expect(guide?.agentInstructions?.prompt).toMatch(/Do not push or deploy/);
     expect(guide?.agentInstructions?.skillUrl).toContain('/tools/nist-cmvp-api/skills/nist-cmvp-pipeline/SKILL.md');
 
-    // Keep the guide concise: 3 open-ctrl-tools components and 3 manual setup/run steps.
+    // Keep the playbook concise: 3 open-ctrl-tools components and 3 manual setup/run steps.
     expect(guide?.tools).toHaveLength(3);
     expect(guide?.commands).toHaveLength(3);
     for (const command of guide?.commands ?? []) {
@@ -39,18 +41,18 @@ describe('NIST CMVP API guide integration', () => {
     expect(guide?.commands.some((command) => command.command.includes('validate_api.py'))).toBe(true);
   });
 
-  it('adds the CMVP API guide to the unified search index', () => {
+  it('adds the CMVP API playbook to the unified search index', () => {
     const entry = generateUnifiedSearchIndex().find(
       (candidate) =>
         candidate.type === 'guide' &&
         candidate.title === 'NIST CMVP API' &&
-        candidate.href === '/guidance/nist-cmvp-api',
+        candidate.href === '/playbooks/nist-cmvp-api',
     );
 
     expect(entry).toBeDefined();
   });
 
-  it('maps the guide to curated crypto-related controls', () => {
+  it('maps the playbook to curated crypto-related controls', () => {
     expect(
       getTechnologiesForControl('SC-13', 'nist-800-53-r5').some(
         (guide) => guide.id === 'nist-cmvp-api',
@@ -64,8 +66,8 @@ describe('NIST CMVP API guide integration', () => {
     ).toBe(true);
   });
 
-  it('includes the guide in guidance markdown exports', () => {
-    const markdown = renderGuidanceMarkdown();
+  it('includes the playbook in playbooks markdown exports', () => {
+    const markdown = renderPlaybooksMarkdown();
 
     expect(markdown).toContain('**NIST CMVP API** (open-ctrl-tools)');
     expect(markdown).toContain('Build your own static JSON API of NIST CMVP');

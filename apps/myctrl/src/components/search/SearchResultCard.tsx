@@ -17,7 +17,7 @@ function TypeBadge({ type }: { type: string }) {
   };
   return (
     <span className={`inline-flex items-center px-1.5 py-0.5 text-[11px] font-medium rounded border ${colors[type] || ''}`}>
-      {type}
+      {type === 'guide' ? 'playbook' : type}
     </span>
   );
 }

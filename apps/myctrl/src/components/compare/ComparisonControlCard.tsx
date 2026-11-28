@@ -215,7 +215,7 @@ function FrameworkSections({
 }) {
   const sections: React.ReactNode[] = [];
 
-  // Plain-prose sections shared with CopyForLLM via the data-level registry
+  // Plain-prose sections from the shared data-level registry
   const proseByKey = new Map(
     getFrameworkSectionContent(control).map((s) => [s.key, s]),
   );

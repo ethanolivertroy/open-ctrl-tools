@@ -6,7 +6,6 @@ import type {
   AgentMessage,
   AgentThreadMode,
 } from '@/lib/db';
-import type { AssessmentCryptoModule } from '@/lib/cmvp';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import { clipConversationHistory } from '@/lib/ai/conversation';
@@ -45,8 +44,6 @@ export interface AssessmentGrcLankerProps {
   evidenceItems?: { evidence_id: string; evidence_title: string; control_application: string; typical_evidence: string }[];
   application?: string;
   frequency?: string;
-  linkedCmvpModules?: AssessmentCryptoModule[];
-  assessmentCryptoSummary?: string;
   assessmentName?: string;
   assessorName?: string;
   assessorOrg?: string;
@@ -81,8 +78,6 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     evidenceItems,
     application,
     frequency,
-    linkedCmvpModules,
-    assessmentCryptoSummary,
     assessmentName,
     assessorName,
     assessorOrg,
@@ -128,8 +123,6 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     evidenceItems,
     application,
     frequency,
-    linkedCmvpModules,
-    assessmentCryptoSummary,
     assessmentName,
     assessorName,
     assessorOrg,
@@ -154,8 +147,6 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     evidenceItems,
     application,
     frequency,
-    linkedCmvpModules,
-    assessmentCryptoSummary,
     assessmentName,
     assessorName,
     assessorOrg,

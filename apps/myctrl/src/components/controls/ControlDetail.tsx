@@ -254,7 +254,7 @@ export function ControlDetail({
       {relevantTechnologies && relevantTechnologies.length > 0 && (
         <ControlSection title="Relevant Technologies">
           <p className="text-sm text-muted-foreground">
-            Technology-specific guidance with authoritative sources and verification commands.
+            Technology-specific playbooks with authoritative sources and verification commands.
           </p>
           <div className="flex flex-wrap gap-2">
             {relevantTechnologies.map((tech) => (

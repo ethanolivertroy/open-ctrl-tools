@@ -2,12 +2,9 @@ import {
   DEFAULT_ASSESSMENT_ID,
   getDb,
   type Assessment,
-  type AssessmentCryptoModule,
   type ControlStatus,
   type ImplementationStatus,
 } from '../db';
-import type { CmvpCertificateDetail, NormalizedCmvpModule } from '../cmvp';
-import { detailToNormalizedCmvpModule } from '../cmvp';
 import type { MyCtrlDB } from '../db-runtime';
 import { getActiveProjectId } from './project-store';
 
@@ -17,10 +14,6 @@ async function openDb(): Promise<MyCtrlDB> {
 
 function makeAssessmentStatusId(assessmentId: string, frameworkId: string, controlId: string): string {
   return `${assessmentId}:${frameworkId}:${controlId}`;
-}
-
-function makeAssessmentModuleId(assessmentId: string, moduleId: string): string {
-  return `${assessmentId}:${moduleId}`;
 }
 
 // === Assessment CRUD ===
@@ -103,152 +96,9 @@ export async function duplicateAssessment(sourceId: string, newName: string): Pr
     updatedAt: now,
   }));
   await db.controlStatuses.bulkPut(clonedStatuses);
-
-  const cryptoModules = await db.assessmentCryptoModules.where('assessmentId').equals(sourceId).toArray();
-  const clonedModules = cryptoModules.map(module => ({
-    ...module,
-    id: makeAssessmentModuleId(newAssessment.id, module.moduleId),
-    assessmentId: newAssessment.id,
-    addedAt: now,
-    updatedAt: now,
-  }));
-  await db.assessmentCryptoModules.bulkPut(clonedModules);
   await db.projects.update(source.projectId, { updatedAt: now });
 
   return newAssessment;
-}
-
-// === Assessment Crypto Inventory ===
-
-export async function getAssessmentCryptoModules(
-  assessmentId: string,
-): Promise<AssessmentCryptoModule[]> {
-  if (typeof window === 'undefined') return [];
-  try {
-    const db = await openDb();
-    return await db.assessmentCryptoModules.where('assessmentId').equals(assessmentId).toArray();
-  } catch {
-    return [];
-  }
-}
-
-export async function addAssessmentCryptoModule(
-  assessmentId: string,
-  module: NormalizedCmvpModule & Pick<AssessmentCryptoModule, 'componentName' | 'usageTypes' | 'notes'>,
-  options?: {
-    detailSnapshot?: CmvpCertificateDetail;
-  },
-): Promise<AssessmentCryptoModule> {
-  const db = await openDb();
-  const normalizedFromSnapshot = options?.detailSnapshot ? detailToNormalizedCmvpModule(options.detailSnapshot) : null;
-  const record: AssessmentCryptoModule = {
-    ...(normalizedFromSnapshot ?? module),
-    id: makeAssessmentModuleId(assessmentId, module.id),
-    moduleId: module.id,
-    assessmentId,
-    detailSnapshot: options?.detailSnapshot,
-    snapshottedAt: options?.detailSnapshot ? Date.now() : undefined,
-    sourceGeneratedAt: options?.detailSnapshot?.generatedAt ?? null,
-    stale: false,
-    usageTypes: module.usageTypes ?? [],
-    addedAt: Date.now(),
-    updatedAt: Date.now(),
-  };
-  await db.assessmentCryptoModules.put(record);
-  return record;
-}
-
-export async function updateAssessmentCryptoModule(
-  assessmentId: string,
-  moduleId: string,
-  updates: Partial<
-    Pick<
-      AssessmentCryptoModule,
-      'componentName' | 'usageTypes' | 'notes' | 'detailSnapshot' | 'snapshottedAt' | 'sourceGeneratedAt' | 'stale'
-    >
-  >,
-): Promise<void> {
-  const db = await openDb();
-  await db.assessmentCryptoModules.update(makeAssessmentModuleId(assessmentId, moduleId), {
-    ...updates,
-    updatedAt: Date.now(),
-  });
-}
-
-export async function refreshAssessmentCryptoModuleSnapshot(
-  assessmentId: string,
-  moduleId: string,
-  detailSnapshot: CmvpCertificateDetail,
-): Promise<void> {
-  const db = await openDb();
-  const { id: _certificateId, ...normalizedFields } = detailToNormalizedCmvpModule(detailSnapshot);
-  await db.assessmentCryptoModules.update(makeAssessmentModuleId(assessmentId, moduleId), {
-    ...normalizedFields,
-    detailSnapshot,
-    snapshottedAt: Date.now(),
-    sourceGeneratedAt: detailSnapshot.generatedAt ?? null,
-    stale: false,
-    updatedAt: Date.now(),
-  });
-}
-
-export async function setAssessmentCryptoModuleStale(
-  assessmentId: string,
-  moduleId: string,
-  stale: boolean,
-  sourceGeneratedAt?: string | null,
-): Promise<void> {
-  const db = await openDb();
-  const updates: Partial<AssessmentCryptoModule> = {
-    stale,
-    updatedAt: Date.now(),
-  };
-  if (sourceGeneratedAt !== undefined) {
-    updates.sourceGeneratedAt = sourceGeneratedAt;
-  }
-  await db.assessmentCryptoModules.update(makeAssessmentModuleId(assessmentId, moduleId), updates);
-}
-
-export async function deleteAssessmentCryptoModule(assessmentId: string, moduleId: string): Promise<void> {
-  const db = await openDb();
-  await db.assessmentCryptoModules.delete(makeAssessmentModuleId(assessmentId, moduleId));
-
-  const linkedStatuses = await db.controlStatuses.where('assessmentId').equals(assessmentId).toArray();
-  for (const status of linkedStatuses) {
-    const linkedIds = status.linkedCmvpModuleIds ?? [];
-    if (!linkedIds.includes(moduleId)) continue;
-    await db.controlStatuses.update(status.id, {
-      linkedCmvpModuleIds: linkedIds.filter(linkedId => linkedId !== moduleId),
-      updatedAt: Date.now(),
-    });
-  }
-}
-
-export async function setControlCmvpLinks(
-  frameworkId: string,
-  controlId: string,
-  linkedCmvpModuleIds: string[],
-  assessmentId: string = DEFAULT_ASSESSMENT_ID,
-): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const db = await openDb();
-  const id = makeAssessmentStatusId(assessmentId, frameworkId, controlId);
-  const existing = await db.controlStatuses.get(id);
-
-  await db.controlStatuses.put({
-    id,
-    assessmentId,
-    frameworkId,
-    controlId,
-    status: existing?.status || 'not-assessed',
-    owner: existing?.owner,
-    notes: existing?.notes,
-    updatedAt: Date.now(),
-    autoSuggested: existing?.autoSuggested ?? false,
-    autoSuggestSource: existing?.autoSuggestSource,
-    confidence: existing?.confidence,
-    linkedCmvpModuleIds,
-  });
 }
 
 // === Control Status (assessment-aware) ===
@@ -291,7 +141,6 @@ export async function setControlStatus(
     autoSuggested: false,
     autoSuggestSource: existing?.autoSuggestSource,
     confidence: existing?.confidence,
-    linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
   });
 }
 
@@ -318,7 +167,6 @@ async function upsertControlStatusFields(
       autoSuggested: existing?.autoSuggested ?? false,
       autoSuggestSource: existing?.autoSuggestSource,
       confidence: existing?.confidence,
-      linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
     });
   };
   if (typeof db.transaction === 'function') {
@@ -387,7 +235,6 @@ export async function bulkSetControlOwner(
       autoSuggested: existing?.autoSuggested ?? false,
       autoSuggestSource: existing?.autoSuggestSource,
       confidence: existing?.confidence,
-      linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
     };
   }));
 }
@@ -422,7 +269,6 @@ export async function bulkSetControlStatus(
       autoSuggested: false,
       autoSuggestSource: existing?.autoSuggestSource,
       confidence: existing?.confidence,
-      linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
     };
   }));
 }
@@ -471,7 +317,6 @@ export async function bulkApplyControlNotesTemplate(
       autoSuggested: existing?.autoSuggested ?? false,
       autoSuggestSource: existing?.autoSuggestSource,
       confidence: existing?.confidence,
-      linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
     };
   }));
 }

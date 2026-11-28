@@ -7,7 +7,6 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createXai } from '@ai-sdk/xai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
-import { adaptPromptForProvider } from '@/lib/ai/prompt-adapters';
 import {
   clipConversationHistory,
   DEFAULT_CONVERSATION_TURN_CAP,
@@ -175,11 +174,10 @@ export const POST: APIRoute = async ({ request }) => {
       : buildUserMessage(prompt, context, includeUserData ? userData : undefined);
 
     // Use custom system prompt if provided (GRCLanker mode), otherwise use a compact
-    // server prompt. The full JSON-render catalog is kept client-side to avoid
-    // bundling the framework dataset into the Cloudflare Worker.
+    // server prompt.
     const systemPrompt = systemPromptOverride
       ? systemPromptOverride
-      : adaptPromptForProvider(generateLightweightSystemPrompt(context), provider);
+      : generateLightweightSystemPrompt(context);
 
     // Create the appropriate model
     const aiModel = createProviderModel(provider, apiKey, model, baseUrlCheck.baseUrl);
@@ -360,13 +358,6 @@ function generateLightweightSystemPrompt(context?: {
 
   return `You are a security compliance assistant for myctrl.tools.
 
-Answer questions about security controls, regulatory requirements, assessment evidence, and implementation guidance. Be concise, factual, and practical.
-
-When returning a UI view, respond with ONLY a JSON object. Every component MUST include "type". TextBlock MUST include "content" and SHOULD include "variant" ("default", "callout", "warning", "info", or "success").
-
-Allowed types: TextBlock, Section, StatCard, ControlCard, ControlList, FrameworkCard.
-
-Example:
-{"title":"Brief title","components":[{"type":"TextBlock","content":"Markdown content","variant":"default"}]}
+Answer questions about security controls, regulatory requirements, assessment evidence, and implementation steps. Be concise, factual, and practical. Use concise plain markdown for readability.
 ${contextLines.length > 0 ? `\nCurrent context:\n${contextLines.join('\n')}` : ''}`;
 }

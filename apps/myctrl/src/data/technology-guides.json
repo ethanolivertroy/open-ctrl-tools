@@ -6959,7 +6959,7 @@
           "type": "community",
           "title": "Archived snapshot (30 August 2026)",
           "url": "https://ethanolivertroy.github.io/nist-cmvp-api/",
-          "summary": "Frozen reference output used by CMVP Explorer by default unless PUBLIC_CMVP_API_BASE_URL is set."
+          "summary": "Frozen static reference snapshot from 30 August 2026. Build your own dataset with tools/nist-cmvp-api for current NIST CMVP records."
         }
       ],
       "commands": [
@@ -6974,9 +6974,9 @@
           "type": "cli"
         },
         {
-          "description": "3. Serve locally or point myctrl at your mirror",
-          "command": "python3 -m http.server 8080\n# Or build myctrl.tools against your own mirror:\nPUBLIC_CMVP_API_BASE_URL=\"https://<org>.github.io/<repo>/api\" npm run build",
-          "type": "config"
+          "description": "3. Serve locally",
+          "command": "python3 -m http.server 8080",
+          "type": "cli"
         }
       ],
       "controlMappings": [

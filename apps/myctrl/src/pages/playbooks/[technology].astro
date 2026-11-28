@@ -1,0 +1,36 @@
+---
+import TechPlaybookPage from '@/components/playbooks/TechPlaybookPage.astro';
+import HardeningPlaybookPage from '@/components/playbooks/HardeningPlaybookPage.astro';
+import {
+  getAllTechnologyGuides,
+  getTechnologyById,
+  getCategoryMeta,
+} from '@/data/technology-guides';
+
+export function getStaticPaths() {
+  return getAllTechnologyGuides()
+    .filter((tech) => tech.id !== 'nist-cmvp-api')
+    .map((tech) => ({
+      params: { technology: tech.id },
+    }));
+}
+
+const { technology: techId } = Astro.params;
+const tech = getTechnologyById(techId);
+
+if (!tech) {
+  return Astro.redirect('/playbooks');
+}
+
+const categoryMeta = getCategoryMeta(tech.category);
+
+if (categoryMeta?.detailPathPrefix) {
+  return Astro.redirect(`${categoryMeta.detailPathPrefix}/${tech.id}`);
+}
+---
+
+{tech.playbook ? (
+  <HardeningPlaybookPage tech={tech} categoryMeta={categoryMeta} categoryHref={categoryMeta?.path} />
+) : (
+  <TechPlaybookPage tech={tech} categoryMeta={categoryMeta} categoryHref={categoryMeta?.path} />
+)}

@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CmvpCertificateDetail } from '@/lib/cmvp';
 import type {
   Assessment,
-  AssessmentCryptoModule,
   ControlStatus,
   Project,
 } from '@/lib/db';
@@ -13,7 +11,6 @@ function createFakeDb() {
   const projects: TableMap<Project> = new Map();
   const assessments: TableMap<Assessment> = new Map();
   const controlStatuses: TableMap<ControlStatus> = new Map();
-  const assessmentCryptoModules: TableMap<AssessmentCryptoModule> = new Map();
 
   const makeTable = <T extends { id: string }>(
     store: TableMap<T>,
@@ -53,11 +50,10 @@ function createFakeDb() {
   });
 
   return {
-    stores: { projects, assessments, controlStatuses, assessmentCryptoModules },
+    stores: { projects, assessments, controlStatuses },
     projects: makeTable(projects),
     assessments: makeTable(assessments),
     controlStatuses: makeTable(controlStatuses),
-    assessmentCryptoModules: makeTable(assessmentCryptoModules),
     transaction: vi.fn(async (_mode: string, _table: unknown, fn: () => Promise<void>) => fn()),
   };
 }
@@ -74,12 +70,10 @@ vi.mock('@/lib/db', async () => {
 
 import {
   duplicateAssessment,
-  refreshAssessmentCryptoModuleSnapshot,
   setControlNotes,
   setControlOwner,
   setControlOwnerAndNotes,
 } from '@/lib/storage/assessment-store';
-import { updateControlOwnerAndNotes } from '@/lib/services/assessment-actions';
 
 describe('assessment-store Codex P2 fixes', () => {
   beforeEach(() => {
@@ -123,31 +117,6 @@ describe('assessment-store Codex P2 fixes', () => {
       notes: 'SSO enforced',
       updatedAt: 200,
     });
-    fakeDb.stores.assessmentCryptoModules.set('assess-1:5203', {
-      id: 'assess-1:5203',
-      moduleId: '5203',
-      assessmentId: 'assess-1',
-      dataset: 'active',
-      certificateNumber: '5203',
-      vendorName: 'OVH SAS',
-      moduleName: 'OpenSSL Provider',
-      standard: 'FIPS 140-3',
-      status: 'Active',
-      moduleType: 'Software',
-      overallLevel: 1,
-      validationDate: '3/21/2026',
-      sunsetDate: '3/10/2030',
-      algorithms: ['AES'],
-      securityPolicyUrl: null,
-      certificateDetailUrl: null,
-      caveat: null,
-      description: null,
-      embodiment: null,
-      componentName: 'Edge TLS',
-      usageTypes: ['in-transit'],
-      addedAt: 200,
-      updatedAt: 200,
-    });
 
     const copy = await duplicateAssessment('assess-1', 'Original High (copy)');
 
@@ -170,87 +139,6 @@ describe('assessment-store Codex P2 fixes', () => {
     const clonedStatus = fakeDb.stores.controlStatuses.get(`${copy.id}:fedramp-rev5:AC-2`);
     expect(clonedStatus?.status).toBe('implemented');
     expect(clonedStatus?.owner).toBe('Platform');
-
-    const clonedModule = fakeDb.stores.assessmentCryptoModules.get(`${copy.id}:5203`);
-    expect(clonedModule?.componentName).toBe('Edge TLS');
-    expect(clonedModule?.assessmentId).toBe(copy.id);
-  });
-
-  it('preserves composite primary key when refreshing a CMVP module snapshot', async () => {
-    fakeDb.stores.assessmentCryptoModules.set('assess-1:5203', {
-      id: 'assess-1:5203',
-      moduleId: '5203',
-      assessmentId: 'assess-1',
-      dataset: 'active',
-      certificateNumber: '5203',
-      vendorName: 'Old Vendor',
-      moduleName: 'Old Module',
-      standard: 'FIPS 140-3',
-      status: 'Active',
-      moduleType: 'Software',
-      overallLevel: 1,
-      validationDate: null,
-      sunsetDate: null,
-      algorithms: ['AES'],
-      securityPolicyUrl: null,
-      certificateDetailUrl: null,
-      caveat: null,
-      description: null,
-      embodiment: null,
-      componentName: 'Gateway',
-      usageTypes: ['in-transit'],
-      addedAt: 100,
-      updatedAt: 100,
-      stale: true,
-    });
-
-    const detail: CmvpCertificateDetail = {
-      certificateNumber: '5203',
-      dataset: 'active',
-      generatedAt: '2026-08-30T00:00:00Z',
-      nistPageUrl: 'https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5203',
-      certificateDetailUrl: 'https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5203',
-      securityPolicyUrl: null,
-      vendorName: 'Updated Vendor',
-      moduleName: 'Updated Module',
-      standard: 'FIPS 140-3',
-      status: 'Active',
-      moduleType: 'Software',
-      embodiment: null,
-      overallLevel: 3,
-      validationDate: '08/30/2026',
-      validationDates: ['08/30/2026'],
-      sunsetDate: '08/30/2031',
-      caveat: null,
-      description: 'Updated description',
-      securityLevelExceptions: [],
-      relatedFiles: [],
-      validationHistory: [],
-      vendor: {
-        name: 'Updated Vendor',
-        websiteUrl: null,
-        addressLines: [],
-        country: null,
-        contactName: null,
-        contactEmail: null,
-        contactPhone: null,
-      },
-      algorithms: ['AES', 'SHA-256'],
-    };
-
-    await refreshAssessmentCryptoModuleSnapshot('assess-1', '5203', detail);
-
-    expect(fakeDb.assessmentCryptoModules.update).toHaveBeenCalledTimes(1);
-    const [key, changes] = fakeDb.assessmentCryptoModules.update.mock.calls[0]!;
-    expect(key).toBe('assess-1:5203');
-    expect('id' in (changes as Record<string, unknown>)).toBe(false);
-
-    const record = fakeDb.stores.assessmentCryptoModules.get('assess-1:5203');
-    expect(record?.id).toBe('assess-1:5203');
-    expect(record?.vendorName).toBe('Updated Vendor');
-    expect(record?.overallLevel).toBe(3);
-    expect(record?.stale).toBe(false);
-    expect(record?.sourceGeneratedAt).toBe('2026-08-30T00:00:00Z');
   });
 
   it('updates owner and notes atomically in one transaction without losing existing control metadata', async () => {
@@ -266,14 +154,14 @@ describe('assessment-store Codex P2 fixes', () => {
       autoSuggested: true,
       autoSuggestSource: 'nist-csf-v2',
       confidence: 'high',
-      linkedCmvpModuleIds: ['5203'],
     });
 
-    await updateControlOwnerAndNotes(
-      { frameworkId: 'fedramp-rev5', assessmentId: 'assess-1' },
+    await setControlOwnerAndNotes(
+      'fedramp-rev5',
       'AC-3',
       '  Security  ',
       '  RBAC policy enforced in IAM  ',
+      'assess-1',
     );
 
     expect(fakeDb.transaction).toHaveBeenCalledTimes(1);
@@ -287,7 +175,6 @@ describe('assessment-store Codex P2 fixes', () => {
       autoSuggested: true,
       autoSuggestSource: 'nist-csf-v2',
       confidence: 'high',
-      linkedCmvpModuleIds: ['5203'],
     });
 
     await setControlOwner('fedramp-rev5', 'AC-3', '', 'assess-1');

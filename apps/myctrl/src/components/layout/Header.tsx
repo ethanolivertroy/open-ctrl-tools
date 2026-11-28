@@ -63,18 +63,17 @@ const CORE_TOOL_LINKS: NavLink[] = [
   { href: '/assess', label: 'Assessment Workbench', featured: true },
   { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
   { href: '/crosswalk', label: 'Crosswalk Index' },
-  { href: '/cmvp', label: 'CMVP Explorer' },
 ];
 
 const REFERENCE_TOOL_LINKS: NavLink[] = [
-  { href: '/guidance', label: 'Technology Guidance' },
+  { href: '/playbooks', label: 'Playbooks' },
   { href: '/search', label: 'Full Search' },
 ];
 
 // Mobile menu: flattened, uniform lists
 const MOBILE_BROWSE_LINKS: NavLink[] = [
   { href: '/all', label: 'All Frameworks' },
-  { href: '/guidance', label: 'Technology Guidance' },
+  { href: '/playbooks', label: 'Playbooks' },
 ];
 
 const MOBILE_CATEGORY_LINKS: NavLink[] = [
@@ -91,7 +90,6 @@ const MOBILE_TOOL_LINKS: NavLink[] = [
   { href: '/compare/controls', label: 'Compare Controls' },
   { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
   { href: '/crosswalk', label: 'Crosswalk Index' },
-  { href: '/cmvp', label: 'CMVP Explorer' },
   { href: '/search', label: 'Full Search' },
 ];
 
@@ -103,7 +101,7 @@ const MOBILE_ABOUT_LINKS: NavLink[] = [
 const DEVELOPER_LINKS: NavLink[] = [
   { href: '/developers', label: 'Developer Hub' },
   { href: '/developers/api', label: 'API Reference' },
-  { href: '/guidance/nist-cmvp-api', label: 'Build a CMVP API' },
+  { href: '/playbooks/nist-cmvp-api', label: 'Build a CMVP API' },
   { href: '/llms.txt', label: 'llms.txt' },
 ];
 
@@ -565,42 +563,6 @@ function MenuIcon({ className }: { className?: string }) {
   );
 }
 
-function StarIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-    </svg>
-  );
-}
-
-function WrenchIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    </svg>
-  );
-}
-
 function ChevronDownIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -614,23 +576,6 @@ function ChevronDownIcon({ className }: { className?: string }) {
       className={className}
     >
       <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }

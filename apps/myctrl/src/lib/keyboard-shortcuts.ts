@@ -19,11 +19,10 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { id: 'go-crosswalk', keys: 'g x', description: 'Go to Crosswalk Workbench', category: 'navigation', scope: 'global' },
   { id: 'go-assess', keys: 'g a', description: 'Go to Assessments', category: 'navigation', scope: 'global' },
   { id: 'go-preferences', keys: 'g s', description: 'Go to Preferences', category: 'navigation', scope: 'global' },
-  { id: 'go-guidance', keys: 'g t', description: 'Go to Guidance', category: 'navigation', scope: 'global' },
+  { id: 'go-playbooks', keys: 'g p', description: 'Go to Playbooks', category: 'navigation', scope: 'global' },
 
   // Actions
   { id: 'toggle-favorite', keys: 'f', description: 'Toggle favorite', category: 'actions', scope: 'framework' },
-  { id: 'focus-notes', keys: 'n', description: 'Focus notes textarea', category: 'actions', scope: 'control' },
   { id: 'open-search', keys: '/', description: 'Open command palette', category: 'actions', scope: 'global' },
   { id: 'open-search-cmd', keys: 'Cmd+k', description: 'Toggle command palette', category: 'actions', scope: 'global' },
   { id: 'open-ai', keys: 'Cmd+j', description: 'Open GRCLanker', category: 'actions', scope: 'global' },
@@ -92,7 +91,7 @@ export const NAVIGATION_ROUTES: Record<string, string> = {
   c: '/compare',
   x: '/crosswalk/visualize',
   s: '/preferences',
-  t: '/guidance',
+  p: '/playbooks',
 };
 
 /**

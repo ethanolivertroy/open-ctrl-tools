@@ -27,8 +27,6 @@ interface KeyboardShortcutsProviderProps {
   scope?: 'global' | 'framework' | 'control';
   /** Framework ID for F key (favorite toggle) */
   frameworkId?: string;
-  /** Control slug for N key (notes focus) */
-  controlSlug?: string;
 }
 
 /**
@@ -39,9 +37,8 @@ export function KeyboardShortcutsProvider({
   children,
   scope = 'global',
   frameworkId,
-  controlSlug,
 }: KeyboardShortcutsProviderProps) {
-  const shortcuts = useKeyboardShortcuts({ scope, frameworkId, controlSlug });
+  const shortcuts = useKeyboardShortcuts({ scope, frameworkId });
 
   return (
     <KeyboardShortcutsContext.Provider value={shortcuts}>

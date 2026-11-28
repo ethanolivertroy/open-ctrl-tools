@@ -25,8 +25,6 @@ import {
   type AssessmentFrameworkId,
 } from '@/lib/assessment-frameworks';
 import {
-  getAssessmentCryptoModules,
-  setControlCmvpLinks,
   setControlNotes,
   setControlStatus,
 } from '@/lib/storage/assessment-store';
@@ -39,12 +37,6 @@ import {
   hasRelatedKSIs,
   type RelatedControlStatus,
 } from '@/lib/assessment-20x-crosswalk';
-import {
-  buildAssessmentCryptoSummary,
-  buildControlCmvpEvidenceSummary,
-  getFedRampCryptoPriorityControls,
-  type AssessmentCryptoModule,
-} from '@/lib/cmvp';
 import { AssessmentGrcLanker } from './AssessmentGrcLanker';
 import type { AIUCEvidence, Control, FedRampKSIControl } from '@/data/types';
 import { isAIUCControl, isFedRampKSIControl } from '@/data/types';
@@ -68,13 +60,11 @@ function isKSIControl(c: AnyControl): c is FedRampKSIControl & { _isDifferential
 export function AssessmentControlList({
   assessment,
   onStatusChange,
-  inventoryVersion = 0,
   onOpenAIView,
   initialExpandedControlId,
 }: {
   assessment: Assessment;
   onStatusChange: () => void;
-  inventoryVersion?: number;
   onOpenAIView?: (context?: AIContext, prompt?: string) => void;
   initialExpandedControlId?: string;
 }) {
@@ -104,13 +94,12 @@ export function AssessmentControlList({
   const [familyFilter, setFamilyFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [assessmentCryptoModules, setAssessmentCryptoModules] = useState<AssessmentCryptoModule[]>([]);
   const rowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
 
   // Load all statuses for this assessment
   useEffect(() => {
-    void Promise.all([loadStatuses(), loadAssessmentCryptoModules()]);
-  }, [assessment.id, inventoryVersion]);
+    void loadStatuses();
+  }, [assessment.id]);
 
   async function loadStatuses() {
     const db = await getDb();
@@ -122,11 +111,6 @@ export function AssessmentControlList({
       map.set(r.controlId, r);
     }
     setStatuses(map);
-  }
-
-  async function loadAssessmentCryptoModules() {
-    const modules = await getAssessmentCryptoModules(assessment.id);
-    setAssessmentCryptoModules(modules);
   }
 
   // Filter controls
@@ -202,35 +186,6 @@ export function AssessmentControlList({
     });
     return () => window.cancelAnimationFrame(frame);
   }, [expandedId, filteredControls.length]);
-
-  const handleCmvpLinksChange = useCallback(async (controlId: string, linkedModuleIds: string[]) => {
-    await setControlCmvpLinks(frameworkId, controlId, linkedModuleIds, assessment.id);
-    await loadStatuses();
-  }, [assessment.id, frameworkId]);
-
-  const handleAppendCmvpSummary = useCallback(async (controlId: string, linkedModuleIds: string[]) => {
-    const linkedIdSet = new Set(linkedModuleIds);
-    const linkedModules = assessmentCryptoModules.filter((module) => linkedIdSet.has(module.moduleId));
-    const summary = buildControlCmvpEvidenceSummary(linkedModules);
-    if (!summary) return;
-
-    const existingNotes = statuses.get(controlId)?.notes?.trim();
-    const heading = 'CMVP Evidence Summary';
-    const nextNotes = existingNotes
-      ? `${existingNotes}\n\n${heading}\n${summary}`
-      : `${heading}\n${summary}`;
-
-    await handleNotesChange(controlId, nextNotes);
-  }, [assessmentCryptoModules, handleNotesChange, statuses]);
-
-  const assessmentCryptoSummary = useMemo(
-    () => buildAssessmentCryptoSummary(assessmentCryptoModules),
-    [assessmentCryptoModules],
-  );
-  const cryptoPriorityControls = useMemo(
-    () => new Set(frameworkId === 'fedramp-rev5' ? getFedRampCryptoPriorityControls() : []),
-    [frameworkId],
-  );
 
   // Unique family list for filter
   const familyList = useMemo(() => {
@@ -327,11 +282,6 @@ export function AssessmentControlList({
                   )}
                   onStatusChange={handleStatusChange}
                   onNotesChange={handleNotesChange}
-                  assessmentCryptoModules={assessmentCryptoModules}
-                  linkedCmvpModuleIds={statuses.get(control.control_id)?.linkedCmvpModuleIds ?? []}
-                  highlightCrypto={cryptoPriorityControls.has(control.control_id)}
-                  onCmvpLinksChange={handleCmvpLinksChange}
-                  onAppendCmvpSummary={handleAppendCmvpSummary}
                 />
               </div>
             );
@@ -346,9 +296,6 @@ export function AssessmentControlList({
           const isAiucCtrl = isAIUCControl(expandedControl);
           const isKsiCtrl = isKSIControl(expandedControl);
           const parameterInfo = getAssessmentParameterInfo(frameworkId, expandedControl, baseline);
-          const linkedIds = cs?.linkedCmvpModuleIds ?? [];
-          const linkedIdSet = new Set(linkedIds);
-          const linkedCmvpModules = assessmentCryptoModules.filter((module) => linkedIdSet.has(module.moduleId));
           return (
             <div className="w-[440px] shrink-0 hidden lg:block">
               <AssessmentGrcLanker
@@ -374,8 +321,6 @@ export function AssessmentControlList({
                 evidenceItems={isAiucCtrl ? expandedControl.controls_evidence : undefined}
                 application={isAiucCtrl ? expandedControl.application : undefined}
                 frequency={isAiucCtrl ? expandedControl.frequency : undefined}
-                linkedCmvpModules={linkedCmvpModules}
-                assessmentCryptoSummary={assessmentCryptoSummary}
                 onOpenAIView={onOpenAIView}
               />
             </div>
@@ -425,11 +370,6 @@ function ControlRow({
   onToggleExpand,
   onStatusChange,
   onNotesChange,
-  assessmentCryptoModules,
-  linkedCmvpModuleIds,
-  highlightCrypto,
-  onCmvpLinksChange,
-  onAppendCmvpSummary,
 }: {
   control: AnyControl;
   status: ControlStatus | undefined;
@@ -440,21 +380,11 @@ function ControlRow({
   onToggleExpand: () => void;
   onStatusChange: (controlId: string, status: ImplementationStatus) => void;
   onNotesChange: (controlId: string, notes: string) => void;
-  assessmentCryptoModules: AssessmentCryptoModule[];
-  linkedCmvpModuleIds: string[];
-  highlightCrypto: boolean;
-  onCmvpLinksChange: (controlId: string, linkedModuleIds: string[]) => void;
-  onAppendCmvpSummary: (controlId: string, linkedModuleIds: string[]) => void;
 }) {
   const currentStatus = status?.status || 'not-assessed';
   const [notes, setNotes] = useState(status?.notes || '');
   const isAiuc = isAIUCControl(control);
   const isKsi = isKSIControl(control);
-  const linkedModules = useMemo(() => {
-    if (!expanded || linkedCmvpModuleIds.length === 0) return [];
-    const linkedIdSet = new Set(linkedCmvpModuleIds);
-    return assessmentCryptoModules.filter((module) => linkedIdSet.has(module.moduleId));
-  }, [assessmentCryptoModules, expanded, linkedCmvpModuleIds]);
 
   // Sync notes when status data changes
   useEffect(() => {
@@ -502,16 +432,6 @@ function ControlRow({
         {status?.autoSuggested && (
           <Badge variant="secondary" className="text-xs shrink-0">
             Auto-filled
-          </Badge>
-        )}
-        {highlightCrypto && !isAiuc && (
-          <Badge variant="outline" className="text-[11px] shrink-0 border-primary/40 text-primary">
-            Crypto Priority
-          </Badge>
-        )}
-        {linkedCmvpModuleIds.length > 0 && (
-          <Badge variant="outline" className="text-[11px] shrink-0">
-            {linkedCmvpModuleIds.length} CMVP
           </Badge>
         )}
         <select
@@ -670,147 +590,6 @@ function ControlRow({
               </div>
             </div>
           )}
-
-          {/* CMVP linkage */}
-          <div className={`rounded-lg border p-3 ${highlightCrypto ? 'border-primary/30 bg-primary/5' : 'border-border/60 bg-muted/20'}`}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-xs font-medium">Cryptographic Modules</div>
-                <div className="text-xs text-muted-foreground">
-                  {highlightCrypto
-                    ? 'This control is especially sensitive to the system cryptographic boundary. Link the modules that provide the relevant encryption, signing, or key management functions.'
-                    : 'Link any already-selected CMVP modules that help satisfy this control or provide supporting evidence.'}
-                </div>
-              </div>
-              {linkedCmvpModuleIds.length > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void onAppendCmvpSummary(control.control_id, linkedCmvpModuleIds)}
-                >
-                  Append CMVP Summary
-                </Button>
-              )}
-            </div>
-
-            {assessmentCryptoModules.length === 0 ? (
-              <div className="mt-3 text-xs text-muted-foreground">
-                No CMVP modules are in this assessment inventory yet. Add them in the inventory panel above, then link them here.
-              </div>
-            ) : (
-              <div className="mt-3 space-y-2">
-                {assessmentCryptoModules.map((module) => {
-                  const isLinked = linkedCmvpModuleIds.includes(module.moduleId);
-                  return (
-                    <label
-                      key={module.id}
-                      className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                        isLinked ? 'border-primary/40 bg-background' : 'border-border/60 hover:border-primary/30'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isLinked}
-                        onChange={() => {
-                          const next = isLinked
-                            ? linkedCmvpModuleIds.filter((id) => id !== module.moduleId)
-                            : [...linkedCmvpModuleIds, module.moduleId];
-                          void onCmvpLinksChange(control.control_id, next);
-                        }}
-                        className="mt-0.5"
-                      />
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium">{module.moduleName}</span>
-                          {module.certificateNumber && (
-                            <a href={`/cmvp/certificate/${encodeURIComponent(module.certificateNumber)}`}>
-                              <Badge variant="outline" className="text-[11px] font-mono">
-                                Cert {module.certificateNumber}
-                              </Badge>
-                            </a>
-                          )}
-                          <Badge variant="outline" className="text-[11px]">
-                            {module.status}
-                          </Badge>
-                          {module.stale && (
-                            <Badge variant="outline" className="text-[11px] border-amber-500/40 text-amber-600 dark:text-amber-400">
-                              Snapshot stale
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="text-muted-foreground">
-                          {module.vendorName}
-                          {module.componentName && ` · ${module.componentName}`}
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {module.standard && (
-                            <Badge variant="secondary" className="text-[11px]">
-                              {module.standard}
-                            </Badge>
-                          )}
-                          {(module.usageTypes ?? []).map((usage) => (
-                            <Badge key={usage} variant="outline" className="text-[11px]">
-                              {usage}
-                            </Badge>
-                          ))}
-                          {module.algorithms.slice(0, 4).map((algorithm) => (
-                            <Badge key={algorithm} variant="outline" className="text-[11px]">
-                              {algorithm}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-
-            {linkedModules.length > 0 && (
-              <div className="mt-3 space-y-2 border-t border-border/50 pt-3">
-                <div className="text-xs font-medium">Linked Module Summary</div>
-                {linkedModules.map((module) => (
-                  <div key={module.id} className="rounded-lg border border-border/60 bg-background px-3 py-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{module.vendorName} / {module.moduleName}</span>
-                      {module.certificateNumber && (
-                        <a href={`/cmvp/certificate/${encodeURIComponent(module.certificateNumber)}`}>
-                          <Badge variant="outline" className="text-[11px] font-mono">
-                            Cert {module.certificateNumber}
-                          </Badge>
-                        </a>
-                      )}
-                      {module.stale && (
-                        <Badge variant="outline" className="text-[11px] border-amber-500/40 text-amber-600 dark:text-amber-400">
-                          Snapshot stale
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="mt-1 text-muted-foreground">
-                      {module.standard ?? 'Unknown standard'} · {module.status}
-                      {module.componentName && ` · ${module.componentName}`}
-                    </div>
-                    {module.algorithms.length > 0 && (
-                      <div className="mt-1 text-muted-foreground">
-                        Algorithms: {module.algorithms.join(', ')}
-                      </div>
-                    )}
-                    {module.notes && (
-                      <div className="mt-1 text-muted-foreground">
-                        Notes: {module.notes}
-                      </div>
-                    )}
-                    {module.detailSnapshot?.validationHistory.length ? (
-                      <div className="mt-1 text-muted-foreground">
-                        Validation history: {module.detailSnapshot.validationHistory.map((entry) => `${entry.date} (${entry.type}${entry.lab ? ` via ${entry.lab}` : ''})`).join('; ')}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
 
           {/* Assessment questions */}
           {(() => {

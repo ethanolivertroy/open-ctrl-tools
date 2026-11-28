@@ -237,7 +237,7 @@ export function renderLlmsTxt(): string {
   lines.push('## Features');
   lines.push('');
   lines.push(`- [Cross-Framework Mappings](${SITE_URL}/crosswalk.md): Browse mappings between frameworks (NIST ↔ CSF, AI RMF ↔ ISO 42001, etc.)`);
-  lines.push(`- [Technology Guidance](${SITE_URL}/guidance.md): Implementation guidance with verification commands for IAM, cloud, containers, DevSecOps, and AI platforms`);
+  lines.push(`- [Playbooks](${SITE_URL}/playbooks.md): Implementation playbooks with verification commands for IAM, cloud, containers, DevSecOps, and AI platforms`);
   lines.push(`- [Framework Comparison](${SITE_URL}/compare.md): Side-by-side framework comparison tool`);
   lines.push('');
 
@@ -272,7 +272,7 @@ export function renderLlmsFullTxt(): string {
   lines.push('');
   lines.push('> Complete framework catalog for LLM consumption. For individual control listings, see the per-framework markdown files linked from llms.txt.');
   lines.push('');
-  lines.push('myctrl.tools is a searchable, static reference for security engineers and GRC professionals. It covers US Federal, international, AI/ML, privacy, and enterprise frameworks with cross-framework mappings and technology-specific implementation guidance.');
+  lines.push('myctrl.tools is a searchable, static reference for security engineers and GRC professionals. It covers US Federal, international, AI/ML, privacy, and enterprise frameworks with cross-framework mappings and technology-specific playbooks.');
   lines.push('');
   lines.push('---');
   lines.push('');
@@ -324,17 +324,17 @@ export function renderCrosswalkMarkdown(): string {
 }
 
 // ---------------------------------------------------------------------------
-// Technology guidance summary markdown
+// Playbooks summary markdown
 // ---------------------------------------------------------------------------
 
-export function renderGuidanceMarkdown(): string {
+export function renderPlaybooksMarkdown(): string {
   const lines: string[] = [];
 
-  lines.push('# Technology Guidance');
+  lines.push('# Playbooks');
   lines.push('');
-  lines.push('> Security implementation and testing guidance organized by domain. Each guide aggregates authoritative sources with practical verification commands.');
+  lines.push('> Security implementation and verification playbooks organized by domain. Each playbook aggregates authoritative sources with practical verification commands.');
   lines.push('');
-  lines.push(`Browse interactively: ${SITE_URL}/guidance`);
+  lines.push(`Browse interactively: ${SITE_URL}/playbooks`);
   lines.push('');
 
   for (const category of TECHNOLOGY_CATEGORIES) {
@@ -436,11 +436,11 @@ Returns: Matching controls and frameworks with relevance scoring.
 
 Returns: Available cross-framework mapping pairs.
 
-### Technology Guidance
+### Playbooks
 
-\`GET /api/v1/guidance/{slug}\`
+\`GET /api/v1/playbooks/{slug}\`
 
-Returns: Technology-specific security guidance with verification commands.
+Returns: Technology-specific security playbooks with verification commands.
 
 User workspace data is not exposed through this API. Favorites, notes, assessments, and provider settings stay local to each browser through IndexedDB/Dexie.
 `;

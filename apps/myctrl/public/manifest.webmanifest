@@ -1,7 +1,7 @@
 {
   "name": "myctrl.tools — Security Compliance Command Center",
   "short_name": "myctrl",
-  "description": "Your security compliance command center — frameworks, guidance, crosswalks, and AI-powered tools",
+  "description": "Your security compliance command center — frameworks, playbooks, crosswalks, and AI-powered tools",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

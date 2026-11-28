@@ -55,14 +55,14 @@ const publicEndpoints: EndpointDoc[] = [
   },
   {
     method: 'GET',
-    path: '/api/v1/guidance/{technologySlug}',
-    summary: 'Retrieve technology-specific implementation guidance with sources, commands, and control mappings.',
-    example: `curl "https://myctrl.tools/api/v1/guidance/okta"`,
+    path: '/api/v1/playbooks/{technologySlug}',
+    summary: 'Retrieve technology-specific hardening playbooks with sources, commands, and control mappings.',
+    example: `curl "https://myctrl.tools/api/v1/playbooks/okta"`,
   },
   {
     method: 'GET',
     path: '/api/v1/search',
-    summary: 'Search across controls, frameworks, and guidance with exact-ID boosting.',
+    summary: 'Search across controls and frameworks with exact-ID boosting.',
     params: [
       { name: 'q', type: 'string', description: 'Required search query. Maximum 200 characters.' },
       { name: 'type', type: 'string', description: '`control`, `framework`, or `all`.' },
@@ -104,7 +104,7 @@ const publicEndpoints: EndpointDoc[] = [
       <div class="space-y-3">
         <h1 class="text-3xl font-bold tracking-tight">API Reference</h1>
         <p class="max-w-3xl text-muted-foreground">
-          myctrl.tools exposes a public read-only /api/v1/* API family for framework, control, crosswalk, guidance, and search workflows.
+          myctrl.tools exposes a public read-only /api/v1/* API family for framework, control, crosswalk, playbook, and search workflows.
         </p>
       </div>
     </header>
@@ -115,7 +115,7 @@ const publicEndpoints: EndpointDoc[] = [
         <div class="space-y-2">
           <h2 id="public-api" class="text-xl font-semibold tracking-tight"><code>/api/v1/*</code></h2>
           <p class="text-sm text-muted-foreground">
-            No-key endpoints for frameworks, controls, crosswalks, guidance, and unified search.
+            No-key endpoints for frameworks, controls, crosswalks, playbooks, and unified search.
           </p>
           <code class="block rounded-lg bg-muted px-3 py-2 text-sm">https://myctrl.tools/api/v1</code>
         </div>
@@ -125,9 +125,9 @@ const publicEndpoints: EndpointDoc[] = [
         <div class="space-y-2">
           <h2 class="text-xl font-semibold tracking-tight">NIST CMVP data</h2>
           <p class="text-sm text-muted-foreground">
-            The CMVP explorer reads an archived static dataset that is outside the supported myctrl.tools API contract. Build a current one yourself with the open-source pipeline.
+            CMVP data is not part of the myctrl.tools API. Run the open-source pipeline or let your coding agent generate a current dataset.
           </p>
-          <a href="/guidance/nist-cmvp-api" class="text-sm font-medium text-primary hover:underline">Build your own CMVP API</a>
+          <a href="/playbooks/nist-cmvp-api" class="text-sm font-medium text-primary hover:underline">Build your own CMVP API</a>
         </div>
       </div>
     </section>
@@ -223,7 +223,7 @@ const publicEndpoints: EndpointDoc[] = [
         <p class="text-sm text-muted-foreground">
           CMVP data is not part of the myctrl.tools product API. The pipeline that generates it is open source, with instructions a coding agent can follow.
         </p>
-        <a href="/guidance/nist-cmvp-api" class="text-sm font-medium text-primary hover:underline">Build your own CMVP API</a>
+        <a href="/playbooks/nist-cmvp-api" class="text-sm font-medium text-primary hover:underline">Build your own CMVP API</a>
       </div>
     </section>
   </div>
