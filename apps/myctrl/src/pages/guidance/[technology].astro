@@ -8,9 +8,11 @@ import {
 } from '@/data/technology-guides';
 
 export function getStaticPaths() {
-  return getAllTechnologyGuides().map((tech) => ({
-    params: { technology: tech.id },
-  }));
+  return getAllTechnologyGuides()
+    .filter((tech) => tech.id !== 'nist-cmvp-api')
+    .map((tech) => ({
+      params: { technology: tech.id },
+    }));
 }
 
 const { technology: techId } = Astro.params;

@@ -26,11 +26,12 @@ describe('NIST CMVP API guide integration', () => {
 
     // Agent instructions: a prompt that points a coding agent at the pipeline's skill.
     expect(guide?.agentInstructions?.prompt).toContain('skills/nist-cmvp-pipeline/SKILL.md');
-    expect(guide?.agentInstructions?.prompt).toMatch(/Do not publish, push, or deploy/);
+    expect(guide?.agentInstructions?.prompt).toMatch(/Do not push or deploy/);
     expect(guide?.agentInstructions?.skillUrl).toContain('/tools/nist-cmvp-api/skills/nist-cmvp-pipeline/SKILL.md');
 
-    // Every command works against the reader's own run, never the archived host.
-    expect(guide?.commands.length).toBeGreaterThan(0);
+    // Keep the guide concise: 3 open-ctrl-tools components and 3 manual setup/run steps.
+    expect(guide?.tools).toHaveLength(3);
+    expect(guide?.commands).toHaveLength(3);
     for (const command of guide?.commands ?? []) {
       expect(command.command).not.toContain('ethanolivertroy.github.io');
     }
@@ -67,6 +68,6 @@ describe('NIST CMVP API guide integration', () => {
     const markdown = renderGuidanceMarkdown();
 
     expect(markdown).toContain('**NIST CMVP API** (open-ctrl-tools)');
-    expect(markdown).toContain('Open-source pipeline for building your own static JSON API of NIST CMVP');
+    expect(markdown).toContain('Build your own static JSON API of NIST CMVP');
   });
 });
