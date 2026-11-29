@@ -20,7 +20,7 @@ describe('provider runtime', () => {
     const providerConfig: ProviderConfigRecord = {
       providerId: 'grok',
       apiKey: 'xai-live-key',
-      model: 'grok-4.5',
+      model: 'grok-4.7',
       isDefault: false,
       updatedAt: Date.now(),
     };
@@ -98,7 +98,7 @@ describe('provider runtime', () => {
         refreshToken: 'refresh-1',
         expiresAt: Date.now() - 1,
       },
-      model: 'grok-4.5',
+      model: 'grok-4.7',
       isDefault: true,
       updatedAt: Date.now(),
     };
@@ -112,6 +112,21 @@ describe('provider runtime', () => {
 
     expect(execution.apiKey).toBe('fresh-oauth-access');
     expect(resolveStoredGrokCredential).toHaveBeenCalledWith(providerConfig, undefined);
+  });
+
+  it('falls back to grok-4.7 when a retired grok model is stored', async () => {
+    const providerConfig: ProviderConfigRecord = {
+      providerId: 'grok',
+      apiKey: 'xai-live-key',
+      model: 'grok-4.5',
+      isDefault: false,
+      updatedAt: Date.now(),
+    };
+    vi.mocked(getProviderConfig).mockResolvedValueOnce(providerConfig);
+
+    const execution = await resolveProviderExecution({ providerId: 'grok' });
+
+    expect(execution.model).toBe('grok-4.7');
   });
 
   it('keeps dynamic-catalog models (ollama) even when not in the registry', async () => {

@@ -48,12 +48,11 @@ const SELECTION = {
   },
   grok: {
     modelsDevProvider: 'xai',
-    defaultModel: 'grok-4.5',
+    defaultModel: 'grok-4.7',
     models: [
-      'grok-4.5',
-      'grok-4.3',
+      'grok-4.7',
+      'grok-4.6',
       'grok-4.20-0309-non-reasoning',
-      'grok-4.20-0309-reasoning',
     ],
   },
   gemini: {

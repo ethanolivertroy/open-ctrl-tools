@@ -182,6 +182,7 @@ export function ComplianceHighlightExplorer({
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
 
   const composerRef = React.useRef<HTMLDivElement | null>(null);
+  const overlayRef = React.useRef<HTMLDivElement | null>(null);
   const suppressedRef = React.useRef<Set<string>>(new Set());
   const pendingAutoTokenRef = React.useRef<PendingAutoToken | null>(null);
 
@@ -304,6 +305,15 @@ export function ComplianceHighlightExplorer({
       return;
     }
 
+    // Defer measuring until @ui-sdk/react's <Tokens> portal has mounted non-zero chip widths
+    // into every token host so text runs are not measured before chips claim layout width.
+    const tokenHosts = editorEl.querySelectorAll('[data-slot="token-input-host"], [data-token-id]');
+    for (let i = 0; i < tokenHosts.length; i++) {
+      if (tokenHosts[i].getBoundingClientRect().width === 0) {
+        return;
+      }
+    }
+
     type TextRun = Array<{ node: Text; text: string }>;
     const runs: TextRun[] = [];
     let currentRun: TextRun = [];
@@ -325,7 +335,7 @@ export function ComplianceHighlightExplorer({
       }
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       const el = node as Element;
-      if (el.getAttribute('data-slot') === 'token-input-host') {
+      if (el.getAttribute('data-slot') === 'token-input-host' || el.hasAttribute('data-token-id')) {
         flushRun();
         return;
       }
@@ -344,7 +354,7 @@ export function ComplianceHighlightExplorer({
     visit(editorEl);
     flushRun();
 
-    const composerRect = composerEl.getBoundingClientRect();
+    const originRect = (overlayRef.current ?? composerEl).getBoundingClientRect();
     const boxes: TopicRectBox[] = [];
 
     for (const run of runs) {
@@ -366,8 +376,8 @@ export function ComplianceHighlightExplorer({
             const rect = rects[i];
             if (rect.width < 6 || rect.height <= 0) continue;
             boxes.push({
-              left: rect.left - composerRect.left,
-              top: rect.top - composerRect.top,
+              left: rect.left - originRect.left,
+              top: rect.top - originRect.top,
               width: rect.width,
               height: rect.height,
             });
@@ -378,11 +388,30 @@ export function ComplianceHighlightExplorer({
       }
     }
 
-    setUnderlineBoxes(boxes);
+    setUnderlineBoxes((prev) => {
+      if (
+        prev.length === boxes.length &&
+        prev.every((box, i) => {
+          const next = boxes[i];
+          return (
+            Math.abs(box.left - next.left) < 0.5 &&
+            Math.abs(box.top - next.top) < 0.5 &&
+            Math.abs(box.width - next.width) < 0.5 &&
+            Math.abs(box.height - next.height) < 0.5
+          );
+        })
+      ) {
+        return prev;
+      }
+      return boxes;
+    });
   }, [index]);
 
   React.useLayoutEffect(() => {
     measureUnderlines();
+    if (typeof window === 'undefined') return;
+    const raf = window.requestAnimationFrame(() => measureUnderlines());
+    return () => window.cancelAnimationFrame(raf);
   }, [measureUnderlines, value]);
 
   React.useEffect(() => {
@@ -391,29 +420,54 @@ export function ComplianceHighlightExplorer({
     if (!composerEl) return;
 
     let cancelled = false;
-    const editorEl = composerEl.querySelector('[data-slot="token-input-editor"]');
-    const observer =
-      typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => measureUnderlines())
-        : null;
-    observer?.observe(composerEl);
-    if (editorEl) {
-      editorEl.addEventListener('scroll', measureUnderlines, { passive: true });
-    }
-    window.addEventListener('resize', measureUnderlines);
-    if (typeof document !== 'undefined' && document.fonts?.ready) {
-      void document.fonts.ready.then(() => {
+    let rafId: number | null = null;
+    const scheduleMeasure = () => {
+      if (cancelled || rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
         if (!cancelled) measureUnderlines();
       });
+    };
+
+    const editorEl = composerEl.querySelector('[data-slot="token-input-editor"]');
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(scheduleMeasure)
+        : null;
+    resizeObserver?.observe(composerEl);
+    if (editorEl) {
+      resizeObserver?.observe(editorEl);
+      editorEl.addEventListener('scroll', scheduleMeasure, { passive: true });
+    }
+
+    const mutationObserver =
+      editorEl && typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(scheduleMeasure)
+        : null;
+    if (editorEl && mutationObserver) {
+      mutationObserver.observe(editorEl, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+
+    window.addEventListener('resize', scheduleMeasure);
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(scheduleMeasure);
     }
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
-      if (editorEl) {
-        editorEl.removeEventListener('scroll', measureUnderlines);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
       }
-      window.removeEventListener('resize', measureUnderlines);
+      mutationObserver?.disconnect();
+      resizeObserver?.disconnect();
+      if (editorEl) {
+        editorEl.removeEventListener('scroll', scheduleMeasure);
+      }
+      window.removeEventListener('resize', scheduleMeasure);
     };
   }, [measureUnderlines]);
 
@@ -659,7 +713,7 @@ export function ComplianceHighlightExplorer({
           )}
         >
           {/* Floating topic underline/tint layer behind the editor text */}
-          <div className="explorer-topic-underlines" aria-hidden="true">
+          <div ref={overlayRef} className="explorer-topic-underlines" aria-hidden="true">
             {underlineBoxes.map((box, idx) => (
               <React.Fragment key={idx}>
                 <span
