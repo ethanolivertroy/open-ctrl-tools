@@ -1,8 +1,20 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import { File } from '@pierre/diffs/react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FileOptions } from '@pierre/diffs/react';
 import type { FileContents } from '@pierre/diffs';
-import { shikiLanguage, shikiThemeForSiteTheme } from '@/lib/code-theme';
+import {
+  getPreferredHighlighter,
+  shikiLanguage,
+  shikiThemeForSiteTheme,
+  siteThemeMode,
+} from '@/lib/code-theme';
+import {
+  getCachedPierreDiffsReact,
+  loadPierreDiffsReact,
+  useSiteTheme,
+} from '@/lib/diffs-client';
+import { cn } from '@/lib/utils';
+
+type DiffFileComponent = typeof import('@pierre/diffs/react').File;
 
 interface CodeBlockProps {
   code: string;
@@ -20,52 +32,18 @@ interface CodeBlockProps {
   unsafeCSS?: string;
 }
 
-// ── Shared site-theme subscription ──────────────────────────────────────────
-// All CodeBlock instances share ONE MutationObserver on <html data-theme>.
-
-const themeListeners = new Set<() => void>();
-let themeObserver: MutationObserver | null = null;
-
-function subscribeToSiteTheme(listener: () => void): () => void {
-  themeListeners.add(listener);
-  if (themeObserver === null && typeof document !== 'undefined') {
-    themeObserver = new MutationObserver(() => {
-      themeListeners.forEach((notify) => notify());
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme'],
-    });
-  }
-  return () => {
-    themeListeners.delete(listener);
-    if (themeListeners.size === 0 && themeObserver !== null) {
-      themeObserver.disconnect();
-      themeObserver = null;
-    }
-  };
-}
-
-function getSiteTheme(): string | null {
-  return document.documentElement.getAttribute('data-theme');
-}
-
-function getServerSiteTheme(): string | null {
-  return null;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
 const CODE_BLOCK_STYLE = {
   '--diffs-font-family': 'var(--font-mono, ui-monospace, monospace)',
   '--diffs-font-size': '12px',
   '--diffs-line-height': '18px',
   '--diffs-gap-block': '10px',
+  '--diffs-bg': 'var(--ctp-mantle)',
 } as React.CSSProperties;
 
 /**
  * Syntax-highlighted, read-only code block rendered with @pierre/diffs.
- * The Shiki theme follows the site theme (data-theme attribute) live.
+ * Defers loading the syntax highlighter bundle until after initial hydration
+ * while rendering an immediate monospace fallback.
  */
 export function CodeBlock({
   code,
@@ -75,11 +53,28 @@ export function CodeBlock({
   className = '',
   unsafeCSS,
 }: CodeBlockProps) {
-  const siteTheme = useSyncExternalStore(
-    subscribeToSiteTheme,
-    getSiteTheme,
-    getServerSiteTheme,
+  const [DiffFile, setDiffFile] = useState<DiffFileComponent | null>(
+    () => getCachedPierreDiffsReact()?.File ?? null,
   );
+
+  useEffect(() => {
+    if (DiffFile) return;
+    let cancelled = false;
+    void loadPierreDiffsReact()
+      .then((mod) => {
+        if (!cancelled) {
+          setDiffFile(() => mod.File);
+        }
+      })
+      .catch(() => {
+        // Keep accessible plain <pre> fallback on load error.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [DiffFile]);
+
+  const siteTheme = useSiteTheme();
 
   const file = useMemo<FileContents>(
     () => ({
@@ -90,9 +85,11 @@ export function CodeBlock({
     [code, language],
   );
 
-  const options = useMemo<FileOptions<undefined>>(
+  const options = useMemo<FileOptions<undefined, undefined>>(
     () => ({
       theme: shikiThemeForSiteTheme(siteTheme),
+      themeType: siteThemeMode(siteTheme),
+      preferredHighlighter: getPreferredHighlighter(),
       disableFileHeader: true,
       disableLineNumbers: !lineNumbers,
       overflow: wrap ? 'wrap' : 'scroll',
@@ -101,8 +98,22 @@ export function CodeBlock({
     [siteTheme, lineNumbers, wrap, unsafeCSS],
   );
 
+  if (!DiffFile) {
+    return (
+      <pre
+        className={cn(
+          'rounded-md bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground overflow-x-auto',
+          wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
+          className,
+        )}
+      >
+        <code>{code}</code>
+      </pre>
+    );
+  }
+
   return (
-    <File
+    <DiffFile
       file={file}
       options={options}
       className={className}

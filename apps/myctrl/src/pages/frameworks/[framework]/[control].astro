@@ -65,22 +65,12 @@ const neighbors =
 const familyName =
   dataset && control ? dataset.families[control.family] || control.family : '';
 
-const sidebarData =
-  dataset && config
-    ? {
-        frameworkId,
-        name: config.name,
-        version: config.version,
-        basePath: dataset.basePath,
-        loaded: true,
-        families: dataset.families,
-        controls: dataset.controls.map((c) => ({
-          control_id: c.control_id,
-          title: c.title,
-          family: c.family,
-        })),
-      }
-    : undefined;
+if (control) {
+  Astro.response.headers.set(
+    'Cache-Control',
+    'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+  );
+}
 
 const title = control ? `${control.control_id}: ${control.title}` : `Control Not Found`;
 const description = control
@@ -102,7 +92,11 @@ const flatQuestions = control?.assessment_questions
   controlSlug={controlSlug}
   controlTitle={control?.title}
   assessmentQuestions={flatQuestions}
-  sidebarData={sidebarData}
+  markdownUrl={
+    control && config && !config.tags?.includes('TBD')
+      ? `/frameworks/${frameworkId}/${slugifyControlId(control.control_id)}.md`
+      : undefined
+  }
 >
   {control && config ? (
     <ControlDetail

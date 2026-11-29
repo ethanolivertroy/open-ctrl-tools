@@ -65,10 +65,11 @@ function findDirectMatch(query: string, entries: SearchEntry[]): SearchEntry | u
 
 interface CommandSearchProps {
   contextFrameworkId?: string;
+  defaultOpen?: boolean;
 }
 
-export function CommandSearch({ contextFrameworkId }: CommandSearchProps) {
-  const [open, setOpen] = React.useState(false);
+export function CommandSearch({ contextFrameworkId, defaultOpen = false }: CommandSearchProps) {
+  const [open, setOpen] = React.useState(defaultOpen);
   const [query, setQuery] = React.useState('');
   const [selectedCategories, setSelectedCategories] = React.useState<string[]>([]);
   const [presets, setPresets] = React.useState<FilterPreset[]>([]);
@@ -241,36 +242,7 @@ export function CommandSearch({ contextFrameworkId }: CommandSearchProps) {
 
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
-  }, [openSearch]);
-
-  // Listen for two-finger tap to open search (mobile gesture)
-  React.useEffect(() => {
-    let touchStartTime = 0;
-    let initialTouchCount = 0;
-
-    const handleTouchStart = (e: TouchEvent) => {
-      if (e.touches.length === 2) {
-        touchStartTime = Date.now();
-        initialTouchCount = 2;
-      }
-    };
-
-    const handleTouchEnd = () => {
-      // Quick tap (< 300ms) with exactly 2 fingers opens search
-      if (initialTouchCount === 2 && Date.now() - touchStartTime < 300) {
-        openSearch();
-      }
-      initialTouchCount = 0;
-    };
-
-    document.addEventListener('touchstart', handleTouchStart, { passive: true });
-    document.addEventListener('touchend', handleTouchEnd, { passive: true });
-
-    return () => {
-      document.removeEventListener('touchstart', handleTouchStart);
-      document.removeEventListener('touchend', handleTouchEnd);
-    };
-  }, [openSearch]);
+  }, [open, openSearch]);
 
   React.useEffect(() => {
     if (hasTrackedSurfaceReadyRef.current || !searchResources || firstOpenStartedAtRef.current === null) {
@@ -720,7 +692,7 @@ export function CommandSearch({ contextFrameworkId }: CommandSearchProps) {
               type="button"
               key={id}
               onClick={() => toggleCategory(id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-all ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                 isSelected
                   ? `${colorClass} shadow-sm ring-1 ring-current/20`
                   : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground'

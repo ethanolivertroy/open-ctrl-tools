@@ -18,7 +18,8 @@
 /api/v1/* / 301
 /developers / 301
 /developers/* / 301
-/api-docs.md / 301
+/api-docs.md /agent-api.md 301
+/agents /agent-api 301
 /playbooks/nist-cmvp-api / 301
 /about/user-data /about#privacy 301
 /meta /all 301

@@ -109,7 +109,7 @@ function RequirementCard({ req }: { req: FRMRRequirement }) {
   const hasDetails = (req.followingInformation && req.followingInformation.length > 0) || (req.notes && req.notes.length > 0);
 
   return (
-    <div className={`relative rounded-lg border border-border/60 border-l-[3px] ${style.border} bg-card p-4 shadow-sm hover:shadow-md hover:translate-x-0.5 transition-all duration-200`}>
+    <div className="relative rounded-lg border border-border/70 bg-card/40 p-4 transition-colors hover:border-foreground/30">
       {/* Top row: badge + title, ID floated right */}
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5 min-w-0 flex-1">
@@ -150,7 +150,7 @@ function RequirementCard({ req }: { req: FRMRRequirement }) {
       {/* Expandable details — animated */}
       {hasDetails && (
         <>
-          <div className="border-t border-dashed border-border/40 mt-3 pt-2">
+          <div className="border-t border-border/50 mt-3 pt-2">
             <button
               onClick={() => setShowDetails(!showDetails)}
               className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
@@ -162,7 +162,7 @@ function RequirementCard({ req }: { req: FRMRRequirement }) {
             </button>
           </div>
           <div
-            className={`grid transition-all duration-200 ${showDetails ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0'}`}
+            className={`grid transition-[grid-template-rows,opacity] duration-200 ${showDetails ? 'grid-rows-[1fr] opacity-100 mt-2' : 'grid-rows-[0fr] opacity-0'}`}
           >
             <div className="overflow-hidden">
               <div className="space-y-2 text-xs text-muted-foreground">

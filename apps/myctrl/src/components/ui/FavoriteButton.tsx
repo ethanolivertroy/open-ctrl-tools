@@ -48,7 +48,7 @@ export function FavoriteButton({ frameworkId, className = '', showOnHover = fals
     <button
       type="button"
       onClick={handleToggle}
-      className={`p-1.5 rounded-md hover:bg-muted transition-[transform,background-color,opacity] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 ${visibilityClass} ${className}`}
+      className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center p-1.5 rounded-md hover:bg-muted transition-[transform,background-color,opacity] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 cursor-pointer ${visibilityClass} ${className}`}
       title={favorited ? 'Remove from favorites' : 'Add to favorites'}
       aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
     >

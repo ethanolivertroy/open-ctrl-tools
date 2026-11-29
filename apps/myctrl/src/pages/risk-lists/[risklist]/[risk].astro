@@ -78,7 +78,15 @@ const title = `${control.control_id}: ${control.title}`;
 const description = control.description.substring(0, 160);
 ---
 
-<BaseLayout title={title} description={description} showSidebar={true} frameworkId={risklistId} controlSlug={controlSlug} controlTitle={control.title}>
+<BaseLayout
+  title={title}
+  description={description}
+  showSidebar={true}
+  frameworkId={risklistId}
+  controlSlug={controlSlug}
+  controlTitle={control.title}
+  markdownUrl={!config.tags?.includes('TBD') ? `/risk-lists/${risklistId}/${slugify(control.control_id)}.md` : undefined}
+>
   <ControlDetail
     control={control}
     frameworkId={risklistId}

@@ -13,8 +13,8 @@
    LOCKSTEP WARNING: these selectors target @pierre/diffs'
    private DOM contract ([data-code], [data-gutter],
    [data-line], ...). The dependency is pinned to an exact
-   version in package.json for this reason. When bumping
-   it, re-derive this subset from the [data-*] rules in
+   version in package.json (1.7.2) for this reason. When
+   bumping it, re-derive this subset from the [data-*] rules in
    node_modules/@pierre/diffs/dist/style.js and update the
    two together.
 
@@ -25,11 +25,11 @@
    theme's light/dark class.
    ============================================ */
 .diffs-static {
-  --diffs-bg: light-dark(var(--diffs-light-bg, #fff), var(--diffs-dark-bg, #000));
+  --diffs-bg: var(--ctp-mantle);
   --diffs-fg: light-dark(var(--diffs-light, #000), var(--diffs-dark, #fff));
   --diffs-fg-number: color-mix(in lab, var(--diffs-fg) 65%, var(--diffs-bg));
-  font-size: var(--diffs-font-size, 13px);
-  line-height: var(--diffs-line-height, 20px);
+  font-size: var(--diffs-font-size, 0.8125rem);
+  line-height: var(--diffs-line-height, 1.65);
   background-color: var(--diffs-bg);
   color: var(--diffs-fg);
   display: block;
@@ -52,7 +52,7 @@
   overflow-y: clip;
   overscroll-behavior-x: none;
   tab-size: var(--diffs-tab-size, 2);
-  padding-block: 10px;
+  padding-block: 0.875rem;
 }
 
 .diffs-static [data-gutter] {
@@ -83,6 +83,10 @@
   position: relative;
 }
 
+.diffs-static [data-disable-line-numbers] [data-line] {
+  padding-inline: 1rem;
+}
+
 .diffs-static [data-overflow='wrap'] [data-line] {
   white-space: pre-wrap;
   word-break: break-word;
@@ -97,6 +101,10 @@
   color: light-dark(
     var(--diffs-token-light, var(--diffs-light)),
     var(--diffs-token-dark, var(--diffs-dark))
+  );
+  background-color: light-dark(
+    var(--diffs-token-light-bg, inherit),
+    var(--diffs-token-dark-bg, inherit)
   );
   font-weight: var(--diffs-token-dark-font-weight, inherit);
   font-style: var(--diffs-token-dark-font-style, inherit);

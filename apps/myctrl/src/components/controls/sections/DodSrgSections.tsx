@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { DoDSRGControl, DoDImpactLevelData } from '@/data/types';
 import { ControlSection, ProseSection } from './ControlSection';
@@ -43,45 +42,33 @@ function DodSrgImpactLevelTabs({ control }: { control: DoDSRGControl }) {
     return (
       <div className="space-y-6">
         {hasFedrampParams && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-green)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               FedRAMP Parameter Values
             </h3>
-            <Card className="bg-emerald-500/5 border-emerald-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.fedramp_parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.fedramp_parameters}
+            </p>
           </div>
         )}
         {hasDodParams && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-blue)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               DoD FedRAMP+ Parameters
             </h3>
-            <Card className="bg-blue-500/5 border-blue-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.dod_parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.dod_parameters}
+            </p>
           </div>
         )}
         {hasAddlReqs && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-yellow)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               Additional Requirements and Guidance
             </h3>
-            <Card className="bg-amber-500/5 border-amber-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.additional_requirements}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.additional_requirements}
+            </p>
           </div>
         )}
       </div>
@@ -95,28 +82,28 @@ function DodSrgImpactLevelTabs({ control }: { control: DoDSRGControl }) {
           <TabsTrigger
             value="il4_mod"
             disabled={!levels.il4_mod?.included}
-            className="data-[state=active]:bg-blue-500/20 data-[state=active]:text-blue-700 dark:data-[state=active]:text-blue-400"
+            className="data-[selected]:bg-blue-500/20 data-[selected]:text-blue-700 dark:data-[selected]:text-blue-400"
           >
             IL4 Mod
           </TabsTrigger>
           <TabsTrigger
             value="il4_high"
             disabled={!levels.il4_high?.included}
-            className="data-[state=active]:bg-indigo-500/20 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400"
+            className="data-[selected]:bg-indigo-500/20 data-[selected]:text-indigo-700 dark:data-[selected]:text-indigo-400"
           >
             IL4 High
           </TabsTrigger>
           <TabsTrigger
             value="il5"
             disabled={!levels.il5?.included}
-            className="data-[state=active]:bg-purple-500/20 data-[state=active]:text-purple-700 dark:data-[state=active]:text-purple-400"
+            className="data-[selected]:bg-purple-500/20 data-[selected]:text-purple-700 dark:data-[selected]:text-purple-400"
           >
             IL5
           </TabsTrigger>
           <TabsTrigger
             value="il6"
             disabled={!levels.il6?.included}
-            className="data-[state=active]:bg-rose-500/20 data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400"
+            className="data-[selected]:bg-rose-500/20 data-[selected]:text-rose-700 dark:data-[selected]:text-rose-400"
           >
             IL6
           </TabsTrigger>

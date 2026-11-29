@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import { getFrameworkConfig } from '@/data/framework-configs';
@@ -58,26 +57,18 @@ export function AdobeCcfSections({ control }: { control: AdobeCCFControl }) {
       {/* Adobe CCF Implementation Guidance */}
       {control.implementation_guidance && (
         <ControlSection title="Implementation Guidance">
-          <Card className="bg-green-500/5 border-green-500/20">
-            <CardContent>
-              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                {control.implementation_guidance}
-              </p>
-            </CardContent>
-          </Card>
+          <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+            {control.implementation_guidance}
+          </p>
         </ControlSection>
       )}
 
       {/* Adobe CCF Testing Procedure */}
       {control.testing_procedure && (
         <ControlSection title="Testing Procedure">
-          <Card className="bg-blue-500/5 border-blue-500/20">
-            <CardContent>
-              <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                {control.testing_procedure}
-              </p>
-            </CardContent>
-          </Card>
+          <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+            {control.testing_procedure}
+          </p>
         </ControlSection>
       )}
 

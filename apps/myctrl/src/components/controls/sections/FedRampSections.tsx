@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { FedRAMPControl, FedRAMPBaselineData, GovRAMPControl } from '@/data/types';
@@ -102,17 +101,13 @@ export function FedRampBaselineTabs({ control }: { control: FedRAMPControl }) {
           </div>
         )}
         {hasAddlReqs && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-yellow)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               Additional Requirements and Guidance
             </h3>
-            <Card className="bg-amber-500/5 border-amber-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.additional_requirements}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.additional_requirements}
+            </p>
           </div>
         )}
       </div>
@@ -126,21 +121,21 @@ export function FedRampBaselineTabs({ control }: { control: FedRAMPControl }) {
           <TabsTrigger
             value="low"
             disabled={!baselines.low?.included}
-            className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400"
+            className="data-[selected]:bg-emerald-500/20 data-[selected]:text-emerald-700 dark:data-[selected]:text-emerald-400"
           >
             Low
           </TabsTrigger>
           <TabsTrigger
             value="moderate"
             disabled={!baselines.moderate?.included}
-            className="data-[state=active]:bg-amber-500/20 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400"
+            className="data-[selected]:bg-amber-500/20 data-[selected]:text-amber-700 dark:data-[selected]:text-amber-400"
           >
             Moderate
           </TabsTrigger>
           <TabsTrigger
             value="high"
             disabled={!baselines.high?.included}
-            className="data-[state=active]:bg-rose-500/20 data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400"
+            className="data-[selected]:bg-rose-500/20 data-[selected]:text-rose-700 dark:data-[selected]:text-rose-400"
           >
             High
           </TabsTrigger>

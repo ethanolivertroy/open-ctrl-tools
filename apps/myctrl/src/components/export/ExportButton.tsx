@@ -1,14 +1,17 @@
 import { useState, useRef, useEffect } from 'react';
 import type { Control, FrameworkConfig } from '../../data/types';
+import { loadFrameworkDataset } from '../../lib/client-framework-data';
 import {
   exportControls,
   getOfficialDownloadUrl,
   getOfficialDownloadLabel,
 } from '../../lib/export';
+import { filterControlsForExport } from '../../lib/export-filter';
 import { cn } from '../../lib/utils';
 
 interface ExportButtonProps {
-  controls: Control[];
+  controls?: Control[];
+  controlCount?: number;
   config: FrameworkConfig;
   filters?: Record<string, string>;
   variant?: 'default' | 'outline' | 'ghost';
@@ -18,6 +21,7 @@ interface ExportButtonProps {
 
 export function ExportButton({
   controls,
+  controlCount,
   config,
   filters,
   variant = 'default',
@@ -25,6 +29,8 @@ export function ExportButton({
   className,
 }: ExportButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click or Escape key
@@ -55,7 +61,7 @@ export function ExportButton({
           variant === 'outline' && 'border border-input bg-background hover:bg-muted hover:text-foreground',
           variant === 'ghost' && 'hover:bg-muted hover:text-foreground',
           variant === 'default' && 'bg-primary text-primary-foreground hover:bg-primary/90',
-          size === 'sm' ? 'h-8 px-3' : 'h-9 px-4',
+          size === 'sm' ? 'h-8 px-3' : 'h-10 sm:h-9 px-4',
           className
         )}
       >
@@ -67,32 +73,55 @@ export function ExportButton({
     );
   }
 
-  const handleExport = (format: 'csv' | 'json') => {
-    exportControls(controls, config, format, filters);
-    setIsOpen(false);
+  const handleToggleOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!isOpen && typeof window !== 'undefined') {
+      const rect = e.currentTarget.getBoundingClientRect();
+      setAlignRight(rect.left + 260 > window.innerWidth - 16 && rect.right >= 260);
+    }
+    setIsOpen((prev) => !prev);
+  };
+
+  const handleExport = async (format: 'csv' | 'json') => {
+    if (isExporting) return;
+    try {
+      let resolvedControls = controls;
+      if (!resolvedControls) {
+        setIsExporting(true);
+        const dataset = await loadFrameworkDataset(config.id);
+        resolvedControls = filterControlsForExport(dataset.controls, config, filters);
+      }
+      exportControls(resolvedControls, config, format, filters);
+      setIsOpen(false);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const filterLabel = filters
     ? Object.values(filters).filter(Boolean).join(', ')
     : null;
+  const displayCount = controls?.length ?? controlCount;
 
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        type="button"
+        onClick={handleToggleOpen}
+        disabled={isExporting}
+        aria-expanded={isOpen}
         className={cn(
-          'inline-flex items-center gap-2 rounded-md text-sm font-medium transition-colors cursor-pointer',
+          'inline-flex items-center gap-2 rounded-md text-sm font-medium transition-colors cursor-pointer disabled:opacity-60',
           variant === 'outline' && 'border border-input bg-background hover:bg-muted hover:text-foreground',
           variant === 'ghost' && 'hover:bg-muted hover:text-foreground',
           variant === 'default' && 'bg-primary text-primary-foreground hover:bg-primary/90',
-          size === 'sm' ? 'h-8 px-3' : 'h-9 px-4',
+          size === 'sm' ? 'h-8 px-3' : 'h-10 sm:h-9 px-4',
           className
         )}
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
         </svg>
-        Export Controls
+        {isExporting ? 'Exporting…' : 'Export Controls'}
         <svg className={cn('w-3 h-3 transition-transform', isOpen && 'rotate-180')} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
         </svg>
@@ -102,16 +131,23 @@ export function ExportButton({
         <>
           {/* Backdrop to close dropdown */}
           <div
-            className="fixed inset-0 z-10"
+            className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
 
           {/* Dropdown menu */}
-          <div className="absolute right-0 mt-1 w-64 rounded-md border border-border bg-card shadow-lg z-20">
+          <div
+            className={cn(
+              'absolute mt-1.5 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-border bg-card shadow-lg z-50',
+              alignRight ? 'right-0' : 'left-0 sm:left-auto sm:right-0',
+            )}
+          >
             {/* Header with context */}
             <div className="px-3 py-2 border-b border-border">
               <p className="text-xs text-muted-foreground">
-                {controls.length} {controls.length === 1 ? 'control' : 'controls'}
+                {displayCount !== undefined
+                  ? `${displayCount} ${displayCount === 1 ? 'control' : 'controls'}`
+                  : 'All controls'}
                 {filterLabel && <span> ({filterLabel})</span>}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -120,8 +156,10 @@ export function ExportButton({
             </div>
             <div className="py-1">
               <button
-                onClick={() => handleExport('csv')}
-                className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors flex items-center gap-2"
+                type="button"
+                disabled={isExporting}
+                onClick={() => void handleExport('csv')}
+                className="w-full px-3 py-2.5 text-left text-sm hover:bg-muted transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -132,8 +170,10 @@ export function ExportButton({
                 </div>
               </button>
               <button
-                onClick={() => handleExport('json')}
-                className="w-full px-3 py-2 text-left text-sm hover:bg-muted transition-colors flex items-center gap-2"
+                type="button"
+                disabled={isExporting}
+                onClick={() => void handleExport('json')}
+                className="w-full px-3 py-2.5 text-left text-sm hover:bg-muted transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />

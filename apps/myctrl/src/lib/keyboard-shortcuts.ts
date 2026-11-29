@@ -25,7 +25,8 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { id: 'toggle-favorite', keys: 'f', description: 'Toggle favorite', category: 'actions', scope: 'framework' },
   { id: 'open-search', keys: '/', description: 'Open command palette', category: 'actions', scope: 'global' },
   { id: 'open-search-cmd', keys: 'Cmd+k', description: 'Toggle command palette', category: 'actions', scope: 'global' },
-  { id: 'open-ai', keys: 'Cmd+j', description: 'Open GRCLanker', category: 'actions', scope: 'global' },
+  { id: 'toggle-ai', keys: 'Cmd+i', description: 'Toggle Ask AI pane', category: 'actions', scope: 'global' },
+  { id: 'open-ai', keys: 'Cmd+j', description: 'Toggle Ask AI pane (alt)', category: 'actions', scope: 'global' },
   { id: 'open-voice', keys: 'Cmd+Shift+v', description: 'Open Voice Copilot', category: 'actions', scope: 'global' },
 
   // List Navigation

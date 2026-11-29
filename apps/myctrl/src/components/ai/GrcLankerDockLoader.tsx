@@ -3,8 +3,10 @@ import {
   consumePendingAISettingsRequest,
   hasPendingAIChatRequest,
   hasPendingAISettingsRequest,
+  hasPendingAIToggleRequest,
   OPEN_AI_CHAT_EVENT,
   OPEN_AI_SETTINGS_EVENT,
+  TOGGLE_AI_CHAT_EVENT,
 } from '@/lib/ai-chat-events';
 
 type DockComponent = typeof import('./GrcLankerDock')['GrcLankerDock'];
@@ -68,6 +70,13 @@ export function GrcLankerDockLoader({
       void loadDock();
     };
 
+    const toggleChat = () => {
+      if (!dockRequestedRef.current) {
+        setSettingsOpen(false);
+        void loadDock();
+      }
+    };
+
     const openSettings = () => {
       if (dockRequestedRef.current) {
         setInitialSettingsOpen(true);
@@ -82,13 +91,15 @@ export function GrcLankerDockLoader({
     };
 
     document.addEventListener(OPEN_AI_CHAT_EVENT, openChat);
+    document.addEventListener(TOGGLE_AI_CHAT_EVENT, toggleChat);
     document.addEventListener(OPEN_AI_SETTINGS_EVENT, openSettings);
 
-    if (hasPendingAIChatRequest()) void loadDock();
+    if (hasPendingAIChatRequest() || hasPendingAIToggleRequest()) void loadDock();
     if (hasPendingAISettingsRequest()) openSettings();
 
     return () => {
       document.removeEventListener(OPEN_AI_CHAT_EVENT, openChat);
+      document.removeEventListener(TOGGLE_AI_CHAT_EVENT, toggleChat);
       document.removeEventListener(OPEN_AI_SETTINGS_EVENT, openSettings);
     };
   }, [loadDock, loadVault]);

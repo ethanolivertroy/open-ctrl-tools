@@ -2,11 +2,11 @@
 import '../styles/globals.css';
 import Header from '../components/layout/Header';
 import Sidebar, { type SidebarInitialData } from '../components/layout/Sidebar';
-import { CommandSearch } from '../components/search/CommandSearch';
+import { MobileFrameworkDrawer } from '../components/layout/MobileFrameworkDrawer';
+import CommandSearchBootstrap from '../components/search/CommandSearchBootstrap.astro';
 import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShortcutsProvider';
 import GrcLankerBootstrap from '../components/ai/GrcLankerBootstrap.astro';
 import StructuredData from '../components/seo/StructuredData.astro';
-import ScrollReveal from '../components/ui/ScrollReveal.astro';
 import { REPO_URL } from '../lib/site-links';
 
 interface Props {
@@ -18,6 +18,7 @@ interface Props {
   controlTitle?: string;
   assessmentQuestions?: string[];
   sidebarData?: SidebarInitialData;
+  markdownUrl?: string;
 }
 
 declare const __BUILD_LAST_UPDATED__: string;
@@ -31,6 +32,7 @@ const {
   controlTitle,
   assessmentQuestions,
   sidebarData,
+  markdownUrl,
 } = Astro.props;
 
 // Determine the keyboard shortcuts scope based on context
@@ -50,6 +52,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
     <link rel="preload" href="/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="canonical" href={Astro.url} />
+    {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 
     <!-- Open Graph / Social Sharing -->
     <meta property="og:type" content="website" />
@@ -93,15 +96,18 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       (function() {
         const stored = localStorage.getItem('theme');
         let theme = stored;
-        var valid = ['mocha', 'latte'];
-        var legacyLight = ['zinc-light','gruvbox-light','solarized-light','earth-light','flexoki-light'];
+        var valid = ['mocha', 'bw-light', 'bw-dark', 'clean-light'];
+        var legacyLight = ['latte', 'zinc-light', 'gruvbox-light', 'solarized-light', 'earth-light', 'flexoki-light'];
         if (!theme || valid.indexOf(theme) === -1) {
-          // Migrate retired themes: light ones land on Latte, everything else Mocha
-          theme = legacyLight.indexOf(theme || '') !== -1 ? 'latte' : 'mocha';
+          // Migrate retired themes (including Latte) to crisp Black & White; dark/unset defaults to Mocha
+          theme = legacyLight.indexOf(theme || '') !== -1 ? 'bw-light' : 'mocha';
           localStorage.setItem('theme', theme);
         }
         document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.classList.toggle('dark', theme !== 'latte');
+        document.documentElement.classList.toggle('dark', theme !== 'bw-light' && theme !== 'clean-light');
+        if (localStorage.getItem('myctrl-sidebar-collapsed') === '1') {
+          document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+        }
       })();
     </script>
   </head>
@@ -109,46 +115,80 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
     {/* Full-viewport backdrops (the homepage sky) sit behind all page content */}
     <slot name="background" />
 
-    <div class="relative z-10 flex min-h-screen flex-col">
+    <div class="app-shell relative z-10 flex min-h-screen flex-col">
       <!-- Header -->
-      <Header frameworkId={frameworkId} lastUpdated={lastUpdated} client:load />
-
+      <Header frameworkId={frameworkId} lastUpdated={lastUpdated} currentPath={Astro.url.pathname} client:load />
 
       <!-- Main content area -->
       <div class="flex-1 flex">
         {showSidebar && (
-          <aside class="hidden lg:block w-80 border-r border-border shrink-0 bg-background">
-            <div class="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto scrollbar-thin py-6 px-4 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
-              <Sidebar frameworkId={frameworkId} initialData={sidebarData} client:only="react" />
+          <aside class="docs-sidebar-aside hidden lg:block w-[var(--sidebar-width)] border-r border-border/60 shrink-0 bg-background transition-[width] duration-200">
+            <div class="sticky top-[var(--header-height)] max-h-[calc(100vh-var(--header-height))] overflow-y-auto scrollbar-thin py-5 px-3 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
+              <Sidebar frameworkId={frameworkId} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
             </div>
           </aside>
         )}
 
         <main class="flex-1 min-w-0">
-          <div class={`container mx-auto px-4 sm:px-6 py-8 ${showSidebar ? 'max-w-4xl' : ''}`}>
+          <div class={showSidebar ? 'mx-auto w-full max-w-[1100px] px-4 sm:px-8 py-6 sm:py-8' : 'mx-auto w-full max-w-[1200px] px-4 sm:px-6 py-6 sm:py-8'}>
+            {showSidebar && (
+              <div class="docs-sidebar-expand-wrap mb-4">
+                <button
+                  type="button"
+                  id="myctrl-expand-sidebar-btn"
+                  title="Expand sidebar"
+                  aria-label="Expand sidebar"
+                  class="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-card/50 px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:border-border transition-colors cursor-pointer"
+                >
+                  <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect width="18" height="18" x="3" y="3" rx="2" />
+                    <path d="M9 3v18" />
+                    <path d="m14 9 3 3-3 3" />
+                  </svg>
+                  <span>Browse controls</span>
+                </button>
+              </div>
+            )}
+            {showSidebar && frameworkId && (
+              <MobileFrameworkDrawer frameworkId={frameworkId} initialData={sidebarData} client:media="(max-width: 1023px)" />
+            )}
             <slot />
           </div>
         </main>
       </div>
+
+      <!-- Minimal footer -->
+      <div class="border-t border-border/50"></div>
+      <footer class="relative py-6 px-4 sm:px-6">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div class="flex items-center gap-3">
+            <span class="font-semibold text-foreground tracking-tight text-sm">myctrl.tools</span>
+            <span class="hidden sm:inline">My control tools are now yours.</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <a href="https://ethantroy.dev" class="hover:text-foreground transition-colors">ethantroy.dev</a>
+            <a href="/about" class="hover:text-foreground transition-colors">About</a>
+            <a href="/agent-api" class="hover:text-foreground transition-colors">Agent API</a>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">GitHub</a>
+            <a href="/preferences" class="hover:text-foreground transition-colors">Preferences</a>
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">CC BY 4.0</a>
+          </div>
+        </div>
+      </footer>
     </div>
 
-    <!-- Minimal footer -->
-    <div class="h-px w-full bg-gradient-to-r from-transparent via-border/40 to-transparent"></div>
-    <footer class="relative py-6 px-4">
-      <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
-        <div class="flex items-center gap-3">
-          <span class="font-semibold text-foreground tracking-tight text-sm">myctrl.tools</span>
-          <span class="hidden sm:inline">My control tools are now yours.</span>
-        </div>
-        <div class="flex items-center gap-5">
-          <a href="https://ethantroy.dev" class="hover:text-foreground transition-colors">ethantroy.dev</a>
-          <a href="/about" class="hover:text-foreground transition-colors">About</a>
-          <a href={REPO_URL} target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">GitHub</a>
-          <a href="/preferences" class="hover:text-foreground transition-colors">Preferences</a>
-          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">CC BY 4.0</a>
-        </div>
-      </div>
-    </footer>
+    <script is:inline>
+      (function () {
+        var btn = document.getElementById('myctrl-expand-sidebar-btn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          document.documentElement.removeAttribute('data-sidebar-collapsed');
+          try {
+            localStorage.removeItem('myctrl-sidebar-collapsed');
+          } catch (e) {}
+        });
+      })();
+    </script>
 
     <GrcLankerBootstrap
       frameworkId={frameworkId}
@@ -157,12 +197,13 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       assessmentQuestions={assessmentQuestions}
     />
     <script>
-      import { initUiAgent } from '../lib/ui-agent';
-      initUiAgent();
+      if (typeof navigator !== 'undefined' && 'modelContext' in navigator) {
+        void import('../lib/ui-agent').then(({ initUiAgent }) => initUiAgent());
+      }
     </script>
 
-    <!-- Command palette search - handles its own Cmd+K shortcut -->
-    <CommandSearch client:only="react" contextFrameworkId={frameworkId} />
+    <!-- Lazy-mounted command palette search - handles Cmd+K, /, and Search buttons -->
+    <CommandSearchBootstrap frameworkId={frameworkId} />
 
     <!-- Keyboard shortcuts provider - handles chord navigation, help modal -->
     <KeyboardShortcutsProvider
@@ -176,9 +217,6 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       import { initClientStorage } from '../lib/client-storage-init';
       void initClientStorage();
     </script>
-
-    <!-- Scroll-reveal IntersectionObserver -->
-    <ScrollReveal />
 
     <!-- Service Worker Registration -->
     <script is:inline>

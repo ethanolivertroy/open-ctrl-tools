@@ -1,56 +1,19 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
+import FrameworkCategoryPage from '../components/frameworks/FrameworkCategoryPage.astro';
 import { getStats, getRiskLists } from '../data/controls';
-import FrameworkCard from '../components/cards/FrameworkCard.astro';
 
-// Get all OWASP risk lists
-const owaspConfigs = getRiskLists().filter(c => c.id.startsWith('owasp-'));
-const owaspContent = owaspConfigs.map(config => ({
+const owaspConfigs = getRiskLists().filter((c) => c.id.startsWith('owasp-'));
+const owaspContent = owaspConfigs.map((config) => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = owaspContent.reduce((sum, { stats }) => sum + stats.total, 0);
 ---
 
-<BaseLayout title="OWASP Top 10 Risk Lists" showSidebar={false}>
-  <div class="max-w-4xl mx-auto space-y-12 py-12">
-    <!-- Header -->
-    <header class="space-y-4">
-      <div class="flex items-center gap-2 text-sm text-muted-foreground">
-        <a href="/" class="hover:text-foreground transition-colors">Home</a>
-        <span>/</span>
-        <span class="text-foreground">OWASP</span>
-      </div>
-
-      <div class="flex items-center gap-3">
-        <span class="px-3 py-1.5 text-sm font-mono rounded border bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-400">
-          OWASP
-        </span>
-        <h1 class="text-3xl font-bold tracking-tight">
-          OWASP Top 10 Risk Lists
-        </h1>
-      </div>
-
-      <p class="text-muted-foreground max-w-2xl">
-        Open Web Application Security Project (<a href="https://owasp.org/" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">owasp.org</a>) Top 10 risk documents across web, API, mobile, LLM, and agentic domains.
-        {totalItems} risks across {owaspContent.length} risk list{owaspContent.length !== 1 ? 's' : ''}.
-      </p>
-    </header>
-
-    <!-- OWASP Risk Lists -->
-    <section class="space-y-6">
-      <div class="grid gap-6">
-        {owaspContent.map(({ config, stats }, i) => (
-          <FrameworkCard config={config} stats={stats} index={i} />
-        ))}
-      </div>
-
-      {owaspContent.length === 0 && (
-        <p class="text-center text-muted-foreground py-8">
-          No OWASP risk lists available yet.
-        </p>
-      )}
-    </section>
-  </div>
-</BaseLayout>
+<FrameworkCategoryPage
+  title="OWASP Top 10"
+  breadcrumbLabel="OWASP"
+  heading="OWASP Top 10"
+  description="OWASP risk lists across web, API, mobile, LLM, and agentic domains."
+  groups={[{ frameworks: owaspContent }]}
+  emptyMessage="No OWASP risk lists available yet."
+/>

@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { SSDFControl } from '@/data/types';
@@ -43,31 +42,25 @@ export function SsdfPracticeSections({ control }: { control: SSDFControl }) {
     <>
       {/* SSDF Practice Info */}
       <ControlSection title={`Practice: ${control.practice_id}`}>
-        <Card className="bg-blue-500/5 border-blue-500/20">
-          <CardContent className="space-y-3">
-            <h3 className="font-semibold text-foreground">{control.practice_name}</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              {control.practice_description}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="rounded-lg border border-border/60 bg-card/40 p-4 space-y-2">
+          <h3 className="font-semibold text-foreground">{control.practice_name}</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            {control.practice_description}
+          </p>
+        </div>
       </ControlSection>
 
       {/* SSDF Implementation Examples */}
       {control.implementation_examples && control.implementation_examples.length > 0 && (
         <ControlSection title="Notional Implementation Examples">
-          <Card className="bg-primary/5 border-primary/20">
-            <CardContent>
-              <ol className="space-y-3">
-                {control.implementation_examples.map((example, i) => (
-                  <li key={i} className="text-sm text-foreground/90 leading-relaxed flex gap-3">
-                    <span className="font-mono text-primary shrink-0 font-semibold">{i + 1}.</span>
-                    <span>{example}</span>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
+          <ol className="space-y-2.5">
+            {control.implementation_examples.map((example, i) => (
+              <li key={i} className="text-sm text-foreground/90 leading-relaxed flex gap-3">
+                <span className="font-mono text-primary shrink-0 font-semibold">{i + 1}.</span>
+                <span>{example}</span>
+              </li>
+            ))}
+          </ol>
         </ControlSection>
       )}
     </>

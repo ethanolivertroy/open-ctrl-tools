@@ -213,7 +213,6 @@ export function PlaybookGrcLanker(props: PlaybookGrcLankerProps) {
             )}
             {streamStatus === 'streaming' && (
               <div className="flex items-center gap-2 mt-3 pt-3 border-t">
-                <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                 <span className="text-xs text-muted-foreground">{statusMessage || 'Generating...'}</span>
                 <button
                   onClick={stopStreaming}

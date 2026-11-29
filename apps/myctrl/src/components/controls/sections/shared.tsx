@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { CodeBlock } from '@/components/ui/CodeBlock';
 import type { ConfigExample, KubernetesGuidance } from '@/data/types';
 
@@ -77,33 +76,25 @@ export function KubernetesGuidanceSection({ guidance }: { guidance: KubernetesGu
   return (
     <div className="space-y-6">
       {/* Overview */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-foreground/80">What This Control Means in Practice</h3>
-        <Card className="bg-blue-500/5 border-blue-500/20">
-          <CardContent>
-            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-              {guidance.overview}
-            </p>
-          </CardContent>
-        </Card>
+      <div className="space-y-2 border-l-2 border-[var(--ctp-blue)] pl-4">
+        <h3 className="text-sm font-semibold text-foreground/85">What This Control Means in Practice</h3>
+        <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+          {guidance.overview}
+        </p>
       </div>
 
       {/* Attribute Examples */}
       {guidance.attribute_examples && guidance.attribute_examples.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-foreground/80">Common Attributes</h3>
-          <Card className="bg-muted/30 border-border">
-            <CardContent>
-              <ul className="space-y-2">
-                {guidance.attribute_examples.map((attr, i) => (
-                  <li key={i} className="text-sm text-muted-foreground leading-relaxed flex gap-2">
-                    <span className="text-primary shrink-0">•</span>
-                    <span>{attr}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+        <div className="space-y-2.5">
+          <h3 className="text-sm font-semibold text-foreground/85">Common Attributes</h3>
+          <ul className="space-y-2">
+            {guidance.attribute_examples.map((attr, i) => (
+              <li key={i} className="text-sm text-muted-foreground leading-relaxed flex gap-2">
+                <span className="text-primary shrink-0">•</span>
+                <span>{attr}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -117,15 +108,11 @@ export function KubernetesGuidanceSection({ guidance }: { guidance: KubernetesGu
 
       {/* Validation */}
       {guidance.validation && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-foreground/80">How to Validate</h3>
-          <Card className="bg-emerald-500/5 border-emerald-500/20">
-            <CardContent>
-              <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                {guidance.validation}
-              </p>
-            </CardContent>
-          </Card>
+        <div className="space-y-2 border-l-2 border-[var(--ctp-green)] pl-4">
+          <h3 className="text-sm font-semibold text-foreground/85">How to Validate</h3>
+          <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+            {guidance.validation}
+          </p>
         </div>
       )}
     </div>

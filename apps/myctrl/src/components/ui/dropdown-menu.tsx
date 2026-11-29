@@ -27,14 +27,16 @@ const DropdownMenuSub = UiMenuSub;
 function DropdownMenuContent({
   className,
   sideOffset = 6,
+  collisionPadding = 12,
   ...props
 }: React.ComponentPropsWithoutRef<typeof UiMenuContent>) {
   return (
     <UiMenuContent
       data-slot="dropdown-menu-content"
       sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
       className={cn(
-        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card p-1 text-foreground shadow-xl transition-all data-[ending]:opacity-0 data-[starting]:opacity-0 data-[starting]:scale-95',
+        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border/80 bg-card p-1 text-foreground shadow-lg outline-none focus:outline-none focus-visible:outline-none transition-all data-[ending]:opacity-0 data-[starting]:opacity-0 data-[starting]:scale-95',
         className,
       )}
       {...props}
@@ -75,7 +77,7 @@ function DropdownMenuSubContent({
     <UiMenuSubContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card p-1 text-foreground shadow-xl transition-all data-[ending]:opacity-0 data-[starting]:opacity-0',
+        'z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border/80 bg-card p-1 text-foreground shadow-lg outline-none focus:outline-none focus-visible:outline-none transition-all data-[ending]:opacity-0 data-[starting]:opacity-0',
         className,
       )}
       {...props}

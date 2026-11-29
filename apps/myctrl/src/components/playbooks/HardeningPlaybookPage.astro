@@ -1,9 +1,13 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StaticCodeBlock from '@/components/playbooks/StaticCodeBlock.astro';
+import { GoodBadComparison } from '@/components/playbooks/GoodBadComparison';
+import { OnThisPageToc, type TocItem } from '@/components/docs/OnThisPageToc';
+import { PageActionBar } from '@/components/docs/PageActionBar';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
 import PlaybookGrcLanker from '@/components/playbooks/PlaybookGrcLanker';
 import { getFrameworkConfig } from '@/data/frameworks';
+import { getTechnologyPath } from '@/data/technology-guides';
 import {
   getGoodBadExamplePresentation,
   resolveComparisonTitle,
@@ -37,9 +41,10 @@ if (!tech.playbook) {
 
 const playbook = tech.playbook;
 const resolvedCategoryHref = categoryHref ?? categoryMeta?.path;
+const markdownUrl = `${getTechnologyPath(tech)}.md`;
 
 const COMMAND_TYPES = {
-  cli: { label: 'CLI', color: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20' },
+  cli: { label: 'CLI', color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
   api: { label: 'API', color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20' },
   query: { label: 'Query', color: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20' },
   config: { label: 'Config', color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
@@ -52,7 +57,7 @@ const PRIORITY_STYLES = {
 } as const;
 
 const EXAMPLE_STATUS_STYLES = {
-  good: 'bg-green-500/12 text-green-700 dark:text-green-300 border-green-500/25',
+  good: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
   bad: 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/25',
   better: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25',
 } as const;
@@ -144,13 +149,18 @@ const grcLankerCommands = tech.commands.map((command) => ({
   notes: command.notes,
 }));
 
+const hardeningTocItems: TocItem[] = [
+  ...(criticalSections.length > 0 ? [{ id: 'fix-first', label: 'Fix These First' }] : []),
+  ...sectionViews.map((section) => ({ id: section.id, label: section.title })),
+  ...(groupedToolkitCommands.length > 0 ? [{ id: 'verification-toolkit', label: 'Verification Toolkit' }] : []),
+  { id: 'references', label: 'References & Mappings' },
+];
+
 function getCommandLabel(commandType: keyof typeof COMMAND_TYPES) {
   return COMMAND_TYPES[commandType];
 }
 
 function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
-  // Label doubles as the StaticCodeBlock highlight language; 'config' is a
-  // display-only label that shikiLanguage() resolves to plain text.
   return commandType === 'config' ? 'config' : techCommandLanguage(commandType);
 }
 ---
@@ -159,10 +169,11 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
   title={`${tech.name} Hardening Playbook`}
   description={`Practical hardening and verification playbook for ${tech.name}. ${playbook.intro}`}
   showSidebar={false}
+  markdownUrl={markdownUrl}
 >
-  <div class="space-y-8 sm:space-y-10">
-    <header class="space-y-4">
-      <nav class="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
+  <div class="max-w-6xl mx-auto space-y-8">
+    <header class="space-y-4 pb-6 border-b border-border/50">
+      <nav class="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
         <a href={baseHref} class="hover:text-foreground transition-colors">{baseLabel}</a>
@@ -182,101 +193,80 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
         <span class="text-foreground">{tech.name}</span>
       </nav>
 
-      <div class="flex flex-col gap-4 rounded-2xl border border-border bg-card/80 p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.01)]">
-        <div class="space-y-3">
-          <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">{tech.name} Hardening Playbook</h1>
-          <p class="max-w-3xl text-base text-muted-foreground sm:text-lg">
-            {playbook.intro}
-          </p>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-3">
-          <div class="rounded-xl border border-border/70 bg-background/50 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Focus</div>
-            <p class="mt-2 text-sm text-foreground">Workflow hardening, runner policy, secret handling, and deployment authentication for GitHub Actions environments.</p>
-          </div>
-          <div class="rounded-xl border border-border/70 bg-background/50 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Source basis</div>
-            <p class="mt-2 text-sm text-foreground">This guide draws primarily from GitHub documentation and the Wiz GitHub Actions guide, with supporting OWASP context where it clarifies the risk model.</p>
-          </div>
-          <div class="rounded-xl border border-border/70 bg-background/50 p-4">
-            <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Scope</div>
-            <p class="mt-2 text-sm text-foreground">Framework mappings and supplementary references are collected in the appendix so the main page can stay centered on implementation and review.</p>
-          </div>
-        </div>
+      <div class="space-y-2">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">{tech.name} Hardening Playbook</h1>
+        <p class="max-w-3xl text-sm sm:text-base text-muted-foreground leading-relaxed">
+          {playbook.intro}
+        </p>
       </div>
+
+      <PageActionBar
+        client:load
+        pageTitle={`${tech.name} Hardening Playbook`}
+        markdownUrl={markdownUrl}
+        askPrompt={`Summarize the highest-priority hardening controls, verification commands, and evidence expectations for ${tech.name}.`}
+      />
+
+      {hardeningTocItems.length >= 2 && (
+        <div class="xl:hidden pt-1">
+          <OnThisPageToc items={hardeningTocItems} variant="mobile" client:idle />
+        </div>
+      )}
     </header>
 
-    <div class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div class="space-y-10">
+    <div class="grid gap-10 xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
+      <div class="min-w-0 space-y-8">
         {criticalSections.length > 0 && (
-          <section class="space-y-4">
-            <div class="flex items-center gap-2">
-              <svg class="h-5 w-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zm8.25-3.758c0 4.556-3.694 8.25-8.25 8.25S3.75 17.303 3.75 12.747 7.444 4.497 12 4.497s8.25 3.694 8.25 8.25z" />
-              </svg>
-              <h2 class="text-xl font-semibold">Fix These First</h2>
-            </div>
-            <p class="text-sm text-muted-foreground">
-              Start here when you are reviewing an existing setup or establishing an initial baseline for a new organization or repository.
-            </p>
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <section id="fix-first" class="scroll-mt-32 space-y-4">
+            <h2 class="text-lg font-semibold tracking-tight">Fix These First</h2>
+            <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {criticalSections.map((section) => (
                 <a
                   href={`#${section.id}`}
-                  class="group rounded-xl border border-red-500/20 bg-red-500/6 p-4 transition-colors hover:border-red-400/35 hover:bg-red-500/10"
+                  class="group rounded-lg border border-border/70 bg-card/40 p-4 transition-colors hover:border-foreground/35 hover:bg-card/80"
                 >
                   <div class="flex items-center justify-between gap-3">
-                    <span class={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
+                    <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
                       {section.priority}
                     </span>
-                    <svg class="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <svg class="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m0 0-6-6m6 6-6 6" />
                     </svg>
                   </div>
-                  <h3 class="mt-3 text-base font-semibold text-foreground">{section.title}</h3>
-                  <p class="mt-2 text-sm text-muted-foreground">{section.summary}</p>
-                  <ul class="mt-3 space-y-1.5 text-sm text-foreground">
-                    {section.actions.slice(0, 2).map((action) => (
-                      <li class="flex gap-2">
-                        <span class="mt-1 h-1.5 w-1.5 rounded-full bg-red-300/80"></span>
-                        <span>{action}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <h3 class="mt-2.5 text-sm font-semibold text-foreground">{section.title}</h3>
+                  <p class="mt-1.5 text-xs text-muted-foreground leading-relaxed">{section.summary}</p>
                 </a>
               ))}
             </div>
           </section>
         )}
 
-        <section class="space-y-6">
+        <div class="space-y-8">
           {sectionViews.map((section) => (
-            <section id={section.id} class="scroll-mt-24 space-y-5 rounded-2xl border border-border bg-card/70 p-5 sm:p-6">
-              <div class="space-y-3">
+            <section id={section.id} class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
+              <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
+                  <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
                     {section.priority}
                   </span>
                   {section.sourceRefs.map((source) => (
-                    <span class="inline-flex rounded-full border border-border bg-background/70 px-2.5 py-0.5 text-xs text-muted-foreground">
+                    <span class="inline-flex rounded border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
                       {source.type}
                     </span>
                   ))}
                 </div>
-                <div class="space-y-2">
-                  <h2 class="text-2xl font-semibold tracking-tight">{section.title}</h2>
-                  <p class="max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">{section.summary}</p>
-                </div>
+                <h2 class="text-xl font-semibold tracking-tight">{section.title}</h2>
+                <p class="max-w-3xl text-sm sm:text-[15px] leading-7 text-muted-foreground">{section.summary}</p>
               </div>
 
-              <div class="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]">
+              <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.95fr)] items-start">
                 <div class="space-y-4">
-                  <div class="rounded-xl border border-border/70 bg-background/45 p-4">
-                    <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recommended actions</div>
-                    <ul class="mt-3 space-y-2">
+                  <div class="space-y-2.5">
+                    <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recommended actions</div>
+                    <ul class="space-y-2 rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
                       {section.actions.map((action) => (
-                        <li class="flex gap-3 text-sm text-foreground">
-                          <span class="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary"></span>
+                        <li class="flex gap-2.5 p-3 text-sm text-foreground/90 leading-relaxed">
+                          <span class="mt-2 h-1.5 w-1.5 rounded-full bg-muted-foreground/60 shrink-0"></span>
                           <span>{action}</span>
                         </li>
                       ))}
@@ -284,18 +274,18 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                   </div>
 
                   {section.sourceRefs.length > 0 && (
-                    <div class="rounded-xl border border-border/70 bg-background/30 p-4">
-                      <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sources</div>
-                      <div class="mt-3 flex flex-wrap gap-2">
+                    <div class="space-y-2">
+                      <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sources</div>
+                      <div class="flex flex-wrap gap-2">
                         {section.sourceRefs.map((source) => (
                           <a
                             href={source.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                            class="inline-flex items-center gap-1 rounded-md border border-border/70 bg-card/40 px-2.5 py-1 text-xs text-foreground/90 transition-colors hover:border-primary/40 hover:text-primary"
                           >
                             {source.title}
-                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <svg class="h-3 w-3 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                               <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
                             </svg>
                           </a>
@@ -306,28 +296,26 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                 </div>
 
                 <div class="space-y-3">
-                  <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Verification</div>
+                  <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Verification</div>
                   {section.commands.map((command) => {
                     const commandMeta = getCommandLabel(command.type);
                     return (
-                      <div class="rounded-xl border border-border/70 bg-background/45 p-4">
+                      <div class="rounded-lg border border-border/60 bg-card/40 p-3.5 space-y-2.5">
                         <div class="flex flex-wrap items-center gap-2">
-                          <span class={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${commandMeta.color}`}>
+                          <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${commandMeta.color}`}>
                             {commandMeta.label}
                           </span>
                           {command.scope && (
-                            <span class="inline-flex rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            <span class="inline-flex rounded border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-mono uppercase tracking-wide text-muted-foreground">
                               {command.scope}
                             </span>
                           )}
                         </div>
-                        <h3 class="mt-3 text-sm font-semibold text-foreground">{command.description}</h3>
+                        <h3 class="text-sm font-semibold text-foreground">{command.description}</h3>
                         {command.notes && (
-                          <p class="mt-1 text-xs leading-5 text-muted-foreground">{command.notes}</p>
+                          <p class="text-xs leading-5 text-muted-foreground">{command.notes}</p>
                         )}
-                        <div class="mt-3">
-                          <StaticCodeBlock code={command.command} label={getCommandBlockLabel(command.type)} />
-                        </div>
+                        <StaticCodeBlock code={command.command} label={getCommandBlockLabel(command.type)} />
                       </div>
                     );
                   })}
@@ -335,64 +323,43 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
               </div>
 
               {section.examples.length > 0 && (
-                <div class="space-y-4 border-t border-border/70 pt-5">
-                  <div>
-                    <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Examples</div>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                      Examples are shown inline so you can review working patterns, compare contrasting cases, and adapt them directly.
-                    </p>
-                  </div>
+                <div class="space-y-4 border-t border-border/40 pt-5">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Examples</div>
                   <div class="space-y-4">
                     {section.examples.map((example) => {
                       const { presentation } = example;
-                      const panels = [
-                        presentation.parsed.bad
-                          ? { key: 'bad', label: 'BAD', code: presentation.parsed.bad }
-                          : null,
-                        presentation.parsed.good
-                          ? { key: 'good', label: 'GOOD', code: presentation.parsed.good }
-                          : null,
-                        presentation.parsed.better
-                          ? { key: 'better', label: 'BETTER', code: presentation.parsed.better }
-                          : null,
-                      ].filter((panel): panel is { key: 'bad' | 'good' | 'better'; label: string; code: string } => Boolean(panel));
 
                       return (
-                        <article class="rounded-xl border border-border/70 bg-background/35 p-4">
-                          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div class="space-y-1">
-                              <h3 class="text-base font-semibold text-foreground">{example.heading}</h3>
+                        <article class="rounded-lg border border-border/60 bg-card/30 p-4 space-y-3">
+                          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                            <div class="space-y-0.5">
+                              <h3 class="text-sm font-semibold text-foreground">{example.heading}</h3>
                               {example.source && (
-                                <p class="text-xs text-muted-foreground">{example.source}</p>
+                                <p class="text-xs font-mono text-muted-foreground">{example.source}</p>
                               )}
                             </div>
                             {presentation.mode === 'single-sided' && presentation.status && (
-                              <span class={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${EXAMPLE_STATUS_STYLES[presentation.status]}`}>
+                              <span class={`inline-flex w-fit rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${EXAMPLE_STATUS_STYLES[presentation.status]}`}>
                                 {presentation.status}
                               </span>
                             )}
                           </div>
 
-                          {presentation.parsed.sharedPrelude && (
-                            <div class="mt-4 space-y-2">
-                              <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Shared setup</div>
-                              <StaticCodeBlock code={presentation.parsed.sharedPrelude} label={example.language} />
-                            </div>
-                          )}
-
                           {presentation.mode === 'comparison' ? (
-                            <div class={`mt-4 grid gap-4 ${panels.length === 3 ? 'xl:grid-cols-3 md:grid-cols-2' : 'md:grid-cols-2'} grid-cols-1`}>
-                              {panels.map((panel) => (
-                                <div class="space-y-2">
-                                  <span class={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${EXAMPLE_STATUS_STYLES[panel.key]}`}>
-                                    {panel.label}
-                                  </span>
-                                  <StaticCodeBlock code={panel.code} label={example.language} />
-                                </div>
-                              ))}
-                            </div>
+                            <GoodBadComparison
+                              client:visible
+                              code={example.code}
+                              language={example.language}
+                              discussion={example.discussion}
+                            />
                           ) : (
-                            <div class="mt-4">
+                            <>
+                              {presentation.parsed.sharedPrelude && (
+                                <div class="space-y-1.5">
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Shared setup</div>
+                                  <StaticCodeBlock code={presentation.parsed.sharedPrelude} label={example.language} />
+                                </div>
+                              )}
                               <StaticCodeBlock
                                 code={
                                   presentation.parsed.bad ??
@@ -402,11 +369,10 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                                 }
                                 label={example.language}
                               />
-                            </div>
-                          )}
-
-                          {example.discussion && (
-                            <p class="mt-3 text-sm leading-6 text-muted-foreground">{example.discussion}</p>
+                              {example.discussion && (
+                                <p class="text-sm leading-6 text-muted-foreground">{example.discussion}</p>
+                              )}
+                            </>
                           )}
                         </article>
                       );
@@ -416,44 +382,37 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
               )}
 
               {section.tools.length > 0 && (
-                <div class="space-y-4 border-t border-border/70 pt-5">
-                  <div>
-                    <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Selected tools</div>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                      These tools support workflow review, policy validation, and runtime monitoring where they materially improve GitHub Actions security review.
-                    </p>
-                  </div>
+                <div class="space-y-3 border-t border-border/40 pt-5">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected tools</div>
                   <div class="grid gap-3 md:grid-cols-2">
                     {section.tools.map((tool) => {
                       const href = tool.url ?? tool.repo;
                       return (
-                        <div class="rounded-xl border border-border/70 bg-background/45 p-4">
+                        <div class="rounded-lg border border-border/60 bg-card/40 p-4 space-y-2.5">
                           <div class="flex items-start justify-between gap-3">
-                            <div class="space-y-1">
+                            <div class="space-y-1 min-w-0">
                               <h3 class="text-sm font-semibold text-foreground">{tool.name}</h3>
-                              <p class="text-sm text-muted-foreground">{tool.summary}</p>
+                              <p class="text-xs text-muted-foreground leading-relaxed">{tool.summary}</p>
                             </div>
                             {href && (
                               <a
                                 href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                                class="inline-flex shrink-0 items-center gap-1 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
                               >
                                 Open
-                                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                                   <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
                                 </svg>
                               </a>
                             )}
                           </div>
                           {tool.quickCommand && (
-                            <div class="mt-3">
-                              <StaticCodeBlock code={tool.quickCommand} label="bash" />
-                            </div>
+                            <StaticCodeBlock code={tool.quickCommand} label="bash" />
                           )}
                           {tool.notes && (
-                            <p class="mt-3 text-xs leading-5 text-muted-foreground">{tool.notes}</p>
+                            <p class="text-xs leading-5 text-muted-foreground">{tool.notes}</p>
                           )}
                         </div>
                       );
@@ -463,23 +422,18 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
               )}
             </section>
           ))}
-        </section>
+        </div>
 
         {groupedToolkitCommands.length > 0 && (
-          <section id="verification-toolkit" class="scroll-mt-24 space-y-4 rounded-2xl border border-border bg-card/70 p-5 sm:p-6">
-            <div class="space-y-2">
-              <h2 class="text-2xl font-semibold tracking-tight">Verification Toolkit</h2>
-              <p class="max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
-                These checks are grouped by review task and labeled by scope so you can move from local inspection to repository and organization policy validation without guessing at prerequisites.
-              </p>
-            </div>
+          <section id="verification-toolkit" class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
+            <h2 class="text-xl font-semibold tracking-tight">Verification Toolkit</h2>
 
-            <div class="space-y-5">
+            <div class="space-y-6">
               {groupedToolkitCommands.map((group) => (
                 <div class="space-y-3">
-                  <div class="flex items-center justify-between gap-3">
-                    <h3 class="text-lg font-semibold text-foreground">{group.label}</h3>
-                    <span class="text-xs text-muted-foreground">
+                  <div class="flex items-baseline justify-between gap-3">
+                    <h3 class="text-sm font-semibold text-foreground">{group.label}</h3>
+                    <span class="text-xs font-mono tabular-nums text-muted-foreground">
                       {group.commands.length} {group.commands.length === 1 ? 'command' : 'commands'}
                     </span>
                   </div>
@@ -487,24 +441,22 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                     {group.commands.map((command) => {
                       const commandMeta = getCommandLabel(command.type);
                       return (
-                        <div class="rounded-xl border border-border/70 bg-background/45 p-4">
+                        <div class="rounded-lg border border-border/60 bg-card/40 p-3.5 space-y-2.5">
                           <div class="flex flex-wrap items-center gap-2">
-                            <span class={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${commandMeta.color}`}>
+                            <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${commandMeta.color}`}>
                               {commandMeta.label}
                             </span>
                             {command.scope && (
-                              <span class="inline-flex rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                              <span class="inline-flex rounded border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-mono uppercase tracking-wide text-muted-foreground">
                                 {command.scope}
                               </span>
                             )}
                           </div>
-                          <h4 class="mt-3 text-sm font-semibold text-foreground">{command.description}</h4>
+                          <h4 class="text-sm font-semibold text-foreground">{command.description}</h4>
                           {command.notes && (
-                            <p class="mt-1 text-xs leading-5 text-muted-foreground">{command.notes}</p>
+                            <p class="text-xs leading-5 text-muted-foreground">{command.notes}</p>
                           )}
-                          <div class="mt-3">
-                            <StaticCodeBlock code={command.command} label={getCommandBlockLabel(command.type)} />
-                          </div>
+                          <StaticCodeBlock code={command.command} label={getCommandBlockLabel(command.type)} />
                         </div>
                       );
                     })}
@@ -515,77 +467,71 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
           </section>
         )}
 
-        <section id="references" class="scroll-mt-24 space-y-6 rounded-2xl border border-border bg-card/70 p-5 sm:p-6">
-          <div class="space-y-2">
-            <h2 class="text-2xl font-semibold tracking-tight">References and Framework Mappings</h2>
-            <p class="max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base">
-              Use this appendix when you want the upstream source material or when you need framework-specific mapping context for evidence collection and assessment work.
-            </p>
-          </div>
+        <section id="references" class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
+          <h2 class="text-xl font-semibold tracking-tight">References and Framework Mappings</h2>
 
-          <div class="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)]">
+          <div class="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(18rem,0.9fr)] items-start">
             <div class="space-y-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">References</div>
-              {appendixSources.map((source) => (
-                <article class="rounded-xl border border-border/70 bg-background/35 p-4">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex rounded-full border border-border bg-background px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">References</div>
+              <div class="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
+                {appendixSources.map((source) => (
+                  <article class="p-4 space-y-2">
+                    <span class="inline-flex rounded border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-mono text-muted-foreground">
                       {source.type}
                     </span>
-                  </div>
-                  <h3 class="mt-3 text-base font-semibold text-foreground">
-                    <a href={source.url} target="_blank" rel="noopener noreferrer" class="hover:text-primary transition-colors">
-                      {source.title}
-                    </a>
-                  </h3>
-                  <p class="mt-2 text-sm leading-6 text-muted-foreground">{source.summary}</p>
-                  {source.additionalUrls && source.additionalUrls.length > 0 && (
-                    <div class="mt-3 flex flex-wrap gap-2">
-                      {source.additionalUrls.map((link) => (
-                        <a
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                        >
-                          {link.label}
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </article>
-              ))}
+                    <h3 class="text-sm font-semibold text-foreground">
+                      <a href={source.url} target="_blank" rel="noopener noreferrer" class="hover:text-primary transition-colors">
+                        {source.title}
+                      </a>
+                    </h3>
+                    <p class="text-sm leading-6 text-muted-foreground">{source.summary}</p>
+                    {source.additionalUrls && source.additionalUrls.length > 0 && (
+                      <div class="flex flex-wrap gap-2 pt-1">
+                        {source.additionalUrls.map((link) => (
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background px-2.5 py-1 text-xs text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                          >
+                            {link.label}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
             </div>
 
             <div class="space-y-3">
-              <div class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Framework pages</div>
-              <div class="rounded-xl border border-border/70 bg-background/35 p-4">
-                <p class="text-sm leading-6 text-muted-foreground">
-                  Use the framework pages when you need control mappings, evidence framing, or program-specific assessment context that is outside the scope of this implementation guide.
-                </p>
-                <div class="mt-4 space-y-2">
-                  {frameworkLinks.map((framework) => (
-                    <a
-                      href={framework.href}
-                      class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 transition-colors hover:border-primary/40 hover:text-primary"
-                    >
-                      <div>
-                        <div class="text-sm font-semibold text-foreground">{framework.name}</div>
-                        <div class="text-xs text-muted-foreground">{framework.description}</div>
-                      </div>
-                      <svg class="h-4 w-4 shrink-0 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m0 0-6-6m6 6-6 6" />
-                      </svg>
-                    </a>
-                  ))}
-                </div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Framework pages</div>
+              <div class="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
+                {frameworkLinks.map((framework) => (
+                  <a
+                    href={framework.href}
+                    class="flex items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-muted/40 group"
+                  >
+                    <div>
+                      <div class="text-sm font-medium text-foreground group-hover:text-primary transition-colors">{framework.name}</div>
+                      <div class="text-xs font-mono text-muted-foreground">{framework.description}</div>
+                    </div>
+                    <svg class="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m0 0-6-6m6 6-6 6" />
+                    </svg>
+                  </a>
+                ))}
               </div>
             </div>
           </div>
         </section>
       </div>
 
-      <aside class="space-y-4 xl:sticky xl:top-24">
+      <aside class="space-y-6 xl:sticky xl:top-[calc(var(--header-height)+1.5rem)]">
+        <div class="docs-toc-rail hidden xl:block">
+          <OnThisPageToc items={hardeningTocItems} client:idle />
+        </div>
+
         <PlaybookGrcLanker
           client:idle
           guideId={tech.id}
@@ -602,10 +548,10 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
             href={tech.officialUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="flex items-center justify-between rounded-2xl border border-primary/20 bg-primary/10 p-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15"
+            class="flex items-center justify-between rounded-lg border border-border/70 bg-card/40 px-3.5 py-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
           >
-            <span>Open official GitHub Actions docs</span>
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <span>Open official {tech.name} docs</span>
+            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
             </svg>
           </a>

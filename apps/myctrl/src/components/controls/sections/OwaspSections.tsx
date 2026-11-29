@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { OWASPLLMRisk } from '@/data/types';
 import { ControlSection } from './ControlSection';
@@ -9,18 +8,14 @@ export function OwaspSections({ control }: { control: OWASPLLMRisk }) {
       {/* Vulnerability Types (OWASP LLM only) */}
       {control.vulnerability_types && control.vulnerability_types.length > 0 && (
         <ControlSection title="Vulnerability Types">
-          <Card className="bg-muted/50 border-border">
-            <CardContent>
-              <ul className="space-y-3">
-                {control.vulnerability_types.map((type, i) => (
-                  <li key={i} className="text-sm text-muted-foreground leading-relaxed flex gap-2">
-                    <span className="text-primary font-mono shrink-0">{i + 1}.</span>
-                    <span>{type}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <ul className="space-y-2.5">
+            {control.vulnerability_types.map((type, i) => (
+              <li key={i} className="text-sm text-foreground/85 leading-relaxed flex gap-2.5">
+                <span className="text-primary font-mono text-xs shrink-0 pt-0.5">{i + 1}.</span>
+                <span>{type}</span>
+              </li>
+            ))}
+          </ul>
         </ControlSection>
       )}
 
@@ -40,39 +35,31 @@ export function OwaspSections({ control }: { control: OWASPLLMRisk }) {
       {/* Prevention Strategies (OWASP LLM only) */}
       {control.prevention_strategies && control.prevention_strategies.length > 0 && (
         <ControlSection title="Prevention & Mitigation Strategies">
-          <Card className="bg-primary/5 border-primary/20">
-            <CardContent>
-              <ol className="space-y-3">
-                {control.prevention_strategies.map((strategy, i) => (
-                  <li key={i} className="text-sm text-foreground/90 leading-relaxed flex gap-3">
-                    <span className="font-mono text-primary shrink-0 font-semibold">{i + 1}.</span>
-                    <span>{strategy}</span>
-                  </li>
-                ))}
-              </ol>
-            </CardContent>
-          </Card>
+          <ol className="space-y-2.5">
+            {control.prevention_strategies.map((strategy, i) => (
+              <li key={i} className="text-sm text-foreground/85 leading-relaxed flex gap-2.5">
+                <span className="font-mono text-primary text-xs shrink-0 font-semibold pt-0.5">{i + 1}.</span>
+                <span>{strategy}</span>
+              </li>
+            ))}
+          </ol>
         </ControlSection>
       )}
 
       {/* Attack Scenarios (OWASP LLM only) */}
       {control.attack_scenarios && control.attack_scenarios.length > 0 && (
         <ControlSection title="Attack Scenarios">
-          <div className="space-y-3">
+          <div className="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
             {control.attack_scenarios.map((scenario, i) => (
-              <Card key={i} className="bg-destructive/5 border-destructive/20">
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-destructive text-sm">#{i + 1}</span>
-                      <span className="font-semibold text-sm">{scenario.title}</span>
-                    </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed pl-6">
-                      {scenario.description}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              <div key={i} className="p-4 space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-destructive">#{i + 1}</span>
+                  <span className="font-semibold text-sm text-foreground">{scenario.title}</span>
+                </div>
+                <p className="text-sm text-foreground/85 leading-relaxed pl-6">
+                  {scenario.description}
+                </p>
+              </div>
             ))}
           </div>
         </ControlSection>
@@ -123,25 +110,21 @@ export function OwaspSections({ control }: { control: OWASPLLMRisk }) {
       {/* References (OWASP LLM only) */}
       {control.references && control.references.length > 0 && (
         <ControlSection title="References">
-          <Card className="bg-muted/50 border-border">
-            <CardContent>
-              <ul className="space-y-2">
-                {control.references.map((ref, i) => (
-                  <li key={i}>
-                    <a
-                      href={ref.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-primary hover:underline flex items-center gap-2 break-words"
-                    >
-                      <span className="text-muted-foreground">•</span>
-                      {ref.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <ul className="space-y-2">
+            {control.references.map((ref, i) => (
+              <li key={i}>
+                <a
+                  href={ref.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-primary hover:underline flex items-center gap-2 break-words"
+                >
+                  <span className="text-muted-foreground">•</span>
+                  {ref.title}
+                </a>
+              </li>
+            ))}
+          </ul>
         </ControlSection>
       )}
     </>

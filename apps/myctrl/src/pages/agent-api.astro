@@ -1,0 +1,76 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PageActionBar } from '../components/docs/PageActionBar';
+import { OnThisPageToc, type TocItem } from '../components/docs/OnThisPageToc';
+import { AGENT_API_MARKDOC_SOURCE } from '../lib/agent-api-doc';
+import { renderMarkdocHighlighted } from '../lib/markdoc';
+
+const rendered = await renderMarkdocHighlighted(AGENT_API_MARKDOC_SOURCE);
+const pageTitle = rendered.frontmatter.title || 'Agent API';
+const pageDescription =
+  rendered.frontmatter.description ||
+  'Static Markdown, JSON, and read-only MCP endpoints for security controls, crosswalks, risk lists, and playbooks.';
+const tocItems: TocItem[] = rendered.headings.map((heading) => ({
+  id: heading.id,
+  label: heading.text,
+  level: heading.level,
+}));
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  showSidebar={false}
+  markdownUrl="/agent-api.md"
+>
+  <div class="max-w-5xl mx-auto space-y-8">
+    <header class="space-y-3 pb-5 border-b border-border/50">
+      <nav class="flex items-center gap-2 text-xs text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-foreground">Agent API</span>
+      </nav>
+
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+        {pageTitle}
+      </h1>
+
+      <PageActionBar
+        client:load
+        pageTitle={pageTitle}
+        markdownUrl="/agent-api.md"
+        askPrompt="Show me how to configure an external coding agent to read myctrl.tools Markdown and JSON endpoints."
+      />
+
+      {tocItems.length > 0 && (
+        <div class="xl:hidden pt-1">
+          <OnThisPageToc items={tocItems} title="On this page" variant="mobile" client:idle />
+        </div>
+      )}
+    </header>
+
+    <div class="xl:grid xl:grid-cols-[minmax(0,1fr)_13.5rem] xl:gap-10 items-start">
+      <div class="markdoc-prose min-w-0" set:html={rendered.html} />
+
+      {tocItems.length > 0 && (
+        <aside class="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
+          <OnThisPageToc items={tocItems} title="On this page" client:idle />
+        </aside>
+      )}
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.markdoc-codeblock-copy').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const text = btn.getAttribute('data-copy');
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied';
+      setTimeout(() => {
+        btn.textContent = 'Copy';
+      }, 1500);
+    });
+  });
+</script>

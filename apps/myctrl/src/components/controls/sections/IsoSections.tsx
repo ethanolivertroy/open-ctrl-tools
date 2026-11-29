@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { ISO27001Control, NistCSFControl } from '@/data/types';
@@ -12,35 +11,33 @@ export function IsoCsfMappings({ control }: { control: ISO27001Control }) {
 
   return (
     <ControlSection title="NIST CSF 2.0 Mappings">
-      <Card className="bg-muted/50 border-border">
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            {control.csf_mappings
-              .filter((csf) => csf.includes('-'))  // Only subcategories (GV.OV-01), not categories (GV, GV.OV)
-              .map((csf) => (
-                <a
-                  key={csf}
-                  href={`/frameworks/nist-csf-v2/${slugify(csf)}`}
-                  className="px-2 py-1 text-xs font-mono rounded border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                >
-                  {csf}
-                </a>
-              ))}
-          </div>
-          <p className="text-xs text-muted-foreground/70 italic">
-            Control mappings sourced from{' '}
-            <a
-              href="https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=154"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary hover:underline"
-            >
-              NIST OLIR Catalog
-            </a>{' '}
-            (public domain).
-          </p>
-        </CardContent>
-      </Card>
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {control.csf_mappings
+            .filter((csf) => csf.includes('-'))
+            .map((csf) => (
+              <a
+                key={csf}
+                href={`/frameworks/nist-csf-v2/${slugify(csf)}`}
+                className="px-2 py-1 text-xs font-mono rounded border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+              >
+                {csf}
+              </a>
+            ))}
+        </div>
+        <p className="text-xs text-muted-foreground/70 italic">
+          Control mappings sourced from{' '}
+          <a
+            href="https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=154"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline"
+          >
+            NIST OLIR Catalog
+          </a>{' '}
+          (public domain).
+        </p>
+      </div>
     </ControlSection>
   );
 }

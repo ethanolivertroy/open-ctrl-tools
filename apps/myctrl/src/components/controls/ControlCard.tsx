@@ -11,7 +11,7 @@ interface ControlCardProps {
 export function ControlCard({ control }: ControlCardProps) {
   return (
     <a href={control.url} className="block group">
-      <Card className="control-card h-full glass-card border">
+      <Card className="h-full rounded-lg border border-border/70 bg-card/40 hover:border-foreground/35 hover:bg-card/80 transition-colors">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
@@ -46,18 +46,20 @@ export function ControlCardCompact({ control }: ControlCardCompactProps) {
   return (
     <a
       href={control.url}
-      className="flex items-center justify-between p-3 rounded-lg border glass-card transition-colors group control-card"
+      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-3.5 py-3 sm:py-2.5 hover:bg-muted/40 transition-colors group"
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="font-mono text-sm text-primary shrink-0">
+      <div className="flex items-baseline gap-2.5 sm:gap-3 min-w-0">
+        <span className="font-mono text-[13px] font-medium text-primary shrink-0 sm:min-w-[5.25rem] tabular-nums">
           {control.control_id}
         </span>
-        <span className="text-sm text-muted-foreground truncate group-hover:text-foreground transition-colors">
+        <span className="text-sm text-foreground/85 group-hover:text-foreground sm:truncate line-clamp-2 sm:line-clamp-none transition-colors">
           {control.title}
         </span>
       </div>
-      <BaselineBadges control={control} className="shrink-0 ml-2" />
-      <ImpactBadges control={control} className="shrink-0 ml-2" />
+      <div className="flex items-center flex-wrap gap-1.5 shrink-0 pl-0 sm:pl-2">
+        <BaselineBadges control={control} />
+        <ImpactBadges control={control} />
+      </div>
     </a>
   );
 }

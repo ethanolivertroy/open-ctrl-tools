@@ -8,22 +8,20 @@ interface AuthoritativeSourceCardProps {
   source: AuthoritativeSource;
 }
 
-// Source type display configuration
-const SOURCE_TYPES: Record<AuthoritativeSourceType, { label: string; color: string }> = {
-  nist: { label: 'NIST', color: 'bg-blue-500/10 text-blue-500 border-blue-500/20' },
-  cis: { label: 'CIS', color: 'bg-green-500/10 text-green-500 border-green-500/20' },
-  'disa-stig': { label: 'DISA STIG', color: 'bg-orange-500/10 text-orange-500 border-orange-500/20' },
-  vendor: { label: 'Vendor', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
-  csa: { label: 'CSA', color: 'bg-cyan-500/10 text-cyan-500 border-cyan-500/20' },
-  owasp: { label: 'OWASP', color: 'bg-red-500/10 text-red-500 border-red-500/20' },
-  cisa: { label: 'CISA', color: 'bg-amber-500/10 text-amber-500 border-amber-500/20' },
-  soc2: { label: 'SOC 2', color: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20' },
-  iso: { label: 'ISO', color: 'bg-teal-500/10 text-teal-500 border-teal-500/20' },
-  ccm: { label: 'CCM', color: 'bg-sky-500/10 text-sky-500 border-sky-500/20' },
-  community: { label: 'Community', color: 'bg-rose-500/10 text-rose-500 border-rose-500/20' },
+const SOURCE_TYPE_LABELS: Record<AuthoritativeSourceType, string> = {
+  nist: 'NIST',
+  cis: 'CIS',
+  'disa-stig': 'DISA STIG',
+  vendor: 'Vendor',
+  csa: 'CSA',
+  owasp: 'OWASP',
+  cisa: 'CISA',
+  soc2: 'SOC 2',
+  iso: 'ISO',
+  ccm: 'CCM',
+  community: 'Community',
 };
 
-// Language display labels
 const LANGUAGE_LABELS: Record<string, string> = {
   json: 'JSON',
   yaml: 'YAML',
@@ -36,7 +34,7 @@ const LANGUAGE_LABELS: Record<string, string> = {
 };
 
 export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps) {
-  const typeConfig = SOURCE_TYPES[source.type];
+  const typeLabel = SOURCE_TYPE_LABELS[source.type];
   const [expandedExamples, setExpandedExamples] = useState<Set<number>>(new Set());
   const hasConfigExamples = source.configExamples && source.configExamples.length > 0;
   const allExamplesExpanded = Boolean(
@@ -67,26 +65,24 @@ export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps
   };
 
   return (
-    <div className="p-3 sm:p-4 rounded-lg border border-border bg-card overflow-hidden">
-      {/* Header with type badge */}
-      <div className="flex items-start gap-2 sm:gap-3">
-        <span
-          className={`shrink-0 px-2 py-0.5 text-xs font-medium rounded border ${typeConfig.color}`}
-        >
-          {typeConfig.label}
+    <div className="p-4 rounded-lg border border-border/60 bg-card/40 overflow-hidden">
+      {/* Header with restrained monospace type tag */}
+      <div className="flex items-start gap-2.5">
+        <span className="shrink-0 px-2 py-0.5 text-[11px] font-mono font-medium rounded border border-border/70 bg-muted/60 text-muted-foreground">
+          {typeLabel}
         </span>
         <div className="flex-1 min-w-0">
           <a
             href={source.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-foreground hover:text-primary hover:underline transition-colors line-clamp-2 break-words"
+            className="text-sm font-semibold text-foreground hover:text-primary hover:underline transition-colors line-clamp-2 break-words"
           >
             {source.title}
             <ExternalLinkIcon className="inline-block w-3.5 h-3.5 ml-1.5 opacity-50" />
           </a>
           {source.section && (
-            <span className="text-xs text-muted-foreground ml-2">
+            <span className="text-xs font-mono text-muted-foreground ml-2">
               ({source.section})
             </span>
           )}
@@ -94,20 +90,18 @@ export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps
       </div>
 
       {/* Summary */}
-      <p className="text-sm text-muted-foreground mt-3 leading-relaxed break-words">
+      <p className="text-sm text-foreground/80 mt-2.5 leading-relaxed break-words">
         {source.summary}
       </p>
 
       {/* Config Examples */}
       {hasConfigExamples && (
-        <div className="mt-4 pt-4 border-t border-border">
+        <div className="mt-4 pt-3.5 border-t border-border/50">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-            <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
-              <CodeIcon className="w-4 h-4 text-muted-foreground" />
-              Configuration Examples
-              <span className="text-xs text-muted-foreground font-normal">
-                ({source.configExamples!.length})
-              </span>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+              <CodeIcon className="w-3.5 h-3.5" />
+              <span>Configuration Examples</span>
+              <span className="font-mono font-normal">({source.configExamples!.length})</span>
             </h4>
             <div className="flex gap-2">
               <button
@@ -150,7 +144,7 @@ export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps
           href={source.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
         >
           View source
           <ArrowRightIcon className="w-3 h-3" />
@@ -161,7 +155,7 @@ export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps
             href={link.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
           >
             {link.label}
             <ArrowRightIcon className="w-3 h-3" />
@@ -199,7 +193,6 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback for older browsers
       const textArea = document.createElement('textarea');
       textArea.value = example.code;
       document.body.appendChild(textArea);
@@ -212,15 +205,14 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
   };
 
   return (
-    <div className="rounded-md border border-border overflow-hidden">
-      {/* Collapsible header */}
+    <div className="rounded-md border border-border/70 overflow-hidden">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={isExpanded}
         aria-controls={panelId}
         id={triggerId}
-        className="w-full flex items-center gap-2 px-3 py-2 bg-muted/50 hover:bg-muted transition-colors text-left"
+        className="w-full flex items-center gap-2 px-3 py-2 bg-muted/40 hover:bg-muted/70 transition-colors text-left"
       >
         <ChevronIcon
           className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${
@@ -233,12 +225,11 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
             <SemanticStatusBadge status={semanticStatus} />
           )}
         </span>
-        <span className="shrink-0 text-xs px-1.5 py-0.5 rounded bg-background text-muted-foreground border border-border">
+        <span className="shrink-0 text-[11px] font-mono px-1.5 py-0.5 rounded bg-background text-muted-foreground border border-border/70">
           {languageLabel}
         </span>
       </button>
 
-      {/* Expandable code block */}
       {isExpanded && (
         <div
           id={panelId}
@@ -246,7 +237,6 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
           aria-labelledby={triggerId}
           className="relative"
         >
-          {/* Check if code has GOOD/BAD comparison patterns */}
           {isComparison ? (
             <div className="p-3">
               <GoodBadComparison
@@ -256,13 +246,11 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
             </div>
           ) : (
             <>
-              {/* Highlighted code content */}
               <CodeBlock
                 code={example.code}
                 language={example.language}
               />
 
-              {/* Copy button */}
               <button
                 type="button"
                 onClick={copyToClipboard}
@@ -271,7 +259,7 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
                 aria-label="Copy to clipboard"
               >
                 {copied ? (
-                  <CheckIcon className="w-4 h-4 text-green-500" />
+                  <CheckIcon className="w-4 h-4 text-emerald-400" />
                 ) : (
                   <CopyIcon className="w-4 h-4" />
                 )}
@@ -279,9 +267,8 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
             </>
           )}
 
-          {/* Source citation */}
           {example.source && (
-            <div className="px-3 py-2 border-t border-border bg-muted/30">
+            <div className="px-3 py-2 border-t border-border/60 bg-muted/30">
               <span className="text-xs text-muted-foreground">
                 Source:{' '}
                 {example.sourceUrl ? (
@@ -305,21 +292,21 @@ function SemanticStatusBadge({ status }: { status: 'good' | 'bad' | 'better' }) 
   const config = {
     good: {
       label: 'GOOD',
-      className: 'bg-green-500/10 text-green-500 border-green-500/20',
+      className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
     },
     bad: {
       label: 'BAD',
-      className: 'bg-red-500/10 text-red-500 border-red-500/20',
+      className: 'bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20',
     },
     better: {
       label: 'BETTER',
-      className: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+      className: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20',
     },
   }[status];
 
   return (
     <span
-      className={`shrink-0 inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium tracking-wide ${config.className}`}
+      className={`shrink-0 inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-mono font-medium tracking-wide ${config.className}`}
     >
       {config.label}
     </span>

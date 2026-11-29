@@ -12,54 +12,44 @@ interface FormattedDescriptionProps {
   description: string;
 }
 
-/**
- * Render content segments with placeholder highlighting
- */
+/** Render content segments with restrained inline parameter chips. */
 function renderContent(segments: ContentSegment[]): React.ReactNode {
   return segments.map((segment, i) => {
     if (typeof segment === 'string') {
       return <span key={i}>{segment}</span>;
     }
 
-    // Render FedRAMP substitution with emerald styling
     if (segment.type === 'fedramp-substitution') {
       const sub = segment as FedRAMPSubstitution;
       return (
         <span
           key={i}
-          className="inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[0.9em]"
+          className="inline px-1.5 py-0.5 mx-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-mono text-[0.82em] font-medium"
           title="FedRAMP parameter value"
         >
-          <span className="opacity-70 text-[0.85em]">&#9654;</span>
-          <span className="font-medium">{sub.text}</span>
+          {sub.text}
         </span>
       );
     }
 
-    // Render assignment/selection placeholder with highlighting
     const placeholder = segment as AssignmentPlaceholder;
     return (
       <span
         key={i}
-        className="inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded bg-primary/10 text-primary border border-primary/20 text-[0.9em]"
+        className="inline px-1.5 py-0.5 mx-0.5 rounded bg-muted/80 text-foreground border border-border/70 font-mono text-[0.82em] font-normal"
         title={`${placeholder.type === 'assignment' ? 'Assignment' : 'Selection'}: Organization-defined parameter`}
       >
-        <span className="opacity-60 text-[0.85em]">
-          {placeholder.type === 'assignment' ? '\u2699' : '\u2611'}
-        </span>
-        <span className="font-medium">{placeholder.text}</span>
+        {placeholder.text}
       </span>
     );
   });
 }
 
-/**
- * Render a single description node
- */
+/** Render a single description node with hanging-indent technical typography. */
 function renderNode(node: DescriptionNode, index: number): React.ReactNode {
   if (node.type === 'text') {
     return (
-      <p key={index} className="text-foreground/90 leading-relaxed">
+      <p key={index} className="text-[15px] leading-7 text-foreground/90">
         {renderContent(node.content)}
       </p>
     );
@@ -67,46 +57,40 @@ function renderNode(node: DescriptionNode, index: number): React.ReactNode {
 
   if (node.type === 'letter-item') {
     return (
-      <div
-        key={index}
-        className="relative pl-4 border-l-2 border-primary/30 hover:border-primary/60 transition-colors"
-      >
-        <div className="flex items-start gap-3">
-          <span className="shrink-0 w-6 h-6 flex items-center justify-center rounded bg-primary/10 text-primary text-sm font-mono font-semibold border border-primary/20">
-            {node.marker}
-          </span>
-          <div className="flex-1 min-w-0">
-            <p className="text-foreground/90 leading-relaxed">
-              {renderContent(node.content)}
-            </p>
-            {node.children && node.children.length > 0 && (
-              <div className="mt-2 ml-2 space-y-1.5">
-                {node.children.map((child, childIndex) => (
-                  <div key={childIndex} className="flex items-start gap-2">
-                    <span className="shrink-0 w-5 h-5 flex items-center justify-center text-xs font-mono text-muted-foreground">
-                      {child.marker}.
-                    </span>
-                    <p className="text-foreground/80 text-sm leading-relaxed">
-                      {renderContent(child.content)}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+      <div key={index} className="flex items-baseline gap-3">
+        <span className="font-mono text-xs font-semibold text-primary/90 shrink-0 w-6 text-right select-none">
+          {node.marker}.
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[15px] leading-7 text-foreground/90">
+            {renderContent(node.content)}
+          </p>
+          {node.children && node.children.length > 0 && (
+            <div className="mt-2.5 pl-4 border-l border-border/60 space-y-2">
+              {node.children.map((child, childIndex) => (
+                <div key={childIndex} className="flex items-baseline gap-2.5">
+                  <span className="font-mono text-xs text-muted-foreground shrink-0 w-5 text-right select-none">
+                    {child.marker}.
+                  </span>
+                  <p className="text-sm leading-6 text-foreground/85">
+                    {renderContent(child.content)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
-  // number-item (standalone, shouldn't happen but handle it)
   if (node.type === 'number-item') {
     return (
-      <div key={index} className="flex items-start gap-2 ml-4">
-        <span className="shrink-0 w-5 h-5 flex items-center justify-center text-xs font-mono text-muted-foreground">
+      <div key={index} className="flex items-baseline gap-2.5 ml-4">
+        <span className="font-mono text-xs text-muted-foreground shrink-0 w-5 text-right select-none">
           {node.marker}.
         </span>
-        <p className="text-foreground/80 text-sm leading-relaxed">
+        <p className="text-sm leading-6 text-foreground/85">
           {renderContent(node.content)}
         </p>
       </div>
@@ -116,41 +100,32 @@ function renderNode(node: DescriptionNode, index: number): React.ReactNode {
   return null;
 }
 
-/**
- * Render segments for unstructured (plain-text) descriptions.
- * Handles [Assignment: ...], [Selection: ...], and {{FEDRAMP:...}} markers.
- */
+/** Render segments for unstructured plain-text descriptions. */
 function renderPlainTextSegments(description: string): React.ReactNode {
-  // Split on placeholders and FedRAMP markers
   const segments = description.split(/(\[(?:Assignment|Selection)(?:\s*\([^)]*\))?:\s*[^\]]+\]|\{\{FEDRAMP:[^}]+\}\})/g);
   return segments.map((segment, i) => {
-    // Check for FedRAMP substitution marker
     const fedrampMatch = segment.match(/^\{\{FEDRAMP:([^}]+)\}\}$/);
     if (fedrampMatch) {
       return (
         <span
           key={i}
-          className="inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[0.9em]"
+          className="inline px-1.5 py-0.5 mx-0.5 rounded bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-mono text-[0.82em] font-medium"
           title="FedRAMP parameter value"
         >
-          <span className="opacity-70 text-[0.85em]">&#9654;</span>
-          <span className="font-medium">{fedrampMatch[1].trim()}</span>
+          {fedrampMatch[1].trim()}
         </span>
       );
     }
 
-    // Check for placeholder
     const placeholderMatch = segment.match(/\[(Assignment|Selection)(?:\s*\([^)]*\))?:\s*([^\]]+)\]/);
     if (placeholderMatch) {
       return (
         <span
           key={i}
-          className="inline-flex items-baseline gap-1 px-1.5 py-0.5 mx-0.5 rounded bg-primary/10 text-primary border border-primary/20 text-[0.9em]"
+          className="inline px-1.5 py-0.5 mx-0.5 rounded bg-muted/80 text-foreground border border-border/70 font-mono text-[0.82em] font-normal"
+          title={`${placeholderMatch[1]}: Organization-defined parameter`}
         >
-          <span className="opacity-60 text-[0.85em]">
-            {placeholderMatch[1] === 'Assignment' ? '\u2699' : '\u2611'}
-          </span>
-          <span className="font-medium">{placeholderMatch[2].trim()}</span>
+          {placeholderMatch[2].trim()}
         </span>
       );
     }
@@ -158,20 +133,16 @@ function renderPlainTextSegments(description: string): React.ReactNode {
   });
 }
 
-/**
- * Formatted description component with visual hierarchy
- */
+/** Formatted description component with clean technical hierarchy. */
 export function FormattedDescription({ description }: FormattedDescriptionProps) {
-  // Check if description has structured content
   if (!hasStructuredContent(description)) {
     return (
-      <div className="text-foreground/90 leading-relaxed whitespace-pre-wrap">
+      <div className="text-[15px] leading-7 text-foreground/90 whitespace-pre-wrap">
         {renderPlainTextSegments(description)}
       </div>
     );
   }
 
-  // Parse and render structured content
   const nodes = parseDescription(description);
 
   return (

@@ -1,13 +1,11 @@
 import * as React from 'react';
+import { PanelLeftClose, Search, X } from 'lucide-react';
 import {
   getAllFrameworkIds,
   getBasePath,
   getFrameworkConfig,
 } from '@/data/framework-configs';
-import {
-  loadFrameworkDataset,
-  loadFrameworkManifest,
-} from '@/lib/client-framework-data';
+import { loadFrameworkNav } from '@/lib/client-framework-data';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 
 export interface SidebarInitialData {
@@ -23,22 +21,8 @@ export interface SidebarInitialData {
 interface SidebarProps {
   frameworkId?: string;
   initialData?: SidebarInitialData;
+  showCollapseToggle?: boolean;
 }
-
-const QUICK_NAV = [
-  { href: '/all', label: 'All Frameworks' },
-  { href: '/compare', label: 'Compare' },
-  { href: '/crosswalk', label: 'Crosswalks' },
-  { href: '/assess', label: 'Gap Analysis' },
-];
-
-const CATEGORY_PILLS = [
-  { href: '/us-federal', label: 'Federal', color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/20' },
-  { href: '/ai', label: 'AI', color: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/20' },
-  { href: '/privacy', label: 'Privacy', color: 'bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-500/30 hover:bg-pink-500/20' },
-  { href: '/international', label: 'Intl', color: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30 hover:bg-green-500/20' },
-  { href: '/owasp', label: 'OWASP', color: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/30 hover:bg-orange-500/20' },
-];
 
 function sortFamilyCodes(codes: string[]): string[] {
   return [...codes].sort((a, b) => {
@@ -49,7 +33,7 @@ function sortFamilyCodes(codes: string[]): string[] {
   });
 }
 
-export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
+export default function Sidebar({ frameworkId, initialData, showCollapseToggle = false }: SidebarProps) {
   const frameworkIds = React.useMemo(() => getAllFrameworkIds(), []);
 
   const [activeFramework] = React.useState<string>(() => {
@@ -71,6 +55,7 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
     return null;
   });
   const [expandedFamily, setExpandedFamily] = React.useState<string | null>(null);
+  const [filterQuery, setFilterQuery] = React.useState('');
   const [currentPath] = React.useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '',
   );
@@ -88,39 +73,22 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
     let cancelled = false;
     void (async () => {
       try {
-        const manifest = await loadFrameworkManifest();
-        const entry = manifest.frameworks.find((fw) => fw.id === activeFramework);
-        if (!entry || !entry.loaded) {
-          if (!cancelled) {
-            const cfg = getFrameworkConfig(activeFramework);
-            setDataset({
-              frameworkId: activeFramework,
-              name: cfg.name,
-              version: cfg.version,
-              basePath: getBasePath(activeFramework),
-              loaded: false,
-              families: {},
-              controls: [],
-            });
-          }
-          return;
-        }
-        const loaded = await loadFrameworkDataset(activeFramework);
-        if (!cancelled) {
+        const nav = await loadFrameworkNav(activeFramework);
+        if (cancelled) return;
+        if (!nav) {
+          const cfg = getFrameworkConfig(activeFramework);
           setDataset({
             frameworkId: activeFramework,
-            name: loaded.config.name,
-            version: loaded.config.version,
-            basePath: loaded.basePath,
-            loaded: true,
-            families: loaded.families,
-            controls: loaded.controls.map((c) => ({
-              control_id: c.control_id,
-              title: c.title,
-              family: c.family,
-            })),
+            name: cfg.name,
+            version: cfg.version,
+            basePath: getBasePath(activeFramework),
+            loaded: false,
+            families: {},
+            controls: [],
           });
+          return;
         }
+        setDataset(nav);
       } catch {
         // Leave sidebar empty on transient fetch errors.
       }
@@ -181,6 +149,22 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
     [controlsByFamily],
   );
 
+  const normalizedFilter = filterQuery.trim().toLowerCase();
+  const filteredControls = React.useMemo(() => {
+    if (!normalizedFilter) return [];
+    const matches: Array<{ control_id: string; title: string; family: string }> = [];
+    for (const c of controlsList) {
+      if (
+        c.control_id.toLowerCase().includes(normalizedFilter) ||
+        c.title.toLowerCase().includes(normalizedFilter)
+      ) {
+        matches.push(c);
+        if (matches.length >= 60) break;
+      }
+    }
+    return matches;
+  }, [controlsList, normalizedFilter]);
+
   const hasAutoExpanded = React.useRef(false);
   React.useEffect(() => {
     if (typeof window === 'undefined' || hasAutoExpanded.current || families.length === 0) return;
@@ -210,58 +194,148 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
   const isFlatList =
     families.length > 0 && families.every((f) => (controlsByFamily.get(f)?.length ?? 0) === 1);
 
+  linkRefs.current = [];
   let linkIndex = 0;
 
   return (
-    <nav className="space-y-1" aria-label="Framework navigation">
-      <div className="mb-3 pb-3 border-b border-border">
-        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
-          Navigate
-        </div>
-        <div className="flex flex-wrap gap-1.5 mb-2">
-          {CATEGORY_PILLS.map((cat) => (
-            <a
-              key={cat.href}
-              href={cat.href}
-              className={`px-2 py-1 text-xs rounded border ${cat.color} transition-colors`}
-            >
-              {cat.label}
-            </a>
-          ))}
-        </div>
-        <div className="space-y-0.5">
-          {QUICK_NAV.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className={`block px-3 py-1.5 text-sm rounded-md transition-colors ${
-                currentPath === item.href
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-              }`}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </div>
+    <nav className="space-y-3" aria-label="Framework navigation">
+      {/* Framework Context Header */}
+      <div className="space-y-2 pb-3 border-b border-border/60">
+        <div className="flex items-center justify-between gap-2">
+          <a
+            href="/all"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <span aria-hidden="true">←</span>
+            <span>All frameworks</span>
+          </a>
 
-      <div className="mb-4 pb-2 border-b border-border">
-        <a
-          href={`${basePath}/${activeFramework}`}
-          className="text-sm font-semibold text-foreground hover:text-primary transition-colors"
-        >
-          {config.name}
-        </a>
-        <span className="ml-2 text-xs text-muted-foreground">v{config.version}</span>
-        {dataset && !dataset.loaded && (
-          <p className="text-xs text-muted-foreground mt-1">
-            External reference — see official source or local overlay.
-          </p>
+          {showCollapseToggle && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof document !== 'undefined') {
+                  document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+                }
+                try {
+                  localStorage.setItem('myctrl-sidebar-collapsed', '1');
+                } catch {
+                  // Ignore storage errors.
+                }
+              }}
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+              className="hidden lg:inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+            >
+              <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div>
+          <a
+            href={`${basePath}/${activeFramework}`}
+            className="block text-sm font-semibold text-foreground hover:text-primary transition-colors leading-snug"
+          >
+            {config.name}
+          </a>
+          <div className="mt-0.5 flex items-center gap-2 text-[11px] font-mono text-muted-foreground tabular-nums">
+            <span>v{config.version}</span>
+            {controlsList.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {controlsList.length.toLocaleString()} {config.itemLabel}
+                </span>
+              </>
+            )}
+          </div>
+          {dataset && !dataset.loaded && (
+            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+              External reference — see official source or local overlay.
+            </p>
+          )}
+        </div>
+
+        {/* Quick filter within current framework */}
+        {controlsList.length > 0 && (
+          <div className="relative pt-1">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-[calc(50%+2px)] -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={filterQuery}
+              onChange={(e) => setFilterQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && filterQuery) {
+                  e.preventDefault();
+                  setFilterQuery('');
+                }
+              }}
+              placeholder={`Filter ${config.itemLabel}...`}
+              aria-label={`Filter ${config.name} ${config.itemLabel}`}
+              className="h-8 w-full rounded-md border border-border/70 bg-muted/30 pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground/70 focus:border-primary/60 focus:outline-none transition-colors"
+            />
+            {filterQuery && (
+              <button
+                type="button"
+                onClick={() => setFilterQuery('')}
+                aria-label="Clear filter"
+                className="absolute right-2 top-[calc(50%+2px)] -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
-      {isFlatList ? (
+      {/* Filtered search results */}
+      {normalizedFilter ? (
+        <div className="space-y-1">
+          <div className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80">
+            Matches ({filteredControls.length}
+            {filteredControls.length === 60 ? '+' : ''})
+          </div>
+          {filteredControls.length === 0 ? (
+            <p className="px-2 py-3 text-xs text-muted-foreground">
+              No matching {config.itemLabel}.
+            </p>
+          ) : (
+            <div className="space-y-0.5">
+              {filteredControls.map((control) => {
+                const href = `${basePath}/${activeFramework}/${slugify(control.control_id)}`;
+                const isActive = currentPath === href;
+                const idx = linkIndex++;
+
+                return (
+                  <a
+                    key={control.control_id}
+                    href={href}
+                    ref={(el) => {
+                      linkRefs.current[idx] = el;
+                      if (isActive) activeControlRef.current = el;
+                    }}
+                    title={`${control.control_id} — ${control.title}`}
+                    className={`flex items-baseline gap-2 px-2 py-1.5 rounded-md text-xs transition-colors group ${
+                      isActive
+                        ? 'bg-primary/10 text-primary font-medium'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                    } ${focusedIndex === idx ? 'ring-2 ring-primary/50' : ''}`}
+                  >
+                    <span className="font-mono text-[11px] text-primary/90 shrink-0">
+                      {control.control_id}
+                    </span>
+                    <span className="truncate">{control.title}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : isFlatList ? (
         <div className="space-y-0.5">
           {controlsList.map((control) => {
             const href = `${basePath}/${activeFramework}/${slugify(control.control_id)}`;
@@ -276,22 +350,25 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
                   linkRefs.current[idx] = el;
                   if (isActive) activeControlRef.current = el;
                 }}
-                className={`block px-3 py-2 text-sm rounded-md transition-colors ${
+                title={`${control.control_id} — ${control.title}`}
+                className={`flex items-baseline gap-2 px-2 py-1.5 rounded-md text-xs transition-colors ${
                   isActive
-                    ? 'bg-primary/10 text-primary'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    ? 'bg-primary/10 text-primary font-medium'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
                 } ${focusedIndex === idx ? 'ring-2 ring-primary/50' : ''}`}
               >
-                <span className="font-mono text-primary text-xs mr-2">{control.control_id}</span>
-                <span>{control.title}</span>
+                <span className="font-mono text-[11px] text-primary/90 shrink-0">
+                  {control.control_id}
+                </span>
+                <span className="truncate">{control.title}</span>
               </a>
             );
           })}
         </div>
       ) : (
-        <>
-          <div className="mb-4">
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+        <div className="space-y-0.5">
+          <div className="px-2 pb-1">
+            <span className="text-[11px] font-semibold text-muted-foreground/80 uppercase tracking-wider">
               {config.familyLabel.endsWith('y')
                 ? config.familyLabel.slice(0, -1) + 'ies'
                 : config.familyLabel + 's'}
@@ -302,37 +379,52 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
             const controls = controlsByFamily.get(family) || [];
             const isExpanded = expandedFamily === family;
             const familyName = familyNames[family] || family;
+            const familyHref = `${basePath}/${activeFramework}/family/${family.toLowerCase()}`;
+            const isFamilyPage = currentPath === familyHref;
 
             return (
-              <div key={family} className="space-y-1">
+              <div key={family} className="space-y-0.5">
                 <div className="flex items-center">
                   <a
-                    href={`${basePath}/${activeFramework}/family/${family.toLowerCase()}`}
-                    className="flex items-center gap-2 min-w-0 px-3 py-2 text-sm rounded-l-md hover:bg-muted transition-colors group flex-1"
+                    href={familyHref}
+                    className={`flex items-baseline gap-2 min-w-0 px-2 py-1.5 text-[13px] rounded-l-md hover:bg-muted/50 transition-colors group flex-1 ${
+                      isFamilyPage ? 'bg-primary/10 text-primary font-medium' : ''
+                    }`}
                     title={`View all ${familyName} ${config.itemLabel}`}
                   >
-                    <span className="font-mono text-primary text-xs shrink-0">{family}</span>
-                    <span className="text-muted-foreground group-hover:text-foreground text-left truncate">
+                    <span className="font-mono text-[11px] text-primary/90 shrink-0 min-w-[1.75rem]">
+                      {family}
+                    </span>
+                    <span
+                      className={`truncate text-left ${
+                        isFamilyPage
+                          ? 'text-primary'
+                          : 'text-foreground/80 group-hover:text-foreground'
+                      }`}
+                    >
                       {familyName}
                     </span>
                   </a>
                   <button
                     type="button"
                     onClick={() => toggleFamily(family)}
-                    className="flex items-center gap-2 shrink-0 px-2 py-2 text-sm rounded-r-md hover:bg-muted transition-colors"
-                    aria-label={isExpanded ? 'Collapse' : 'Expand'}
+                    className="flex items-center gap-1.5 shrink-0 px-1.5 py-1.5 rounded-r-md hover:bg-muted/50 transition-colors cursor-pointer"
+                    aria-label={isExpanded ? `Collapse ${family}` : `Expand ${family}`}
+                    aria-expanded={isExpanded}
                   >
-                    <span className="text-xs text-muted-foreground">{controls.length}</span>
+                    <span className="text-[11px] font-mono tabular-nums text-muted-foreground/70">
+                      {controls.length}
+                    </span>
                     <ChevronIcon
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${
-                        isExpanded ? 'rotate-90' : ''
+                      className={`h-3.5 w-3.5 text-muted-foreground/80 transition-transform ${
+                        isExpanded ? 'rotate-90 text-foreground' : ''
                       }`}
                     />
                   </button>
                 </div>
 
                 {isExpanded && (
-                  <div className="ml-4 border-l border-border pl-2 space-y-0.5">
+                  <div className="ml-2.5 border-l border-border/60 space-y-0.5 my-1">
                     {controls.map((control) => {
                       const href = `${basePath}/${activeFramework}/${slugify(control.control_id)}`;
                       const isActive = currentPath === href;
@@ -346,13 +438,27 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
                             linkRefs.current[idx] = el;
                             if (isActive) activeControlRef.current = el;
                           }}
-                          className={`block px-3 py-1.5 text-sm rounded-md transition-colors ${
+                          title={`${control.control_id} — ${control.title}`}
+                          className={`flex items-baseline gap-2 -ml-px border-l-2 py-1.5 pl-3 pr-2 rounded-r-md text-xs transition-colors group ${
                             isActive
-                              ? 'bg-primary/10 text-primary border-l-2 border-primary -ml-[2px] pl-[14px]'
-                              : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                              ? 'border-primary bg-primary/10 text-primary font-medium'
+                              : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40 hover:border-border'
                           } ${focusedIndex === idx ? 'ring-2 ring-primary/50' : ''}`}
                         >
-                          <span className="font-mono text-xs">{control.control_id}</span>
+                          <span
+                            className={`font-mono text-[11px] shrink-0 ${
+                              isActive ? 'text-primary' : 'text-foreground/80 group-hover:text-foreground'
+                            }`}
+                          >
+                            {control.control_id}
+                          </span>
+                          <span
+                            className={`truncate ${
+                              isActive ? 'text-primary/85' : 'text-muted-foreground group-hover:text-foreground/85'
+                            }`}
+                          >
+                            {control.title}
+                          </span>
                         </a>
                       );
                     })}
@@ -361,7 +467,7 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
               </div>
             );
           })}
-        </>
+        </div>
       )}
     </nav>
   );

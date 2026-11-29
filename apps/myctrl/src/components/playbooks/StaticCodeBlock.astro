@@ -19,10 +19,10 @@ const {
 const resolvedLanguage = language ?? label;
 ---
 
-<div class={`rounded-lg border border-border bg-card overflow-hidden ${className}`}>
-  <div class="flex items-center justify-between gap-3 px-3 py-2 bg-muted/50 border-b border-border">
-    <span class="text-xs font-mono uppercase tracking-wide text-muted-foreground">
-      {label || 'text'}
+<div class={`rounded-lg border border-border/70 bg-card overflow-hidden ${className}`}>
+  <div class="flex items-center justify-between gap-3 px-3.5 py-2 bg-muted/35 border-b border-border/55">
+    <span class="text-xs font-mono text-muted-foreground">
+      {(label || 'text').toLowerCase()}
     </span>
     <button
       data-copy={code}
