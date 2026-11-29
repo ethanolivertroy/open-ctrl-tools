@@ -6,9 +6,13 @@ const nistMetadata = getCrosswalkMetadata();
 const pciMetadata = getCSFPCICrosswalkMetadata();
 ---
 
-<BaseLayout title="Crosswalks" showSidebar={false}>
+<BaseLayout
+  title="Crosswalks"
+  description="Official NIST and OLIR mappings between security frameworks."
+  showSidebar={false}
+>
   <div class="max-w-5xl mx-auto space-y-8">
-    <header class="space-y-3 pb-6 border-b border-border/50">
+    <header class="space-y-2 pb-4 border-b border-border/50">
       <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
@@ -18,10 +22,6 @@ const pciMetadata = getCSFPCICrosswalkMetadata();
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
         Crosswalks
       </h1>
-
-      <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
-        Official NIST and OLIR mappings between security frameworks.
-      </p>
     </header>
 
     <a

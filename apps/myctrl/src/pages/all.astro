@@ -24,13 +24,6 @@ const externalDirectory = [...allFrameworks, ...allRiskLists].filter(
   ({ config }) => !hasFrameworkData(config.id),
 );
 
-const totalItems = [...loadedFrameworks, ...loadedRiskLists].reduce(
-  (sum, { stats }) => sum + stats.total,
-  0,
-);
-const loadedCount = loadedFrameworks.length + loadedRiskLists.length;
-const meta = `${loadedCount} loaded · ${totalItems.toLocaleString()} items · ${externalDirectory.length} external`;
-
 const chipClass =
   'px-2.5 py-1 text-xs font-medium rounded-md border border-border/70 bg-card/40 text-muted-foreground hover:text-foreground hover:border-foreground/35 transition-colors';
 ---
@@ -40,10 +33,9 @@ const chipClass =
   breadcrumbLabel="All Frameworks"
   heading="All Frameworks"
   description="Built-in open security frameworks, risk lists, and external publisher directories."
-  meta={meta}
   groups={[
-    { heading: 'Loaded Frameworks', frameworks: loadedFrameworks },
-    { heading: 'Loaded Risk Lists', frameworks: loadedRiskLists },
+    { heading: 'Frameworks', frameworks: loadedFrameworks },
+    { heading: 'Risk Lists', frameworks: loadedRiskLists },
   ]}
 >
   <section slot="info" class="flex flex-wrap items-center gap-1.5">
@@ -63,7 +55,7 @@ const chipClass =
       <details class="group rounded-lg border border-border/70 bg-card/40">
         <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
           <h2 class="text-base font-semibold tracking-tight">
-            External Publisher Directory ({externalDirectory.length})
+            External Directory
           </h2>
           <span class="font-mono text-xs text-muted-foreground group-open:hidden">Show</span>
           <span class="font-mono text-xs text-muted-foreground hidden group-open:inline">Hide</span>

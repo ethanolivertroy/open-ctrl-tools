@@ -20,10 +20,6 @@ const groups = Object.entries(jurisdictions).map(([jurisdiction, ids]) => ({
     }
   }),
 })).filter(g => g.frameworks.length > 0);
-
-const allFrameworks = groups.flatMap(g => g.frameworks);
-const totalItems = allFrameworks.reduce((sum, fw) => sum + (fw.stats.total || 0), 0);
-const meta = `${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
@@ -31,6 +27,5 @@ const meta = `${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's
   breadcrumbLabel="Privacy"
   heading="Privacy Frameworks"
   description="Data protection and privacy regulations by jurisdiction."
-  meta={meta}
   groups={groups}
 />

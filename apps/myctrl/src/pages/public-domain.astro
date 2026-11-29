@@ -7,9 +7,6 @@ const publicDomainContent = publicDomainConfigs.map((config) => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = publicDomainContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const meta = `${publicDomainContent.length} resource${publicDomainContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
@@ -17,7 +14,6 @@ const meta = `${publicDomainContent.length} resource${publicDomainContent.length
   breadcrumbLabel="Public Domain"
   heading="Public Domain Resources"
   description="Public domain government and open security frameworks."
-  meta={meta}
   groups={[{ frameworks: publicDomainContent }]}
   emptyMessage="No public domain content available yet."
 >

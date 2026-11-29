@@ -7,11 +7,6 @@ const proprietaryContent = proprietaryConfigs.map((config) => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = proprietaryContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const meta = totalItems > 0
-  ? `${proprietaryContent.length} resource${proprietaryContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} local items`
-  : `${proprietaryContent.length} external reference${proprietaryContent.length !== 1 ? 's' : ''}`;
 ---
 
 <FrameworkCategoryPage
@@ -19,7 +14,6 @@ const meta = totalItems > 0
   breadcrumbLabel="Proprietary"
   heading="Proprietary Standards"
   description="Copyrighted standards linked to official publishers with local overlay support."
-  meta={meta}
   groups={[{ frameworks: proprietaryContent }]}
   emptyMessage="No proprietary content available yet."
 >

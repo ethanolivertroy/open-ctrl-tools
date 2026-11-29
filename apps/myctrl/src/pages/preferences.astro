@@ -19,9 +19,13 @@ const frameworkConfigs = Object.fromEntries(
 );
 ---
 
-<BaseLayout title="Preferences" showSidebar={false}>
+<BaseLayout
+  title="Preferences"
+  description="Theme, favorites, projects, AI providers, and local storage."
+  showSidebar={false}
+>
   <div class="max-w-5xl mx-auto space-y-8">
-    <header class="space-y-3 pb-6 border-b border-border/50">
+    <header class="space-y-2 pb-4 border-b border-border/50">
       <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
@@ -31,10 +35,6 @@ const frameworkConfigs = Object.fromEntries(
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
         Preferences
       </h1>
-
-      <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
-        Theme, favorites, projects, AI providers, and local storage.
-      </p>
     </header>
 
     <PreferencesPage client:load frameworkConfigs={frameworkConfigs} />

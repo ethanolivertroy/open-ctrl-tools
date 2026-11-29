@@ -7,9 +7,6 @@ const owaspContent = owaspConfigs.map((config) => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = owaspContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const meta = `${owaspContent.length} risk list${owaspContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} risks`;
 ---
 
 <FrameworkCategoryPage
@@ -17,7 +14,6 @@ const meta = `${owaspContent.length} risk list${owaspContent.length !== 1 ? 's' 
   breadcrumbLabel="OWASP"
   heading="OWASP Top 10"
   description="OWASP risk lists across web, API, mobile, LLM, and agentic domains."
-  meta={meta}
   groups={[{ frameworks: owaspContent }]}
   emptyMessage="No OWASP risk lists available yet."
 />

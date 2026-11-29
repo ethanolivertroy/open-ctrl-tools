@@ -11,10 +11,6 @@ const openLicenseContent = openLicenseConfigs.map((config) => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = openLicenseContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const builtInCount = openLicenseContent.filter(({ stats }) => stats.total > 0).length;
-const meta = `${builtInCount} bundled · ${totalItems.toLocaleString()} items · ${openLicenseContent.length - builtInCount} external`;
 ---
 
 <FrameworkCategoryPage
@@ -22,7 +18,6 @@ const meta = `${builtInCount} bundled · ${totalItems.toLocaleString()} items ·
   breadcrumbLabel="Open License"
   heading="Open License Resources"
   description="Creative Commons, Apache-2.0, and OGL frameworks."
-  meta={meta}
   groups={[{ frameworks: openLicenseContent }]}
   emptyMessage="No open license content available yet."
 >

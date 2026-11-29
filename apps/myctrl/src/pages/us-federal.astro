@@ -6,9 +6,6 @@ const federalContent = getByTag('Federal').map(config => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = federalContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const meta = `${federalContent.length} framework${federalContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} controls`;
 ---
 
 <FrameworkCategoryPage
@@ -16,7 +13,6 @@ const meta = `${federalContent.length} framework${federalContent.length !== 1 ? 
   breadcrumbLabel="U.S. Federal"
   heading="U.S. Federal Frameworks"
   description="NIST, FedRAMP, and DoD security frameworks."
-  meta={meta}
   groups={[{ frameworks: federalContent }]}
   emptyMessage="No Federal frameworks available yet."
 />

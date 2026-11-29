@@ -6,9 +6,6 @@ const aiContent = getByTag('AI').map(config => ({
   config,
   stats: getStats(config.id),
 }));
-
-const totalItems = aiContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const meta = `${aiContent.length} resource${aiContent.length !== 1 ? 's' : ''} Â· ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
@@ -16,7 +13,6 @@ const meta = `${aiContent.length} resource${aiContent.length !== 1 ? 's' : ''} Â
   breadcrumbLabel="AI Security"
   heading="AI Security"
   description="Frameworks, risk lists, and governance standards for AI systems."
-  meta={meta}
   groups={[{ frameworks: aiContent }]}
   emptyMessage="No AI-related content available yet."
 />
