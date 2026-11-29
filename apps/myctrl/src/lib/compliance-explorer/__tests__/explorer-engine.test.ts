@@ -495,4 +495,16 @@ describe('site-wide GRC explorer catalog & engine', () => {
     const awsResults = searchExplorerEntities('aws', siteIndex, { limit: 5 });
     expect(awsResults[0].id).toBe('pb:aws');
   });
+
+  it('preserves full control crosswalks beyond slice limits for overlap comparison', () => {
+    const govern1 = siteIndex.byId.get('ctrl:nist-ai-rmf:GOVERN-1.1')!;
+    const govern3 = siteIndex.byId.get('ctrl:nist-ai-rmf:GOVERN-1.3')!;
+    expect(govern1).toBeDefined();
+    expect(govern3).toBeDefined();
+
+    const cmp = compareEntities(govern1, govern3, siteIndex);
+    const art9 = cmp.sharedItems.find((item) => /^art\.?\s*9$/i.test(item.id));
+    expect(art9).toBeDefined();
+    expect(art9?.url).toBe('/frameworks/eu-ai-act/art-9');
+  });
 });

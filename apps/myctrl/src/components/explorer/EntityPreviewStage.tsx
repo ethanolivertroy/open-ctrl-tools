@@ -1344,6 +1344,15 @@ function ControlDetailCards({
   onInsertEntity: (entity: ExplorerEntity) => void;
 }) {
   const parentFramework = index.byId.get(`fw:${entity.frameworkId}`);
+  const [showAllRelated, setShowAllRelated] = React.useState(false);
+
+  React.useEffect(() => {
+    setShowAllRelated(false);
+  }, [entity.id]);
+
+  const visibleRelated = showAllRelated
+    ? entity.relatedControls
+    : entity.relatedControls.slice(0, 16);
 
   return (
     <div className="space-y-3">
@@ -1380,11 +1389,22 @@ function ControlDetailCards({
 
           {entity.relatedControls.length > 0 && (
             <div className="space-y-1.5 pt-2 border-t border-border/50">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground block">
-                Mapped & Related Controls ({entity.relatedControls.length})
-              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  Mapped & Related Controls ({entity.relatedControls.length})
+                </span>
+                {entity.relatedControls.length > 16 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllRelated((v) => !v)}
+                    className="cursor-pointer font-mono text-[11px] text-primary hover:underline"
+                  >
+                    {showAllRelated ? 'Show fewer' : `Show all (${entity.relatedControls.length})`}
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap gap-1.5">
-                {entity.relatedControls.map((rel) => {
+                {visibleRelated.map((rel) => {
                   const resolved = resolveControlRef(rel, index, entity.frameworkId);
                   if (resolved.entity && resolved.entity.id !== entity.id) {
                     const targetEntity = resolved.entity;

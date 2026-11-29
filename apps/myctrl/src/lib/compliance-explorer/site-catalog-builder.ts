@@ -475,23 +475,23 @@ export function buildSiteExplorerCatalog(
     const related = new Set<string>();
     const rawRel = (control as { related_controls?: string[] }).related_controls;
     if (Array.isArray(rawRel)) {
-      for (const r of rawRel.slice(0, 8)) related.add(r);
+      for (const r of rawRel) related.add(r);
     }
 
     if (frameworkId === 'nist-800-53-r5') {
-      for (const csfId of getCSFSubcategoriesForNist(control.control_id).slice(0, 4)) {
+      for (const csfId of getCSFSubcategoriesForNist(control.control_id)) {
         related.add(csfId);
       }
     } else if (frameworkId === 'nist-csf-v2') {
-      for (const nistId of getNistControlsForCSF(control.control_id).slice(0, 6)) {
+      for (const nistId of getNistControlsForCSF(control.control_id)) {
         related.add(nistId.replace(/^([A-Za-z]{2})-0+(\d)/, '$1-$2'));
       }
     } else if (frameworkId === 'nist-ai-rmf') {
-      for (const euId of getEUAIActForAIRMF(control.control_id).slice(0, 4)) {
+      for (const euId of getEUAIActForAIRMF(control.control_id)) {
         related.add(euId);
       }
     } else if (frameworkId === 'eu-ai-act') {
-      for (const aiId of getAIRMFForEUAIAct(control.control_id).slice(0, 6)) {
+      for (const aiId of getAIRMFForEUAIAct(control.control_id)) {
         related.add(aiId);
       }
     } else if (frameworkId === 'cmmc-v2') {
