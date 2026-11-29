@@ -134,12 +134,12 @@ const PROCESS_METADATA: Record<
     aliases: ['persistent validation and assessment', 'persistent validation & assessment'],
   },
   SCG: {
-    title: 'Significant Change Guidance',
+    title: 'Secure Configuration Guide',
     description:
-      'Guidance for classifying adaptive vs. transformative cloud changes and validating automated change controls.',
+      'Requirements for publishing customer-facing secure configuration recommendations, secure defaults for administrative and privileged accounts, settings export/comparison, and machine-readable guidance.',
     accent: 'amber',
-    linkedKsiIds: ['KSI-CMT-LMC', 'KSI-CMT-RMV', 'KSI-CMT-RVP', 'KSI-SVC-ACM'],
-    aliases: ['significant change guidance'],
+    linkedKsiIds: ['KSI-MLA-EVC', 'KSI-SVC-ACM', 'KSI-CNA-EIS', 'KSI-IAM-ELP'],
+    aliases: ['secure configuration guide', 'secure configuration', 'secure defaults'],
   },
   SCN: {
     title: 'Significant Change Notifications',
