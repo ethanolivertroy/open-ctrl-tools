@@ -8,10 +8,9 @@ interface Props {
   categoryId: TechnologyCategory;
   title?: string;
   description?: string;
-  intro?: string;
 }
 
-const { categoryId, title, description, intro } = Astro.props;
+const { categoryId, title, description } = Astro.props;
 
 const categoryMeta = getCategoryMeta(categoryId);
 const pageTitle = title ?? categoryMeta?.name ?? 'Playbooks';
@@ -50,20 +49,6 @@ const technologies = getTechnologiesByCategory(categoryId);
       <p class="text-muted-foreground max-w-2xl text-lg">
         {pageDescription}
       </p>
-
-      {intro && (
-        <div class="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/30 text-sm">
-          <svg class="w-5 h-5 text-primary shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <div class="space-y-1">
-            <p class="font-medium text-foreground">What you'll find here</p>
-            <p class="text-muted-foreground">
-              {intro}
-            </p>
-          </div>
-        </div>
-      )}
     </header>
 
     <section class="space-y-4">

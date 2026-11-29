@@ -38,31 +38,12 @@ const sections = TECHNOLOGY_CATEGORIES.filter((category) => category.path).map((
       </div>
 
       <p class="text-muted-foreground max-w-2xl text-lg">
-        Security implementation and verification playbooks organized by domain. Each playbook aggregates authoritative sources
-        with practical verification commands.
+        Implementation and verification playbooks organized by domain, with authoritative sources and CLI/API checks.
       </p>
-
-      <div class="flex items-start gap-3 p-4 rounded-lg border border-border bg-muted/30 text-sm">
-        <svg class="w-5 h-5 text-primary shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <div class="space-y-1">
-          <p class="font-medium text-foreground">About Playbooks</p>
-          <p class="text-muted-foreground">
-            Each domain page narrows the scope so you can focus on the technologies that matter to your stack.
-            Playbooks link to authoritative sources and provide verification commands for implementation checks.
-          </p>
-        </div>
-      </div>
     </header>
 
     <section class="space-y-4">
-      <div>
-        <h2 class="text-lg sm:text-xl font-semibold">Browse by domain</h2>
-        <p class="text-sm text-muted-foreground">
-          Choose a domain to see focused playbooks and platform-specific subpages.
-        </p>
-      </div>
+      <h2 class="text-lg sm:text-xl font-semibold">Domains</h2>
       <div class="grid gap-4 sm:grid-cols-2">
         {sections.map((section) => (
           <PlaybookSectionCard

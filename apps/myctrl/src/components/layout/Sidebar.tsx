@@ -33,11 +33,11 @@ const QUICK_NAV = [
 ];
 
 const CATEGORY_PILLS = [
-  { href: '/us-federal', label: 'Federal', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30 hover:bg-blue-500/20' },
-  { href: '/ai', label: 'AI', color: 'bg-purple-500/10 text-purple-400 border-purple-500/30 hover:bg-purple-500/20' },
-  { href: '/privacy', label: 'Privacy', color: 'bg-pink-500/10 text-pink-400 border-pink-500/30 hover:bg-pink-500/20' },
-  { href: '/international', label: 'Intl', color: 'bg-green-500/10 text-green-400 border-green-500/30 hover:bg-green-500/20' },
-  { href: '/owasp', label: 'OWASP', color: 'bg-orange-500/10 text-orange-400 border-orange-500/30 hover:bg-orange-500/20' },
+  { href: '/us-federal', label: 'Federal', color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-500/20' },
+  { href: '/ai', label: 'AI', color: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/20' },
+  { href: '/privacy', label: 'Privacy', color: 'bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-500/30 hover:bg-pink-500/20' },
+  { href: '/international', label: 'Intl', color: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/30 hover:bg-green-500/20' },
+  { href: '/owasp', label: 'OWASP', color: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/30 hover:bg-orange-500/20' },
 ];
 
 function sortFamilyCodes(codes: string[]): string[] {

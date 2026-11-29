@@ -106,7 +106,7 @@ export function generateUnifiedSearchIndex(): UnifiedSearchEntry[] {
   const pages: PageSearchEntry[] = [
     { type: 'page', title: 'Compare Frameworks', description: 'Compare security and compliance frameworks side-by-side', href: '/compare', tags: [] },
     { type: 'page', title: 'Compare Controls', description: 'Compare controls across multiple frameworks side-by-side', href: '/compare/controls', tags: [] },
-    { type: 'page', title: 'Preferences', description: 'Manage theme, favorites, notes, and all stored data', href: '/preferences', tags: [] },
+    { type: 'page', title: 'Preferences', description: 'Manage theme, favorites, projects, AI providers, and stored data', href: '/preferences', tags: [] },
     { type: 'page', title: 'Crosswalk Explorer', description: 'Browse cross-framework control mappings', href: '/crosswalk', tags: [] },
     { type: 'page', title: 'Playbooks', description: 'Technology-specific security playbooks, authoritative sources, and verification commands', href: '/playbooks', tags: [] },
     { type: 'page', title: 'All Frameworks', description: 'Browse all security and compliance frameworks', href: '/all', tags: [] },

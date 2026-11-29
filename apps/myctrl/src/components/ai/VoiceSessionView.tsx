@@ -389,7 +389,7 @@ export function VoiceSessionView({
                 : frameworkId
                   ? `Scoped to framework ${frameworkId}. `
                   : ''}
-              Press Start Voice Session to talk full-duplex with control lookup and UI inspection tools.
+              Start a voice session to talk through controls, evidence expectations, or run a mock audit interview.
             </p>
           </div>
         ) : (

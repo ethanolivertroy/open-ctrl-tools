@@ -769,8 +769,8 @@ export function CommandSearch({ contextFrameworkId }: CommandSearchProps) {
               type="button"
               key={preset.id}
               onClick={() => applyPreset(preset)}
-              className="group px-2 py-1 text-xs rounded-md bg-accent/50 text-accent-foreground
-                         hover:bg-accent border border-accent/30 flex items-center gap-1.5"
+              className="group px-2 py-1 text-xs rounded-md bg-muted text-foreground
+                         hover:bg-muted/80 border border-border flex items-center gap-1.5"
             >
               <span>{preset.name}</span>
               <span

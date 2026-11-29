@@ -51,88 +51,75 @@ const featuredChips = featuredIds
 
 const domains = [
   {
-    code: '01',
     title: 'US Federal & GovCloud',
     subtitle: 'NIST 800-53, FedRAMP Rev 5 & 20x KSI, CMMC 2.0, DoD SRG, TX-RAMP',
     href: '/us-federal',
-    badge: 'Public Domain',
   },
   {
-    code: '02',
     title: 'AI Governance & Safety',
     subtitle: 'EU AI Act, NIST AI RMF, OWASP LLM Top 10 & Agentic Security',
     href: '/ai',
-    badge: 'AI / ML',
   },
   {
-    code: '03',
     title: 'OWASP & AppSec',
     subtitle: 'OWASP ASVS v5, Web & API Top 10, Mobile Top 10, LLM & Agentic Security',
     href: '/owasp',
-    badge: 'Engineering',
   },
   {
-    code: '04',
     title: 'Privacy & Risk',
     subtitle: 'NIST Privacy Framework, NIST CSF 2.0, CIS Controls & Exposure Management',
     href: '/privacy',
-    badge: 'Governance',
   },
   {
-    code: '05',
     title: 'International & ISO',
     subtitle: 'ISO/IEC 27001, 27002, 27701, NIS2, DORA & Global Regulatory Baselines',
     href: '/international',
-    badge: 'Global',
   },
   {
-    code: '06',
     title: 'Playbooks',
     subtitle: 'Cloud baselines, DevSecOps hardening, STIG overlays & verification commands',
     href: '/playbooks',
-    badge: 'Technical',
   },
 ];
 
 const workbenches = [
   {
     title: 'Assessment Workbench',
-    desc: 'Interactive self-assessments stored in local IndexedDB with readiness scoring and gap exports.',
+    desc: 'Run FedRAMP, CMMC, and DoD SRG gap assessments locally in your browser and export results.',
     href: '/assess',
-    tag: 'Local-First',
+    tag: 'Local',
   },
   {
     title: 'Crosswalk Workbench',
-    desc: 'Inspect bi-directional control overlap across loaded frameworks and trace single-control mappings.',
+    desc: 'Inspect framework overlap matrices and trace control mappings across standards.',
     href: '/crosswalk/visualize',
-    tag: 'Matrix',
+    tag: 'Crosswalks',
   },
   {
     title: 'Framework Diff',
-    desc: 'Compare control baselines, impact levels, and crosswalk coverage side-by-side.',
+    desc: 'Compare baselines, control families, and counts side by side.',
     href: '/compare',
     tag: 'Compare',
   },
   {
-    title: 'GRCLanker Chat + Voice',
-    desc: 'BYOK AI copilot and full-duplex speech-to-speech audit interview practice (OpenAI, Grok, Gemini, Browser).',
+    title: 'GRCLanker',
+    desc: 'Ask compliance questions or run a mock audit interview over chat or voice with your own model key.',
     href: '#voice',
-    tag: 'Voice + Chat',
+    tag: 'Chat & Voice',
     triggerVoice: true,
   },
 ];
 ---
 
 <BaseLayout
-  title="Security Compliance Command Center"
-  description="Browse security frameworks, control baselines, crosswalk matrices, self-assessments, and speech-to-speech AI compliance copilot."
+  title="Security Control Reference"
+  description="Search and compare security frameworks, control baselines, crosswalk matrices, playbooks, and local gap assessments."
   showSidebar={false}
-  isHomepage={true}
 >
   {/* Deep-space backdrop: fixed behind the whole page, composed around the hero */}
   <CosmosBackground client:idle slot="background" />
 
-  {/* Command-center hero; the planet rises beside the copy */}
+  {/* Hero; the planet rises beside the copy */}
   <section
     data-cosmos-anchor
     class="relative min-h-[540px] lg:min-h-[min(44rem,calc(100svh-6rem))] flex items-center"
@@ -149,12 +136,11 @@ const workbenches = [
 
         <h1 class="cosmos-legible text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.08]">
           Security controls,{' '}
-          <span class="text-primary">mapped &amp; searchable</span>{' '}
-          without the bloat.
+          <span class="text-primary">mapped &amp; searchable</span>.
         </h1>
 
         <p class="cosmos-legible text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-          Instant navigation across NIST 800-53, FedRAMP 20x KSI, CSF 2.0, CMMC 2.0, OWASP ASVS, and the EU AI Act — paired with local-first assessments and speech-to-speech audit practice.
+          Browse NIST 800-53, FedRAMP Rev 5 &amp; 20x, CSF 2.0, CMMC 2.0, OWASP ASVS, and the EU AI Act alongside crosswalks, playbooks, and local assessments.
         </p>
 
         <HeroSearch client:load />
@@ -187,10 +173,7 @@ const workbenches = [
   {/* Domain index */}
   <section class="container mx-auto px-4 py-14 max-w-6xl space-y-6">
     <div class="flex items-end justify-between gap-4 border-b border-border/50 pb-4">
-      <div>
-        <div class="text-xs font-mono uppercase tracking-widest text-primary">Catalog</div>
-        <h2 class="text-2xl font-semibold tracking-tight mt-1">Compliance Domains</h2>
-      </div>
+      <h2 class="text-2xl font-semibold tracking-tight">Domains</h2>
       <a href="/all" class="text-xs font-mono text-muted-foreground hover:text-primary transition-colors">
         Browse full directory ({loadedSummaries.length} loaded · {externalIds.length} external) &rarr;
       </a>
@@ -200,25 +183,15 @@ const workbenches = [
       {domains.map((d) => (
         <a
           href={d.href}
-          class="glass-card group rounded-xl border border-border/70 p-5 hover:border-primary/50 transition-all flex flex-col justify-between gap-4"
+          class="glass-card group rounded-xl border border-border/70 p-5 hover:border-primary/50 transition-all flex flex-col justify-between gap-3"
         >
           <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-xs text-muted-foreground">{d.code}</span>
-              <span class="px-2 py-0.5 text-[11px] font-mono rounded border border-border/80 bg-muted/40 text-muted-foreground">
-                {d.badge}
-              </span>
-            </div>
             <h3 class="text-lg font-semibold group-hover:text-primary transition-colors">
               {d.title}
             </h3>
             <p class="text-sm text-muted-foreground leading-relaxed">
               {d.subtitle}
             </p>
-          </div>
-          <div class="text-xs font-mono text-primary/80 group-hover:text-primary flex items-center gap-1">
-            <span>Explore domain</span>
-            <span class="group-hover:translate-x-0.5 transition-transform">&rarr;</span>
           </div>
         </a>
       ))}
@@ -228,10 +201,7 @@ const workbenches = [
   {/* Workbenches strip */}
   <section class="border-t border-border/60 bg-card/30">
     <div class="container mx-auto px-4 py-14 max-w-6xl space-y-6">
-      <div>
-        <div class="text-xs font-mono uppercase tracking-widest text-primary">Workbenches</div>
-        <h2 class="text-2xl font-semibold tracking-tight mt-1">Engineering &amp; Audit Tools</h2>
-      </div>
+      <h2 class="text-2xl font-semibold tracking-tight">Tools</h2>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {workbenches.map((tool) =>
@@ -254,7 +224,7 @@ const workbenches = [
                   {tool.desc}
                 </p>
               </div>
-              <span class="text-xs font-mono text-primary">Launch Voice &rarr;</span>
+              <span class="text-xs font-mono text-primary">Open &rarr;</span>
             </button>
           ) : (
             <a

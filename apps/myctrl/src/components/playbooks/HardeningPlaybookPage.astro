@@ -39,22 +39,22 @@ const playbook = tech.playbook;
 const resolvedCategoryHref = categoryHref ?? categoryMeta?.path;
 
 const COMMAND_TYPES = {
-  cli: { label: 'CLI', color: 'bg-green-500/10 text-green-400 border-green-500/20' },
-  api: { label: 'API', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20' },
-  query: { label: 'Query', color: 'bg-purple-500/10 text-purple-400 border-purple-500/20' },
-  config: { label: 'Config', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20' },
+  cli: { label: 'CLI', color: 'bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20' },
+  api: { label: 'API', color: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20' },
+  query: { label: 'Query', color: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20' },
+  config: { label: 'Config', color: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20' },
 } as const;
 
 const PRIORITY_STYLES = {
-  critical: 'bg-red-500/12 text-red-300 border-red-500/25',
-  high: 'bg-amber-500/12 text-amber-300 border-amber-500/25',
-  medium: 'bg-blue-500/12 text-blue-300 border-blue-500/25',
+  critical: 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/25',
+  high: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border-amber-500/25',
+  medium: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25',
 } as const;
 
 const EXAMPLE_STATUS_STYLES = {
-  good: 'bg-green-500/12 text-green-300 border-green-500/25',
-  bad: 'bg-red-500/12 text-red-300 border-red-500/25',
-  better: 'bg-blue-500/12 text-blue-300 border-blue-500/25',
+  good: 'bg-green-500/12 text-green-700 dark:text-green-300 border-green-500/25',
+  bad: 'bg-red-500/12 text-red-700 dark:text-red-300 border-red-500/25',
+  better: 'bg-blue-500/12 text-blue-700 dark:text-blue-300 border-blue-500/25',
 } as const;
 
 const sourceMap = new Map<string, AuthoritativeSource>();

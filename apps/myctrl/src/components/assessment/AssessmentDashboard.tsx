@@ -273,14 +273,12 @@ export function AssessmentDashboard() {
         {assessments.length === 0 && !showCreate ? (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="text-4xl mb-4">📋</div>
               <h3 className="text-lg font-semibold mb-2">No assessments yet</h3>
               <p className="text-sm text-muted-foreground mb-4 max-w-md">
-                Create your first gap analysis to assess your security posture
-                against {getAvailableAssessmentFrameworks().map(getAssessmentFrameworkLabel).join(', ')} controls.
+                Start a gap analysis against {getAvailableAssessmentFrameworks().map(getAssessmentFrameworkLabel).join(', ')}.
               </p>
               <Button onClick={() => setShowCreate(true)}>
-                Create Your First Assessment
+                New Assessment
               </Button>
             </CardContent>
           </Card>

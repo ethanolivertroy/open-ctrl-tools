@@ -91,7 +91,7 @@ export function ProviderSetup({
               <div>
                 <h4 className="text-sm font-medium">X Premium / SuperGrok</h4>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Sign in with your subscription, same flow as pi. No console API key required.
+                  Sign in with your X Premium or SuperGrok subscription. No API key required.
                 </p>
               </div>
 
@@ -104,7 +104,7 @@ export function ProviderSetup({
                   <button
                     type="button"
                     onClick={() => void handleXaiOAuthDisconnect()}
-                    className="text-xs text-muted-foreground hover:text-red-400"
+                    className="text-xs text-muted-foreground hover:text-destructive"
                   >
                     Disconnect
                   </button>
@@ -146,7 +146,7 @@ export function ProviderSetup({
               )}
 
               {oauthStatus === 'error' && oauthError ? (
-                <p className="text-xs text-red-400">{oauthError}</p>
+                <p className="text-xs text-destructive">{oauthError}</p>
               ) : null}
             </div>
           )}
@@ -318,7 +318,6 @@ export function ProviderSetup({
                 : provider.models.map((model) => (
                     <option key={model.id} value={model.id}>
                       {model.name}
-                      {model.supportsStructuredOutput ? '' : ' (text only)'}
                     </option>
                   ))}
             </select>
@@ -328,26 +327,13 @@ export function ProviderSetup({
 
               return (
                 <div className="p-3 rounded-lg border border-border/50 bg-muted/20 space-y-1.5">
-                  <div className="text-xs font-medium text-muted-foreground">Model Capabilities</div>
+                  <div className="text-xs font-medium text-muted-foreground">Model Limits</div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                    <span className="text-muted-foreground">Structured views</span>
-                    <span className={model.supportsStructuredOutput ? 'text-green-500' : 'text-amber-500'}>
-                      {model.supportsStructuredOutput ? 'Yes — JSON views' : 'No — text only'}
-                    </span>
                     <span className="text-muted-foreground">Context window</span>
                     <span className="text-foreground">{model.contextWindow.toLocaleString()} tokens</span>
                     <span className="text-muted-foreground">Max output</span>
                     <span className="text-foreground">{model.maxOutputTokens.toLocaleString()} tokens</span>
-                    <span className="text-muted-foreground">Data source</span>
-                    <span className="text-foreground">
-                      {model.supportsStructuredOutput ? 'Your framework data' : 'LLM knowledge'}
-                    </span>
                   </div>
-                  {!model.supportsStructuredOutput && (
-                    <p className="text-xs text-amber-500 pt-1 border-t border-border/30">
-                      Text responses only. For interactive control views, use a 2B+ model or cloud provider.
-                    </p>
-                  )}
                 </div>
               );
             })()}
@@ -378,8 +364,8 @@ export function ProviderSetup({
                 )}
                 {testStatus === 'error' && (
                   <>
-                    <XCircle className="w-4 h-4 text-red-400" />
-                    <span className="text-sm text-red-400">{testError || 'Connection failed'}</span>
+                    <XCircle className="w-4 h-4 text-destructive" />
+                    <span className="text-sm text-destructive">{testError || 'Connection failed'}</span>
                   </>
                 )}
               </div>
@@ -406,7 +392,7 @@ export function ProviderSetup({
           {hasExisting && (
             <button
               onClick={handleDelete}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors text-sm"
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors text-sm"
             >
               <Trash2 className="w-4 h-4" />
               Remove Provider

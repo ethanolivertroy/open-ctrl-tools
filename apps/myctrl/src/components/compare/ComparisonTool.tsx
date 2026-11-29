@@ -279,7 +279,7 @@ export function ComparisonTool() {
           <div className="flex gap-2">
             <button
               onClick={() => handleExport('csv')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -288,7 +288,7 @@ export function ComparisonTool() {
             </button>
             <button
               onClick={() => handleExport('json')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -347,7 +347,7 @@ export function ComparisonTool() {
               </h3>
               <p className="text-sm text-muted-foreground mb-3">
                 These frameworks have crosswalk mappings. Use the{' '}
-                <a href="/crosswalk/visualize#explorer" className="text-primary hover:underline">
+                <a href="/crosswalk/visualize?tab=explorer" className="text-primary hover:underline">
                   Control Explorer
                 </a>{' '}
                 to see detailed control-level mappings.
@@ -356,7 +356,7 @@ export function ComparisonTool() {
                 href="/crosswalk/visualize"
                 className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary/10 text-primary rounded hover:bg-primary/20 transition-colors"
               >
-                Open Crosswalk Visualizer
+                Open Crosswalk Workbench
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                 </svg>

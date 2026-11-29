@@ -33,30 +33,10 @@ const totalItems = owaspContent.reduce((sum, { stats }) => sum + stats.total, 0)
       </div>
 
       <p class="text-muted-foreground max-w-2xl">
-        The Open Web Application Security Project (OWASP) Top 10 awareness documents for different domains.
+        Open Web Application Security Project (<a href="https://owasp.org/" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">owasp.org</a>) Top 10 risk documents across web, API, mobile, LLM, and agentic domains.
         {totalItems} risks across {owaspContent.length} risk list{owaspContent.length !== 1 ? 's' : ''}.
       </p>
     </header>
-
-    <!-- Info Section -->
-    <section class="glass-card-thick p-4 rounded-lg border">
-      <div class="flex gap-3">
-        <svg class="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        <div class="text-sm text-muted-foreground">
-          <p>
-            OWASP Top 10 lists represent consensus views on the most critical security risks in their respective domains.
-            They are updated periodically based on community input and vulnerability data analysis.
-          </p>
-          <p class="mt-2">
-            <a href="https://owasp.org/" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
-              Learn more at owasp.org &rarr;
-            </a>
-          </p>
-        </div>
-      </div>
-    </section>
 
     <!-- OWASP Risk Lists -->
     <section class="space-y-6">

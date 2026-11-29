@@ -73,11 +73,7 @@ export function CoverageMatrix() {
   const getCellColor = (count: number): string => {
     if (count === 0) return 'transparent';
     const intensity = getIntensity(count);
-    // Purple gradient
-    const r = Math.round(168 * intensity);
-    const g = Math.round(85 * intensity);
-    const b = Math.round(247 * intensity);
-    return `rgb(${r}, ${g}, ${b})`;
+    return `color-mix(in srgb, var(--color-primary) ${Math.round(14 + intensity * 86)}%, var(--color-muted))`;
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
@@ -97,8 +93,8 @@ export function CoverageMatrix() {
               style={{
                 backgroundColor:
                   intensity === 0
-                    ? 'hsl(var(--muted))'
-                    : `rgb(${Math.round(168 * intensity)}, ${Math.round(85 * intensity)}, ${Math.round(247 * intensity)})`,
+                    ? 'var(--color-muted)'
+                    : `color-mix(in srgb, var(--color-primary) ${Math.round(14 + intensity * 86)}%, var(--color-muted))`,
               }}
             />
           ))}

@@ -656,7 +656,7 @@ const RAW_CROSSWALK_CATALOG: readonly CrosswalkCatalogEntry[] = [
   { fromId: 'eu-ai-act', toId: 'nist-ai-rmf', title: 'EU AI Act to AI RMF', description: 'EU AI Act article to NIST AI RMF control mappings', href: '/crosswalk/visualize#explorer', tags: ['AI'], mappingCount: countMappings(euAiActAirmfData.eu_ai_act_to_ai_rmf) },
   { fromId: 'cmmc-v2', toId: 'nist-800-171-r2', title: 'CMMC v2 to NIST 800-171', description: 'CMMC v2.0 practice to NIST SP 800-171 requirement mappings', href: '/crosswalk/visualize#explorer', tags: ['Federal'], mappingCount: cmmcNist171Data.mappings.length },
   { fromId: '', toId: '', title: 'Cross-Framework Control Mappings', description: 'Browse published public-domain crosswalks and optional local bridge overlays', href: '/crosswalk', tags: ['Enterprise'], mappingCount: Object.values(ccfData.ccf_to_framework ?? {}).reduce((sum, map) => sum + countMappings(map), 0) || 1 },
-  { fromId: '', toId: '', title: 'Crosswalk Visualizer', description: 'Interactive visualization of cross-framework control mappings', href: '/crosswalk/visualize', tags: [], mappingCount: 1 },
+  { fromId: '', toId: '', title: 'Crosswalk Workbench', description: 'Framework coverage matrix and per-control mapping lookup', href: '/crosswalk/visualize', tags: [], mappingCount: 1 },
 ];
 
 export const CROSSWALK_CATALOG: readonly CrosswalkCatalogEntry[] = RAW_CROSSWALK_CATALOG.filter(

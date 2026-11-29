@@ -18,21 +18,19 @@ interface Props {
   controlTitle?: string;
   assessmentQuestions?: string[];
   sidebarData?: SidebarInitialData;
-  isHomepage?: boolean;
 }
 
 declare const __BUILD_LAST_UPDATED__: string;
 
 const {
   title,
-  description = 'Your security compliance command center — 120+ frameworks, implementation playbooks, crosswalks, and AI-powered tools.',
+  description = 'Search and compare security compliance frameworks, crosswalk mappings, playbooks, and local gap assessments.',
   showSidebar = true,
   frameworkId,
   controlSlug,
   controlTitle,
   assessmentQuestions,
   sidebarData,
-  isHomepage = false,
 } = Astro.props;
 
 // Determine the keyboard shortcuts scope based on context
@@ -72,7 +70,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
 
     <!-- PWA Configuration -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#bd93f9" />
+    <meta name="theme-color" content="#1e1e2e" />
     <meta name="mobile-web-app-capable" content="yes" />
 
     <!-- iOS PWA Support -->
@@ -151,38 +149,6 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
         </div>
       </div>
     </footer>
-
-    {!isHomepage && (
-      <div class="fixed bottom-4 right-4 z-40 flex items-center gap-2">
-        <button
-          type="button"
-          id="grclanker-voice-orb"
-          data-ai-chat-trigger
-          data-ai-tab="voice"
-          data-ai-voice-mode="copilot"
-          data-ai-framework-id={frameworkId ?? ''}
-          data-ai-control-slug={controlSlug ?? ''}
-          class="flex h-10 px-3 items-center justify-center gap-1.5 rounded-full border border-primary/40 bg-card text-xs font-mono text-primary shadow-lg transition hover:border-primary hover:bg-primary/10"
-          aria-label="Open GRCLanker Voice Copilot"
-          title="Voice Copilot (⌘⇧V)"
-        >
-          Voice
-        </button>
-        <button
-          type="button"
-          id="grclanker-orb"
-          data-ai-chat-trigger
-          data-ai-tab="chat"
-          data-ai-framework-id={frameworkId ?? ''}
-          data-ai-control-slug={controlSlug ?? ''}
-          class="flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 bg-card text-sm font-semibold text-foreground shadow-lg transition hover:border-primary hover:bg-primary/10"
-          aria-label="Ask GRCLanker"
-          title="Ask GRCLanker (⌘J)"
-        >
-          GL
-        </button>
-      </div>
-    )}
 
     <GrcLankerBootstrap
       frameworkId={frameworkId}

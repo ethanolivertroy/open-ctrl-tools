@@ -266,7 +266,7 @@ export function GrcLankerDock({
                 </TabsTrigger>
                 <TabsTrigger value="voice" className="text-xs gap-1.5 h-6">
                   <Mic className="h-3.5 w-3.5" />
-                  <span>Voice (Speech-to-Speech)</span>
+                  <span>Voice</span>
                 </TabsTrigger>
               </TabsList>
             </div>

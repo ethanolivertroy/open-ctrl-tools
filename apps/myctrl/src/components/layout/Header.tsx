@@ -33,14 +33,14 @@ interface HeaderProps {
 
 // Popular loaded frameworks for quick access
 const POPULAR_FRAMEWORKS = [
-  { id: 'nist-800-53-r5', label: 'NIST 800-53', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30' },
-  { id: 'fedramp-rev5', label: 'FedRAMP Rev 5', color: 'bg-red-500/10 text-red-400 border-red-500/30' },
-  { id: 'fedramp-20x-ksi', label: 'FedRAMP 20x', color: 'bg-teal-500/10 text-teal-400 border-teal-500/30' },
-  { id: 'nist-csf-v2', label: 'NIST CSF 2.0', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' },
-  { id: 'cmmc-v2', label: 'CMMC v2', color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30' },
-  { id: 'owasp-web-top10', label: 'OWASP Top 10', color: 'bg-purple-500/10 text-purple-400 border-purple-500/30' },
-  { id: 'owasp-llm-top10', label: 'OWASP LLM', color: 'bg-orange-500/10 text-orange-400 border-orange-500/30' },
-  { id: 'eu-ai-act', label: 'EU AI Act', color: 'bg-green-500/10 text-green-400 border-green-500/30' },
+  { id: 'nist-800-53-r5', label: 'NIST 800-53' },
+  { id: 'fedramp-rev5', label: 'FedRAMP Rev 5' },
+  { id: 'fedramp-20x-ksi', label: 'FedRAMP 20x' },
+  { id: 'nist-csf-v2', label: 'NIST CSF 2.0' },
+  { id: 'cmmc-v2', label: 'CMMC v2' },
+  { id: 'owasp-web-top10', label: 'OWASP Top 10' },
+  { id: 'owasp-llm-top10', label: 'OWASP LLM' },
+  { id: 'eu-ai-act', label: 'EU AI Act' },
 ];
 
 // Framework display name, from the canonical config registry
@@ -277,6 +277,16 @@ export default function Header({ frameworkId }: HeaderProps) {
                       {link.label}
                     </a>
                   ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      requestOpenAIChat({ tab: 'chat' });
+                    }}
+                    className="w-full text-left rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+                  >
+                    GRCLanker Chat
+                  </button>
                 </div>
               </div>
 

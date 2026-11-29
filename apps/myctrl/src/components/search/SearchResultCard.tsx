@@ -9,11 +9,11 @@ interface SearchResultCardProps {
 
 function TypeBadge({ type }: { type: string }) {
   const colors: Record<string, string> = {
-    control: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
-    framework: 'bg-purple-500/10 text-purple-400 border-purple-500/30',
-    guide: 'bg-teal-500/10 text-teal-400 border-teal-500/30',
-    crosswalk: 'bg-orange-500/10 text-orange-400 border-orange-500/30',
-    page: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/30',
+    control: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30',
+    framework: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30',
+    guide: 'bg-teal-500/10 text-teal-700 dark:text-teal-400 border-teal-500/30',
+    crosswalk: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/30',
+    page: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-400 border-zinc-500/30',
   };
   return (
     <span className={`inline-flex items-center px-1.5 py-0.5 text-[11px] font-medium rounded border ${colors[type] || ''}`}>
@@ -28,7 +28,7 @@ export function SearchResultCard({ entry }: SearchResultCardProps) {
       return (
         <a
           href={entry.href}
-          className="block p-3 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors"
+          className="block p-3 rounded-lg border border-border bg-card hover:bg-muted/60 transition-colors"
         >
           <div className="flex items-start gap-3">
             <span className="font-mono font-semibold text-sm shrink-0 control-id">
@@ -66,7 +66,7 @@ export function SearchResultCard({ entry }: SearchResultCardProps) {
       return (
         <a
           href={entry.href}
-          className="block p-3 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors"
+          className="block p-3 rounded-lg border border-border bg-card hover:bg-muted/60 transition-colors"
         >
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{entry.title}</div>
@@ -87,7 +87,7 @@ export function SearchResultCard({ entry }: SearchResultCardProps) {
       return (
         <a
           href={entry.href}
-          className="block p-3 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors"
+          className="block p-3 rounded-lg border border-border bg-card hover:bg-muted/60 transition-colors"
         >
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">
@@ -111,7 +111,7 @@ export function SearchResultCard({ entry }: SearchResultCardProps) {
       return (
         <a
           href={entry.href}
-          className="block p-3 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors"
+          className="block p-3 rounded-lg border border-border bg-card hover:bg-muted/60 transition-colors"
         >
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{entry.title}</div>
@@ -132,7 +132,7 @@ export function SearchResultCard({ entry }: SearchResultCardProps) {
       return (
         <a
           href={entry.href}
-          className="block p-3 rounded-lg border border-border bg-card hover:bg-accent/50 transition-colors"
+          className="block p-3 rounded-lg border border-border bg-card hover:bg-muted/60 transition-colors"
         >
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">{entry.title}</div>

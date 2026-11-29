@@ -524,7 +524,7 @@ export function ControlComparisonTool() {
             <div className="flex gap-2">
               <button
                 onClick={() => handleExport('csv')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -533,7 +533,7 @@ export function ControlComparisonTool() {
               </button>
               <button
                 onClick={() => handleExport('json')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -560,7 +560,7 @@ export function ControlComparisonTool() {
                 type="button"
                 onClick={() => setAllExpanded((prev) => (prev === true ? false : true))}
                 aria-pressed={!!allExpanded}
-                className="px-3 py-1.5 text-xs border border-border rounded hover:bg-accent transition-colors"
+                className="px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
               >
                 {allExpanded ? 'Collapse All' : 'Expand All'}
               </button>

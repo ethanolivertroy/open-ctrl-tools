@@ -1,12 +1,12 @@
 {
-  "name": "myctrl.tools — Security Compliance Command Center",
+  "name": "myctrl.tools — Security Control Reference",
   "short_name": "myctrl",
-  "description": "Your security compliance command center — frameworks, playbooks, crosswalks, and AI-powered tools",
+  "description": "Search and compare security compliance frameworks, crosswalks, playbooks, and local gap assessments.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#282a36",
-  "theme_color": "#bd93f9",
+  "background_color": "#1e1e2e",
+  "theme_color": "#cba6f7",
   "orientation": "portrait-primary",
   "categories": ["security", "productivity", "reference"],
   "icons": [

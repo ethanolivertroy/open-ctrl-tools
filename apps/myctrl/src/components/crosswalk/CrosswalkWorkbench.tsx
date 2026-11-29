@@ -14,6 +14,8 @@ export function CrosswalkWorkbench() {
     const requested = params.get('tab');
     if (requested === 'explorer' || requested === 'matrix') {
       setActiveTab(requested);
+    } else if (window.location.hash === '#explorer') {
+      setActiveTab('explorer');
     }
   }, []);
 
@@ -42,10 +44,6 @@ export function CrosswalkWorkbench() {
             <span>Control Explorer</span>
           </TabsTrigger>
         </TabsList>
-
-        <p className="text-xs font-mono text-muted-foreground">
-          Lazy-loaded precomputed crosswalk matrices · Zero heavy bundle upfront
-        </p>
       </div>
 
       <TabsContent value="matrix" className="mt-0">

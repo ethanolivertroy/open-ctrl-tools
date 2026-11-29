@@ -598,12 +598,9 @@
     color: var(--ctp-sky);
   }
 
-  /* Control ID in search - dark on selected, primary otherwise */
+  /* Control ID in search */
   .control-id {
     color: var(--ctp-mauve);
-  }
-  [data-selected="true"] .control-id {
-    color: var(--ctp-crust);
   }
 
   /* Background baseline color utilities */

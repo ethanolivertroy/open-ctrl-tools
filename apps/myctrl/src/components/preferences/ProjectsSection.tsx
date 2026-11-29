@@ -65,7 +65,7 @@ export function ProjectsSection() {
         <span className="text-primary">{'>'}</span> Projects
       </h2>
       <p className="text-sm text-muted-foreground">
-        Organize gap assessments into reusable buckets for different systems, clients, or frameworks.
+        Group gap assessments by system, client, or program.
       </p>
 
       <div className="grid gap-3">
