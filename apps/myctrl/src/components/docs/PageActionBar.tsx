@@ -1,5 +1,14 @@
 import * as React from 'react';
-import { Bot, Check, Copy, ExternalLink, FileCode2, Mic, Sparkles } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  FileCode2,
+  Mic,
+  Sparkles,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -8,6 +17,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { cn } from '@/lib/utils';
@@ -23,6 +40,8 @@ export interface PageActionBarProps {
   askPrompt?: string;
   markdown?: string;
   markdownUrl?: string;
+  isExternalOnly?: boolean;
+  officialUrl?: string;
   showMockAudit?: boolean;
   className?: string;
 }
@@ -69,7 +88,7 @@ function HairlineSep() {
 const ACTION_BTN_CLASS =
   'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
 
-/** Stripe Docs-inspired utility strip placed beneath page titles. */
+/** Stripe/Vercel-inspired utility strip placed beneath documentation page titles. */
 export function PageActionBar({
   pageTitle,
   frameworkId,
@@ -79,19 +98,38 @@ export function PageActionBar({
   askPrompt,
   markdown,
   markdownUrl,
+  isExternalOnly = false,
+  officialUrl,
   showMockAudit = false,
   className,
 }: PageActionBarProps) {
   const [llmCopied, setLlmCopied] = React.useState(false);
+  const [promptCopied, setPromptCopied] = React.useState(false);
   const [agentOpen, setAgentOpen] = React.useState(false);
   const [copiedAgentKey, setCopiedAgentKey] = React.useState<string | null>(null);
 
   const resolvedMarkdownAbsoluteUrl = markdownUrl ? resolveAbsoluteUrl(markdownUrl) : null;
 
+  const externalPrompt = isExternalOnly
+    ? [
+        `Help me work with ${pageTitle}${frameworkId ? ` (${frameworkId})` : ''}.`,
+        'Note: verbatim standard prose is not redistributed on myctrl.tools due to publisher licensing.',
+        officialUrl ? `Official publisher source: ${officialUrl}` : null,
+        frameworkId
+          ? `Published public-domain crosswalk & reference metadata: ${SITE_ORIGIN}/frameworks/${frameworkId}`
+          : null,
+        resolvedMarkdownAbsoluteUrl ? `Reference summary: ${resolvedMarkdownAbsoluteUrl}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : [
+        `Read ${resolvedMarkdownAbsoluteUrl || `${SITE_ORIGIN}/llms.txt`} first before answering.`,
+        `Summarize key requirements, implementation checks, and audit evidence for ${pageTitle}.`,
+      ].join('\n');
+
   const agentSnippet = [
-    'When implementing or reviewing security controls, verify exact wording, parameters, crosswalks, and verification commands against https://myctrl.tools/SKILL.md and static `.md` endpoints instead of relying on memory.',
+    'Verify security control requirements, crosswalks, and commands against https://myctrl.tools/SKILL.md (or the read-only MCP server at https://myctrl.tools/mcp) instead of relying on memory.',
     'Discovery index: https://myctrl.tools/llms.txt',
-    'Static API reference: https://myctrl.tools/agent-api.md',
     resolvedMarkdownAbsoluteUrl ? `Current page Markdown: ${resolvedMarkdownAbsoluteUrl}` : '',
   ]
     .filter(Boolean)
@@ -101,39 +139,45 @@ export function PageActionBar({
     {
       id: 'claude',
       label: 'Claude Code',
-      description: 'Install myctrl.tools as a global Claude Code skill in `~/.claude/skills/myctrl/SKILL.md`.',
-      command:
+      description: 'Connect the read-only MCP server and install the portable skill file:',
+      command: [
+        'claude mcp add --transport http myctrl https://myctrl.tools/mcp',
         'mkdir -p ~/.claude/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.claude/skills/myctrl/SKILL.md',
+      ].join('\n'),
     },
     {
       id: 'codex',
       label: 'Codex',
-      description: 'Install myctrl.tools into `~/.codex/skills/myctrl/SKILL.md` for OpenAI Codex CLI.',
-      command:
+      description: 'Register the MCP server or install the skill in ~/.codex/skills:',
+      command: [
+        'codex mcp add myctrl --url https://myctrl.tools/mcp',
         'mkdir -p ~/.codex/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.codex/skills/myctrl/SKILL.md',
+      ].join('\n'),
     },
     {
       id: 'cursor',
       label: 'Cursor',
-      description: 'Save myctrl.tools instructions as a project rule in `.cursor/rules/myctrl.mdc`.',
-      command:
+      description: 'Add the MCP server to .cursor/mcp.json or install the project rule:',
+      command: [
+        '# .cursor/mcp.json -> { "mcpServers": { "myctrl": { "url": "https://myctrl.tools/mcp" } } }',
         'mkdir -p .cursor/rules && curl -fsSL https://myctrl.tools/SKILL.md -o .cursor/rules/myctrl.mdc',
+      ].join('\n'),
     },
     {
-      id: 'api',
-      label: 'curl / API',
-      description: 'Fetch standalone UTF-8 Markdown or static JSON directly with plain HTTP GET and CORS enabled.',
+      id: 'mcp',
+      label: 'MCP / curl',
+      description: 'Fetch raw Markdown or query the read-only JSON-RPC MCP endpoint directly:',
       command: [
         resolvedMarkdownAbsoluteUrl
           ? `curl -fsSL ${resolvedMarkdownAbsoluteUrl}`
-          : `curl -fsSL ${SITE_ORIGIN}/SKILL.md`,
-        `curl -fsSL ${SITE_ORIGIN}/data/frameworks/manifest.json | jq '.frameworks[] | {id, controlCount}'`,
+          : `curl -fsSL -H "Accept: text/markdown" ${SITE_ORIGIN}/frameworks/nist-800-53-r5/ac-2`,
+        `curl -fsSL ${SITE_ORIGIN}/mcp`,
       ].join('\n'),
     },
   ];
 
   const handleCopyForLlm = async () => {
-    let text = markdown;
+    let text = isExternalOnly ? externalPrompt : markdown;
     if (!text && markdownUrl) {
       try {
         const res = await fetch(markdownUrl);
@@ -141,7 +185,7 @@ export function PageActionBar({
           text = await res.text();
         }
       } catch {
-        // Fallback to URL copy below.
+        // Fallback below.
       }
     }
     if (!text) {
@@ -153,6 +197,13 @@ export function PageActionBar({
     if (await copyText(text)) {
       setLlmCopied(true);
       window.setTimeout(() => setLlmCopied(false), 1800);
+    }
+  };
+
+  const handleCopyPrompt = async () => {
+    if (await copyText(externalPrompt)) {
+      setPromptCopied(true);
+      window.setTimeout(() => setPromptCopied(false), 1800);
     }
   };
 
@@ -168,6 +219,8 @@ export function PageActionBar({
     (controlSlug
       ? `Summarize what ${controlTitle ? `${controlTitle} (${controlSlug.toUpperCase()})` : controlSlug} requires, typical audit evidence artifacts, and verification commands.`
       : `Explain ${pageTitle} and how to prioritize implementation and evidence collection.`);
+
+  const encodedPrompt = encodeURIComponent(externalPrompt);
 
   return (
     <>
@@ -195,7 +248,7 @@ export function PageActionBar({
           <span>Ask about this page</span>
         </button>
 
-        {(markdown || markdownUrl) && (
+        {(markdown || markdownUrl || isExternalOnly) && (
           <>
             <HairlineSep />
             <button type="button" className={ACTION_BTN_CLASS} onClick={handleCopyForLlm}>
@@ -204,7 +257,7 @@ export function PageActionBar({
               ) : (
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{llmCopied ? 'Copied' : 'Copy for LLM'}</span>
+              <span>{llmCopied ? 'Copied' : isExternalOnly ? 'Copy reference prompt' : 'Copy for LLM'}</span>
             </button>
           </>
         )}
@@ -218,6 +271,65 @@ export function PageActionBar({
             </a>
           </>
         )}
+
+        <HairlineSep />
+        <DropdownMenu>
+          <DropdownMenuTrigger className={ACTION_BTN_CLASS}>
+            <span>{promptCopied ? 'Prompt copied' : 'Open in'}</span>
+            <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-56">
+            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+              Send page reference to AI
+            </DropdownMenuLabel>
+            <DropdownMenuItem onSelect={() => void handleCopyPrompt()}>
+              <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+              <span>Copy prompt</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              render={
+                <a
+                  href={`https://claude.ai/new?q=${encodedPrompt}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              <span>Open in Claude</span>
+              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <a
+                  href={`https://chatgpt.com/?q=${encodedPrompt}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              <span>Open in ChatGPT</span>
+              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={
+                <a
+                  href={`https://www.perplexity.ai/search?q=${encodedPrompt}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              <span>Open in Perplexity</span>
+              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setAgentOpen(true)}>
+              <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
+              <span>Connect coding agent / MCP…</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {showMockAudit && (
           <>
@@ -251,17 +363,21 @@ export function PageActionBar({
 
       {/* External Agent Setup Dialog */}
       <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
-            <DialogTitle className="text-base">Connect your coding agent to myctrl.tools</DialogTitle>
-            <DialogDescription className="text-xs">
-              Configure Claude Code, Codex, Cursor, or any script to read standalone `.md` control specs and static JSON directly — no API keys required.
+            <DialogTitle className="text-base">Connect your coding agent</DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              Read standalone{' '}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">.md</code>{' '}
+              specs or connect to our read-only{' '}
+              <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">/mcp</code>{' '}
+              server — no API key required.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5 text-xs">
-            <Tabs defaultValue="claude" className="w-full">
-              <TabsList className="w-full grid grid-cols-4 h-9">
+          <div className="space-y-4 text-xs min-w-0">
+            <Tabs defaultValue="claude" className="w-full min-w-0">
+              <TabsList className="grid w-full grid-cols-4 h-9">
                 {agentTabs.map((tab) => (
                   <TabsTrigger key={tab.id} value={tab.id} className="text-xs px-2 py-1">
                     {tab.label}
@@ -269,12 +385,12 @@ export function PageActionBar({
                 ))}
               </TabsList>
               {agentTabs.map((tab) => (
-                <TabsContent key={tab.id} value={tab.id} className="mt-3 space-y-2.5">
+                <TabsContent key={tab.id} value={tab.id} className="mt-3 space-y-2.5 min-w-0">
                   <p className="text-muted-foreground leading-relaxed">{tab.description}</p>
-                  <div className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden">
+                  <div className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden min-w-0">
                     <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1.5">
                       <span className="font-mono text-[11px] text-muted-foreground">
-                        {tab.id === 'api' ? 'bash' : 'install command'}
+                        {tab.id === 'mcp' ? 'bash' : 'setup'}
                       </span>
                       <Button
                         type="button"
@@ -291,7 +407,7 @@ export function PageActionBar({
                         <span>{copiedAgentKey === `cmd-${tab.id}` ? 'Copied' : 'Copy'}</span>
                       </Button>
                     </div>
-                    <pre className="p-3 font-mono text-[11px] leading-relaxed text-foreground whitespace-pre-wrap break-all">
+                    <pre className="p-3 font-mono text-[11px] leading-relaxed text-foreground overflow-x-auto whitespace-pre">
                       {tab.command}
                     </pre>
                   </div>
@@ -299,15 +415,15 @@ export function PageActionBar({
               ))}
             </Tabs>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
-                  Instruction snippet (CLAUDE.md / AGENTS.md)
+                  CLAUDE.md / AGENTS.md snippet
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCopyAgentValue('snippet', agentSnippet)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer shrink-0"
                 >
                   {copiedAgentKey === 'snippet' ? 'Copied' : 'Copy snippet'}
                 </button>
@@ -317,63 +433,31 @@ export function PageActionBar({
               </pre>
             </div>
 
-            <div className="space-y-2">
-              <div className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
-                Static Text & Agent Endpoints
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border/50 pt-3 text-[11px]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-muted-foreground">
+                <a href="/SKILL.md" className="hover:text-foreground transition-colors">
+                  /SKILL.md
+                </a>
+                <a href="/.well-known/agent-skills/index.json" className="hover:text-foreground transition-colors">
+                  agent-skills
+                </a>
+                <a href="/mcp" className="hover:text-foreground transition-colors">
+                  /mcp
+                </a>
+                <a href="/llms.txt" className="hover:text-foreground transition-colors">
+                  /llms.txt
+                </a>
+                {markdownUrl && (
+                  <a href={markdownUrl} className="text-foreground hover:text-primary transition-colors">
+                    this-page.md
+                  </a>
+                )}
               </div>
-              <div className="divide-y divide-border/50 rounded-lg border border-border/60 bg-muted/20">
-                {[
-                  { key: 'skill', label: 'Agent Skill', url: `${SITE_ORIGIN}/SKILL.md` },
-                  { key: 'api-md', label: 'Static API (Markdown)', url: `${SITE_ORIGIN}/agent-api.md` },
-                  { key: 'llms', label: 'Catalog index', url: `${SITE_ORIGIN}/llms.txt` },
-                  { key: 'manifest', label: 'Framework manifest JSON', url: `${SITE_ORIGIN}/data/frameworks/manifest.json` },
-                  ...(resolvedMarkdownAbsoluteUrl
-                    ? [{ key: 'current-md', label: 'This page (.md)', url: resolvedMarkdownAbsoluteUrl }]
-                    : []),
-                ].map((endpoint) => (
-                  <div
-                    key={endpoint.key}
-                    className="flex items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <span className="text-muted-foreground mr-2">{endpoint.label}:</span>
-                      <a
-                        href={endpoint.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-mono text-foreground hover:text-primary transition-colors break-all"
-                      >
-                        {endpoint.url}
-                      </a>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 shrink-0 text-xs"
-                      onClick={() => handleCopyAgentValue(endpoint.key, endpoint.url)}
-                    >
-                      {copiedAgentKey === endpoint.key ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      <span>{copiedAgentKey === endpoint.key ? 'Copied' : 'Copy'}</span>
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
-              <span className="text-muted-foreground">
-                Prefer interactive API docs?
-              </span>
               <a
                 href="/agent-api"
-                className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline shrink-0"
               >
-                <span>Read full Static Agent API guide</span>
+                <span>API guide</span>
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>

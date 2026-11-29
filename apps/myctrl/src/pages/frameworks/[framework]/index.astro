@@ -84,12 +84,14 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
         {config.description}
       </p>
 
-      {isLoaded && !isTBD && (
+      {!isTBD && (
         <PageActionBar
           client:load
           pageTitle={`${config.name} v${config.version}`}
           frameworkId={frameworkId}
           markdownUrl={`/frameworks/${frameworkId}.md`}
+          isExternalOnly={!isLoaded}
+          officialUrl={config.officialUrl}
         />
       )}
 

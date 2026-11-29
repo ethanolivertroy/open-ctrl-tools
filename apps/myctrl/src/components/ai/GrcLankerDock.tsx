@@ -247,7 +247,7 @@ export function GrcLankerDock({
   }, [pendingPrompt, send]);
 
   const subtitle = effectiveControlTitle
-    ? `${effectiveControlSlug || ''} · ${effectiveControlTitle}`
+    ? `${effectiveControlSlug ? `${effectiveControlSlug.toUpperCase()} · ` : ''}${effectiveControlTitle}`
     : effectiveFrameworkId
       ? FRAMEWORK_CONFIGS[effectiveFrameworkId]?.name || effectiveFrameworkId
       : 'Compliance Chat & Live Voice';
@@ -259,12 +259,12 @@ export function GrcLankerDock({
       className="flex flex-col flex-1 min-h-0"
     >
       <div className="px-4 py-2 border-b border-border/60 shrink-0 bg-muted/20">
-        <TabsList className="grid w-full grid-cols-2 h-8">
-          <TabsTrigger value="chat" className="text-xs gap-1.5 h-6">
+        <TabsList className="grid w-full grid-cols-2 h-9">
+          <TabsTrigger value="chat" className="text-xs gap-1.5 py-1">
             <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Chat</span>
           </TabsTrigger>
-          <TabsTrigger value="voice" className="text-xs gap-1.5 h-6">
+          <TabsTrigger value="voice" className="text-xs gap-1.5 py-1">
             <Mic className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Voice</span>
           </TabsTrigger>

@@ -37,14 +37,14 @@ export function Itsg33ProfileParameters({ control }: { control: ITSG33Control })
           <TabsTrigger
             value="pbmm"
             disabled={!inPBMM}
-            className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400"
+            className="data-[selected]:bg-emerald-500/20 data-[selected]:text-emerald-700 dark:data-[selected]:text-emerald-400"
           >
             PBMM
           </TabsTrigger>
           <TabsTrigger
             value="secret"
             disabled={!inSecret}
-            className="data-[state=active]:bg-amber-500/20 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400"
+            className="data-[selected]:bg-amber-500/20 data-[selected]:text-amber-700 dark:data-[selected]:text-amber-400"
           >
             Secret
           </TabsTrigger>

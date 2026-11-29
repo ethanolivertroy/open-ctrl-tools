@@ -25,20 +25,35 @@ Point your agent directly at [\`https://myctrl.tools/SKILL.md\`](/SKILL.md) or i
 # Read the portable agent skill definition
 curl -s https://myctrl.tools/SKILL.md
 
-# Fetch a single control as clean Markdown (includes crosswalks + playbooks)
+# Fetch a single control via Accept: text/markdown negotiation or direct .md URL
+curl -s -H "Accept: text/markdown" https://myctrl.tools/frameworks/nist-800-53-r5/ac-2
 curl -s https://myctrl.tools/frameworks/nist-800-53-r5/ac-2.md
 
 # Discover all loaded framework IDs, counts, and crosswalk targets
 curl -s https://myctrl.tools/data/frameworks/manifest.json | jq '.frameworks[] | {id, controlCount}'
 \`\`\`
 
+## Read-only MCP & Skills discovery
+
+Connect any MCP-compatible client directly to the Streamable HTTP endpoint at [\`/mcp\`](/mcp) (read-only tools: \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, \`search_controls\`) or verify the published skill SHA-256 digest at [\`/.well-known/agent-skills/index.json\`](/.well-known/agent-skills/index.json).
+
+\`\`\`bash
+# Inspect MCP server metadata and available tools
+curl -s https://myctrl.tools/mcp
+
+# Read the Agent Skills Discovery manifest
+curl -s https://myctrl.tools/.well-known/agent-skills/index.json
+\`\`\`
+
 ## Markdown endpoints (\`.md\`)
 
-Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL returning \`Content-Type: text/markdown; charset=utf-8\`. You can also find the exact Markdown URL in any page's \`<link rel="alternate" type="text/markdown" href="..." />\` tag or the **View as Markdown** button in the page action bar.
+Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL returning \`Content-Type: text/markdown; charset=utf-8\`. Individual control pages (\`/frameworks/{framework}/{control}\`) also honor \`Accept: text/markdown\` with \`Vary: Accept\` and canonical/alternate \`Link\` headers. You can also find the exact Markdown URL in any page's \`<link rel="alternate" type="text/markdown" href="..." />\` tag or the **View as Markdown** button in the page action bar.
 
 | Resource | URL Pattern | Example |
 | --- | --- | --- |
 | Portable Agent Skill | \`/SKILL.md\` | [\`/SKILL.md\`](/SKILL.md) |
+| Skills Discovery Index | \`/.well-known/agent-skills/index.json\` | [\`/.well-known/agent-skills/index.json\`](/.well-known/agent-skills/index.json) |
+| Read-Only MCP Endpoint | \`/mcp\` | [\`/mcp\`](/mcp) |
 | Static API Guide | \`/agent-api.md\` | [\`/agent-api.md\`](/agent-api.md) |
 | Compact Site Index | \`/llms.txt\` | [\`/llms.txt\`](/llms.txt) |
 | Full Catalog Digest | \`/llms-full.txt\` | [\`/llms-full.txt\`](/llms-full.txt) |
@@ -87,6 +102,7 @@ Built-in endpoints ship strictly public-domain and open-license frameworks. Comm
 ### Claude Code
 
 \`\`\`bash
+claude mcp add --transport http myctrl https://myctrl.tools/mcp
 mkdir -p ~/.claude/skills/myctrl && \\
   curl -fsSL https://myctrl.tools/SKILL.md -o ~/.claude/skills/myctrl/SKILL.md
 \`\`\`
@@ -94,6 +110,7 @@ mkdir -p ~/.claude/skills/myctrl && \\
 ### OpenAI Codex
 
 \`\`\`bash
+codex mcp add myctrl --url https://myctrl.tools/mcp
 mkdir -p ~/.codex/skills/myctrl && \\
   curl -fsSL https://myctrl.tools/SKILL.md -o ~/.codex/skills/myctrl/SKILL.md
 \`\`\`
@@ -119,7 +136,14 @@ Use this skill whenever the user asks about security compliance controls (NIST S
 
 \`https://myctrl.tools\`
 
-All read endpoints are static GET URLs with CORS enabled (\`Access-Control-Allow-Origin: *\`), zero authentication, and zero HTML scraping required.
+All read endpoints are static GET URLs or the read-only MCP endpoint with CORS enabled (\`Access-Control-Allow-Origin: *\`), zero authentication, and zero HTML scraping required.
+
+## Read-Only MCP & Skills Discovery
+
+- MCP endpoint (Streamable HTTP JSON-RPC 2.0): \`POST https://myctrl.tools/mcp\` (\`GET /mcp\` for metadata)
+  - Tools: \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, \`search_controls\`
+- Skills Discovery manifest (with SHA-256 digest): \`GET https://myctrl.tools/.well-known/agent-skills/index.json\`
+- HTTP Content Negotiation on control pages: pass \`Accept: text/markdown\` to \`https://myctrl.tools/frameworks/{framework}/{control-slug}\`
 
 ## Core Markdown Endpoints (\`text/markdown; charset=utf-8\`)
 

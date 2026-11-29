@@ -82,28 +82,28 @@ function DodSrgImpactLevelTabs({ control }: { control: DoDSRGControl }) {
           <TabsTrigger
             value="il4_mod"
             disabled={!levels.il4_mod?.included}
-            className="data-[state=active]:bg-blue-500/20 data-[state=active]:text-blue-700 dark:data-[state=active]:text-blue-400"
+            className="data-[selected]:bg-blue-500/20 data-[selected]:text-blue-700 dark:data-[selected]:text-blue-400"
           >
             IL4 Mod
           </TabsTrigger>
           <TabsTrigger
             value="il4_high"
             disabled={!levels.il4_high?.included}
-            className="data-[state=active]:bg-indigo-500/20 data-[state=active]:text-indigo-700 dark:data-[state=active]:text-indigo-400"
+            className="data-[selected]:bg-indigo-500/20 data-[selected]:text-indigo-700 dark:data-[selected]:text-indigo-400"
           >
             IL4 High
           </TabsTrigger>
           <TabsTrigger
             value="il5"
             disabled={!levels.il5?.included}
-            className="data-[state=active]:bg-purple-500/20 data-[state=active]:text-purple-700 dark:data-[state=active]:text-purple-400"
+            className="data-[selected]:bg-purple-500/20 data-[selected]:text-purple-700 dark:data-[selected]:text-purple-400"
           >
             IL5
           </TabsTrigger>
           <TabsTrigger
             value="il6"
             disabled={!levels.il6?.included}
-            className="data-[state=active]:bg-rose-500/20 data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400"
+            className="data-[selected]:bg-rose-500/20 data-[selected]:text-rose-700 dark:data-[selected]:text-rose-400"
           >
             IL6
           </TabsTrigger>

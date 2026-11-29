@@ -121,21 +121,21 @@ export function FedRampBaselineTabs({ control }: { control: FedRAMPControl }) {
           <TabsTrigger
             value="low"
             disabled={!baselines.low?.included}
-            className="data-[state=active]:bg-emerald-500/20 data-[state=active]:text-emerald-700 dark:data-[state=active]:text-emerald-400"
+            className="data-[selected]:bg-emerald-500/20 data-[selected]:text-emerald-700 dark:data-[selected]:text-emerald-400"
           >
             Low
           </TabsTrigger>
           <TabsTrigger
             value="moderate"
             disabled={!baselines.moderate?.included}
-            className="data-[state=active]:bg-amber-500/20 data-[state=active]:text-amber-700 dark:data-[state=active]:text-amber-400"
+            className="data-[selected]:bg-amber-500/20 data-[selected]:text-amber-700 dark:data-[selected]:text-amber-400"
           >
             Moderate
           </TabsTrigger>
           <TabsTrigger
             value="high"
             disabled={!baselines.high?.included}
-            className="data-[state=active]:bg-rose-500/20 data-[state=active]:text-rose-700 dark:data-[state=active]:text-rose-400"
+            className="data-[selected]:bg-rose-500/20 data-[selected]:text-rose-700 dark:data-[selected]:text-rose-400"
           >
             High
           </TabsTrigger>

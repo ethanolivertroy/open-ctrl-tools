@@ -210,10 +210,20 @@ export function renderLlmsTxt(): string {
   lines.push('myctrl.tools is a searchable, static reference for security engineers and GRC professionals. Built-in control catalogs ship exclusively from U.S. federal, state, international public-domain, and permissive open-license publications. Copyrighted and restricted standards forward to their official sources and can be loaded locally via `src/data/local/`.');
   lines.push('');
 
+  // Instructions for AI Assistants
+  lines.push('## Instructions for AI Assistants');
+  lines.push('');
+  lines.push('- Always verify control text, parameters, and enhancements from `/frameworks/{framework}/{control-slug}.md` or via the read-only MCP endpoint before citing.');
+  lines.push('- Prefer `.md` endpoints over HTML, or pass `Accept: text/markdown` directly on `/frameworks/{framework}/{control-slug}`.');
+  lines.push('- Approximately 27 commercial standards (ISO/IEC 27001, SOC 2, PCI DSS full text, CSA CCM) are external-only references — cite IDs, official publisher URLs, and published public-domain crosswalks only unless local files exist in `src/data/local/`.');
+  lines.push('');
+
   // Agent API & Static Endpoints section
-  lines.push('## Agent API & Static Endpoints');
+  lines.push('## Agent API & MCP Discovery');
   lines.push('');
   lines.push(`- [Agent Skill (${SITE_URL}/SKILL.md)](${SITE_URL}/SKILL.md): Portable SKILL.md specification for Claude Code, Codex, Cursor, and CLI agents`);
+  lines.push(`- [Agent Skills Index (${SITE_URL}/.well-known/agent-skills/index.json)](${SITE_URL}/.well-known/agent-skills/index.json): Machine-readable skills manifest with SHA-256 digest`);
+  lines.push(`- [Read-Only MCP Server (${SITE_URL}/mcp)](${SITE_URL}/mcp): Streamable HTTP MCP server exposing \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, and \`search_controls\``);
   lines.push(`- [Static API Reference (${SITE_URL}/agent-api.md)](${SITE_URL}/agent-api.md): Full endpoint documentation and curl workflows ([HTML](${SITE_URL}/agent-api))`);
   lines.push(`- Individual controls: \`${SITE_URL}/frameworks/{framework}/{control-slug}.md\` (e.g. [${SITE_URL}/frameworks/nist-800-53-r5/ac-2.md](${SITE_URL}/frameworks/nist-800-53-r5/ac-2.md))`);
   lines.push(`- Control families: \`${SITE_URL}/frameworks/{framework}/family/{family}.md\` (e.g. [${SITE_URL}/frameworks/nist-800-53-r5/family/ac.md](${SITE_URL}/frameworks/nist-800-53-r5/family/ac.md))`);
