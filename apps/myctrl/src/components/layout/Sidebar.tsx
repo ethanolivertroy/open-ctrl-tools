@@ -5,10 +5,7 @@ import {
   getBasePath,
   getFrameworkConfig,
 } from '@/data/framework-configs';
-import {
-  loadFrameworkDataset,
-  loadFrameworkManifest,
-} from '@/lib/client-framework-data';
+import { loadFrameworkNav } from '@/lib/client-framework-data';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 
 export interface SidebarInitialData {
@@ -76,39 +73,22 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     let cancelled = false;
     void (async () => {
       try {
-        const manifest = await loadFrameworkManifest();
-        const entry = manifest.frameworks.find((fw) => fw.id === activeFramework);
-        if (!entry || !entry.loaded) {
-          if (!cancelled) {
-            const cfg = getFrameworkConfig(activeFramework);
-            setDataset({
-              frameworkId: activeFramework,
-              name: cfg.name,
-              version: cfg.version,
-              basePath: getBasePath(activeFramework),
-              loaded: false,
-              families: {},
-              controls: [],
-            });
-          }
-          return;
-        }
-        const loaded = await loadFrameworkDataset(activeFramework);
-        if (!cancelled) {
+        const nav = await loadFrameworkNav(activeFramework);
+        if (cancelled) return;
+        if (!nav) {
+          const cfg = getFrameworkConfig(activeFramework);
           setDataset({
             frameworkId: activeFramework,
-            name: loaded.config.name,
-            version: loaded.config.version,
-            basePath: loaded.basePath,
-            loaded: true,
-            families: loaded.families,
-            controls: loaded.controls.map((c) => ({
-              control_id: c.control_id,
-              title: c.title,
-              family: c.family,
-            })),
+            name: cfg.name,
+            version: cfg.version,
+            basePath: getBasePath(activeFramework),
+            loaded: false,
+            families: {},
+            controls: [],
           });
+          return;
         }
+        setDataset(nav);
       } catch {
         // Leave sidebar empty on transient fetch errors.
       }

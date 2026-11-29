@@ -77,6 +77,17 @@ let manifestPromise: Promise<FrameworkManifestPayload> | null = null;
 let crosswalkIndexPromise: Promise<CrosswalkIndexPayload> | null = null;
 let crosswalkStatsPromise: Promise<CrosswalkStats> | null = null;
 const datasetPromises = new Map<string, Promise<FrameworkDatasetPayload>>();
+const navPromises = new Map<string, Promise<FrameworkNavPayload | null>>();
+
+export interface FrameworkNavPayload {
+  frameworkId: string;
+  name: string;
+  version: string;
+  basePath: string;
+  loaded: boolean;
+  families: Record<string, string>;
+  controls: Array<{ control_id: string; title: string; family: string }>;
+}
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { headers: { accept: 'application/json' } });
@@ -84,6 +95,28 @@ async function fetchJson<T>(url: string): Promise<T> {
     throw new Error(`Failed to fetch ${url} (${response.status})`);
   }
   return response.json() as Promise<T>;
+}
+
+export function loadFrameworkNav(frameworkId: string): Promise<FrameworkNavPayload | null> {
+  let cached = navPromises.get(frameworkId);
+  if (!cached) {
+    cached = fetch(`/data/frameworks/nav/${encodeURIComponent(frameworkId)}.json`, {
+      headers: { accept: 'application/json' },
+    })
+      .then(async (response) => {
+        if (response.status === 404) return null;
+        if (!response.ok) {
+          throw new Error(`Failed to fetch nav for ${frameworkId} (${response.status})`);
+        }
+        return (await response.json()) as FrameworkNavPayload;
+      })
+      .catch((err) => {
+        navPromises.delete(frameworkId);
+        throw err;
+      });
+    navPromises.set(frameworkId, cached);
+  }
+  return cached;
 }
 
 export function loadFrameworkManifest(): Promise<FrameworkManifestPayload> {

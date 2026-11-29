@@ -133,6 +133,7 @@ export function registerGrcLankerBootstrap() {
   document.addEventListener(
     'pointerenter',
     (event) => {
+      if (event.pointerType !== 'mouse') return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (!target.closest('[data-ai-chat-trigger],[data-ai-settings-trigger]')) return;
@@ -140,9 +141,4 @@ export function registerGrcLankerBootstrap() {
     },
     true,
   );
-
-  const idle = window.requestIdleCallback || ((cb: () => void) => window.setTimeout(cb, 2500));
-  idle(() => {
-    void loadMount();
-  });
 }

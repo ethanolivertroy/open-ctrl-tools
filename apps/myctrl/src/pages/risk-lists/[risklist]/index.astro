@@ -89,13 +89,16 @@ const isTBD = Boolean(config.tags?.includes('TBD'));
 
     <!-- Risk Categories -->
     <section class="space-y-8">
-      {families.map((family) => {
+      {families.map((family, familyIndex) => {
         const controls = getControlsByFamily(risklistId, family);
         const familyName = getFamilyName(risklistId, family);
 
         return (
-          <div class="space-y-3" id={family.toLowerCase()}>
-            <h2 class="sticky top-16 z-10 bg-background/95 backdrop-blur-xs py-2.5 border-b border-border/50 flex items-baseline justify-between gap-3">
+          <div
+            class:list={['space-y-3', familyIndex > 0 && 'family-section-deferred']}
+            id={family.toLowerCase()}
+          >
+            <h2 class="sticky top-[var(--header-height)] z-10 bg-background py-2.5 border-b border-border/50 flex items-baseline justify-between gap-3">
               <span class="flex items-baseline gap-2.5 min-w-0">
                 <span class="font-mono text-sm font-semibold text-primary shrink-0">{family}</span>
                 <span class="text-base font-semibold text-foreground truncate">{familyName}</span>

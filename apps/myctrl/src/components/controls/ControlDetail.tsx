@@ -9,7 +9,6 @@ import { controlToMarkdown } from '@/lib/control-markdown';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { ControlNeighbors, CrossFrameworkMapping } from '@/lib/client-framework-data';
 import { ControlNavFooter } from './ControlNavFooter';
-import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import {
   getNavigationScope,
   setNavigationScope,
@@ -95,8 +94,6 @@ export function ControlDetail({
     ? (navScope === 'family' ? neighbors.nextFamily?.url : neighbors.next?.url) ?? null
     : null;
 
-  const { bind } = useSwipeNavigation({ prevUrl, nextUrl });
-
   const flatQuestions = useMemo(
     () => control.assessment_questions?.flatMap((g) => g.questions).slice(0, 12),
     [control.assessment_questions],
@@ -179,8 +176,6 @@ export function ControlDetail({
       <article
         data-toc-container
         className="min-w-0 space-y-7"
-        {...bind()}
-        style={{ touchAction: 'pan-y' }}
       >
         {/* Header */}
         <header className="space-y-3.5">

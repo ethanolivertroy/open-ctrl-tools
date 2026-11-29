@@ -15,8 +15,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getFavorites } from '@/lib/storage/favorites-store';
-import { useEdgeSwipe } from '@/hooks/useEdgeSwipe';
 import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
@@ -142,7 +140,6 @@ function openCommandPalette() {
 
 export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-  useEdgeSwipe({ onSwipe: () => { if (!mobileMenuOpen) setMobileMenuOpen(true); } });
   const [favorites, setFavorites] = React.useState<string[]>([]);
   const [currentTheme, setCurrentTheme] = React.useState<Theme>('mocha');
   const [pathname, setPathname] = React.useState(currentPath);
@@ -178,21 +175,30 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
   const isLight = LIGHT_THEMES.has(currentTheme);
 
   React.useEffect(() => {
-    getFavorites().then(setFavorites);
+    if (!mobileMenuOpen) return;
+    let cancelled = false;
+    void import('@/lib/storage/favorites-store')
+      .then((m) => m.getFavorites())
+      .then((list) => {
+        if (!cancelled) setFavorites(list);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-border/60 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+    <header className="sticky top-0 z-30 w-full border-b border-border/60 bg-background md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/85">
       {/* Tier 1: Brand, Command Search, Ask AI & Utility Controls */}
       <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
           {/* Mobile navigation sheet */}
-          <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+          <Sheet side="left" open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
             <SheetTrigger
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'icon',
-                className: 'md:hidden h-8 w-8 text-muted-foreground',
+                className: 'md:hidden h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground',
               })}
             >
               <MenuIcon className="h-4 w-4" />
@@ -200,7 +206,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
             </SheetTrigger>
             <SheetContent
               side="left"
-              className="w-[85vw] max-w-80 p-0 bg-background/95 backdrop-blur-xl border-r-border/60 flex flex-col"
+              className="w-[85vw] max-w-80 p-0 bg-background border-r-border/60 flex flex-col"
             >
               <SheetHeader className="px-5 py-4 border-b border-border/60 shrink-0">
                 <SheetTitle className="flex items-center gap-2">
@@ -398,7 +404,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
             type="button"
             variant="ghost"
             size="icon"
-            className="sm:hidden h-8 w-8 text-muted-foreground hover:text-foreground"
+            className="sm:hidden h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground"
             onClick={openCommandPalette}
             aria-label="Search controls"
           >
@@ -409,7 +415,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
             type="button"
             onClick={() => requestToggleAIChat(frameworkId ? { frameworkId } : undefined)}
             title="Toggle AI pane (⌘I)"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-card/50 px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-card/80 transition-colors cursor-pointer"
+            className="inline-flex h-10 sm:h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-card/50 px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-card/80 transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             <span className="hidden xs:inline sm:inline">Ask AI</span>
@@ -423,7 +429,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'icon',
-                className: 'h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer',
+                className: 'h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground cursor-pointer',
               })}
               title="Switch theme"
               aria-label="Switch theme"
@@ -491,34 +497,40 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
       {/* Tier 2: Horizontally Scrollable Primary Section Tabs */}
       <div className="border-t border-border/40 bg-background/80">
         <div className="mx-auto flex h-10 max-w-[1440px] items-center justify-between gap-4 px-3 sm:px-6">
-          <nav
-            aria-label="Primary sections"
-            className="flex items-center gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap scrollbar-none min-w-0 flex-1 -mx-1 px-1"
-          >
-            {TIER2_TABS.map((tab) => {
-              const active = tab.isActive(pathname);
-              return (
-                <a
-                  key={tab.href}
-                  href={tab.href}
-                  className={cn(
-                    'relative inline-flex h-10 shrink-0 items-center px-2.5 text-xs transition-colors',
-                    active
-                      ? 'text-foreground font-medium'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  {active && (
-                    <span
-                      className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
-                      aria-hidden="true"
-                    />
-                  )}
-                </a>
-              );
-            })}
-          </nav>
+          <div className="relative min-w-0 flex-1">
+            <nav
+              aria-label="Primary sections"
+              className="flex items-center gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap scrollbar-none -mx-1 px-1 pr-8 md:pr-1"
+            >
+              {TIER2_TABS.map((tab) => {
+                const active = tab.isActive(pathname);
+                return (
+                  <a
+                    key={tab.href}
+                    href={tab.href}
+                    className={cn(
+                      'relative inline-flex h-10 shrink-0 items-center px-2.5 text-xs transition-colors',
+                      active
+                        ? 'text-foreground font-medium'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <span>{tab.label}</span>
+                    {active && (
+                      <span
+                        className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </a>
+                );
+              })}
+            </nav>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent md:hidden"
+            />
+          </div>
 
           <div className="hidden md:flex items-center gap-3 shrink-0 text-[11px] font-mono text-muted-foreground">
             <a href="/llms.txt" className="hover:text-foreground transition-colors">

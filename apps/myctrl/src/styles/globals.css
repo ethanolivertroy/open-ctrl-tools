@@ -237,6 +237,12 @@
   code, kbd, pre, samp, .font-mono {
     font-family: var(--font-mono);
   }
+
+  /* Eliminate 300ms double-tap delay & gray flash on iOS/touch interactive targets */
+  :where(a, button, input, select, textarea, label, summary, [role="button"], [role="menuitem"], [role="tab"], [data-slot]) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 @layer components {
@@ -732,6 +738,15 @@
   transition: padding-right 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.docs-sidebar-expand-wrap {
+  display: none;
+}
+
+.family-section-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 @media (min-width: 1024px) {
   html[data-ai-dock-open="true"] .app-shell {
     padding-right: var(--ai-dock-width);
@@ -741,10 +756,6 @@
     width: 0;
     border-right-width: 0;
     overflow: hidden;
-  }
-
-  .docs-sidebar-expand-wrap {
-    display: none;
   }
 
   html[data-sidebar-collapsed="true"] .docs-sidebar-expand-wrap {

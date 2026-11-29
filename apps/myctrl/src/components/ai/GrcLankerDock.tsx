@@ -468,7 +468,7 @@ export function GrcLankerDock({
 
       {/* Mobile / Tablet: slide-over sheet overlay */}
       {!isDesktop && (
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet side="right" open={open} onOpenChange={setOpen}>
           <SheetContent
             side="right"
             showCloseButton={true}

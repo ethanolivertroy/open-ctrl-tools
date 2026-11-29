@@ -3,7 +3,7 @@ import '../styles/globals.css';
 import Header from '../components/layout/Header';
 import Sidebar, { type SidebarInitialData } from '../components/layout/Sidebar';
 import { MobileFrameworkDrawer } from '../components/layout/MobileFrameworkDrawer';
-import { CommandSearch } from '../components/search/CommandSearch';
+import CommandSearchBootstrap from '../components/search/CommandSearchBootstrap.astro';
 import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShortcutsProvider';
 import GrcLankerBootstrap from '../components/ai/GrcLankerBootstrap.astro';
 import StructuredData from '../components/seo/StructuredData.astro';
@@ -125,7 +125,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
         {showSidebar && (
           <aside class="docs-sidebar-aside hidden lg:block w-[var(--sidebar-width)] border-r border-border/60 shrink-0 bg-background transition-[width] duration-200">
             <div class="sticky top-[var(--header-height)] max-h-[calc(100vh-var(--header-height))] overflow-y-auto scrollbar-thin py-5 px-3 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
-              <Sidebar frameworkId={frameworkId} initialData={sidebarData} showCollapseToggle={true} client:only="react" />
+              <Sidebar frameworkId={frameworkId} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
             </div>
           </aside>
         )}
@@ -151,7 +151,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
               </div>
             )}
             {showSidebar && frameworkId && (
-              <MobileFrameworkDrawer frameworkId={frameworkId} initialData={sidebarData} client:load />
+              <MobileFrameworkDrawer frameworkId={frameworkId} initialData={sidebarData} client:media="(max-width: 1023px)" />
             )}
             <slot />
           </div>
@@ -166,7 +166,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
             <span class="font-semibold text-foreground tracking-tight text-sm">myctrl.tools</span>
             <span class="hidden sm:inline">My control tools are now yours.</span>
           </div>
-          <div class="flex items-center gap-5">
+          <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <a href="https://ethantroy.dev" class="hover:text-foreground transition-colors">ethantroy.dev</a>
             <a href="/about" class="hover:text-foreground transition-colors">About</a>
             <a href="/agent-api" class="hover:text-foreground transition-colors">Agent API</a>
@@ -198,12 +198,13 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       assessmentQuestions={assessmentQuestions}
     />
     <script>
-      import { initUiAgent } from '../lib/ui-agent';
-      initUiAgent();
+      if (typeof navigator !== 'undefined' && 'modelContext' in navigator) {
+        void import('../lib/ui-agent').then(({ initUiAgent }) => initUiAgent());
+      }
     </script>
 
-    <!-- Command palette search - handles its own Cmd+K shortcut -->
-    <CommandSearch client:only="react" contextFrameworkId={frameworkId} />
+    <!-- Lazy-mounted command palette search - handles Cmd+K, /, and Search buttons -->
+    <CommandSearchBootstrap frameworkId={frameworkId} />
 
     <!-- Keyboard shortcuts provider - handles chord navigation, help modal -->
     <KeyboardShortcutsProvider

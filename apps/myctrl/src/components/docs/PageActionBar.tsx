@@ -79,14 +79,14 @@ function resolveAbsoluteUrl(pathOrUrl: string): string {
 function HairlineSep() {
   return (
     <span
-      className="mx-1 inline-block h-3.5 w-px shrink-0 bg-border/70"
+      className="mx-1 hidden sm:inline-block h-3.5 w-px shrink-0 bg-border/70"
       aria-hidden="true"
     />
   );
 }
 
 const ACTION_BTN_CLASS =
-  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
+  'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border/60 sm:border-transparent bg-card/40 sm:bg-transparent px-2.5 py-1.5 min-h-[36px] sm:min-h-0 sm:px-2 sm:py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
 
 /** Stripe/Vercel-inspired utility strip placed beneath documentation page titles. */
 export function PageActionBar({
@@ -226,7 +226,7 @@ export function PageActionBar({
     <>
       <div
         className={cn(
-          'flex items-center gap-x-1 overflow-x-auto whitespace-nowrap scrollbar-none border-y border-border/50 py-2 text-xs -mx-1 px-1',
+          'flex flex-wrap items-center gap-1.5 sm:gap-x-1 sm:gap-y-1 border-y border-border/50 py-2 text-xs',
           className,
         )}
       >
@@ -245,7 +245,8 @@ export function PageActionBar({
           }
         >
           <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>Ask about this page</span>
+          <span className="sm:hidden">Ask AI</span>
+          <span className="hidden sm:inline">Ask about this page</span>
         </button>
 
         {(markdown || markdownUrl || isExternalOnly) && (
@@ -257,7 +258,19 @@ export function PageActionBar({
               ) : (
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{llmCopied ? 'Copied' : isExternalOnly ? 'Copy reference prompt' : 'Copy for LLM'}</span>
+              {llmCopied ? (
+                <span>Copied</span>
+              ) : isExternalOnly ? (
+                <>
+                  <span className="sm:hidden">Copy prompt</span>
+                  <span className="hidden sm:inline">Copy reference prompt</span>
+                </>
+              ) : (
+                <>
+                  <span className="sm:hidden">Copy</span>
+                  <span className="hidden sm:inline">Copy for LLM</span>
+                </>
+              )}
             </button>
           </>
         )}
@@ -267,7 +280,8 @@ export function PageActionBar({
             <HairlineSep />
             <a href={markdownUrl} className={ACTION_BTN_CLASS}>
               <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>View as Markdown</span>
+              <span className="sm:hidden">Markdown</span>
+              <span className="hidden sm:inline">View as Markdown</span>
             </a>
           </>
         )}
@@ -357,7 +371,8 @@ export function PageActionBar({
         <HairlineSep />
         <button type="button" className={ACTION_BTN_CLASS} onClick={() => setAgentOpen(true)}>
           <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Set up agent</span>
+          <span className="sm:hidden">Agent</span>
+          <span className="hidden sm:inline">Set up agent</span>
         </button>
       </div>
 

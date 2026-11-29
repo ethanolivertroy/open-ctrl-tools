@@ -67,13 +67,13 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
             {config.name}
             <span class="ml-2 font-mono text-lg sm:text-xl font-normal text-primary">v{config.version}</span>
           </h1>
-          <FavoriteButton client:load frameworkId={frameworkId} />
+          <FavoriteButton client:idle frameworkId={frameworkId} />
         </div>
         {isLoaded && allControls.length > 0 && (
           <div class="flex items-center gap-2 shrink-0">
             <ExportButton
               client:idle
-              controls={allControls}
+              controlCount={allControls.length}
               config={config}
             />
           </div>
@@ -134,13 +134,16 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
     <!-- Control Families / Requirements -->
     {isLoaded && (
       <section class="space-y-8">
-        {families.map((family) => {
+        {families.map((family, familyIndex) => {
           const controls = getControlsByFamily(frameworkId, family);
           const familyName = getFamilyName(frameworkId, family);
 
           return (
-            <div class="space-y-3" id={family.toLowerCase()}>
-              <h2 class="sticky top-16 z-10 bg-background/95 backdrop-blur-xs py-2.5 border-b border-border/50 flex items-baseline justify-between gap-3">
+            <div
+              class:list={['space-y-3', familyIndex > 0 && 'family-section-deferred']}
+              id={family.toLowerCase()}
+            >
+              <h2 class="sticky top-[var(--header-height)] z-10 bg-background py-2.5 border-b border-border/50 flex items-baseline justify-between gap-3">
                 <a
                   href={`/frameworks/${frameworkId}/family/${family.toLowerCase()}`}
                   class="flex items-baseline gap-2.5 min-w-0 group"

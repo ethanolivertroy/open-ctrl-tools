@@ -61,7 +61,7 @@ function SheetOverlay({
     <UiDrawerBackdrop
       data-slot="sheet-overlay"
       className={cn(
-        'fixed inset-0 z-50 bg-black/75 backdrop-blur-xs transition-opacity data-[ending]:opacity-0 data-[starting]:opacity-0',
+        'fixed inset-0 z-50 bg-black/70 transition-opacity data-[ending]:opacity-0 data-[starting]:opacity-0',
         className,
       )}
       {...props}
@@ -70,16 +70,14 @@ function SheetOverlay({
 }
 
 const sheetVariants = cva(
-  'fixed z-50 gap-4 bg-background p-6 shadow-2xl transition-transform duration-300 ease-out border-border',
+  'relative z-50 gap-4 bg-background p-6 shadow-2xl border-border',
   {
     variants: {
       side: {
-        top: 'inset-x-0 top-0 border-b data-[starting]:-translate-y-full data-[ending]:-translate-y-full',
-        bottom:
-          'inset-x-0 bottom-0 border-t data-[starting]:translate-y-full data-[ending]:translate-y-full',
-        left: 'inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm data-[starting]:-translate-x-full data-[ending]:-translate-x-full',
-        right:
-          'inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm data-[starting]:translate-x-full data-[ending]:translate-x-full',
+        top: 'inset-x-0 border-b',
+        bottom: 'inset-x-0 border-t',
+        left: 'h-full w-[85vw] border-r sm:max-w-sm',
+        right: 'h-full w-[85vw] border-l sm:max-w-sm',
       },
     },
     defaultVariants: {
@@ -126,7 +124,7 @@ function SheetContent({
         {showCloseButton && (
           <UiDrawerClose
             aria-label="Close"
-            className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className="absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
           >
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>

@@ -1,8 +1,29 @@
-import { useMemo, useSyncExternalStore } from 'react';
-import { File } from '@pierre/diffs/react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { FileOptions } from '@pierre/diffs/react';
 import type { FileContents } from '@pierre/diffs';
 import { shikiLanguage, shikiThemeForSiteTheme } from '@/lib/code-theme';
+import { cn } from '@/lib/utils';
+
+type DiffFileComponent = typeof import('@pierre/diffs/react').File;
+
+let cachedFileComponent: DiffFileComponent | null = null;
+let loadFilePromise: Promise<DiffFileComponent> | null = null;
+
+function loadDiffFileComponent(): Promise<DiffFileComponent> {
+  if (cachedFileComponent) {
+    return Promise.resolve(cachedFileComponent);
+  }
+  loadFilePromise ??= import('@pierre/diffs/react')
+    .then((mod) => {
+      cachedFileComponent = mod.File;
+      return mod.File;
+    })
+    .catch((err) => {
+      loadFilePromise = null;
+      throw err;
+    });
+  return loadFilePromise;
+}
 
 interface CodeBlockProps {
   code: string;
@@ -65,7 +86,8 @@ const CODE_BLOCK_STYLE = {
 
 /**
  * Syntax-highlighted, read-only code block rendered with @pierre/diffs.
- * The Shiki theme follows the site theme (data-theme attribute) live.
+ * Defers loading the syntax highlighter bundle until after initial hydration
+ * while rendering an immediate monospace fallback.
  */
 export function CodeBlock({
   code,
@@ -75,6 +97,25 @@ export function CodeBlock({
   className = '',
   unsafeCSS,
 }: CodeBlockProps) {
+  const [DiffFile, setDiffFile] = useState<DiffFileComponent | null>(() => cachedFileComponent);
+
+  useEffect(() => {
+    if (DiffFile) return;
+    let cancelled = false;
+    void loadDiffFileComponent()
+      .then((FileComp) => {
+        if (!cancelled) {
+          setDiffFile(() => FileComp);
+        }
+      })
+      .catch(() => {
+        // Keep accessible plain <pre> fallback on load error.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [DiffFile]);
+
   const siteTheme = useSyncExternalStore(
     subscribeToSiteTheme,
     getSiteTheme,
@@ -101,8 +142,22 @@ export function CodeBlock({
     [siteTheme, lineNumbers, wrap, unsafeCSS],
   );
 
+  if (!DiffFile) {
+    return (
+      <pre
+        className={cn(
+          'rounded-md bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground overflow-x-auto',
+          wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
+          className,
+        )}
+      >
+        <code>{code}</code>
+      </pre>
+    );
+  }
+
   return (
-    <File
+    <DiffFile
       file={file}
       options={options}
       className={className}
