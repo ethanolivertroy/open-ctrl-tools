@@ -1600,54 +1600,38 @@ function CompareView({
             <div className="space-y-1.5">
               <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 {cmp.overlapKind === 'families' && left.kind === 'framework' && right.kind === 'framework'
-                  ? `Shared ${left.familyLabel === right.familyLabel ? left.familyLabel : 'Families'} (${cmp.sharedControls.length})`
-                  : left.kind !== 'framework' &&
-                      left.kind !== 'playbook' &&
-                      left.kind !== 'control' &&
-                      right.kind !== 'framework' &&
-                      right.kind !== 'playbook' &&
-                      right.kind !== 'control'
-                    ? `Shared NIST 800-53 Controls (${cmp.sharedControls.length})`
-                    : `Shared Controls (${cmp.sharedControls.length})`}
+                  ? `Shared ${left.familyLabel === right.familyLabel ? left.familyLabel : 'Families'} (${cmp.sharedItems.length})`
+                  : left.kind === 'framework' || right.kind === 'framework'
+                    ? `Matched ${(left.kind === 'framework' ? left : right).code} Controls (${cmp.sharedItems.length})`
+                    : left.kind !== 'playbook' &&
+                        left.kind !== 'control' &&
+                        right.kind !== 'playbook' &&
+                        right.kind !== 'control'
+                      ? `Shared NIST 800-53 Controls (${cmp.sharedItems.length})`
+                      : `Shared Controls (${cmp.sharedItems.length})`}
               </div>
-              {cmp.sharedControls.length > 0 ? (
+              {cmp.sharedItems.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
-                  {cmp.overlapKind === 'families' && left.kind === 'framework'
-                    ? cmp.sharedControls.map((famCode) => {
-                        const leftFam = left.families.find(
-                          (f) => f.code.toLowerCase() === famCode.toLowerCase(),
-                        );
-                        const href =
-                          left.frameworkType === 'framework'
-                            ? `/frameworks/${left.frameworkId}/family/${encodeURIComponent((leftFam?.code ?? famCode).toLowerCase())}`
-                            : left.url;
-                        return (
-                          <a
-                            key={famCode}
-                            href={href}
-                            title={leftFam?.name}
-                            className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
-                          >
-                            {leftFam ? leftFam.code : famCode}
-                          </a>
-                        );
-                      })
-                    : cmp.sharedControls.map((ctrl) => {
-                        const resolved = resolveControlRef(
-                          ctrl,
-                          index,
-                          left.kind === 'control' ? left.frameworkId : undefined,
-                        );
-                        return (
-                          <a
-                            key={ctrl}
-                            href={resolved.url}
-                            className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
-                          >
-                            {resolved.label}
-                          </a>
-                        );
-                      })}
+                  {cmp.sharedItems.map((item) =>
+                    item.url ? (
+                      <a
+                        key={item.key}
+                        href={item.url}
+                        title={item.title}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <span
+                        key={item.key}
+                        title={item.title}
+                        className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300"
+                      >
+                        {item.label}
+                      </span>
+                    ),
+                  )}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">

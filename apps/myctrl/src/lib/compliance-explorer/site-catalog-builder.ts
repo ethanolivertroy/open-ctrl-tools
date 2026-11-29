@@ -16,6 +16,7 @@ import {
   getFrameworkConfig,
   getLoadedFrameworkIds,
   hasFrameworkData,
+  isValidFramework,
 } from '@/data/controls';
 import {
   CROSSWALK_CATALOG,
@@ -361,10 +362,11 @@ export function buildSiteExplorerCatalog(
   const playbooks: ExplorerPlaybookSummary[] = guides.map((guide) => {
     const controlMappings = guide.controlMappings.map((mapping) => {
       linkPlaybookToFramework(mapping.frameworkId, guide.id);
-      const fwName = hasFrameworkData(mapping.frameworkId)
-        ? FRAMEWORK_CODE_OVERRIDES[mapping.frameworkId]?.code ||
-          getFrameworkConfig(mapping.frameworkId).name
-        : mapping.frameworkId;
+      const fwName =
+        FRAMEWORK_CODE_OVERRIDES[mapping.frameworkId]?.code ||
+        (isValidFramework(mapping.frameworkId)
+          ? getFrameworkConfig(mapping.frameworkId).name
+          : mapping.frameworkId);
       return {
         frameworkId: mapping.frameworkId,
         frameworkName: fwName,

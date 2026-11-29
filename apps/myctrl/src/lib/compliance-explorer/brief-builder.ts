@@ -5,10 +5,12 @@ import { createCommandToken, createEntityToken } from './matcher';
 import type {
   BriefCommandSnippet,
   ComparisonMetricRow,
+  ComparisonOverlapItem,
   DeterministicBrief,
   EntityComparison,
   ExplorerEntity,
   FedRamp20xExplorerIndex,
+  FrameworkEntity,
   FollowUpChip,
   ParsedComposerState,
 } from './types';
@@ -150,28 +152,131 @@ export const SITE_EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
 ];
 
-function getEntityControls(entity: ExplorerEntity, index: FedRamp20xExplorerIndex): string[] {
-  if (entity.kind === 'ksi' || entity.kind === 'family' || entity.kind === 'control') {
-    return entity.relatedControls;
+function getQualifiedEntityControls(
+  entity: ExplorerEntity,
+  index: FedRamp20xExplorerIndex,
+): ComparisonOverlapItem[] {
+  const byKey = new Map<string, ComparisonOverlapItem>();
+  const addItem = (item: ComparisonOverlapItem) => {
+    if (!byKey.has(item.key)) {
+      byKey.set(item.key, item);
+    }
+  };
+
+  if (entity.kind === 'ksi' || entity.kind === 'family') {
+    for (const ctrl of entity.relatedControls) {
+      const trimmed = ctrl.trim();
+      if (!trimmed) continue;
+      addItem({
+        key: `nist-800-53-r5:${normalizeComparisonId(trimmed)}`,
+        id: trimmed,
+        label: trimmed.toUpperCase(),
+        frameworkId: 'nist-800-53-r5',
+        frameworkName: 'NIST 800-53',
+        url: `/frameworks/nist-800-53-r5/${slugifyControlId(trimmed)}`,
+      });
+    }
+    return Array.from(byKey.values());
   }
+
+  if (entity.kind === 'frmr-process') {
+    for (const ksiId of entity.linkedKsiIds) {
+      const ksi = index.byId.get(ksiId);
+      if (ksi && ksi.kind === 'ksi') {
+        for (const ctrl of ksi.relatedControls) {
+          const trimmed = ctrl.trim();
+          if (!trimmed) continue;
+          addItem({
+            key: `nist-800-53-r5:${normalizeComparisonId(trimmed)}`,
+            id: trimmed,
+            label: trimmed.toUpperCase(),
+            frameworkId: 'nist-800-53-r5',
+            frameworkName: 'NIST 800-53',
+            url: `/frameworks/nist-800-53-r5/${slugifyControlId(trimmed)}`,
+          });
+        }
+      }
+    }
+    return Array.from(byKey.values());
+  }
+
   if (entity.kind === 'playbook') {
-    const controls = new Set<string>();
     for (const mapping of entity.controlMappings) {
-      for (const id of mapping.controlIds) controls.add(id);
+      const fwEntity = index.byId.get(`fw:${mapping.frameworkId}`);
+      for (const rawId of mapping.controlIds) {
+        const trimmed = rawId.trim();
+        if (!trimmed) continue;
+        const norm = normalizeComparisonId(trimmed);
+        const label =
+          mapping.frameworkId === 'nist-800-53-r5'
+            ? trimmed.toUpperCase()
+            : `${mapping.frameworkName} · ${trimmed}`;
+        addItem({
+          key: `${mapping.frameworkId}:${norm}`,
+          id: trimmed,
+          label,
+          frameworkId: mapping.frameworkId,
+          frameworkName: mapping.frameworkName,
+          url: fwEntity ? `${fwEntity.url}/${slugifyControlId(trimmed)}` : undefined,
+        });
+      }
     }
-    return Array.from(controls);
+    return Array.from(byKey.values());
   }
-  if (entity.kind === 'framework') {
-    return entity.families.map((f) => f.code);
-  }
-  const controls = new Set<string>();
-  for (const ksiId of entity.linkedKsiIds) {
-    const ksi = index.byId.get(ksiId);
-    if (ksi && ksi.kind === 'ksi') {
-      for (const ctrl of ksi.relatedControls) controls.add(ctrl);
+
+  if (entity.kind === 'control') {
+    addItem({
+      key: `${entity.frameworkId}:${normalizeComparisonId(entity.controlId)}`,
+      id: entity.controlId,
+      label: entity.code,
+      frameworkId: entity.frameworkId,
+      frameworkName: entity.frameworkName,
+      url: entity.url,
+    });
+    for (const rel of entity.relatedControls) {
+      const ref = resolveControlRef(rel, index, entity.frameworkId);
+      const targetFwId = ref.frameworkId || entity.frameworkId;
+      const targetFw = index.byId.get(`fw:${targetFwId}`);
+      const targetFwName = targetFw?.code || targetFwId;
+      addItem({
+        key: `${targetFwId}:${normalizeComparisonId(ref.id)}`,
+        id: ref.label,
+        label:
+          targetFwId === 'nist-800-53-r5' || targetFwId === entity.frameworkId
+            ? ref.label
+            : `${targetFwName} · ${ref.label}`,
+        frameworkId: targetFwId,
+        frameworkName: targetFwName,
+        url: ref.url,
+      });
     }
+    return Array.from(byKey.values());
   }
-  return Array.from(controls);
+
+  return [];
+}
+
+function getFrameworkFamilyItems(fw: FrameworkEntity): ComparisonOverlapItem[] {
+  const byKey = new Map<string, ComparisonOverlapItem>();
+  for (const fam of fw.families) {
+    const code = fam.code.trim();
+    if (!code) continue;
+    const key = `family:${code.toLowerCase()}`;
+    if (byKey.has(key)) continue;
+    byKey.set(key, {
+      key,
+      id: code,
+      label: code,
+      frameworkId: fw.frameworkId,
+      frameworkName: fw.code,
+      title: fam.name,
+      url:
+        fw.frameworkType === 'framework'
+          ? `/frameworks/${fw.frameworkId}/family/${encodeURIComponent(code.toLowerCase())}`
+          : fw.url,
+    });
+  }
+  return Array.from(byKey.values());
 }
 
 function getEntityToolNames(entity: ExplorerEntity, index: FedRamp20xExplorerIndex): string[] {
@@ -273,7 +378,7 @@ export function resolveControlRef(
   rawId: string,
   index: FedRamp20xExplorerIndex,
   defaultFrameworkId?: string,
-): { id: string; label: string; url: string; entity?: ExplorerEntity } {
+): { id: string; label: string; url: string; frameworkId: string; entity?: ExplorerEntity } {
   const trimmed = rawId.trim();
 
   const nist171Prefixed = /^800-171\s+(.+)$/i.exec(trimmed);
@@ -283,6 +388,7 @@ export function resolveControlRef(
       id: trimmed.toUpperCase(),
       label: `800-171 ${ctrlId}`,
       url: `/frameworks/nist-800-171-r2/${slugifyControlId(ctrlId)}`,
+      frameworkId: 'nist-800-171-r2',
     };
   }
 
@@ -299,6 +405,7 @@ export function resolveControlRef(
         id: exactMatch.code.toUpperCase(),
         label: exactMatch.code,
         url: exactMatch.url,
+        frameworkId: exactMatch.frameworkId,
         entity: exactMatch,
       };
     }
@@ -310,28 +417,38 @@ export function resolveControlRef(
       id: byCodeMatch.code.toUpperCase(),
       label: byCodeMatch.code,
       url: byCodeMatch.url,
+      frameworkId: byCodeMatch.frameworkId,
       entity: byCodeMatch,
     };
   }
 
   const slug = slugifyControlId(normalized);
   if (/^(GV|ID|PR|DE|RS|RC)\.[A-Z]{2}-\d{2}$/i.test(normalized)) {
-    return { id, label, url: `/frameworks/nist-csf-v2/${slug}` };
+    return { id, label, url: `/frameworks/nist-csf-v2/${slug}`, frameworkId: 'nist-csf-v2' };
   }
   if (/^(GOVERN|MAP|MEASURE|MANAGE)-\d+\.\d+$/i.test(normalized)) {
-    return { id, label, url: `/frameworks/nist-ai-rmf/${slug}` };
+    return { id, label, url: `/frameworks/nist-ai-rmf/${slug}`, frameworkId: 'nist-ai-rmf' };
   }
   if (/^Art\.\s*\d/i.test(normalized)) {
-    return { id, label, url: `/frameworks/eu-ai-act/${slug}` };
+    return { id, label, url: `/frameworks/eu-ai-act/${slug}`, frameworkId: 'eu-ai-act' };
   }
   if (/^[A-Z]{2}\.L[1-3]-3\.\d+\.\d+$/i.test(normalized)) {
-    return { id, label, url: `/frameworks/cmmc-v2/${slug}` };
+    return { id, label, url: `/frameworks/cmmc-v2/${slug}`, frameworkId: 'cmmc-v2' };
   }
   if (/^3\.\d+\.\d+$/.test(normalized)) {
-    return { id, label, url: `/frameworks/nist-800-171-r2/${slug}` };
+    return { id, label, url: `/frameworks/nist-800-171-r2/${slug}`, frameworkId: 'nist-800-171-r2' };
   }
   if (/^[A-Z]{2}-\d+(?:\(\d+\))?$/i.test(normalized)) {
-    return { id, label, url: `/frameworks/nist-800-53-r5/${slug}` };
+    const nistFamilyFw =
+      defaultFrameworkId === 'fedramp-rev5' || defaultFrameworkId === 'dod-srg'
+        ? defaultFrameworkId
+        : 'nist-800-53-r5';
+    return {
+      id,
+      label,
+      url: `/frameworks/${nistFamilyFw}/${slug}`,
+      frameworkId: nistFamilyFw,
+    };
   }
 
   if (defaultFrameworkId) {
@@ -340,6 +457,7 @@ export function resolveControlRef(
       id,
       label,
       url: fw ? `${fw.url}/${slug}` : `/frameworks/${defaultFrameworkId}/${slug}`,
+      frameworkId: defaultFrameworkId,
     };
   }
 
@@ -347,6 +465,7 @@ export function resolveControlRef(
     id,
     label,
     url: `/frameworks/nist-800-53-r5/${slug}`,
+    frameworkId: 'nist-800-53-r5',
   };
 }
 
@@ -359,34 +478,74 @@ export function compareEntities(
   right: ExplorerEntity,
   index: FedRamp20xExplorerIndex,
 ): EntityComparison {
-  const dedupeEntries = (items: string[]) => {
-    const map = new Map<string, string>();
-    for (const raw of items) {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
-      const key = normalizeComparisonId(trimmed);
-      if (!map.has(key)) map.set(key, trimmed);
+  let overlapKind: 'families' | 'controls' = 'controls';
+  let sharedItems: ComparisonOverlapItem[] = [];
+  let leftOnlyControls: string[] = [];
+  let rightOnlyControls: string[] = [];
+
+  if (left.kind === 'framework' && right.kind === 'framework') {
+    overlapKind = 'families';
+    const leftFamilies = getFrameworkFamilyItems(left);
+    const rightFamilies = getFrameworkFamilyItems(right);
+    const rightKeySet = new Set(rightFamilies.map((f) => f.key));
+    const leftKeySet = new Set(leftFamilies.map((f) => f.key));
+
+    sharedItems = leftFamilies.filter((f) => rightKeySet.has(f.key));
+    leftOnlyControls = leftFamilies
+      .filter((f) => !rightKeySet.has(f.key))
+      .map((f) => f.id);
+    rightOnlyControls = rightFamilies
+      .filter((f) => !leftKeySet.has(f.key))
+      .map((f) => f.id);
+  } else if (left.kind === 'framework' || right.kind === 'framework') {
+    overlapKind = 'controls';
+    const pair: [FrameworkEntity, ExplorerEntity] | null =
+      left.kind === 'framework'
+        ? [left, right]
+        : right.kind === 'framework'
+          ? [right, left]
+          : null;
+    if (pair) {
+      const [fw, other] = pair;
+      const otherItems = getQualifiedEntityControls(other, index);
+
+      sharedItems = otherItems
+        .filter((item) => item.frameworkId === fw.frameworkId)
+        .map((item) =>
+          fw.frameworkId === 'nist-800-53-r5'
+            ? item
+            : {
+                ...item,
+                label: item.id,
+              },
+        );
+      const nonMatching = otherItems
+        .filter((item) => item.frameworkId !== fw.frameworkId)
+        .map((item) => item.id);
+
+      if (other.id === left.id) {
+        leftOnlyControls = nonMatching;
+      } else {
+        rightOnlyControls = nonMatching;
+      }
     }
-    return Array.from(map.entries()).map(([key, value]) => ({ key, value }));
-  };
+  } else {
+    overlapKind = 'controls';
+    const leftItems = getQualifiedEntityControls(left, index);
+    const rightItems = getQualifiedEntityControls(right, index);
+    const rightKeySet = new Set(rightItems.map((i) => i.key));
+    const leftKeySet = new Set(leftItems.map((i) => i.key));
 
-  const leftEntries = dedupeEntries(getEntityControls(left, index));
-  const rightEntries = dedupeEntries(getEntityControls(right, index));
-  const rightKeySet = new Set(rightEntries.map((e) => e.key));
-  const leftKeySet = new Set(leftEntries.map((e) => e.key));
+    sharedItems = leftItems.filter((i) => rightKeySet.has(i.key));
+    leftOnlyControls = leftItems
+      .filter((i) => !rightKeySet.has(i.key))
+      .map((i) => i.id);
+    rightOnlyControls = rightItems
+      .filter((i) => !leftKeySet.has(i.key))
+      .map((i) => i.id);
+  }
 
-  const sharedControls = leftEntries
-    .filter((e) => rightKeySet.has(e.key))
-    .map((e) => e.value);
-  const leftOnlyControls = leftEntries
-    .filter((e) => !rightKeySet.has(e.key))
-    .map((e) => e.value);
-  const rightOnlyControls = rightEntries
-    .filter((e) => !leftKeySet.has(e.key))
-    .map((e) => e.value);
-
-  const overlapKind: 'families' | 'controls' =
-    left.kind === 'framework' && right.kind === 'framework' ? 'families' : 'controls';
+  const sharedControls = sharedItems.map((item) => item.id);
 
   const rightTermIds = new Set(right.glossaryTerms.map((t) => t.id));
   const sharedTerms: GlossaryTerm[] = left.glossaryTerms.filter((t) => rightTermIds.has(t.id));
@@ -410,7 +569,9 @@ export function compareEntities(
   const controlsRowLabel =
     overlapKind === 'families'
       ? 'Shared Domains / Families'
-      : 'Control Mappings';
+      : left.kind === 'framework' || right.kind === 'framework'
+        ? 'Framework Control Coverage'
+        : 'Control Mappings';
 
   const metricRows: ComparisonMetricRow[] = [
     {
@@ -427,7 +588,7 @@ export function compareEntities(
       label: controlsRowLabel,
       leftValue: leftMetrics.controlsCount,
       rightValue: rightMetrics.controlsCount,
-      highlight: sharedControls.length > 0,
+      highlight: sharedItems.length > 0,
     },
     {
       label: 'Evidence & Crosswalks',
@@ -441,6 +602,7 @@ export function compareEntities(
     left,
     right,
     overlapKind,
+    sharedItems,
     sharedControls,
     leftOnlyControls,
     rightOnlyControls,
@@ -942,7 +1104,7 @@ export function buildDeterministicBrief(
     const overlapNoun = cmp.overlapKind === 'families' ? 'shared families' : 'shared controls';
     summaryPoints.push(
       `Comparing ${cmp.left.code} (${cmp.left.title}) and ${cmp.right.code} (${cmp.right.title}).`,
-      `Overlap: ${cmp.sharedControls.length} ${overlapNoun} (${cmp.sharedControls.slice(0, 6).map((c) => c.toUpperCase()).join(', ') || 'distinct domains'}).`,
+      `Overlap: ${cmp.sharedItems.length} ${overlapNoun} (${cmp.sharedItems.slice(0, 6).map((item) => item.label).join(', ') || 'distinct domains'}).`,
     );
   }
 

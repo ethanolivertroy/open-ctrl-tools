@@ -324,10 +324,21 @@ export interface ComparisonMetricRow {
   highlight?: boolean;
 }
 
+export interface ComparisonOverlapItem {
+  key: string;
+  id: string;
+  label: string;
+  frameworkId?: string;
+  frameworkName?: string;
+  url?: string;
+  title?: string;
+}
+
 export interface EntityComparison {
   left: ExplorerEntity;
   right: ExplorerEntity;
   overlapKind: 'families' | 'controls';
+  sharedItems: ComparisonOverlapItem[];
   sharedControls: string[];
   leftOnlyControls: string[];
   rightOnlyControls: string[];

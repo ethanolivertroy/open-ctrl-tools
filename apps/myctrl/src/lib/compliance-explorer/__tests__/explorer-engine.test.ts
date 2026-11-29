@@ -391,4 +391,54 @@ describe('site-wide GRC explorer catalog & engine', () => {
     );
     expect(brief.groundedPrompt).toContain('Overlap: 5 shared controls');
   });
+
+  it('compares matching units for mixed framework vs playbook or KSI pairs', () => {
+    const nist53 = siteIndex.byId.get('fw:nist-800-53-r5')!;
+    const rev5 = siteIndex.byId.get('fw:fedramp-rev5')!;
+    const okta = siteIndex.byId.get('pb:okta')!;
+    const apm = siteIndex.byId.get('KSI-IAM-APM')!;
+
+    const nistVsOkta = compareEntities(nist53, okta, siteIndex);
+    const oktaVsNist = compareEntities(okta, nist53, siteIndex);
+    expect(nistVsOkta.overlapKind).toBe('controls');
+    expect(oktaVsNist.overlapKind).toBe('controls');
+    expect(nistVsOkta.sharedItems).toHaveLength(8);
+    expect(oktaVsNist.sharedItems).toHaveLength(8);
+    expect(nistVsOkta.sharedItems.map((i) => i.id)).toContain('AC-2');
+    expect(nistVsOkta.sharedItems[0].url).toMatch(/^\/frameworks\/nist-800-53-r5\//);
+
+    const nistVsApm = compareEntities(nist53, apm, siteIndex);
+    expect(nistVsApm.overlapKind).toBe('controls');
+    expect(nistVsApm.sharedItems.length).toBeGreaterThanOrEqual(8);
+    expect(nistVsApm.sharedControls.map((c) => c.toLowerCase())).toContain('ac-2');
+
+    const rev5VsOkta = compareEntities(rev5, okta, siteIndex);
+    expect(rev5VsOkta.overlapKind).toBe('controls');
+    expect(rev5VsOkta.sharedItems).toHaveLength(5);
+    expect(rev5VsOkta.sharedItems[0].url).toMatch(/^\/frameworks\/fedramp-rev5\//);
+  });
+
+  it('retains framework identity when comparing playbook mappings', () => {
+    const okta = siteIndex.byId.get('pb:okta')!;
+    const k8s = siteIndex.byId.get('pb:kubernetes')!;
+
+    const cmp = compareEntities(okta, k8s, siteIndex);
+    const keys = cmp.sharedItems.map((item) => item.key);
+
+    expect(keys).toContain('nist-800-53-r5:ac-3');
+    expect(keys).toContain('nist-800-53-r5:au-2');
+    expect(keys).toContain('nist-800-53-r5:au-3');
+    expect(keys).toContain('cis-controls-v8:5.4');
+
+    // Okta 6.4 (CIS Controls v8) must NOT match Kubernetes 6.4 (PCI DSS v4)
+    expect(keys).not.toContain('cis-controls-v8:6.4');
+    expect(keys).not.toContain('pci-dss-v4:6.4');
+    expect(cmp.sharedControls).not.toContain('6.4');
+
+    // Loaded frameworks get detail links; unloaded frameworks stay linkless
+    const nistItem = cmp.sharedItems.find((i) => i.key === 'nist-800-53-r5:ac-3');
+    const cisItem = cmp.sharedItems.find((i) => i.key === 'cis-controls-v8:5.4');
+    expect(nistItem?.url).toBe('/frameworks/nist-800-53-r5/ac-3');
+    expect(cisItem?.url).toBeUndefined();
+  });
 });
