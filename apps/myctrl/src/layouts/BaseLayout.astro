@@ -117,15 +117,15 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       <!-- Main content area -->
       <div class="flex-1 flex">
         {showSidebar && (
-          <aside class="hidden lg:block w-80 border-r border-border shrink-0 bg-background">
-            <div class="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto scrollbar-thin py-6 px-4 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
+          <aside class="hidden lg:block w-[264px] border-r border-border/60 shrink-0 bg-background">
+            <div class="sticky top-16 max-h-[calc(100vh-4rem)] overflow-y-auto scrollbar-thin py-5 px-3 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
               <Sidebar frameworkId={frameworkId} initialData={sidebarData} client:only="react" />
             </div>
           </aside>
         )}
 
         <main class="flex-1 min-w-0">
-          <div class={`container mx-auto px-4 sm:px-6 py-8 ${showSidebar ? 'max-w-4xl' : ''}`}>
+          <div class={showSidebar ? 'mx-auto w-full max-w-[1080px] px-4 sm:px-8 py-8' : 'container mx-auto px-4 sm:px-6 py-8'}>
             <slot />
           </div>
         </main>
@@ -133,9 +133,9 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
     </div>
 
     <!-- Minimal footer -->
-    <div class="h-px w-full bg-gradient-to-r from-transparent via-border/40 to-transparent"></div>
-    <footer class="relative py-6 px-4">
-      <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
+    <div class="border-t border-border/50"></div>
+    <footer class="relative py-6 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
         <div class="flex items-center gap-3">
           <span class="font-semibold text-foreground tracking-tight text-sm">myctrl.tools</span>
           <span class="hidden sm:inline">My control tools are now yours.</span>

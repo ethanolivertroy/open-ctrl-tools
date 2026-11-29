@@ -24,7 +24,7 @@ import { useAITextGeneration } from './useAITextGeneration';
 import { GrcLankerMarkdown } from './GrcLankerMarkdown';
 import { ProviderVault } from './ProviderVault';
 import { VoiceSessionView } from './VoiceSessionView';
-import { MessageSquare, MessageSquarePlus, Mic, Send, Settings } from 'lucide-react';
+import { FileText, MessageSquare, MessageSquarePlus, Mic, Send, Settings } from 'lucide-react';
 
 interface GrcLankerDockProps {
   frameworkId?: string;
@@ -317,23 +317,43 @@ export function GrcLankerDock({
                 {error && <p className="text-xs text-destructive">{error}</p>}
 
                 {messages.length === 0 && streamStatus === 'idle' && (
-                  <div className="flex flex-wrap gap-1.5 pt-2">
-                    {QUICK_PROMPTS.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        className="rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-left text-xs hover:bg-primary/10 transition-colors"
-                        onClick={() => void send(prompt)}
-                      >
-                        {prompt}
-                      </button>
-                    ))}
+                  <div className="space-y-3 pt-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_PROMPTS.map((prompt) => (
+                        <button
+                          key={prompt}
+                          type="button"
+                          className="rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-left text-xs hover:bg-primary/10 transition-colors"
+                          onClick={() => void send(prompt)}
+                        >
+                          {prompt}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground/80">
+                      Tip: toggle this pane anytime with <kbd className="rounded border border-border/70 bg-muted px-1 py-0.5 font-mono text-[10px]">⌘J</kbd>
+                    </p>
                   </div>
                 )}
               </div>
 
+              {(effectiveControlTitle || effectiveFrameworkId) && (
+                <div className="px-3 pt-2 border-t border-border/50 shrink-0">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground max-w-full">
+                    <FileText className="h-3.5 w-3.5 text-primary/80 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      {effectiveControlTitle
+                        ? `${effectiveControlSlug ? `${effectiveControlSlug.toUpperCase()} · ` : ''}${effectiveControlTitle}`
+                        : FRAMEWORK_CONFIGS[effectiveFrameworkId!]?.name || effectiveFrameworkId}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               <form
-                className="flex items-end gap-2 border-t border-border p-3 shrink-0"
+                className={`flex items-end gap-2 p-3 shrink-0 ${
+                  effectiveControlTitle || effectiveFrameworkId ? '' : 'border-t border-border'
+                }`}
                 onSubmit={(event) => {
                   event.preventDefault();
                   void send(draft);

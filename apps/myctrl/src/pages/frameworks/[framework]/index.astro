@@ -3,6 +3,7 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../components/controls/ControlCard';
 import { ExportButton } from '../../../components/export/ExportButton';
 import { FavoriteButton } from '../../../components/ui/FavoriteButton';
+import { PageActionBar } from '../../../components/docs/PageActionBar';
 import FrameworkLicenseNotice from '../../../components/frameworks/FrameworkLicenseNotice.astro';
 import FrameworkFilterBadges from '../../../components/frameworks/FrameworkFilterBadges.astro';
 import {
@@ -36,6 +37,7 @@ if (!isValidFramework(frameworkId)) {
 const config = getFrameworkConfig(frameworkId);
 const isLoaded = hasFrameworkData(frameworkId);
 const isLocal = isLocalFrameworkData(frameworkId);
+const isTBD = Boolean(config.tags?.includes('TBD'));
 const stats = getStats(frameworkId);
 const families = getAllFamilies(frameworkId);
 const allControls = getAllControls(frameworkId);
@@ -43,34 +45,27 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
 ---
 
 <BaseLayout title={`${config.name} ${config.version}`} showSidebar={true} frameworkId={frameworkId}>
-  <div class="space-y-8">
+  <div class="max-w-4xl space-y-8">
     <!-- Header -->
     <header class="space-y-4">
-      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+      <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
-        <span>Frameworks</span>
+        <a href="/all" class="hover:text-foreground transition-colors">Frameworks</a>
         <span>/</span>
         <span class="text-foreground">{config.name}</span>
       </div>
 
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <h1 class="text-3xl font-bold tracking-tight">
-            {config.name} <span class="text-primary">v{config.version}</span>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex items-baseline gap-2.5 min-w-0">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+            {config.name}
+            <span class="ml-2 font-mono text-lg sm:text-xl font-normal text-primary">v{config.version}</span>
           </h1>
           <FavoriteButton client:load frameworkId={frameworkId} />
         </div>
         {isLoaded && allControls.length > 0 && (
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              data-ai-chat-trigger
-              data-ai-framework-id={frameworkId}
-              class="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-card/60 px-3 py-1.5 text-xs font-mono text-foreground hover:border-primary/50 hover:text-primary transition-colors"
-            >
-              Ask GRCLanker
-            </button>
+          <div class="flex items-center gap-2 shrink-0">
             <ExportButton
               client:idle
               controls={allControls}
@@ -80,9 +75,18 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
         )}
       </div>
 
-      <p class="text-muted-foreground">
+      <p class="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl">
         {config.description}
       </p>
+
+      {isLoaded && !isTBD && (
+        <PageActionBar
+          client:load
+          pageTitle={`${config.name} v${config.version}`}
+          frameworkId={frameworkId}
+          markdownUrl={`/frameworks/${frameworkId}.md`}
+        />
+      )}
 
       <FrameworkLicenseNotice config={config} isLoaded={isLoaded} isLocal={isLocal} />
 
@@ -91,7 +95,7 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
     </header>
 
     {!isLoaded && crosswalkTargets.length > 0 && (
-      <section class="p-5 rounded-xl border border-border bg-card/50 space-y-3">
+      <section class="p-5 rounded-lg border border-border/60 bg-card/40 space-y-3">
         <h2 class="text-base font-semibold">Published Public-Domain Crosswalk References</h2>
         <p class="text-sm text-muted-foreground">
           While {config.name} control prose is not redistributed, published public-domain ID-to-ID references connect it to:
@@ -102,7 +106,7 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
             return (
               <a
                 href={`/frameworks/${targetId}`}
-                class="px-3 py-1.5 text-xs font-mono rounded-md border border-border bg-background hover:border-primary/50 hover:text-primary transition-colors"
+                class="px-3 py-1.5 text-xs font-mono rounded-md border border-border/70 bg-background hover:border-primary/50 hover:text-primary transition-colors"
               >
                 {targetConfig ? targetConfig.name : targetId} →
               </a>
@@ -128,17 +132,23 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
           const familyName = getFamilyName(frameworkId, family);
 
           return (
-            <div class="space-y-4 scroll-reveal" id={family.toLowerCase()}>
-              <h2 class="text-xl font-semibold flex items-center gap-3 sticky top-16 py-2 z-10 bg-background">
-                <span class="font-mono text-primary">{family}</span>
-                <span class="text-muted-foreground">—</span>
-                <span>{familyName}</span>
-                <span class="text-sm text-muted-foreground font-normal">
-                  ({controls.length} {config.itemLabel})
+            <div class="space-y-3" id={family.toLowerCase()}>
+              <h2 class="sticky top-16 z-10 bg-background/95 backdrop-blur-xs py-2.5 border-b border-border/50 flex items-baseline justify-between gap-3">
+                <a
+                  href={`/frameworks/${frameworkId}/family/${family.toLowerCase()}`}
+                  class="flex items-baseline gap-2.5 min-w-0 group"
+                >
+                  <span class="font-mono text-sm font-semibold text-primary shrink-0">{family}</span>
+                  <span class="text-base font-semibold text-foreground group-hover:text-primary transition-colors truncate">
+                    {familyName}
+                  </span>
+                </a>
+                <span class="text-xs font-mono tabular-nums text-muted-foreground shrink-0">
+                  {controls.length} {config.itemLabel}
                 </span>
               </h2>
 
-              <div class="space-y-2">
+              <div class="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30 overflow-hidden">
                 {controls.map((control) => (
                   <ControlCardCompact control={control} />
                 ))}

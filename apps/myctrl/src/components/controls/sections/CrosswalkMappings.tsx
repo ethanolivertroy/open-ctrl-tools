@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { CompareButton } from '@/components/controls/CompareButton';
 import { getFrameworkConfig } from '@/data/framework-configs';
 import {
@@ -175,24 +174,29 @@ export function CrosswalkMappings({
   const renderMapping = ({ frameworkId: mappedFrameworkId, frameworkName, controlIds, derived }: CrossFrameworkMapping) => {
           const source = getCrosswalkSource(mappedFrameworkId, frameworkId);
           return (
-            <div key={mappedFrameworkId} className="space-y-2">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-semibold text-muted-foreground">
-                  {frameworkName}
-                </h3>
-                {derived && (
-                  <span className="text-xs text-muted-foreground/60" title="Derived transitively from published crosswalk mappings">
-                    derived
-                  </span>
-                )}
+            <div key={mappedFrameworkId} className="p-3.5 sm:p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm font-medium text-foreground">
+                    {frameworkName}
+                  </h3>
+                  {derived && (
+                    <span
+                      className="text-[11px] font-mono text-muted-foreground/80 rounded border border-border/60 px-1.5 py-0.5"
+                      title="Derived transitively from published crosswalk mappings"
+                    >
+                      derived
+                    </span>
+                  )}
+                </div>
                 {source && (
-                  <span className="text-xs text-muted-foreground/60">
+                  <span className="text-xs text-muted-foreground">
                     via{' '}
                     <a
                       href={source.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-primary/70 hover:text-primary hover:underline"
+                      className="text-primary/80 hover:text-primary hover:underline"
                     >
                       {source.name}
                     </a>
@@ -232,15 +236,10 @@ export function CrosswalkMappings({
                       <span key={controlId} className="inline-flex items-center gap-1">
                         <a
                           href={href}
-                          className="inline-block"
+                          className="inline-flex items-center rounded-md border border-border/70 bg-card/50 px-2.5 py-0.5 font-mono text-xs text-foreground/90 hover:border-primary/50 hover:text-primary transition-colors"
                           title={targetLoaded ? undefined : `${frameworkName} — view official source or load local overlay`}
                         >
-                          <Badge
-                            variant="secondary"
-                            className="font-mono hover:bg-secondary/80 transition-colors"
-                          >
-                            {controlId}
-                          </Badge>
+                          {controlId}
                         </a>
                         {targetLoaded && !isFamilyOrCategoryLevel && (
                           <CompareButton
@@ -260,28 +259,33 @@ export function CrosswalkMappings({
   };
 
   return (
-    <ControlSection title="Cross-Framework Mappings">
-      <div className="space-y-4">
+    <ControlSection
+      id="cross-framework-mappings"
+      tocLabel="Crosswalks"
+      title="Cross-Framework Mappings"
+    >
+      <div className="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
         {mappings.map(renderMapping)}
-        {collapsedDerived.length > 0 && (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => setShowDerived(prev => !prev)}
-              className="text-xs font-medium text-primary/80 hover:text-primary hover:underline"
-            >
-              {showDerived
-                ? 'Hide related frameworks'
-                : `Show related controls in ${collapsedDerived.length} more framework${collapsedDerived.length === 1 ? '' : 's'}`}
-            </button>
-            {showDerived && (
-              <div className="space-y-4 reveal-rise">
-                {collapsedDerived.map(renderMapping)}
-              </div>
-            )}
-          </div>
-        )}
       </div>
+
+      {collapsedDerived.length > 0 && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setShowDerived(prev => !prev)}
+            className="text-xs font-medium text-primary/90 hover:text-primary hover:underline cursor-pointer"
+          >
+            {showDerived
+              ? 'Hide derived frameworks'
+              : `Show derived controls in ${collapsedDerived.length} more framework${collapsedDerived.length === 1 ? '' : 's'}`}
+          </button>
+          {showDerived && (
+            <div className="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30 reveal-rise">
+              {collapsedDerived.map(renderMapping)}
+            </div>
+          )}
+        </div>
+      )}
     </ControlSection>
   );
 }

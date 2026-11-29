@@ -1,13 +1,8 @@
 ---
 /**
- * FrameworkCategoryPage — shared shell for the framework category pages
- * (/us-federal, /ai, /enterprise, /international, /privacy, /all).
- * Mirrors the PlaybookCategoryPage pattern: pages stay thin config files and
- * this component renders the breadcrumb, badge, header, and FrameworkCard grid.
- *
- * Slots:
- * - "info": optional box between the header and the card grid
- * - "footer": optional content after the card grid
+ * FrameworkCategoryPage — shared shell for framework directory and category pages
+ * (/all, /us-federal, /ai, /privacy, /international, /owasp, /public-domain,
+ *  /open-license, /proprietary).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import FrameworkCard from '@/components/cards/FrameworkCard.astro';
@@ -20,7 +15,7 @@ export interface FrameworkEntry {
 }
 
 export interface FrameworkGroup {
-  /** Optional numbered section heading (e.g. region or jurisdiction) */
+  /** Optional section heading (e.g. region or jurisdiction) */
   heading?: string;
   frameworks: FrameworkEntry[];
 }
@@ -32,7 +27,7 @@ interface Props {
   breadcrumbLabel: string;
   /** H1 text */
   heading: string;
-  /** Optional badge pill next to the H1 */
+  /** Optional quiet monospace category label beside/under the H1 */
   badge?: { label: string; class: string };
   /** Paragraph under the H1 (pages compute their own count sentence) */
   description: string;
@@ -48,31 +43,33 @@ const hasGroupHeadings = groups.some((g) => g.heading !== undefined);
 ---
 
 <BaseLayout title={title} showSidebar={false}>
-  <div class="max-w-4xl mx-auto space-y-12 py-12">
+  <div class="max-w-5xl mx-auto space-y-8">
     <!-- Header -->
-    <header class="space-y-4">
-      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+    <header class="space-y-3 pb-6 border-b border-border/50">
+      <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
-        <span class="text-foreground">{breadcrumbLabel}</span>
+        <a href="/all" class="hover:text-foreground transition-colors">Frameworks</a>
+        {breadcrumbLabel !== 'All Frameworks' && (
+          <>
+            <span>/</span>
+            <span class="text-foreground">{breadcrumbLabel}</span>
+          </>
+        )}
       </div>
 
-      {badge ? (
-        <div class="flex items-center gap-3">
-          <span class={`${badge.class} px-3 py-1.5 text-sm font-mono rounded border`}>
-            {badge.label}
-          </span>
-          <h1 class="text-3xl font-bold tracking-tight">
-            {heading}
-          </h1>
-        </div>
-      ) : (
-        <h1 class="text-3xl font-bold tracking-tight">
+      <div class="flex flex-wrap items-baseline gap-3">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
           {heading}
         </h1>
-      )}
+        {badge && (
+          <span class="text-xs font-mono px-2 py-0.5 rounded border border-border/70 bg-muted/40 text-muted-foreground">
+            {badge.label}
+          </span>
+        )}
+      </div>
 
-      <p class="text-muted-foreground max-w-2xl">
+      <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
         {description}
       </p>
     </header>
@@ -81,13 +78,13 @@ const hasGroupHeadings = groups.some((g) => g.heading !== undefined);
 
     {hasGroupHeadings ? (
       groups.map(({ heading: groupHeading, frameworks }) => (
-        <section class="space-y-6">
-          <div class="flex items-baseline gap-2 border-t border-dashed border-border/40 pt-4">
-            <h2 class="text-xl font-bold tracking-tight">{groupHeading}</h2>
-            <span class="text-sm font-normal text-muted-foreground">({frameworks.length})</span>
+        <section class="space-y-4 border-t border-border/50 pt-6 first:border-t-0 first:pt-0">
+          <div class="flex items-baseline justify-between gap-2">
+            <h2 class="text-base font-semibold tracking-tight">{groupHeading}</h2>
+            <span class="text-xs font-mono tabular-nums text-muted-foreground">{frameworks.length}</span>
           </div>
 
-          <div class="grid gap-6">
+          <div class="grid gap-3.5 sm:grid-cols-2">
             {frameworks.map(({ config, stats }, i) => (
               <FrameworkCard config={config} stats={stats} index={i} />
             ))}
@@ -96,7 +93,7 @@ const hasGroupHeadings = groups.some((g) => g.heading !== undefined);
       ))
     ) : (
       <section class="space-y-6">
-        <div class="grid gap-6">
+        <div class="grid gap-3.5 sm:grid-cols-2">
           {groups.map(({ frameworks }) =>
             frameworks.map(({ config, stats }, i) => (
               <FrameworkCard config={config} stats={stats} index={i} />

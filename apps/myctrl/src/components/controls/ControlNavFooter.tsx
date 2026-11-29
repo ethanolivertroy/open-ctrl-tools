@@ -18,7 +18,7 @@ export function ControlNavFooter({ neighbors, frameworkId, family, familyLabel, 
   const hasFamilyNav = neighbors.prevFamily !== null || neighbors.nextFamily !== null;
 
   return (
-    <footer className="pt-8 border-t border-border space-y-4">
+    <footer className="pt-7 border-t border-border/50 space-y-4">
       {/* Prev / Next navigation */}
       {(prev || next) && (
         <div className="grid grid-cols-2 gap-4">
@@ -79,7 +79,7 @@ function NavLink({ neighbor, direction }: { neighbor: ControlNeighbor; direction
   return (
     <a
       href={neighbor.url}
-      className={`group block p-3 rounded-lg border border-border hover:border-primary/30 hover:bg-muted/50 transition-all ${isPrev ? '' : 'text-right'}`}
+      className={`group block p-3.5 rounded-lg border border-border/60 bg-card/30 hover:border-primary/40 hover:bg-muted/30 transition-colors ${isPrev ? '' : 'text-right'}`}
     >
       <span className="text-xs text-muted-foreground">{isPrev ? 'Previous' : 'Next'}</span>
       <div className={`flex items-center gap-1.5 mt-1 ${isPrev ? '' : 'justify-end'}`}>
