@@ -27,7 +27,8 @@ const savedPages = [
       (function () {
         try {
           var theme = localStorage.getItem('theme');
-          if (theme === 'latte') {
+          if (theme === 'latte') theme = 'bw-light';
+          if (theme === 'bw-light' || theme === 'bw-dark' || theme === 'clean-light' || theme === 'mocha') {
             document.documentElement.setAttribute('data-theme', theme);
           }
         } catch (e) {
@@ -45,14 +46,32 @@ const savedPages = [
         --accent: #cba6f7;
         --on-accent: #1e1e2e;
       }
-      [data-theme='latte'] {
-        --base: #eff1f5;
-        --mantle: #e6e9ef;
-        --text: #4c4f69;
-        --muted: #6c6f85;
-        --border: #bcc0cc;
-        --accent: #8839ef;
-        --on-accent: #eff1f5;
+      [data-theme='bw-light'] {
+        --base: #ffffff;
+        --mantle: #f7f7f8;
+        --text: #09090b;
+        --muted: #4b4b55;
+        --border: #d8d8de;
+        --accent: #111113;
+        --on-accent: #ffffff;
+      }
+      [data-theme='bw-dark'] {
+        --base: #09090b;
+        --mantle: #111114;
+        --text: #fafafa;
+        --muted: #a1a1aa;
+        --border: #27272e;
+        --accent: #fafafa;
+        --on-accent: #09090b;
+      }
+      [data-theme='clean-light'] {
+        --base: #ffffff;
+        --mantle: #f6f8fa;
+        --text: #0f172a;
+        --muted: #525c68;
+        --border: #d8dee4;
+        --accent: #1d4ed8;
+        --on-accent: #ffffff;
       }
       * {
         box-sizing: border-box;

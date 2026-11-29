@@ -1,11 +1,22 @@
 /**
- * Shared theme utilities — 2 curated themes (Mocha dark, Latte light).
- * Legacy theme keys stored in localStorage / IndexedDB normalize cleanly.
+ * Shared theme utilities — 4 high-readability themes:
+ * - bw-light: Plain high-contrast Black & White
+ * - bw-dark: Pure high-contrast Dark Monochrome
+ * - clean-light: Crisp white canvas with technical blue
+ * - mocha: Classic dark Catppuccin Mocha palette
+ * Legacy theme keys (including retired Latte) normalize cleanly.
  */
 
-export type Theme = 'mocha' | 'latte';
+export type Theme = 'bw-light' | 'bw-dark' | 'clean-light' | 'mocha';
 
-export const LIGHT_THEMES: ReadonlySet<Theme> = new Set(['latte']);
+export const VALID_THEMES: ReadonlySet<Theme> = new Set([
+  'bw-light',
+  'bw-dark',
+  'clean-light',
+  'mocha',
+]);
+
+export const LIGHT_THEMES: ReadonlySet<Theme> = new Set(['bw-light', 'clean-light']);
 
 const LEGACY_LIGHT_THEMES = new Set([
   'latte',
@@ -13,10 +24,12 @@ const LEGACY_LIGHT_THEMES = new Set([
   'gruvbox-light',
   'solarized-light',
   'earth-light',
+  'flexoki-light',
 ]);
 
 export function normalizeTheme(value: string | null | undefined): Theme {
-  if (value && LEGACY_LIGHT_THEMES.has(value)) return 'latte';
+  if (value && VALID_THEMES.has(value as Theme)) return value as Theme;
+  if (value && LEGACY_LIGHT_THEMES.has(value)) return 'bw-light';
   return 'mocha';
 }
 
@@ -29,11 +42,30 @@ export function applyTheme(theme: Theme | string) {
 export interface ThemeInfo {
   value: Theme;
   label: string;
+  description: string;
 }
 
 export const THEMES: ThemeInfo[] = [
-  { value: 'mocha', label: 'Dark (Mocha)' },
-  { value: 'latte', label: 'Light (Latte)' },
+  {
+    value: 'bw-light',
+    label: 'Black & White',
+    description: 'Plain high-contrast black on white',
+  },
+  {
+    value: 'bw-dark',
+    label: 'Dark Monochrome',
+    description: 'High-contrast white on near-black',
+  },
+  {
+    value: 'clean-light',
+    label: 'Clean Light',
+    description: 'White canvas with technical blue accents',
+  },
+  {
+    value: 'mocha',
+    label: 'Catppuccin Mocha',
+    description: 'Classic soft dark palette',
+  },
 ];
 
 export function getThemeColor(token: string, fallback = '#888888'): string {
@@ -73,7 +105,12 @@ export const SEMANTIC_COLORS = {
 
 export type SemanticColor = keyof typeof SEMANTIC_COLORS;
 
-export const THEME_COLORS: Record<Theme, { base: string; text: string; surface0: string; mauve: string }> = {
+export const THEME_COLORS: Record<
+  Theme,
+  { base: string; text: string; surface0: string; mauve: string }
+> = {
+  'bw-light': { base: '#ffffff', text: '#09090b', surface0: '#ececef', mauve: '#111113' },
+  'bw-dark': { base: '#09090b', text: '#fafafa', surface0: '#1c1c21', mauve: '#fafafa' },
+  'clean-light': { base: '#ffffff', text: '#0f172a', surface0: '#eaeef2', mauve: '#1d4ed8' },
   mocha: { base: '#1e1e2e', text: '#cdd6f4', surface0: '#313244', mauve: '#cba6f7' },
-  latte: { base: '#eff1f5', text: '#4c4f69', surface0: '#ccd0da', mauve: '#8839ef' },
 };

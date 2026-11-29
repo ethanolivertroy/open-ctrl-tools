@@ -97,15 +97,15 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       (function() {
         const stored = localStorage.getItem('theme');
         let theme = stored;
-        var valid = ['mocha', 'latte'];
-        var legacyLight = ['zinc-light','gruvbox-light','solarized-light','earth-light','flexoki-light'];
+        var valid = ['mocha', 'bw-light', 'bw-dark', 'clean-light'];
+        var legacyLight = ['latte', 'zinc-light', 'gruvbox-light', 'solarized-light', 'earth-light', 'flexoki-light'];
         if (!theme || valid.indexOf(theme) === -1) {
-          // Migrate retired themes: light ones land on Latte, everything else Mocha
-          theme = legacyLight.indexOf(theme || '') !== -1 ? 'latte' : 'mocha';
+          // Migrate retired themes (including Latte) to crisp Black & White; dark/unset defaults to Mocha
+          theme = legacyLight.indexOf(theme || '') !== -1 ? 'bw-light' : 'mocha';
           localStorage.setItem('theme', theme);
         }
         document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.classList.toggle('dark', theme !== 'latte');
+        document.documentElement.classList.toggle('dark', theme !== 'bw-light' && theme !== 'clean-light');
         if (localStorage.getItem('myctrl-sidebar-collapsed') === '1') {
           document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
         }

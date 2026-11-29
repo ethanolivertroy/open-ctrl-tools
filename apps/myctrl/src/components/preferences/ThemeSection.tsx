@@ -34,11 +34,11 @@ export function ThemeSection() {
         <span className="text-primary">{'>'}</span> Theme
       </h2>
       <p className="text-sm text-muted-foreground">
-        Choose dark or light mode. Changes apply instantly.
+        Choose a high-readability monochrome, clean light, or dark theme. Changes apply instantly.
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
-        {THEMES.map(t => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl">
+        {THEMES.map((t) => (
           <ThemeSwatch
             key={t.value}
             theme={t}
@@ -56,7 +56,7 @@ function ThemeSwatch({
   isActive,
   onSelect,
 }: {
-  theme: { value: Theme; label: string };
+  theme: { value: Theme; label: string; description: string };
   isActive: boolean;
   onSelect: (t: Theme) => void;
 }) {
@@ -66,24 +66,35 @@ function ThemeSwatch({
     <button
       type="button"
       onClick={() => onSelect(theme.value)}
-      className={`relative p-3 rounded-lg border-2 transition-all text-left ${
+      className={`relative p-3 rounded-lg border-2 transition-all text-left cursor-pointer ${
         isActive
           ? 'border-primary ring-2 ring-primary/20'
           : 'border-border hover:border-primary/40'
       }`}
     >
       {/* Color preview bars */}
-      <div className="flex gap-1 mb-2 h-6 rounded overflow-hidden">
+      <div className="flex gap-1 mb-2.5 h-6 rounded overflow-hidden border border-border/50">
         <div className="flex-1 rounded-sm" style={{ backgroundColor: colors.base }} />
         <div className="flex-1 rounded-sm" style={{ backgroundColor: colors.surface0 }} />
         <div className="flex-1 rounded-sm" style={{ backgroundColor: colors.text }} />
         <div className="flex-1 rounded-sm" style={{ backgroundColor: colors.mauve }} />
       </div>
 
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium truncate">{theme.label}</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs font-semibold text-foreground truncate">{theme.label}</div>
+          <div className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+            {theme.description}
+          </div>
+        </div>
         {isActive && (
-          <svg className="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg
+            className="w-4 h-4 text-primary shrink-0 mt-0.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         )}

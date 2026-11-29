@@ -11,8 +11,10 @@ import type { BundledLanguage, SupportedLanguages } from '@pierre/diffs';
 import { normalizeTheme, type Theme } from '@/lib/theme';
 
 const SHIKI_THEME_BY_SITE_THEME: Record<Theme, string> = {
+  'bw-light': 'github-light-high-contrast',
+  'bw-dark': 'github-dark-high-contrast',
+  'clean-light': 'github-light-default',
   mocha: 'catppuccin-mocha',
-  latte: 'catppuccin-latte',
 };
 
 export function shikiThemeForSiteTheme(siteTheme: string | null | undefined): string {
@@ -25,8 +27,8 @@ export function shikiThemeForSiteTheme(siteTheme: string | null | undefined): st
  * Pierre's light-dark() CSS.
  */
 export const STATIC_CODE_THEMES = {
-  dark: 'catppuccin-mocha',
-  light: 'catppuccin-latte',
+  dark: 'github-dark-default',
+  light: 'github-light-default',
 } as const;
 
 /**

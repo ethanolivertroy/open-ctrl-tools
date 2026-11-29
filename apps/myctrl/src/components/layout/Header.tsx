@@ -7,13 +7,28 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { getFavorites } from '@/lib/storage/favorites-store';
 import { useEdgeSwipe } from '@/hooks/useEdgeSwipe';
 import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
-import { applyTheme, normalizeTheme } from '@/lib/theme';
-import { Moon, Search, Settings, Sparkles, Sun } from 'lucide-react';
+import {
+  applyTheme,
+  LIGHT_THEMES,
+  normalizeTheme,
+  THEME_COLORS,
+  THEMES,
+  type Theme,
+} from '@/lib/theme';
+import { Check, Moon, Search, Settings, Sparkles, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
@@ -129,7 +144,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   useEdgeSwipe({ onSwipe: () => { if (!mobileMenuOpen) setMobileMenuOpen(true); } });
   const [favorites, setFavorites] = React.useState<string[]>([]);
-  const [isLight, setIsLight] = React.useState(false);
+  const [currentTheme, setCurrentTheme] = React.useState<Theme>('mocha');
   const [pathname, setPathname] = React.useState(currentPath);
 
   React.useEffect(() => {
@@ -139,7 +154,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
   React.useEffect(() => {
     const syncTheme = () => {
       const domTheme = document.documentElement.getAttribute('data-theme');
-      setIsLight(normalizeTheme(domTheme) === 'latte');
+      setCurrentTheme(normalizeTheme(domTheme));
     };
     syncTheme();
     const observer = new MutationObserver(syncTheme);
@@ -150,9 +165,8 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
     return () => observer.disconnect();
   }, []);
 
-  const toggleTheme = () => {
-    const next = isLight ? 'mocha' : 'latte';
-    setIsLight(next === 'latte');
+  const selectTheme = (next: Theme) => {
+    setCurrentTheme(next);
     try {
       localStorage.setItem('theme', next);
     } catch {
@@ -160,6 +174,8 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
     }
     applyTheme(next);
   };
+
+  const isLight = LIGHT_THEMES.has(currentTheme);
 
   React.useEffect(() => {
     getFavorites().then(setFavorites);
@@ -357,9 +373,6 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
           <a href="/" className="font-semibold text-base sm:text-lg tracking-tight whitespace-nowrap">
             myctrl<span className="text-primary">.tools</span>
           </a>
-          <span className="hidden sm:inline-flex items-center rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-            Docs
-          </span>
         </div>
 
         {/* Center Command Palette Trigger (Stripe style) */}
@@ -405,16 +418,53 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
             </kbd>
           </button>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-            onClick={toggleTheme}
-            title={isLight ? 'Switch to Mocha dark theme' : 'Switch to Latte light theme'}
-            aria-label={isLight ? 'Switch to Mocha dark theme' : 'Switch to Latte light theme'}
-          >
-            {isLight ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={buttonVariants({
+                variant: 'ghost',
+                size: 'icon',
+                className: 'h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer',
+              })}
+              title="Switch theme"
+              aria-label="Switch theme"
+            >
+              {isLight ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                Theme
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {THEMES.map((t) => {
+                const swatch = THEME_COLORS[t.value];
+                const active = currentTheme === t.value;
+                return (
+                  <DropdownMenuItem
+                    key={t.value}
+                    onSelect={() => selectTheme(t.value)}
+                    className="flex items-center gap-2.5 py-2 cursor-pointer"
+                  >
+                    <span
+                      className="flex h-4 w-6 shrink-0 overflow-hidden rounded border border-border/70"
+                      aria-hidden="true"
+                    >
+                      <span className="w-1/2 h-full" style={{ backgroundColor: swatch.base }} />
+                      <span className="w-1/2 h-full" style={{ backgroundColor: swatch.mauve }} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-xs font-medium text-foreground truncate">
+                        {t.label}
+                      </span>
+                      <span className="block text-[10px] text-muted-foreground truncate">
+                        {t.description}
+                      </span>
+                    </span>
+                    {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           <a
             href="/preferences"
