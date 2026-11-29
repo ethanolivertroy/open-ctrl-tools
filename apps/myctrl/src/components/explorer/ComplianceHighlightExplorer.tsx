@@ -97,6 +97,11 @@ interface PendingAutoToken {
   trailingChar: string;
 }
 
+interface SubmittedBriefState {
+  brief: DeterministicBrief;
+  primaryEntity?: ExplorerEntity;
+}
+
 function CommandIcon({ command }: { command: ExplorerCommandId }) {
   switch (command) {
     case 'compare':
@@ -178,7 +183,7 @@ export function ComplianceHighlightExplorer({
     }
     return [];
   });
-  const [submittedBrief, setSubmittedBrief] = React.useState<DeterministicBrief | null>(null);
+  const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
 
   const composerRef = React.useRef<HTMLDivElement | null>(null);
@@ -521,7 +526,10 @@ export function ComplianceHighlightExplorer({
       const targetParsed = parseComposerValue(targetValue, index);
       if (!targetParsed.hasContent) return;
       popoverController.close();
-      setSubmittedBrief(buildDeterministicBrief(targetParsed, index));
+      setSubmittedBrief({
+        brief: buildDeterministicBrief(targetParsed, index),
+        primaryEntity: targetParsed.entities[0],
+      });
     },
     [index, popoverController, value],
   );
@@ -533,7 +541,11 @@ export function ComplianceHighlightExplorer({
       popoverController.close();
       setValue(nextValue);
       if (autoSubmit) {
-        setSubmittedBrief(buildDeterministicBrief(parseComposerValue(nextValue, index), index));
+        const targetParsed = parseComposerValue(nextValue, index);
+        setSubmittedBrief({
+          brief: buildDeterministicBrief(targetParsed, index),
+          primaryEntity: targetParsed.entities[0],
+        });
       } else {
         setSubmittedBrief(null);
       }
@@ -948,8 +960,8 @@ export function ComplianceHighlightExplorer({
       {/* Submitted Deterministic Brief (with BYOK/Grok/Ollama/Clipboard handoff) */}
       {submittedBrief && (
         <DeterministicBriefCard
-          brief={submittedBrief}
-          primaryEntity={parsed.entities[0]}
+          brief={submittedBrief.brief}
+          primaryEntity={submittedBrief.primaryEntity}
           onDismiss={() => setSubmittedBrief(null)}
         />
       )}
