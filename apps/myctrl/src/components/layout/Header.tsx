@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
+import { requestToggleAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
 import {
@@ -67,6 +67,8 @@ const TIER2_TABS: Tier2Tab[] = [
       p.startsWith('/ai') ||
       p.startsWith('/privacy') ||
       p.startsWith('/international') ||
+      p.startsWith('/owasp') ||
+      p.startsWith('/risk-lists') ||
       p.startsWith('/public-domain') ||
       p.startsWith('/open-license') ||
       p.startsWith('/proprietary'),
@@ -92,11 +94,6 @@ const TIER2_TABS: Tier2Tab[] = [
     isActive: (p) => p.startsWith('/compare'),
   },
   {
-    href: '/owasp',
-    label: 'OWASP & Risks',
-    isActive: (p) => p.startsWith('/owasp') || p.startsWith('/risk-lists'),
-  },
-  {
     href: '/agent-api',
     label: 'Agent API',
     isActive: (p) => p.startsWith('/agent-api'),
@@ -112,7 +109,7 @@ type NavLink = {
 const MOBILE_BROWSE_LINKS: NavLink[] = [
   { href: '/all', label: 'All Frameworks' },
   { href: '/playbooks', label: 'Playbooks' },
-  { href: '/agent-api', label: 'Static Agent API' },
+  { href: '/agent-api', label: 'Agent API' },
 ];
 
 const MOBILE_CATEGORY_LINKS: NavLink[] = [
@@ -306,7 +303,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
 
                 <div className="px-4 py-3 border-t border-border/50">
                   <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Tools & Agent API
+                    Tools
                   </div>
                   <div className="space-y-0.5">
                     {MOBILE_TOOL_LINKS.map((link) => (
@@ -324,30 +321,6 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
                         {link.label}
                       </a>
                     ))}
-                    <a
-                      href="/SKILL.md"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm font-mono text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      /SKILL.md
-                    </a>
-                    <a
-                      href="/llms.txt"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm font-mono text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      /llms.txt
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        requestOpenAIChat({ tab: 'chat', frameworkId });
-                      }}
-                      className="w-full text-left rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors cursor-pointer"
-                    >
-                      Ask AI Copilot
-                    </button>
                   </div>
                 </div>
 
@@ -522,16 +495,6 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent md:hidden"
             />
-          </div>
-
-          <div className="hidden md:flex items-center gap-3 shrink-0 text-[11px] font-mono text-muted-foreground">
-            <a href="/llms.txt" className="hover:text-foreground transition-colors">
-              llms.txt
-            </a>
-            <span className="text-border" aria-hidden="true">·</span>
-            <a href="/SKILL.md" className="hover:text-foreground transition-colors">
-              SKILL.md
-            </a>
           </div>
         </div>
       </div>

@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Check, Copy, Link as LinkIcon } from 'lucide-react';
 import { OnThisPageToc } from '@/components/docs/OnThisPageToc';
 import { PageActionBar } from '@/components/docs/PageActionBar';
 import { CloudImplementation } from './CloudImplementation';
@@ -74,7 +73,6 @@ export function ControlDetail({
 
   // FedRAMP parameter override toggle
   const [paramOverride, setParamOverride] = useState(false);
-  const [copiedQuick, setCopiedQuick] = useState<'id' | 'link' | null>(null);
 
   useEffect(() => {
     if (isFedRAMPControl(control)) {
@@ -121,54 +119,6 @@ export function ControlDetail({
       frameworkId,
       relevantTechnologies,
     ],
-  );
-
-  const handleQuickCopy = async (kind: 'id' | 'link') => {
-    const value =
-      kind === 'id'
-        ? control.control_id
-        : typeof window !== 'undefined'
-          ? window.location.href
-          : `https://myctrl.tools${basePath}/${frameworkId}/${slugify(control.control_id)}`;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedQuick(kind);
-      window.setTimeout(() => setCopiedQuick((prev) => (prev === kind ? null : prev)), 1800);
-    } catch {
-      // Ignore clipboard denials.
-    }
-  };
-
-  const quickUtilities = (
-    <div className="space-y-1.5">
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-        Utilities
-      </div>
-      <button
-        type="button"
-        onClick={() => handleQuickCopy('id')}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors cursor-pointer"
-      >
-        {copiedQuick === 'id' ? (
-          <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-        ) : (
-          <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        )}
-        <span>{copiedQuick === 'id' ? 'Copied ID' : `Copy ${control.control_id}`}</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => handleQuickCopy('link')}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors cursor-pointer"
-      >
-        {copiedQuick === 'link' ? (
-          <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-        ) : (
-          <LinkIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        )}
-        <span>{copiedQuick === 'link' ? 'Copied permalink' : 'Copy permalink'}</span>
-      </button>
-    </div>
   );
 
   return (
@@ -224,6 +174,8 @@ export function ControlDetail({
             assessmentQuestions={flatQuestions}
             markdown={controlMarkdown}
             markdownUrl={!isTBD ? `${basePath}/${frameworkId}/${slugify(control.control_id)}.md` : undefined}
+            copyId={control.control_id}
+            showCopyPermalink={true}
             showMockAudit={true}
           />
 
@@ -495,7 +447,6 @@ export function ControlDetail({
         <OnThisPageToc
           containerSelector="[data-toc-container]"
           resetKey={control.control_id}
-          footerActions={quickUtilities}
         />
       </aside>
     </div>

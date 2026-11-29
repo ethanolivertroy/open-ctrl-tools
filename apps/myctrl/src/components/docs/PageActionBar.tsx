@@ -4,10 +4,13 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
   FileCode2,
+  FileJson,
+  FileSpreadsheet,
+  Link as LinkIcon,
   Mic,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,10 +29,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { FrameworkConfig } from '@/data/types';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
+import { getOfficialDownloadLabel, getOfficialDownloadUrl } from '@/lib/export';
 import { cn } from '@/lib/utils';
 
 const SITE_ORIGIN = 'https://myctrl.tools';
+
+export interface PageActionBarExportConfig {
+  config: FrameworkConfig;
+  controlCount?: number;
+  filters?: Record<string, string>;
+}
 
 export interface PageActionBarProps {
   pageTitle: string;
@@ -37,12 +48,14 @@ export interface PageActionBarProps {
   controlSlug?: string;
   controlTitle?: string;
   assessmentQuestions?: string[];
-  askPrompt?: string;
   markdown?: string;
   markdownUrl?: string;
   isExternalOnly?: boolean;
   officialUrl?: string;
   showMockAudit?: boolean;
+  copyId?: string;
+  showCopyPermalink?: boolean;
+  exportConfig?: PageActionBarExportConfig;
   className?: string;
 }
 
@@ -89,20 +102,30 @@ export function PageActionBar({
   controlSlug,
   controlTitle,
   assessmentQuestions,
-  askPrompt,
   markdown,
   markdownUrl,
   isExternalOnly = false,
   officialUrl,
   showMockAudit = false,
+  copyId,
+  showCopyPermalink = false,
+  exportConfig,
   className,
 }: PageActionBarProps) {
   const [llmCopied, setLlmCopied] = React.useState(false);
   const [promptCopied, setPromptCopied] = React.useState(false);
+  const [copiedQuick, setCopiedQuick] = React.useState<'id' | 'link' | null>(null);
+  const [isExporting, setIsExporting] = React.useState(false);
   const [agentOpen, setAgentOpen] = React.useState(false);
   const [copiedAgentKey, setCopiedAgentKey] = React.useState<string | null>(null);
 
   const resolvedMarkdownAbsoluteUrl = markdownUrl ? resolveAbsoluteUrl(markdownUrl) : null;
+  const exportOfficialUrl = exportConfig
+    ? getOfficialDownloadUrl(exportConfig.config.id, exportConfig.config)
+    : null;
+  const exportFilterLabel = exportConfig?.filters
+    ? Object.values(exportConfig.filters).filter(Boolean).join(', ')
+    : null;
 
   const externalPrompt = isExternalOnly
     ? [
@@ -201,6 +224,41 @@ export function PageActionBar({
     }
   };
 
+  const handleQuickCopy = async (kind: 'id' | 'link') => {
+    const value =
+      kind === 'id'
+        ? copyId ?? pageTitle
+        : typeof window !== 'undefined'
+          ? window.location.href
+          : resolvedMarkdownAbsoluteUrl?.replace(/\.md$/, '') ?? SITE_ORIGIN;
+    if (await copyText(value)) {
+      setCopiedQuick(kind);
+      window.setTimeout(() => setCopiedQuick((prev) => (prev === kind ? null : prev)), 1800);
+    }
+  };
+
+  const handleExport = async (format: 'csv' | 'json') => {
+    if (!exportConfig || isExporting) return;
+    setIsExporting(true);
+    try {
+      const [{ loadFrameworkDataset }, { filterControlsForExport }, { exportControls }] =
+        await Promise.all([
+          import('@/lib/client-framework-data'),
+          import('@/lib/export-filter'),
+          import('@/lib/export'),
+        ]);
+      const dataset = await loadFrameworkDataset(exportConfig.config.id);
+      const resolvedControls = filterControlsForExport(
+        dataset.controls,
+        exportConfig.config,
+        exportConfig.filters,
+      );
+      exportControls(resolvedControls, exportConfig.config, format, exportConfig.filters);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   const handleCopyAgentValue = async (key: string, value: string) => {
     if (await copyText(value)) {
       setCopiedAgentKey(key);
@@ -208,13 +266,9 @@ export function PageActionBar({
     }
   };
 
-  const defaultAskPrompt =
-    askPrompt ??
-    (controlSlug
-      ? `Summarize what ${controlTitle ? `${controlTitle} (${controlSlug.toUpperCase()})` : controlSlug} requires, typical audit evidence artifacts, and verification commands.`
-      : `Explain ${pageTitle} and how to prioritize implementation and evidence collection.`);
-
   const encodedPrompt = encodeURIComponent(externalPrompt);
+  const showPageSection = Boolean(markdownUrl || !isExternalOnly || copyId || showCopyPermalink);
+  const showAgentApiLink = markdownUrl !== '/agent-api.md';
 
   return (
     <>
@@ -232,14 +286,14 @@ export function PageActionBar({
           )}
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="More page and AI actions"
-              title="Markdown, AI apps, and MCP setup"
+              aria-label="More page, export, and AI actions"
+              title="Markdown, export, AI apps, and MCP setup"
               className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
             >
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              {(markdownUrl || !isExternalOnly) && (
+            <DropdownMenuContent align="start" className="w-60">
+              {showPageSection && (
                 <>
                   <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
                     Page &amp; Markdown
@@ -262,9 +316,88 @@ export function PageActionBar({
                       <span>{promptCopied ? 'Prompt copied' : 'Copy AI prompt'}</span>
                     </DropdownMenuItem>
                   )}
+                  {copyId && (
+                    <DropdownMenuItem
+                      className="py-2 text-xs"
+                      onSelect={() => void handleQuickCopy('id')}
+                    >
+                      {copiedQuick === 'id' ? (
+                        <Check className="h-3.5 w-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                      )}
+                      <span>{copiedQuick === 'id' ? 'Copied ID' : `Copy ${copyId}`}</span>
+                    </DropdownMenuItem>
+                  )}
+                  {showCopyPermalink && (
+                    <DropdownMenuItem
+                      className="py-2 text-xs"
+                      onSelect={() => void handleQuickCopy('link')}
+                    >
+                      {copiedQuick === 'link' ? (
+                        <Check className="h-3.5 w-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                      ) : (
+                        <LinkIcon className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                      )}
+                      <span>{copiedQuick === 'link' ? 'Copied permalink' : 'Copy permalink'}</span>
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuSeparator />
                 </>
               )}
+
+              {exportConfig && (
+                <>
+                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                    Export Controls
+                    {exportConfig.controlCount !== undefined && (
+                      <span className="ml-1 font-mono font-normal">
+                        ({exportConfig.controlCount}
+                        {exportFilterLabel ? ` · ${exportFilterLabel}` : ''})
+                      </span>
+                    )}
+                  </DropdownMenuLabel>
+                  {exportOfficialUrl ? (
+                    <DropdownMenuItem
+                      className="py-2 text-xs"
+                      render={
+                        <a
+                          href={exportOfficialUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        />
+                      }
+                    >
+                      <Download className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                      <span>{getOfficialDownloadLabel(exportConfig.config.id, exportConfig.config)}</span>
+                      <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+                    </DropdownMenuItem>
+                  ) : (
+                    <>
+                      <DropdownMenuItem
+                        className="py-2 text-xs"
+                        disabled={isExporting}
+                        onSelect={() => void handleExport('csv')}
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <span>{isExporting ? 'Exporting…' : 'Export CSV'}</span>
+                        <span className="ml-auto text-[11px] text-muted-foreground">Sheets</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="py-2 text-xs"
+                        disabled={isExporting}
+                        onSelect={() => void handleExport('json')}
+                      >
+                        <FileJson className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                        <span>{isExporting ? 'Exporting…' : 'Export JSON'}</span>
+                        <span className="ml-auto text-[11px] text-muted-foreground">API / GRC</span>
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
               <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
                 Open in AI
               </DropdownMenuLabel>
@@ -312,71 +445,36 @@ export function PageActionBar({
                 <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
                 <span>Connect agent / MCP…</span>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="py-2 text-xs"
-                render={<a href="/agent-api" />}
-              >
-                <span>Agent API &amp; SKILL.md</span>
-                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-              </DropdownMenuItem>
+              {showAgentApiLink && (
+                <DropdownMenuItem
+                  className="py-2 text-xs"
+                  render={<a href="/agent-api" />}
+                >
+                  <span>Agent API &amp; SKILL.md</span>
+                  <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
 
-        {showMockAudit ? (
-          <div className={SPLIT_PILL_CLASS}>
-            <button
-              type="button"
-              className={SPLIT_SEGMENT_CLASS}
-              onClick={() =>
-                requestOpenAIChat({
-                  tab: 'chat',
-                  frameworkId,
-                  controlSlug,
-                  controlTitle,
-                  assessmentQuestions,
-                  prompt: defaultAskPrompt,
-                })
-              }
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              <span>Ask AI</span>
-            </button>
-            <button
-              type="button"
-              className={SPLIT_SEGMENT_CLASS}
-              onClick={() =>
-                requestOpenAIChat({
-                  tab: 'voice',
-                  voiceMode: 'audit-interview',
-                  frameworkId,
-                  controlSlug,
-                  controlTitle,
-                  assessmentQuestions,
-                })
-              }
-            >
-              <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>Mock Audit</span>
-            </button>
-          </div>
-        ) : (
+        {showMockAudit && (
           <button
             type="button"
             className={cn(SPLIT_SEGMENT_CLASS, 'rounded-md border border-border/70 bg-card/40')}
             onClick={() =>
               requestOpenAIChat({
-                tab: 'chat',
+                tab: 'voice',
+                voiceMode: 'audit-interview',
                 frameworkId,
                 controlSlug,
                 controlTitle,
                 assessmentQuestions,
-                prompt: defaultAskPrompt,
               })
             }
           >
-            <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span>Ask AI</span>
+            <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>Mock Audit</span>
           </button>
         )}
       </div>

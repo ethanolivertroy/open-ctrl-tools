@@ -119,40 +119,51 @@ function licenseDisplayLabel(license: FrameworkConfig['license']): string {
     )}
 
     {frameworkId === 'govramp' ? (
-      <div class="p-4 rounded-lg border border-border/70 bg-card/40 space-y-3">
-        <p class="text-sm text-muted-foreground">
-          Baseline levels, control titles, and core control designations sourced from the official{' '}
-          <a href="https://govramp.org" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">GovRAMP</a>{' '}
-          published documents.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <a href="https://govramp.org" target="_blank" rel="noopener noreferrer"
-             class="inline-flex items-center gap-1.5 rounded-md border border-border/70 bg-muted/40 px-2.5 py-1 text-xs font-mono text-foreground hover:border-primary/40 hover:text-primary transition-colors">
-            GovRAMP Official ↗
-          </a>
-        </div>
-      </div>
-    ) : config.officialUrl && (
-      <p class="text-sm text-muted-foreground/80 italic">
-        This is a reference tool, not an authoritative source.
-        For official documentation, visit <a href={config.officialUrl} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">{new URL(config.officialUrl).hostname}</a>.
+      <p class="text-xs text-muted-foreground leading-relaxed">
+        Baseline levels, control titles, and core control designations sourced from the official{' '}
+        <a href="https://govramp.org" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">GovRAMP</a>{' '}
+        published documents.
+      </p>
+    ) : (config.officialUrl || config.dataSource) && (
+      <p class="text-xs text-muted-foreground leading-relaxed">
+        {config.officialUrl && (
+          <>
+            Reference tool — see{' '}
+            <a href={config.officialUrl} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
+              {new URL(config.officialUrl).hostname}
+            </a>{' '}
+            for official documentation.
+          </>
+        )}
+        {config.officialUrl && config.dataSource && ' '}
+        {config.dataSource && (
+          <>
+            Data:{' '}
+            <a href={config.dataSource.url} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">
+              {config.dataSource.name}
+            </a>
+            {config.dataSource.version && ` v${config.dataSource.version}`} (
+            <a href={config.dataSource.licenseUrl} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
+              {config.dataSource.license}
+            </a>
+            ).
+          </>
+        )}
       </p>
     )}
   </>
 )}
 
-{/* Data source attribution */}
-{config.dataSource && (
-  <div class="p-4 rounded-lg border border-border/70 bg-card/40 space-y-3">
-    <p class="text-sm text-muted-foreground">
-      Framework data reference:{' '}
-      <a href={config.dataSource.url} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">
-        {config.dataSource.name}
-      </a>
-      {config.dataSource.version && ` v${config.dataSource.version}`}, licensed under{' '}
-      <a href={config.dataSource.licenseUrl} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
-        {config.dataSource.license}
-      </a>.
-    </p>
-  </div>
+{/* Data source attribution for external-only frameworks */}
+{!isLoaded && config.dataSource && (
+  <p class="text-xs text-muted-foreground leading-relaxed">
+    Framework data reference:{' '}
+    <a href={config.dataSource.url} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline font-medium">
+      {config.dataSource.name}
+    </a>
+    {config.dataSource.version && ` v${config.dataSource.version}`}, licensed under{' '}
+    <a href={config.dataSource.licenseUrl} target="_blank" rel="noopener noreferrer" class="text-primary hover:underline">
+      {config.dataSource.license}
+    </a>.
+  </p>
 )}
