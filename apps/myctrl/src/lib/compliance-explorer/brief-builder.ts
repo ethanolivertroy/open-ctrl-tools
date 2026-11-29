@@ -882,15 +882,43 @@ function fitLinesToBudget(lines: string[], maxChars: number): string {
 }
 
 /**
+ * Resolve the active two-entity comparison pair from optional preferred IDs,
+ * falling back cleanly to the first two distinct entities in the composer.
+ */
+export function resolveComparePair(
+  entities: ExplorerEntity[],
+  preferredPair?: [string, string] | null,
+): [ExplorerEntity, ExplorerEntity] | null {
+  if (entities.length < 2) return null;
+  const preferredLeft = preferredPair?.[0]
+    ? entities.find((e) => e.id === preferredPair[0])
+    : undefined;
+  const left = preferredLeft ?? entities[0];
+
+  const preferredRight = preferredPair?.[1]
+    ? entities.find((e) => e.id === preferredPair[1] && e.id !== left.id)
+    : undefined;
+  const right = preferredRight ?? entities.find((e) => e.id !== left.id);
+
+  return right ? [left, right] : null;
+}
+
+/**
  * Synthesize a deterministic local compliance brief from indexed datasets,
  * plus a budgeted grounded prompt ready for BYOK/Grok/Ollama/MCP.
  */
 export function buildDeterministicBrief(
   parsed: ParsedComposerState,
   index: FedRamp20xExplorerIndex,
+  options?: { comparePairIds?: [string, string] | null },
 ): DeterministicBrief {
   const entities = parsed.entities;
-  const primary = entities[0];
+  const comparePair =
+    parsed.command === 'compare'
+      ? resolveComparePair(entities, options?.comparePairIds)
+      : null;
+  const targetEntities = comparePair ? [comparePair[0], comparePair[1]] : entities;
+  const primary = targetEntities[0];
 
   const summaryPoints: string[] = [];
   const requirementsHighlights: DeterministicBrief['requirementsHighlights'] = [];
@@ -909,8 +937,8 @@ export function buildDeterministicBrief(
     glossaryMap.set(term.id, term);
   }
 
-  if (parsed.command === 'compare' && entities.length >= 2) {
-    const cmp = compareEntities(entities[0], entities[1], index);
+  if (comparePair) {
+    const cmp = compareEntities(comparePair[0], comparePair[1], index);
     const overlapNoun = cmp.overlapKind === 'families' ? 'shared families' : 'shared controls';
     summaryPoints.push(
       `Comparing ${cmp.left.code} (${cmp.left.title}) and ${cmp.right.code} (${cmp.right.title}).`,
@@ -918,7 +946,7 @@ export function buildDeterministicBrief(
     );
   }
 
-  for (const entity of entities) {
+  for (const entity of targetEntities) {
     if (entity.kind === 'ksi') {
       const impact =
         [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
@@ -1064,7 +1092,7 @@ export function buildDeterministicBrief(
     }
   }
 
-  if (entities.length === 0) {
+  if (targetEntities.length === 0) {
     if (parsed.glossaryTerms.length > 0) {
       summaryPoints.push(
         `Matched ${parsed.glossaryTerms.length} official FedRAMP 20x FRD glossary definition${parsed.glossaryTerms.length === 1 ? '' : 's'} in your query.`,
@@ -1086,16 +1114,15 @@ export function buildDeterministicBrief(
 
   const glossaryTerms = Array.from(glossaryMap.values()).slice(0, 8);
 
-  const title =
-    parsed.command === 'compare' && entities.length >= 2
-      ? `${entities[0].code} vs ${entities[1].code}`
-      : primary
-        ? `${primary.code}: ${primary.title}`
-        : index.frameworks.length > 0
-          ? 'GRC Summary'
-          : 'FedRAMP 20x Summary';
+  const title = comparePair
+    ? `${comparePair[0].code} vs ${comparePair[1].code}`
+    : primary
+      ? `${primary.code}: ${primary.title}`
+      : index.frameworks.length > 0
+        ? 'GRC Summary'
+        : 'FedRAMP 20x Summary';
 
-  const hasNonFedRampEntity = entities.some(
+  const hasNonFedRampEntity = targetEntities.some(
     (e) => e.kind === 'framework' || e.kind === 'playbook' || e.kind === 'control',
   );
   const groundedHeader = hasNonFedRampEntity

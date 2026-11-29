@@ -368,7 +368,7 @@ export function buildSiteExplorerCatalog(
       return {
         frameworkId: mapping.frameworkId,
         frameworkName: fwName,
-        controlIds: mapping.controlIds.slice(0, 12),
+        controlIds: [...mapping.controlIds],
       };
     });
 

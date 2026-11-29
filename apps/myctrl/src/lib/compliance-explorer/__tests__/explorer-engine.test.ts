@@ -345,4 +345,50 @@ describe('site-wide GRC explorer catalog & engine', () => {
     expect(cmp.sharedControls).toContain('AC');
     expect(cmp.sharedControls).toContain('AT');
   });
+
+  it('preserves full playbook control mappings beyond 12 controls for overlap detection', () => {
+    const bedrock = siteIndex.byId.get('pb:bedrock')!;
+    const svcSin = siteIndex.byId.get('KSI-SVC-SIN')!;
+    expect(bedrock).toBeDefined();
+    expect(svcSin).toBeDefined();
+
+    const cmp = compareEntities(bedrock, svcSin, siteIndex);
+    const sharedLower = cmp.sharedControls.map((c) => c.toLowerCase());
+    expect(sharedLower).toContain('sc-13');
+    expect(sharedLower).toContain('sc-28');
+  });
+
+  it('carries the selected comparison pair into submitted deterministic briefs', () => {
+    const apm = siteIndex.byId.get('KSI-IAM-APM')!;
+    const jit = siteIndex.byId.get('KSI-IAM-JIT')!;
+    const okta = siteIndex.byId.get('pb:okta')!;
+    expect(apm).toBeDefined();
+    expect(jit).toBeDefined();
+    expect(okta).toBeDefined();
+
+    const parsed = parseComposerValue(
+      [
+        createCommandToken('compare'),
+        ' ',
+        createEntityToken(apm),
+        ' vs ',
+        createEntityToken(jit),
+        ' vs ',
+        createEntityToken(okta),
+      ],
+      siteIndex,
+    );
+
+    const brief = buildDeterministicBrief(parsed, siteIndex, {
+      comparePairIds: ['KSI-IAM-APM', 'pb:okta'],
+    });
+
+    expect(brief.title).toBe('KSI-IAM-APM vs Okta');
+    expect(brief.summaryPoints[0]).toContain('Okta');
+    expect(brief.summaryPoints[0]).not.toContain('KSI-IAM-JIT');
+    expect(brief.groundedPrompt).toContain(
+      'Comparing KSI-IAM-APM (Adopting Passwordless Methods) and Okta (Okta).',
+    );
+    expect(brief.groundedPrompt).toContain('Overlap: 5 shared controls');
+  });
 });

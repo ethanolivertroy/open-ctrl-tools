@@ -45,6 +45,7 @@ import {
   SITE_EXAMPLE_PROMPTS,
   buildDeterministicBrief,
   getRelatedEntitySuggestions,
+  resolveComparePair,
 } from '@/lib/compliance-explorer/brief-builder';
 import type {
   DeterministicBrief,
@@ -297,6 +298,7 @@ export function ComplianceHighlightExplorer({
     return [];
   });
   const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
+  const [comparePairIds, setComparePairIds] = React.useState<[string, string] | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
 
   const composerRef = React.useRef<HTMLDivElement | null>(null);
@@ -645,6 +647,7 @@ export function ComplianceHighlightExplorer({
     (nextValue: TokenInputValue, details: TokenInputValueChangeDetails) => {
       if (nextValue.length === 0) {
         suppressedRef.current.clear();
+        setComparePairIds(null);
         setSubmittedBrief(null);
       }
 
@@ -691,18 +694,28 @@ export function ComplianceHighlightExplorer({
       const targetParsed = parseComposerValue(targetValue, index);
       if (!targetParsed.hasContent) return;
       popoverController.close();
+      const submitPair =
+        targetParsed.command === 'compare'
+          ? resolveComparePair(targetParsed.entities, comparePairIds)
+          : null;
+      const submitPairIds = submitPair
+        ? ([submitPair[0].id, submitPair[1].id] as [string, string])
+        : null;
       setSubmittedBrief({
-        brief: buildDeterministicBrief(targetParsed, index),
-        primaryEntity: targetParsed.entities[0],
+        brief: buildDeterministicBrief(targetParsed, index, {
+          comparePairIds: submitPairIds,
+        }),
+        primaryEntity: submitPair ? submitPair[0] : targetParsed.entities[0],
       });
     },
-    [index, popoverController, value],
+    [comparePairIds, index, popoverController, value],
   );
 
   const applyPrompt = React.useCallback(
     (nextValue: TokenInputValue, autoSubmit = false) => {
       suppressedRef.current.clear();
       pendingAutoTokenRef.current = null;
+      setComparePairIds(null);
       popoverController.close();
       setValue(nextValue);
       if (autoSubmit) {
@@ -736,6 +749,7 @@ export function ComplianceHighlightExplorer({
   const handleClear = React.useCallback(() => {
     suppressedRef.current.clear();
     pendingAutoTokenRef.current = null;
+    setComparePairIds(null);
     popoverController.close();
     setSubmittedBrief(null);
     setValue([]);
@@ -1150,6 +1164,8 @@ export function ComplianceHighlightExplorer({
         <EntityPreviewStage
           parsed={parsed}
           index={index}
+          comparePairIds={comparePairIds}
+          onComparePairChange={setComparePairIds}
           onApplyPrompt={(nextVal) => applyPrompt(nextVal)}
           onInsertEntity={insertEntity}
         />

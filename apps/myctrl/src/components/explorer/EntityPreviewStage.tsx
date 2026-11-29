@@ -9,6 +9,7 @@ import { slugifyControlId } from '@/lib/slugify';
 import {
   buildFollowUpSuggestions,
   compareEntities,
+  resolveComparePair,
   resolveControlRef,
 } from '@/lib/compliance-explorer/brief-builder';
 import type {
@@ -40,6 +41,8 @@ import { cn } from '@/lib/utils';
 interface EntityPreviewStageProps {
   parsed: ParsedComposerState;
   index: FedRamp20xExplorerIndex;
+  comparePairIds?: [string, string] | null;
+  onComparePairChange?: (pair: [string, string]) => void;
   onApplyPrompt: (value: TokenInputValue) => void;
   onInsertEntity: (entity: ExplorerEntity) => void;
 }
@@ -1487,33 +1490,29 @@ function EntityDetailSwitch({
 function CompareView({
   entities,
   index,
+  comparePairIds,
+  onComparePairChange,
 }: {
   entities: ExplorerEntity[];
   index: FedRamp20xExplorerIndex;
+  comparePairIds?: [string, string] | null;
+  onComparePairChange?: (pair: [string, string]) => void;
 }) {
-  const [leftId, setLeftId] = React.useState(entities[0]?.id ?? '');
-  const [rightId, setRightId] = React.useState(entities[1]?.id ?? '');
+  const [localPair, setLocalPair] = React.useState<[string, string] | null>(null);
+  const activePair = React.useMemo(
+    () => resolveComparePair(entities, comparePairIds ?? localPair),
+    [comparePairIds, entities, localPair],
+  );
+  if (!activePair) return null;
 
-  React.useEffect(() => {
-    const resolvedLeftId = entities.some((e) => e.id === leftId)
-      ? leftId
-      : (entities[0]?.id ?? '');
-    if (resolvedLeftId !== leftId) {
-      setLeftId(resolvedLeftId);
-    }
-    if (!entities.some((e) => e.id === rightId) || rightId === resolvedLeftId) {
-      const alt = entities.find((e) => e.id !== resolvedLeftId);
-      setRightId(alt?.id ?? '');
-    }
-  }, [entities, leftId, rightId]);
-
-  const left = entities.find((e) => e.id === leftId) ?? entities[0];
-  const right =
-    entities.find((e) => e.id === rightId && e.id !== left?.id) ??
-    entities.find((e) => e.id !== left?.id);
-  if (!left || !right) return null;
-
+  const [left, right] = activePair;
   const cmp = compareEntities(left, right, index);
+
+  const updatePair = (nextLeftId: string, nextRightId: string) => {
+    const nextPair: [string, string] = [nextLeftId, nextRightId];
+    setLocalPair(nextPair);
+    onComparePairChange?.(nextPair);
+  };
 
   return (
     <div className="space-y-3">
@@ -1525,10 +1524,8 @@ function CompareView({
             value={left.id}
             onChange={(e) => {
               const nextLeft = e.target.value;
-              if (nextLeft === right.id) {
-                setRightId(left.id);
-              }
-              setLeftId(nextLeft);
+              const nextRight = nextLeft === right.id ? left.id : right.id;
+              updatePair(nextLeft, nextRight);
             }}
             className="rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-foreground"
           >
@@ -1544,10 +1541,8 @@ function CompareView({
             value={right.id}
             onChange={(e) => {
               const nextRight = e.target.value;
-              if (nextRight === left.id) {
-                setLeftId(right.id);
-              }
-              setRightId(nextRight);
+              const nextLeft = nextRight === left.id ? right.id : left.id;
+              updatePair(nextLeft, nextRight);
             }}
             className="rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-foreground"
           >
@@ -1695,6 +1690,8 @@ function CompareView({
 export function EntityPreviewStage({
   parsed,
   index,
+  comparePairIds,
+  onComparePairChange,
   onApplyPrompt,
   onInsertEntity,
 }: EntityPreviewStageProps) {
@@ -1779,7 +1776,12 @@ export function EntityPreviewStage({
 
               {canCompare && (
                 <TabsContent value={COMPARE_TAB} className="mt-0">
-                  <CompareView entities={entities} index={index} />
+                  <CompareView
+                    entities={entities}
+                    index={index}
+                    comparePairIds={comparePairIds}
+                    onComparePairChange={onComparePairChange}
+                  />
                 </TabsContent>
               )}
             </Tabs>
