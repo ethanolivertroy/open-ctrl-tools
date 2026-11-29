@@ -686,7 +686,7 @@ function FRMRProcessCards({
           </div>
 
           <div className="space-y-2 max-h-80 overflow-y-auto pr-1 scrollbar-thin">
-            {filteredRequirements.slice(0, 12).map((req) => (
+            {filteredRequirements.map((req) => (
               <div
                 key={req.id}
                 className="rounded-lg border border-border/70 bg-background/70 px-3 py-2.5 text-xs space-y-1"
@@ -962,24 +962,31 @@ export function EntityPreviewStage({
 }: EntityPreviewStageProps) {
   const { entities, glossaryTerms } = parsed;
   const canCompare = entities.length >= 2;
+  const isCompareMode = parsed.command === 'compare' && canCompare;
   const [activeTab, setActiveTab] = React.useState<string>(() =>
-    parsed.command === 'compare' && canCompare ? COMPARE_TAB : entities[0]?.id ?? '',
+    isCompareMode ? COMPARE_TAB : entities[0]?.id ?? '',
   );
+  const prevCompareModeRef = React.useRef(isCompareMode);
 
   React.useEffect(() => {
-    if (parsed.command === 'compare' && canCompare) {
+    const enteredCompareMode = isCompareMode && !prevCompareModeRef.current;
+    prevCompareModeRef.current = isCompareMode;
+
+    if (enteredCompareMode) {
       setActiveTab(COMPARE_TAB);
       return;
     }
-    if (activeTab === COMPARE_TAB && !canCompare) {
-      setActiveTab(entities[0]?.id ?? '');
-      return;
-    }
-    if (activeTab && activeTab !== COMPARE_TAB && entities.some((e) => e.id === activeTab)) {
-      return;
-    }
-    setActiveTab(entities[0]?.id ?? '');
-  }, [activeTab, canCompare, entities, parsed.command]);
+
+    setActiveTab((prev) => {
+      if (prev === COMPARE_TAB) {
+        return canCompare ? COMPARE_TAB : entities[0]?.id ?? '';
+      }
+      if (prev && entities.some((e) => e.id === prev)) {
+        return prev;
+      }
+      return isCompareMode ? COMPARE_TAB : entities[0]?.id ?? '';
+    });
+  }, [canCompare, entities, isCompareMode]);
 
   const followUps = React.useMemo(
     () => buildFollowUpSuggestions(parsed, index),
