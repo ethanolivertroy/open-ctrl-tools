@@ -25,11 +25,11 @@
    theme's light/dark class.
    ============================================ */
 .diffs-static {
-  --diffs-bg: light-dark(var(--diffs-light-bg, #fff), var(--diffs-dark-bg, #000));
+  --diffs-bg: var(--ctp-mantle);
   --diffs-fg: light-dark(var(--diffs-light, #000), var(--diffs-dark, #fff));
   --diffs-fg-number: color-mix(in lab, var(--diffs-fg) 65%, var(--diffs-bg));
-  font-size: var(--diffs-font-size, 13px);
-  line-height: var(--diffs-line-height, 20px);
+  font-size: var(--diffs-font-size, 0.8125rem);
+  line-height: var(--diffs-line-height, 1.65);
   background-color: var(--diffs-bg);
   color: var(--diffs-fg);
   display: block;
@@ -52,7 +52,7 @@
   overflow-y: clip;
   overscroll-behavior-x: none;
   tab-size: var(--diffs-tab-size, 2);
-  padding-block: 10px;
+  padding-block: 0.875rem;
 }
 
 .diffs-static [data-gutter] {
@@ -81,6 +81,10 @@
 .diffs-static [data-column-number] {
   padding-inline: 1ch;
   position: relative;
+}
+
+.diffs-static [data-disable-line-numbers] [data-line] {
+  padding-inline: 1rem;
 }
 
 .diffs-static [data-overflow='wrap'] [data-line] {

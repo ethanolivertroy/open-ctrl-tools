@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { markdocToPlainMarkdown, parseMarkdocFrontmatter, renderMarkdoc } from '../markdoc';
+import {
+  markdocToPlainMarkdown,
+  parseMarkdocFrontmatter,
+  renderMarkdoc,
+  renderMarkdocHighlighted,
+} from '../markdoc';
 
 describe('markdoc engine wrapper', () => {
   it('parses frontmatter, renders semantic HTML with heading IDs, and collects H2/H3 headings', () => {
@@ -87,5 +92,21 @@ Read-only GET endpoints only.
     const parsed = parseMarkdocFrontmatter('## Hello\n\nWorld');
     expect(parsed.frontmatter).toEqual({});
     expect(parsed.body).toBe('## Hello\n\nWorld');
+  });
+
+  it('highlights fenced code blocks via diffs-static with copy buttons', async () => {
+    const src = `## Quick start
+
+\`\`\`bash
+curl -s https://myctrl.tools/SKILL.md
+\`\`\`
+`;
+
+    const result = await renderMarkdocHighlighted(src);
+    expect(result.errors).toEqual([]);
+    expect(result.html).toContain('markdoc-codeblock');
+    expect(result.html).toContain('markdoc-codeblock-copy');
+    expect(result.html).toContain('class="diffs-static"');
+    expect(result.html).not.toContain('data-markdoc-fence-slot');
   });
 });

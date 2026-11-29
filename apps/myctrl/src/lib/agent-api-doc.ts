@@ -5,37 +5,31 @@
  */
 
 export const AGENT_API_MARKDOC_SOURCE = `---
-title: Static Text & Agent API
-description: Read public-domain security controls, crosswalks, risk lists, and hardening playbooks over plain HTTP GET — in Markdown or static JSON, with zero API keys or browser scraping.
+title: Agent API
+description: Static Markdown, JSON, and read-only MCP endpoints for security controls, crosswalks, risk lists, and playbooks.
 ---
 
-# Static Text & Agent API
+Read built-in frameworks, crosswalks, risk lists, and playbooks over plain HTTP GET as \`text/markdown\` or \`application/json\`, or connect via read-only MCP at [\`/mcp\`](/mcp). No authentication required; CORS is enabled (\`Access-Control-Allow-Origin: *\`).
 
-myctrl.tools publishes every built-in control framework, crosswalk mapping, risk list, and engineering playbook as static **text/markdown** and **application/json** resources. External coding agents (Claude Code, OpenAI Codex, Cursor, Windsurf, custom CLI tools, or \`curl\`) can fetch exact control IDs, implementation statements, cross-framework mappings, and verification commands directly with \`HTTP GET\`.
+## Quick start
 
-{% callout type="tip" title="Zero authentication, zero JS required" %}
-All endpoints support plain \`HTTP GET\`, include \`Access-Control-Allow-Origin: *\`, and return UTF-8 text or precompiled static JSON. Start with [\`/SKILL.md\`](/SKILL.md) for a copy-pasteable agent skill or [\`/llms.txt\`](/llms.txt) for a concise site directory.
-{% /callout %}
-
-## Quick start for coding agents
-
-Point your agent directly at [\`https://myctrl.tools/SKILL.md\`](/SKILL.md) or install it locally so every compliance, hardening, or security architecture prompt knows how to query exact control IDs instead of guessing from memory.
+Point an agent at [\`/SKILL.md\`](/SKILL.md) or query endpoints directly with \`curl\`:
 
 \`\`\`bash
 # Read the portable agent skill definition
 curl -s https://myctrl.tools/SKILL.md
 
-# Fetch a single control via Accept: text/markdown negotiation or direct .md URL
+# Fetch a single control via Accept: text/markdown or direct .md URL
 curl -s -H "Accept: text/markdown" https://myctrl.tools/frameworks/nist-800-53-r5/ac-2
 curl -s https://myctrl.tools/frameworks/nist-800-53-r5/ac-2.md
 
-# Discover all loaded framework IDs, counts, and crosswalk targets
+# List framework IDs, counts, and crosswalk targets
 curl -s https://myctrl.tools/data/frameworks/manifest.json | jq '.frameworks[] | {id, controlCount}'
 \`\`\`
 
-## Read-only MCP & Skills discovery
+## MCP & Skills discovery
 
-Connect any MCP-compatible client directly to the Streamable HTTP endpoint at [\`/mcp\`](/mcp) (read-only tools: \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, \`search_controls\`) or verify the published skill SHA-256 digest at [\`/.well-known/agent-skills/index.json\`](/.well-known/agent-skills/index.json).
+Streamable HTTP MCP runs at [\`/mcp\`](/mcp) (read-only tools: \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, \`search_controls\`), and the skill SHA-256 manifest is at [\`/.well-known/agent-skills/index.json\`](/.well-known/agent-skills/index.json).
 
 \`\`\`bash
 # Inspect MCP server metadata and available tools
@@ -45,9 +39,9 @@ curl -s https://myctrl.tools/mcp
 curl -s https://myctrl.tools/.well-known/agent-skills/index.json
 \`\`\`
 
-## Markdown endpoints (\`.md\`)
+## Markdown endpoints
 
-Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL returning \`Content-Type: text/markdown; charset=utf-8\`. Individual control pages (\`/frameworks/{framework}/{control}\`) also honor \`Accept: text/markdown\` with \`Vary: Accept\` and canonical/alternate \`Link\` headers. You can also find the exact Markdown URL in any page's \`<link rel="alternate" type="text/markdown" href="..." />\` tag or the **Copy page** menu in the page action bar.
+Every page exposes a sibling \`.md\` URL (\`Content-Type: text/markdown; charset=utf-8\`); control pages also honor \`Accept: text/markdown\`, \`Link\` alternate headers, and **Copy page**.
 
 | Resource | URL Pattern | Example |
 | --- | --- | --- |
@@ -64,40 +58,24 @@ Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL r
 | Individual Risk Entry | \`/risk-lists/{risklist}/{risk}.md\` | [\`/risk-lists/owasp-llm-top10/llm01.md\`](/risk-lists/owasp-llm-top10/llm01.md) |
 | Playbooks Directory | \`/playbooks.md\` | [\`/playbooks.md\`](/playbooks.md) |
 | Technology Playbook | \`/playbooks/{technology}.md\` | [\`/playbooks/okta.md\`](/playbooks/okta.md) |
-| Cloud Playbook & Section | \`/playbooks/cloud/{platform}.md\`, \`.../cloud/{platform}/{section}.md\` | [\`/playbooks/cloud/aws.md\`](/playbooks/cloud/aws.md) |
-| AI Playbook & Section | \`/playbooks/ai/{platform}.md\`, \`.../ai/{platform}/{section}.md\` | [\`/playbooks/ai/bedrock.md\`](/playbooks/ai/bedrock.md) |
+| Cloud Playbook & Section | \`/playbooks/cloud/{platform}[/{section}].md\` | [\`/playbooks/cloud/aws.md\`](/playbooks/cloud/aws.md) |
+| AI Playbook & Section | \`/playbooks/ai/{platform}[/{section}].md\` | [\`/playbooks/ai/bedrock.md\`](/playbooks/ai/bedrock.md) |
 | Crosswalk Index | \`/crosswalk.md\` | [\`/crosswalk.md\`](/crosswalk.md) |
 | Framework Comparison | \`/compare.md\` | [\`/compare.md\`](/compare.md) |
 
-{% callout type="note" title="Control slug convention" %}
-Control slugs use lowercase ASCII with parentheses removed and punctuation collapsed to hyphens: \`AC-2\` becomes \`ac-2\`, \`AC-2(1)\` becomes \`ac-2-1\`, \`A.5.1\` becomes \`a-5-1\`, and \`CIS-1.1\` becomes \`cis-1-1\`.
-{% /callout %}
+**Control slugs:** lowercase ASCII with parentheses removed and punctuation collapsed to hyphens (\`AC-2\` → \`ac-2\`, \`AC-2(1)\` → \`ac-2-1\`, \`A.5.1\` → \`a-5-1\`, \`CIS-1.1\` → \`cis-1-1\`).
 
-## Static JSON datasets
+## Static JSON
 
-For structured pipelines, CI policy checks, or scriptable lookups, fetch static JSON bundles built directly into the CDN edge:
+- [\`/data/frameworks/manifest.json\`](/data/frameworks/manifest.json) — Catalog metadata for every framework and risk list (\`id\`, \`name\`, \`version\`, \`loaded\`, \`controlCount\`, \`families\`, \`crosswalkTargets\`).
+- \`/data/frameworks/{framework}.json\` — Normalized framework dataset (\`controls\`, \`families\`, \`cloudImplementations\`, \`relevantTechnologies\`, \`stigNistMappings\`).
+- [\`/api/search/control-index.json\`](/api/search/control-index.json) — Compact search index of controls and frameworks.
+- [\`/api/search/crosswalk-index.json\`](/api/search/crosswalk-index.json) — Pairwise crosswalk edges and hub mappings via NIST 800-53 / CSF.
+- [\`/api/search/unified-index.json\`](/api/search/unified-index.json) — Combined search index across frameworks, risk lists, and playbooks.
 
-- **\`/data/frameworks/manifest.json\`** — Catalog metadata for every framework and risk list (\`id\`, \`name\`, \`version\`, \`loaded\`, \`controlCount\`, \`families\`, \`crosswalkTargets\`).
-- **\`/data/frameworks/{framework}.json\`** — Full normalized framework payload containing \`controls\`, \`families\`, \`cloudImplementations\`, \`relevantTechnologies\`, and \`stigNistMappings\`.
-- **\`/api/search/control-index.json\`** — Compact pre-indexed array of loaded controls and frameworks for client or CLI keyword lookup.
-- **\`/api/search/crosswalk-index.json\`** — Precomputed pairwise crosswalk edges plus hub-bridge mappings via NIST 800-53 / CSF.
-- **\`/api/search/unified-index.json\`** — Combined index across frameworks, risk lists, and technology playbooks.
+## Agent setup
 
-## Recommended agent workflow
-
-{% steps %}
-1. **Fetch \`/SKILL.md\` once** or install it into your agent's skill directory (\`~/.claude/skills/myctrl/SKILL.md\`, \`~/.codex/skills/myctrl/SKILL.md\`, or \`.cursor/rules/myctrl.mdc\`).
-2. **Resolve unknown framework IDs** from \`/llms.txt\` or \`/data/frameworks/manifest.json\`.
-3. **Pull exact control context** with \`GET /frameworks/{framework}/{control}.md\` before generating Terraform, OPA/Rego, AWS Config rules, audit evidence checklists, or PR documentation.
-4. **Pull concrete commands and RSC baselines** from \`/playbooks/{technology}.md\` or \`/playbooks/cloud/{platform}/{section}.md\` when implementing or verifying controls on real infrastructure.
-5. **Preserve canonical citations** (\`https://myctrl.tools/frameworks/{framework}/{control}\`) alongside control IDs in code comments and compliance mappings.
-{% /steps %}
-
-## Configure your external agent
-
-{% callout type="warning" title="Commercial standards boundary" %}
-Built-in endpoints ship strictly public-domain and open-license frameworks. Commercial standards (such as SOC 2, ISO/IEC 27001, PCI DSS v4.0.1 full controls, or proprietary CSA CCM prose) return official reference metadata and source links unless loaded locally via your own BYO overlay.
-{% /callout %}
+Built-in endpoints serve public-domain and open-license catalogs. Commercial standards (SOC 2, ISO 27001, PCI DSS v4.0.1) return publisher references unless overlaid locally.
 
 ### Claude Code
 

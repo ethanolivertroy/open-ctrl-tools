@@ -29,6 +29,8 @@ const {
   class: className = '',
 } = Astro.props;
 
+const normalizedCode = code.replace(/\n+$/, '');
+
 const renderer = new FileRenderer();
 renderer.setOptions({
   theme: STATIC_CODE_THEMES,
@@ -39,7 +41,7 @@ renderer.setOptions({
 
 const result = await renderer.asyncRender({
   name: 'snippet',
-  contents: code,
+  contents: normalizedCode,
   lang: shikiLanguage(language),
 });
 
