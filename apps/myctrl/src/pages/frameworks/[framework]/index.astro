@@ -6,6 +6,7 @@ import { FavoriteButton } from '../../../components/ui/FavoriteButton';
 import { PageActionBar } from '../../../components/docs/PageActionBar';
 import FrameworkLicenseNotice from '../../../components/frameworks/FrameworkLicenseNotice.astro';
 import FrameworkFilterBadges from '../../../components/frameworks/FrameworkFilterBadges.astro';
+import { ComplianceHighlightExplorer } from '../../../components/explorer/ComplianceHighlightExplorer';
 import {
   getAllControls,
   getAllFamilies,
@@ -100,6 +101,10 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
       {/* Quick stats / Filter badges */}
       {isLoaded && <FrameworkFilterBadges config={config} stats={stats} variant="page" />}
     </header>
+
+    {frameworkId === 'fedramp-20x-ksi' && (
+      <ComplianceHighlightExplorer client:idle variant="embedded" />
+    )}
 
     {!isLoaded && crosswalkTargets.length > 0 && (
       <section class="p-5 rounded-lg border border-border/60 bg-card/40 space-y-3">

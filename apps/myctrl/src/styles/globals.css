@@ -850,3 +850,63 @@
 .markdoc-steps {
   margin: 1.25rem 0;
 }
+
+/* ============================================
+   @ui-sdk Highlight Explorer (TokenInput + Topic Underlines)
+   ============================================ */
+
+[data-slot="token-input-editor"][data-empty]::before {
+  content: attr(aria-placeholder);
+  color: var(--color-muted-foreground);
+  pointer-events: none;
+  position: absolute;
+}
+
+[data-slot="token-input-host"] {
+  white-space: normal;
+  display: inline-flex;
+  vertical-align: baseline;
+}
+
+.explorer-topic-underlines {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+@keyframes explorer-underline-grow {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.explorer-topic-underline-bar {
+  position: absolute;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--ctp-yellow);
+  transform-origin: left center;
+  animation: explorer-underline-grow 0.24s cubic-bezier(0, 0, 0.2, 1);
+}
+
+.explorer-topic-underline-tint {
+  position: absolute;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ctp-yellow) 16%, transparent);
+}
+
+:root:not(.dark) .explorer-topic-underline-bar {
+  background: #d97706;
+}
+
+:root:not(.dark) .explorer-topic-underline-tint {
+  background: rgba(245, 158, 11, 0.16);
+}
