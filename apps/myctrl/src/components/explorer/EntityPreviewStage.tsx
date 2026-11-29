@@ -11,12 +11,15 @@ import {
   compareEntities,
 } from '@/lib/compliance-explorer/brief-builder';
 import type {
+  ControlEntity,
   ExplorerEntity,
   FamilyEntity,
   FedRamp20xExplorerIndex,
+  FrameworkEntity,
   FRMRProcessEntity,
   KSIEntity,
   ParsedComposerState,
+  PlaybookEntity,
   TopicMatch,
 } from '@/lib/compliance-explorer/types';
 import type { TokenInputValue } from '@/components/ui/token-input';
@@ -802,6 +805,684 @@ function FamilyDetailCards({
   );
 }
 
+interface RemoteFrameworkControl {
+  control_id: string;
+  title: string;
+  family: string;
+  description?: string;
+}
+
+interface RemoteFrameworkPayload {
+  id: string;
+  basePath?: string;
+  controls: RemoteFrameworkControl[];
+}
+
+const frameworkControlsCache = new Map<string, RemoteFrameworkPayload>();
+
+function FrameworkDetailCards({
+  entity,
+  parsed,
+  index,
+  onInsertEntity,
+}: {
+  entity: FrameworkEntity;
+  parsed: ParsedComposerState;
+  index: FedRamp20xExplorerIndex;
+  onInsertEntity: (entity: ExplorerEntity) => void;
+}) {
+  const accent = getAccentStyle(entity.accent);
+  const [familyFilter, setFamilyFilter] = React.useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [showAllControls, setShowAllControls] = React.useState(false);
+  const [remoteControls, setRemoteControls] = React.useState<RemoteFrameworkControl[] | null>(
+    () => frameworkControlsCache.get(entity.frameworkId)?.controls ?? null,
+  );
+  const [loadingControls, setLoadingControls] = React.useState(false);
+
+  React.useEffect(() => {
+    setFamilyFilter('ALL');
+    setSearchQuery('');
+    setShowAllControls(false);
+
+    const cached = frameworkControlsCache.get(entity.frameworkId);
+    if (cached) {
+      setRemoteControls(cached.controls);
+      setLoadingControls(false);
+      return;
+    }
+
+    let cancelled = false;
+    setRemoteControls(null);
+    setLoadingControls(true);
+
+    void fetch(`/data/frameworks/${encodeURIComponent(entity.frameworkId)}.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<RemoteFrameworkPayload>) : null))
+      .then((payload) => {
+        if (cancelled) return;
+        if (payload && Array.isArray(payload.controls)) {
+          frameworkControlsCache.set(entity.frameworkId, payload);
+          setRemoteControls(payload.controls);
+        }
+        setLoadingControls(false);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingControls(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [entity.frameworkId]);
+
+  const topFamilies = React.useMemo(() => {
+    const sorted = [...entity.families].sort((a, b) => b.count - a.count).slice(0, 6);
+    const maxCount = Math.max(1, ...sorted.map((f) => f.count));
+    return sorted.map((f) => ({
+      label: f.code.length > 8 ? `${f.code.slice(0, 7)}..` : f.code,
+      value: f.count,
+      max: maxCount,
+      hint: `${f.name}: ${f.count}`,
+      active: f.count > 0,
+    }));
+  }, [entity.families]);
+
+  const indexedControlsFallback = React.useMemo<RemoteFrameworkControl[]>(
+    () =>
+      index.controls
+        .filter((c) => c.frameworkId === entity.frameworkId)
+        .map((c) => ({
+          control_id: c.controlId,
+          title: c.title,
+          family: c.family,
+          description: c.description,
+        })),
+    [entity.frameworkId, index.controls],
+  );
+
+  const controlsSource = remoteControls ?? indexedControlsFallback;
+
+  const filteredControls = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return controlsSource.filter((c) => {
+      if (familyFilter !== 'ALL' && c.family !== familyFilter) return false;
+      if (!q) return true;
+      return (
+        c.control_id.toLowerCase().includes(q) ||
+        c.title.toLowerCase().includes(q) ||
+        (c.description || '').toLowerCase().includes(q)
+      );
+    });
+  }, [controlsSource, familyFilter, searchQuery]);
+
+  const visibleControls =
+    showAllControls || searchQuery.trim().length > 0
+      ? filteredControls
+      : filteredControls.slice(0, 40);
+
+  const linkedPlaybooks = entity.relatedPlaybookIds
+    .map((id) => index.byId.get(`pb:${id}`))
+    .filter((e): e is PlaybookEntity => Boolean(e && e.kind === 'playbook'));
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Card className="border-border/80 bg-card/90">
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Overview
+              </span>
+              <div className="flex flex-wrap gap-1">
+                {entity.tags.slice(0, 3).map((tag) => (
+                  <Badge key={tag} variant="outline" className="font-mono text-[10px] py-0">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-sm sm:text-[15px] leading-relaxed text-foreground">
+              {highlightTextWithTopics(entity.description, parsed.topics)}
+            </p>
+
+            {entity.crosswalkTargets.length > 0 && (
+              <div className="space-y-1.5 pt-1 border-t border-border/50">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground block">
+                  Crosswalks
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {entity.crosswalkTargets.map((cw) => {
+                    const targetEntity = index.byId.get(`fw:${cw.id}`);
+                    if (targetEntity) {
+                      return (
+                        <button
+                          key={cw.id}
+                          type="button"
+                          onClick={() => onInsertEntity(targetEntity)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                        >
+                          <span>+ {cw.name}</span>
+                        </button>
+                      );
+                    }
+                    return (
+                      <a
+                        key={cw.id}
+                        href={cw.href}
+                        className="inline-flex items-center gap-1 rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                      >
+                        <span>{cw.name}</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </a>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {linkedPlaybooks.length > 0 && (
+              <div className="space-y-1.5 pt-1 border-t border-border/50">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground block">
+                  Playbooks
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {linkedPlaybooks.slice(0, 6).map((pb) => (
+                    <button
+                      key={pb.id}
+                      type="button"
+                      onClick={() => onInsertEntity(pb)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                    >
+                      <span>+ {pb.code}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 bg-card/90">
+          <CardContent className="p-4 sm:p-5 space-y-2">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              {entity.familyLabel} Breakdown
+            </span>
+            {topFamilies.length > 0 ? (
+              <MiniBarChart
+                bars={topFamilies}
+                barClass={accent.bar}
+                caption={`${entity.controlCount} ${entity.itemLabel} across ${entity.families.length} ${entity.familyLabel.toLowerCase()}`}
+                subcaption={
+                  entity.families.length > 6
+                    ? `Showing top 6 ${entity.familyLabel.toLowerCase()}`
+                    : `All ${entity.families.length} ${entity.familyLabel.toLowerCase()}`
+                }
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {entity.controlCount} {entity.itemLabel}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Interactive Control Browser (lazy-loaded on demand from /data/frameworks/[id].json) */}
+      <Card className="border-border/80 bg-card/90">
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {entity.itemLabel} ({filteredControls.length}
+              {loadingControls && !remoteControls ? ' · loading...' : ''})
+            </span>
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Filter ${entity.code}...`}
+              aria-label={`Filter ${entity.title} controls`}
+              className="h-8 w-full sm:w-56 rounded-md border border-border bg-background px-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/60 focus:outline-none"
+            />
+          </div>
+
+          {entity.families.length > 1 && (
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setFamilyFilter('ALL')}
+                className={cn(
+                  'cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                  familyFilter === 'ALL'
+                    ? 'border-primary bg-primary/15 text-primary'
+                    : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                ALL
+              </button>
+              {entity.families.slice(0, 12).map((fam) => (
+                <button
+                  key={fam.code}
+                  type="button"
+                  onClick={() => setFamilyFilter(fam.code)}
+                  className={cn(
+                    'cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors',
+                    familyFilter === fam.code
+                      ? 'border-primary bg-primary/15 text-primary'
+                      : 'border-border/70 bg-background text-muted-foreground hover:text-foreground',
+                  )}
+                  title={`${fam.name} (${fam.count})`}
+                >
+                  {fam.code}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleControls.length > 0 ? (
+            <div className="space-y-2 max-h-96 overflow-y-auto pr-1 scrollbar-thin">
+              {visibleControls.map((ctrl) => {
+                const ctrlEntity = index.byId.get(`ctrl:${entity.frameworkId}:${ctrl.control_id}`);
+                const href = `${entity.basePath}/${entity.frameworkId}/${slugifyControlId(ctrl.control_id)}`;
+                return (
+                  <div
+                    key={ctrl.control_id}
+                    className="rounded-lg border border-border/70 bg-background/70 px-3 py-2.5 text-xs space-y-1"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={href}
+                        className="font-mono font-semibold text-foreground hover:text-primary transition-colors"
+                      >
+                        {ctrl.control_id}
+                      </a>
+                      <span className="font-medium text-foreground/90">{ctrl.title}</span>
+                      <div className="ml-auto flex items-center gap-1.5">
+                        {ctrlEntity && (
+                          <button
+                            type="button"
+                            onClick={() => onInsertEntity(ctrlEntity)}
+                            className="cursor-pointer rounded border border-border/70 bg-card px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                            title={`Inspect ${ctrl.control_id}`}
+                          >
+                            + Inspect
+                          </button>
+                        )}
+                        <a
+                          href={href}
+                          className="text-muted-foreground hover:text-primary transition-colors"
+                          aria-label={`Open ${ctrl.control_id}`}
+                        >
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                    {ctrl.description && (
+                      <p className="text-muted-foreground leading-relaxed line-clamp-2">
+                        {highlightTextWithTopics(ctrl.description, parsed.topics)}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground py-2">
+              {loadingControls
+                ? `Loading ${entity.code} controls...`
+                : 'No matching controls.'}
+            </p>
+          )}
+
+          {!showAllControls &&
+            searchQuery.trim().length === 0 &&
+            filteredControls.length > visibleControls.length && (
+              <button
+                type="button"
+                onClick={() => setShowAllControls(true)}
+                className="cursor-pointer font-mono text-xs text-primary hover:underline"
+              >
+                Show all {filteredControls.length} controls
+              </button>
+            )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function PlaybookDetailCards({
+  entity,
+  parsed,
+  index,
+  onInsertEntity,
+}: {
+  entity: PlaybookEntity;
+  parsed: ParsedComposerState;
+  index: FedRamp20xExplorerIndex;
+  onInsertEntity: (entity: ExplorerEntity) => void;
+}) {
+  const accent = getAccentStyle(entity.accent);
+  const [showCommands, setShowCommands] = React.useState(
+    parsed.command === 'evidence' || entity.commands.length > 0,
+  );
+
+  React.useEffect(() => {
+    if (parsed.command === 'evidence') {
+      setShowCommands(true);
+    }
+  }, [parsed.command]);
+
+  const mappingBars = React.useMemo(() => {
+    const maxCount = Math.max(1, ...entity.controlMappings.map((m) => m.controlIds.length));
+    return entity.controlMappings.slice(0, 6).map((m) => ({
+      label: m.frameworkName.length > 10 ? `${m.frameworkName.slice(0, 9)}..` : m.frameworkName,
+      value: m.controlIds.length,
+      max: maxCount,
+      hint: `${m.frameworkName}: ${m.controlIds.length} mapped controls`,
+      active: m.controlIds.length > 0,
+    }));
+  }, [entity.controlMappings]);
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Card className="border-border/80 bg-card/90">
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Hardening Playbook
+              </span>
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {entity.category}
+              </Badge>
+            </div>
+            <p className="text-sm sm:text-[15px] leading-relaxed text-foreground">
+              {highlightTextWithTopics(entity.description, parsed.topics)}
+            </p>
+            {entity.sources.length > 0 && (
+              <div className="space-y-1 pt-1 border-t border-border/50">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground block">
+                  Authoritative Sources
+                </span>
+                <ul className="space-y-1 text-xs">
+                  {entity.sources.map((src) => (
+                    <li key={src.url}>
+                      <a
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        <span className="truncate">{src.title}</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 bg-card/90">
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Framework Mappings
+            </span>
+            {mappingBars.length > 0 && (
+              <MiniBarChart
+                bars={mappingBars}
+                barClass={accent.bar}
+                caption={`${entity.controlMappings.length} mapped frameworks · ${entity.commands.length} verification commands`}
+                subcaption="Click a mapped framework or control below to inspect"
+              />
+            )}
+            <div className="space-y-2 pt-1">
+              {entity.controlMappings.map((m) => {
+                const fwEntity = index.byId.get(`fw:${m.frameworkId}`);
+                return (
+                  <div key={m.frameworkId} className="flex flex-wrap items-center gap-1.5 text-xs">
+                    {fwEntity ? (
+                      <button
+                        type="button"
+                        onClick={() => onInsertEntity(fwEntity)}
+                        className="cursor-pointer rounded border border-border/70 bg-background px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                      >
+                        {m.frameworkName}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-[11px] font-semibold text-muted-foreground">
+                        {m.frameworkName}
+                      </span>
+                    )}
+                    {m.controlIds.slice(0, 6).map((ctrlId) => {
+                      const ctrlEntity = index.byId.get(`ctrl:${m.frameworkId}:${ctrlId}`);
+                      if (ctrlEntity) {
+                        return (
+                          <button
+                            key={ctrlId}
+                            type="button"
+                            onClick={() => onInsertEntity(ctrlEntity)}
+                            className="cursor-pointer rounded border border-border/60 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                          >
+                            {ctrlId}
+                          </button>
+                        );
+                      }
+                      return (
+                        <span
+                          key={ctrlId}
+                          className="rounded border border-border/60 bg-background/70 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                        >
+                          {ctrlId}
+                        </span>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {entity.commands.length > 0 && (
+        <Card
+          className={cn(
+            'border-border/80 bg-card/90 transition-all',
+            parsed.highlightedSections.has('evidence') && 'border-primary/60 ring-1 ring-primary/25',
+          )}
+        >
+          <CardContent className="p-4 sm:p-5 space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowCommands((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between text-left"
+            >
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Terminal className="h-3.5 w-3.5 text-primary" />
+                Verification Commands ({entity.commands.length})
+              </span>
+              {showCommands ? (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
+            {showCommands && (
+              <div className="space-y-2.5 pt-1">
+                {entity.commands.map((cmd, idx) => (
+                  <CommandBlock
+                    key={`${cmd.command}-${idx}`}
+                    description={cmd.tool ? `${cmd.tool}: ${cmd.description}` : cmd.description}
+                    command={cmd.command}
+                  />
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function ControlDetailCards({
+  entity,
+  parsed,
+  index,
+  onInsertEntity,
+}: {
+  entity: ControlEntity;
+  parsed: ParsedComposerState;
+  index: FedRamp20xExplorerIndex;
+  onInsertEntity: (entity: ExplorerEntity) => void;
+}) {
+  const parentFramework = index.byId.get(`fw:${entity.frameworkId}`);
+
+  return (
+    <div className="space-y-3">
+      <Card
+        className={cn(
+          'border-border/80 bg-card/90 transition-all',
+          parsed.highlightedSections.has('overview') && 'border-primary/60 ring-1 ring-primary/25',
+        )}
+      >
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {parentFramework && (
+                <button
+                  type="button"
+                  onClick={() => onInsertEntity(parentFramework)}
+                  className="cursor-pointer rounded border border-border/70 bg-background px-2 py-0.5 font-mono text-[11px] font-medium text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                >
+                  {entity.frameworkName}
+                </button>
+              )}
+              <Badge variant="outline" className="font-mono text-[11px]">
+                {entity.familyName || entity.family}
+              </Badge>
+            </div>
+            <Badge variant="secondary" className="font-mono text-[10px]">
+              {entity.isRiskList ? 'OWASP Risk' : 'Control'}
+            </Badge>
+          </div>
+
+          <p className="text-sm sm:text-[15px] leading-relaxed text-foreground">
+            {highlightTextWithTopics(entity.description, parsed.topics)}
+          </p>
+
+          {entity.relatedControls.length > 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-border/50">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground block">
+                Mapped & Related Controls ({entity.relatedControls.length})
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {entity.relatedControls.map((rel) => {
+                  const matched = index.byCode.get(rel.toLowerCase());
+                  if (matched && matched.id !== entity.id) {
+                    return (
+                      <button
+                        key={rel}
+                        type="button"
+                        onClick={() => onInsertEntity(matched)}
+                        className="inline-flex cursor-pointer items-center rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                      >
+                        + {rel.toUpperCase()}
+                      </button>
+                    );
+                  }
+                  const nistHref = `/frameworks/nist-800-53-r5/${slugifyControlId(rel)}`;
+                  return (
+                    <a
+                      key={rel}
+                      href={nistHref}
+                      className="inline-flex items-center rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground/90 hover:border-primary/50 hover:text-primary transition-colors"
+                    >
+                      {rel.toUpperCase()}
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function EntityDetailSwitch({
+  entity,
+  parsed,
+  index,
+  onInsertEntity,
+}: {
+  entity: ExplorerEntity;
+  parsed: ParsedComposerState;
+  index: FedRamp20xExplorerIndex;
+  onInsertEntity: (entity: ExplorerEntity) => void;
+}) {
+  switch (entity.kind) {
+    case 'ksi':
+      return (
+        <KSIDetailCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+    case 'frmr-process':
+      return (
+        <FRMRProcessCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+    case 'family':
+      return (
+        <FamilyDetailCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+    case 'framework':
+      return (
+        <FrameworkDetailCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+    case 'playbook':
+      return (
+        <PlaybookDetailCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+    case 'control':
+      return (
+        <ControlDetailCards
+          entity={entity}
+          parsed={parsed}
+          index={index}
+          onInsertEntity={onInsertEntity}
+        />
+      );
+  }
+}
+
 function CompareView({
   entities,
   index,
@@ -1046,30 +1727,12 @@ export function EntityPreviewStage({
               {entities.map((entity) => (
                 <TabsContent key={entity.id} value={entity.id} className="space-y-3 mt-0">
                   <EntityIdentityHeader entity={entity} />
-                  {entity.kind === 'ksi' && (
-                    <KSIDetailCards
-                      entity={entity}
-                      parsed={parsed}
-                      index={index}
-                      onInsertEntity={onInsertEntity}
-                    />
-                  )}
-                  {entity.kind === 'frmr-process' && (
-                    <FRMRProcessCards
-                      entity={entity}
-                      parsed={parsed}
-                      index={index}
-                      onInsertEntity={onInsertEntity}
-                    />
-                  )}
-                  {entity.kind === 'family' && (
-                    <FamilyDetailCards
-                      entity={entity}
-                      parsed={parsed}
-                      index={index}
-                      onInsertEntity={onInsertEntity}
-                    />
-                  )}
+                  <EntityDetailSwitch
+                    entity={entity}
+                    parsed={parsed}
+                    index={index}
+                    onInsertEntity={onInsertEntity}
+                  />
                 </TabsContent>
               ))}
 
@@ -1083,30 +1746,12 @@ export function EntityPreviewStage({
             selectedEntity && (
               <div className="space-y-3">
                 <EntityIdentityHeader entity={selectedEntity} />
-                {selectedEntity.kind === 'ksi' && (
-                  <KSIDetailCards
-                    entity={selectedEntity}
-                    parsed={parsed}
-                    index={index}
-                    onInsertEntity={onInsertEntity}
-                  />
-                )}
-                {selectedEntity.kind === 'frmr-process' && (
-                  <FRMRProcessCards
-                    entity={selectedEntity}
-                    parsed={parsed}
-                    index={index}
-                    onInsertEntity={onInsertEntity}
-                  />
-                )}
-                {selectedEntity.kind === 'family' && (
-                  <FamilyDetailCards
-                    entity={selectedEntity}
-                    parsed={parsed}
-                    index={index}
-                    onInsertEntity={onInsertEntity}
-                  />
-                )}
+                <EntityDetailSwitch
+                  entity={selectedEntity}
+                  parsed={parsed}
+                  index={index}
+                  onInsertEntity={onInsertEntity}
+                />
               </div>
             )
           )}
@@ -1159,7 +1804,7 @@ export function EntityPreviewStage({
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Layers className="h-4 w-4 text-primary shrink-0" />
               <span>
-                Type @ or a code like KSI-IAM-APM or VDR to inspect matching controls.
+                Type @ or a framework, control, or playbook code (like NIST 800-53, HIPAA, LLM01, or KSI-IAM-APM) to inspect matching guidance.
               </span>
             </div>
           </CardContent>

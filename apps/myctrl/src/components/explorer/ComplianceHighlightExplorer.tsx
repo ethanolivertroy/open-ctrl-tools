@@ -30,7 +30,7 @@ import {
   type TriggerMenuDataItem,
 } from '@/components/ui/trigger-menu';
 import { Toolbar, ToolbarButton } from '@/components/ui/toolbar';
-import { getFedRamp20xExplorerIndex } from '@/lib/compliance-explorer/fedramp-20x-index';
+import { buildComplianceExplorerIndex } from '@/lib/compliance-explorer/fedramp-20x-index';
 import {
   SLASH_COMMANDS,
   autoTokenizeValue,
@@ -42,6 +42,7 @@ import {
 } from '@/lib/compliance-explorer/matcher';
 import {
   EXAMPLE_PROMPTS,
+  SITE_EXAMPLE_PROMPTS,
   buildDeterministicBrief,
   getRelatedEntitySuggestions,
 } from '@/lib/compliance-explorer/brief-builder';
@@ -50,6 +51,7 @@ import type {
   ExplorerCommandId,
   ExplorerEntity,
   FedRamp20xExplorerIndex,
+  SiteExplorerCatalog,
 } from '@/lib/compliance-explorer/types';
 import { getAccentStyle } from './accent-styles';
 import { EntityPreviewStage } from './EntityPreviewStage';
@@ -61,6 +63,7 @@ import {
   BookOpen,
   FileText,
   GitBranch,
+  Layers,
   RotateCcw,
   Shield,
   Slash,
@@ -72,7 +75,9 @@ import { cn } from '@/lib/utils';
 
 interface ComplianceHighlightExplorerProps {
   variant?: 'full' | 'embedded';
+  scope?: 'all' | 'fedramp-20x';
   initialPromptIndex?: number;
+  initialSiteCatalog?: SiteExplorerCatalog;
 }
 
 interface TopicRectBox {
@@ -112,6 +117,84 @@ function CommandIcon({ command }: { command: ExplorerCommandId }) {
     case 'glossary':
       return <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />;
   }
+}
+
+function EntityIcon({ kind }: { kind: ExplorerEntity['kind'] }) {
+  switch (kind) {
+    case 'framework':
+      return <Layers className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />;
+    case 'playbook':
+      return <Terminal className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />;
+    default:
+      return <Shield className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />;
+  }
+}
+
+const FLAGSHIP_FRAMEWORK_ORDER = [
+  'nist-800-53-r5',
+  'nist-csf-v2',
+  'nist-ai-rmf',
+  'eu-ai-act',
+  'hipaa-security',
+  'gdpr',
+  'owasp-llm-top10',
+  'cmmc-v2',
+  'soc2-tsc',
+  'iso-27001-2022',
+];
+
+function rankTriggerMatch(
+  q: string,
+  code: string,
+  title: string,
+  keywords: string[],
+): number {
+  const codeLower = code.toLowerCase();
+  const titleLower = title.toLowerCase();
+  if (codeLower === q) return 100;
+  if (codeLower.startsWith(q)) return 80;
+  if (titleLower === q) return 75;
+  if (titleLower.startsWith(q)) return 60;
+  if (codeLower.includes(q)) return 45;
+  if (titleLower.includes(q)) return 30;
+  for (const kw of keywords) {
+    if (kw.toLowerCase().includes(q)) return 15;
+  }
+  return 0;
+}
+
+function buildFilteredTriggerGroup(
+  label: string,
+  entries: Array<{ id: string; code: string; title: string; keywords: string[] }>,
+  query: string,
+  limit: number,
+): TriggerMenuDataGroup<string> | null {
+  const trimmed = query.trim().toLowerCase();
+  let selected: Array<{ id: string; code: string; title: string; keywords: string[] }>;
+
+  if (!trimmed) {
+    selected = entries.slice(0, limit);
+  } else {
+    const scored = entries
+      .map((entry) => ({
+        entry,
+        score: rankTriggerMatch(trimmed, entry.code, entry.title, entry.keywords),
+      }))
+      .filter((item) => item.score > 0);
+    scored.sort((a, b) => b.score - a.score);
+    selected = scored.slice(0, limit).map((item) => item.entry);
+  }
+
+  if (selected.length === 0) return null;
+  return {
+    type: 'group',
+    label,
+    items: selected.map((entry) => ({
+      value: entry.id,
+      label: entry.code,
+      keywords: entry.keywords,
+    })),
+  };
 }
 
 function findOffsetAt(
@@ -167,16 +250,49 @@ function findFirstAutoMatchInValue(
 
 export function ComplianceHighlightExplorer({
   variant = 'full',
+  scope = 'fedramp-20x',
   initialPromptIndex,
+  initialSiteCatalog,
 }: ComplianceHighlightExplorerProps) {
-  const index = React.useMemo(() => getFedRamp20xExplorerIndex(), []);
+  const [siteCatalog, setSiteCatalog] = React.useState<SiteExplorerCatalog | undefined>(
+    scope === 'all' ? initialSiteCatalog : undefined,
+  );
+
+  React.useEffect(() => {
+    if (scope !== 'all') return;
+    let cancelled = false;
+    fetch('/data/explorer-catalog.json')
+      .then((res) => (res.ok ? (res.json() as Promise<SiteExplorerCatalog>) : null))
+      .then((catalog) => {
+        if (!cancelled && catalog) {
+          setSiteCatalog(catalog);
+        }
+      })
+      .catch(() => {
+        // Core catalog passed via initialSiteCatalog remains available if offline.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [scope]);
+
+  const index = React.useMemo(
+    () => buildComplianceExplorerIndex(scope === 'all' ? siteCatalog : undefined),
+    [scope, siteCatalog],
+  );
+
+  const examplePrompts = React.useMemo(
+    () => (scope === 'all' ? SITE_EXAMPLE_PROMPTS : EXAMPLE_PROMPTS),
+    [scope],
+  );
 
   const [value, setValue] = React.useState<TokenInputValue>(() => {
+    const prompts = scope === 'all' ? SITE_EXAMPLE_PROMPTS : EXAMPLE_PROMPTS;
     if (
       typeof initialPromptIndex === 'number' &&
-      EXAMPLE_PROMPTS[initialPromptIndex]
+      prompts[initialPromptIndex]
     ) {
-      return EXAMPLE_PROMPTS[initialPromptIndex].createValue(index);
+      return prompts[initialPromptIndex].createValue(index);
     }
     return [];
   });
@@ -209,36 +325,89 @@ export function ComplianceHighlightExplorer({
     [],
   );
 
-  const entityGroups = React.useMemo<TriggerMenuDataGroup<string>[]>(() => {
-    const procItems: TriggerMenuDataItem<string>[] = index.processes.map((proc) => ({
-      value: proc.id,
-      label: proc.code,
-      keywords: [proc.title, proc.subtitle, `FRR-${proc.code}`],
-    }));
+  const loadEntityGroups = React.useCallback(
+    (query: string): TriggerMenuDataGroup<string>[] => {
+      const procEntries = index.processes.map((proc) => ({
+        id: proc.id,
+        code: proc.code,
+        title: proc.title,
+        keywords: [proc.title, proc.subtitle, `FRR-${proc.code}`],
+      }));
+      const familyEntries = index.families.map((fam) => ({
+        id: fam.id,
+        code: fam.code,
+        title: fam.title,
+        keywords: [fam.title, fam.subtitle],
+      }));
+      const ksiEntries = index.ksis.map((ksi) => ({
+        id: ksi.id,
+        code: ksi.code,
+        title: ksi.title,
+        keywords: [
+          ksi.title,
+          ksi.familyName,
+          ...(ksi.fka ? [ksi.fka] : []),
+          ...ksi.relatedControls,
+        ],
+      }));
 
-    const familyItems: TriggerMenuDataItem<string>[] = index.families.map((fam) => ({
-      value: fam.id,
-      label: fam.code,
-      keywords: [fam.title, fam.subtitle],
-    }));
+      if (scope !== 'all') {
+        const groups = [
+          buildFilteredTriggerGroup('FRMR Processes', procEntries, query, 20),
+          buildFilteredTriggerGroup('KSI Families', familyEntries, query, 20),
+          buildFilteredTriggerGroup('FedRAMP 20x KSIs', ksiEntries, query, 50),
+        ];
+        return groups.filter((g): g is TriggerMenuDataGroup<string> => g !== null);
+      }
 
-    const ksiItems: TriggerMenuDataItem<string>[] = index.ksis.map((ksi) => ({
-      value: ksi.id,
-      label: ksi.code,
-      keywords: [
-        ksi.title,
-        ksi.familyName,
-        ...(ksi.fka ? [ksi.fka] : []),
-        ...ksi.relatedControls,
-      ],
-    }));
+      const orderedFrameworks = [...index.frameworks].sort((a, b) => {
+        const aIdx = FLAGSHIP_FRAMEWORK_ORDER.indexOf(a.frameworkId);
+        const bIdx = FLAGSHIP_FRAMEWORK_ORDER.indexOf(b.frameworkId);
+        const aRank = aIdx === -1 ? 999 : aIdx;
+        const bRank = bIdx === -1 ? 999 : bIdx;
+        return aRank - bRank || b.controlCount - a.controlCount;
+      });
 
-    return [
-      { type: 'group', label: 'FRMR Processes', items: procItems },
-      { type: 'group', label: 'KSI Families', items: familyItems },
-      { type: 'group', label: 'FedRAMP 20x KSIs', items: ksiItems },
-    ];
-  }, [index]);
+      const fwEntries = orderedFrameworks.map((fw) => ({
+        id: fw.id,
+        code: fw.code,
+        title: fw.title,
+        keywords: [fw.title, fw.frameworkId, fw.subtitle, ...fw.tags],
+      }));
+      const playbookEntries = index.playbooks.map((pb) => ({
+        id: pb.id,
+        code: pb.code,
+        title: pb.title,
+        keywords: [pb.title, pb.vendor ?? '', pb.category, pb.subtitle],
+      }));
+
+      // On empty query, show a balanced mix of controls + OWASP Top 10 items.
+      const orderedControls = !query.trim()
+        ? [
+            ...index.controls.filter((c) => !c.isRiskList).slice(0, 4),
+            ...index.controls.filter((c) => c.isRiskList).slice(0, 4),
+          ]
+        : index.controls;
+
+      const controlEntries = orderedControls.map((ctrl) => ({
+        id: ctrl.id,
+        code: ctrl.code,
+        title: ctrl.title,
+        keywords: [ctrl.title, ctrl.frameworkName, ctrl.familyName, ctrl.subtitle],
+      }));
+
+      const groups = [
+        buildFilteredTriggerGroup('Frameworks & Risk Lists', fwEntries, query, 8),
+        buildFilteredTriggerGroup('Playbooks', playbookEntries, query, 8),
+        buildFilteredTriggerGroup('Controls & OWASP Risks', controlEntries, query, 8),
+        buildFilteredTriggerGroup('FedRAMP 20x KSIs', ksiEntries, query, 8),
+        buildFilteredTriggerGroup('FRMR Processes', procEntries, query, 6),
+        buildFilteredTriggerGroup('KSI Families', familyEntries, query, 6),
+      ];
+      return groups.filter((g): g is TriggerMenuDataGroup<string> => g !== null);
+    },
+    [index, scope],
+  );
 
   const triggers = React.useMemo<TriggerDefinition<string>[]>(
     () => [
@@ -259,8 +428,7 @@ export function ComplianceHighlightExplorer({
         boundary: 'word',
         spaces: 2,
         type: 'entity',
-        items: entityGroups,
-        filter: 'contains',
+        items: loadEntityGroups,
         insert: (item) => {
           const entity = index.byId.get(String(item.value));
           return {
@@ -274,7 +442,7 @@ export function ComplianceHighlightExplorer({
         },
       },
     ],
-    [entityGroups, index, slashItems],
+    [index, loadEntityGroups, slashItems],
   );
 
   // Commit deferred auto-tokenization right after controlled value renders
@@ -605,7 +773,7 @@ export function ComplianceHighlightExplorer({
           }}
           title={entity ? `${entity.title} (click to inspect)` : token.label}
         >
-          <Shield className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />
+          <EntityIcon kind={entity?.kind ?? 'ksi'} />
           <span>{token.label}</span>
           <TokenInputTokenRemove aria-label={`Remove ${token.label}`}>
             <X className="h-3 w-3" />
@@ -755,13 +923,25 @@ export function ComplianceHighlightExplorer({
               renderToken={renderToken}
             >
               <TokenInputEditor
-                aria-label="Explore FedRAMP 20x KSIs, FRMR requirements, and defined terms"
-                placeholder="Search KSI-IAM-APM, VDR, or type /compare..."
+                aria-label={
+                  scope === 'all'
+                    ? 'Explore frameworks, controls, OWASP risks, playbooks, and FedRAMP 20x KSIs'
+                    : 'Explore FedRAMP 20x KSIs, FRMR requirements, and defined terms'
+                }
+                placeholder={
+                  scope === 'all'
+                    ? 'Search NIST 800-53, HIPAA, EU AI Act, LLM01, AWS, or type /compare...'
+                    : 'Search KSI-IAM-APM, VDR, or type /compare...'
+                }
                 className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-3.5 text-[15px] leading-6"
               />
               <TriggerMenu triggers={triggers} autoHighlight>
                 <TriggerMenuContent sideOffset={8}>
-                  <TriggerMenuEmpty>No matching FedRAMP 20x control or command</TriggerMenuEmpty>
+                  <TriggerMenuEmpty>
+                    {scope === 'all'
+                      ? 'No matching framework, control, playbook, or command'
+                      : 'No matching FedRAMP 20x control or command'}
+                  </TriggerMenuEmpty>
                   <TriggerMenuList>{renderTriggerMenuList}</TriggerMenuList>
                 </TriggerMenuContent>
               </TriggerMenu>
@@ -799,17 +979,26 @@ export function ComplianceHighlightExplorer({
         {/* Helpful contextual status or hint */}
         {showCompareHint ? (
           <p className="text-xs text-muted-foreground pl-1" role="status">
-            {parsed.entities.length === 0
-              ? 'Select two KSIs or FRMR processes to compare (e.g. KSI-IAM-APM vs KSI-IAM-JIT).'
-              : 'Add one more KSI or FRMR process to compare.'}
+            {scope === 'all'
+              ? parsed.entities.length === 0
+                ? 'Select two frameworks, controls, playbooks, or KSIs to compare (e.g. EU AI Act vs NIST AI RMF).'
+                : 'Add one more framework, control, playbook, or KSI to compare.'
+              : parsed.entities.length === 0
+                ? 'Select two KSIs or FRMR processes to compare (e.g. KSI-IAM-APM vs KSI-IAM-JIT).'
+                : 'Add one more KSI or FRMR process to compare.'}
           </p>
         ) : null}
 
         {/* Empty-state example chips & keyboard tip */}
         {isEmpty && (
           <div className="space-y-2.5 pt-1">
-            <Toolbar aria-label="Example FedRAMP 20x compliance queries" className="flex-wrap">
-              {EXAMPLE_PROMPTS.map((example) => (
+            <Toolbar
+              aria-label={
+                scope === 'all' ? 'Example GRC queries' : 'Example FedRAMP 20x compliance queries'
+              }
+              className="flex-wrap"
+            >
+              {examplePrompts.map((example) => (
                 <ToolbarButton
                   key={example.id}
                   type="button"
@@ -820,8 +1009,18 @@ export function ComplianceHighlightExplorer({
               ))}
             </Toolbar>
             <p className="text-xs text-muted-foreground pl-1">
-              Type <span className="font-mono text-foreground/80">/</span> for commands or{' '}
-              <span className="font-mono text-foreground/80">@</span> for KSIs and FRMR processes.
+              {scope === 'all' ? (
+                <>
+                  Type <span className="font-mono text-foreground/80">/</span> for commands or{' '}
+                  <span className="font-mono text-foreground/80">@</span> for frameworks, controls,
+                  playbooks, and FedRAMP 20x.
+                </>
+              ) : (
+                <>
+                  Type <span className="font-mono text-foreground/80">/</span> for commands or{' '}
+                  <span className="font-mono text-foreground/80">@</span> for KSIs and FRMR processes.
+                </>
+              )}
             </p>
           </div>
         )}

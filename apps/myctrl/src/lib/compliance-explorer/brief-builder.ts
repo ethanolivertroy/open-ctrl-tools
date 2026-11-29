@@ -19,9 +19,13 @@ export interface ExamplePromptDef {
   createValue: (index: FedRamp20xExplorerIndex) => TokenInputValue;
 }
 
-function tokenOrCode(index: FedRamp20xExplorerIndex, id: string): string | ReturnType<typeof createEntityToken> {
+function tokenOrCode(
+  index: FedRamp20xExplorerIndex,
+  id: string,
+  fallbackCode?: string,
+): string | ReturnType<typeof createEntityToken> {
   const entity = index.byId.get(id);
-  return entity ? createEntityToken(entity) : id;
+  return entity ? createEntityToken(entity) : (fallbackCode ?? id);
 }
 
 export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
@@ -52,7 +56,7 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
     createValue: (index) => [
       createCommandToken('requirements'),
       ' ',
-      tokenOrCode(index, 'FRMR-VDR'),
+      tokenOrCode(index, 'FRMR-VDR', 'VDR'),
       ' on Overdue Vulnerability and KEV',
     ],
   },
@@ -78,9 +82,87 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
 ];
 
+export const SITE_EXAMPLE_PROMPTS: ExamplePromptDef[] = [
+  {
+    id: 'eu-ai-vs-nist-rmf',
+    label: 'EU AI Act vs NIST AI RMF',
+    createValue: (index) => [
+      createCommandToken('compare'),
+      ' ',
+      tokenOrCode(index, 'fw:eu-ai-act', 'EU AI Act'),
+      ' vs ',
+      tokenOrCode(index, 'fw:nist-ai-rmf', 'NIST AI RMF'),
+      ' on high-risk AI',
+    ],
+  },
+  {
+    id: 'nist-ac-2',
+    label: 'NIST 800-53 AC-2',
+    createValue: (index) => [
+      'What does ',
+      tokenOrCode(index, 'ctrl:nist-800-53-r5:AC-2', 'AC-2'),
+      ' in ',
+      tokenOrCode(index, 'fw:nist-800-53-r5', 'NIST 800-53'),
+      ' require for audit logging and RBAC?',
+    ],
+  },
+  {
+    id: 'owasp-llm01-bedrock',
+    label: 'OWASP LLM01 + Bedrock',
+    createValue: (index) => [
+      'How to mitigate ',
+      tokenOrCode(index, 'ctrl:owasp-llm-top10:LLM01', 'LLM01'),
+      ' prompt injection in ',
+      tokenOrCode(index, 'pb:bedrock', 'Amazon Bedrock'),
+      '?',
+    ],
+  },
+  {
+    id: 'hipaa-vs-gdpr',
+    label: 'HIPAA vs GDPR',
+    createValue: (index) => [
+      createCommandToken('compare'),
+      ' ',
+      tokenOrCode(index, 'fw:hipaa-security', 'HIPAA'),
+      ' vs ',
+      tokenOrCode(index, 'fw:gdpr', 'GDPR'),
+      ' on encryption and breach notification',
+    ],
+  },
+  {
+    id: 'fedramp-20x-apm',
+    label: 'FedRAMP 20x KSI-IAM-APM',
+    createValue: (index) => [
+      'What does ',
+      tokenOrCode(index, 'KSI-IAM-APM'),
+      ' require for passwordless and persistent validation?',
+    ],
+  },
+  {
+    id: 'k8s-evidence',
+    label: '/evidence Kubernetes',
+    createValue: (index) => [
+      createCommandToken('evidence'),
+      ' ',
+      tokenOrCode(index, 'pb:kubernetes', 'Kubernetes'),
+      ' hardening and CLI checks',
+    ],
+  },
+];
+
 function getEntityControls(entity: ExplorerEntity, index: FedRamp20xExplorerIndex): string[] {
-  if (entity.kind === 'ksi' || entity.kind === 'family') {
+  if (entity.kind === 'ksi' || entity.kind === 'family' || entity.kind === 'control') {
     return entity.relatedControls;
+  }
+  if (entity.kind === 'playbook') {
+    const controls = new Set<string>();
+    for (const mapping of entity.controlMappings) {
+      for (const id of mapping.controlIds) controls.add(id);
+    }
+    return Array.from(controls);
+  }
+  if (entity.kind === 'framework') {
+    return entity.families.map((f) => f.code);
   }
   const controls = new Set<string>();
   for (const ksiId of entity.linkedKsiIds) {
@@ -95,6 +177,17 @@ function getEntityControls(entity: ExplorerEntity, index: FedRamp20xExplorerInde
 function getEntityToolNames(entity: ExplorerEntity, index: FedRamp20xExplorerIndex): string[] {
   if (entity.kind === 'ksi') {
     return entity.tools.map((t) => t.name);
+  }
+  if (entity.kind === 'playbook') {
+    return [entity.title];
+  }
+  if (entity.kind === 'framework') {
+    return entity.relatedPlaybookIds.map(
+      (id) => index.byId.get(`pb:${id}`)?.code || id,
+    );
+  }
+  if (entity.kind === 'control') {
+    return [entity.frameworkName];
   }
   const names = new Set<string>();
   const ksiIds = entity.kind === 'family' ? entity.ksiIds : entity.linkedKsiIds;
@@ -114,9 +207,10 @@ function getEntityMetricsSummary(entity: ExplorerEntity): {
   evidenceCount: string;
 } {
   if (entity.kind === 'ksi') {
-    const levels = [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
-      .filter(Boolean)
-      .join(' · ') || 'Moderate';
+    const levels =
+      [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
+        .filter(Boolean)
+        .join(' · ') || 'Moderate';
     return {
       impactOrScope: levels,
       requirementsCount: `${entity.assessmentQuestions.reduce((acc, g) => acc + g.questions.length, 0)} interview prompts`,
@@ -132,6 +226,34 @@ function getEntityMetricsSummary(entity: ExplorerEntity): {
       evidenceCount: `${entity.glossaryTerms.length} defined terms`,
     };
   }
+  if (entity.kind === 'framework') {
+    return {
+      impactOrScope: `${entity.domain.toUpperCase()} · ${entity.version}`,
+      requirementsCount: `${entity.controlCount} ${entity.itemLabel}`,
+      controlsCount: `${entity.families.length} ${entity.familyLabel.toLowerCase()}`,
+      evidenceCount: `${entity.crosswalkTargets.length} crosswalks · ${entity.relatedPlaybookIds.length} playbooks`,
+    };
+  }
+  if (entity.kind === 'playbook') {
+    const totalMapped = entity.controlMappings.reduce(
+      (sum, m) => sum + m.controlIds.length,
+      0,
+    );
+    return {
+      impactOrScope: entity.vendor || entity.category,
+      requirementsCount: `${entity.sources.length} authoritative sources`,
+      controlsCount: `${totalMapped} mapped controls`,
+      evidenceCount: `${entity.commands.length} CLI/API checks`,
+    };
+  }
+  if (entity.kind === 'control') {
+    return {
+      impactOrScope: `${entity.frameworkName} · ${entity.familyName || entity.family}`,
+      requirementsCount: entity.isRiskList ? 'OWASP Risk Entry' : 'Control Requirement',
+      controlsCount: `${entity.relatedControls.length} related controls`,
+      evidenceCount: entity.family,
+    };
+  }
   return {
     impactOrScope: `${entity.ksiIds.length} KSIs`,
     requirementsCount: `${entity.termNames.length} defined terms`,
@@ -141,7 +263,8 @@ function getEntityMetricsSummary(entity: ExplorerEntity): {
 }
 
 /**
- * Compare two FedRAMP 20x entities (KSIs, FRMR processes, or families) side by side.
+ * Compare any two GRC entities (frameworks, controls, playbooks, KSIs, FRMR
+ * processes, or families) side by side.
  */
 export function compareEntities(
   left: ExplorerEntity,
@@ -167,25 +290,30 @@ export function compareEntities(
   const leftMetrics = getEntityMetricsSummary(left);
   const rightMetrics = getEntityMetricsSummary(right);
 
+  const controlsRowLabel =
+    left.kind === 'framework' && right.kind === 'framework'
+      ? 'Shared Domains / Families'
+      : 'Control Mappings';
+
   const metricRows: ComparisonMetricRow[] = [
     {
-      label: 'Scope / Impact',
+      label: 'Scope / Version',
       leftValue: leftMetrics.impactOrScope,
       rightValue: rightMetrics.impactOrScope,
     },
     {
-      label: 'Requirements / Assessment',
+      label: 'Requirements / Size',
       leftValue: leftMetrics.requirementsCount,
       rightValue: rightMetrics.requirementsCount,
     },
     {
-      label: 'Control Mappings',
+      label: controlsRowLabel,
       leftValue: leftMetrics.controlsCount,
       rightValue: rightMetrics.controlsCount,
       highlight: sharedControls.length > 0,
     },
     {
-      label: 'Evidence & Tooling',
+      label: 'Evidence & Crosswalks',
       leftValue: leftMetrics.evidenceCount,
       rightValue: rightMetrics.evidenceCount,
       highlight: sharedToolNames.length > 0,
@@ -205,7 +333,7 @@ export function compareEntities(
 }
 
 /**
- * Find sibling KSIs in the same family or semantically linked entities for follow-up chips.
+ * Find semantically related entities for popover quick-swaps.
  */
 export function getRelatedEntitySuggestions(
   entity: ExplorerEntity,
@@ -239,12 +367,69 @@ export function getRelatedEntitySuggestions(
       }
       if (results.length >= limit) break;
     }
-  } else {
+  } else if (entity.kind === 'family') {
     for (const ksiId of entity.ksiIds) {
       const ksi = index.byId.get(ksiId);
       if (ksi && !seen.has(ksi.id)) {
         seen.add(ksi.id);
         results.push(ksi);
+      }
+      if (results.length >= limit) break;
+    }
+  } else if (entity.kind === 'framework') {
+    for (const cw of entity.crosswalkTargets) {
+      const target = index.byId.get(`fw:${cw.id}`);
+      if (target && !seen.has(target.id)) {
+        seen.add(target.id);
+        results.push(target);
+      }
+      if (results.length >= limit) break;
+    }
+    for (const pbId of entity.relatedPlaybookIds) {
+      const pb = index.byId.get(`pb:${pbId}`);
+      if (pb && !seen.has(pb.id)) {
+        seen.add(pb.id);
+        results.push(pb);
+      }
+      if (results.length >= limit) break;
+    }
+    for (const peer of index.frameworks) {
+      if (peer.domain === entity.domain && !seen.has(peer.id)) {
+        seen.add(peer.id);
+        results.push(peer);
+      }
+      if (results.length >= limit) break;
+    }
+  } else if (entity.kind === 'playbook') {
+    for (const m of entity.controlMappings) {
+      const fw = index.byId.get(`fw:${m.frameworkId}`);
+      if (fw && !seen.has(fw.id)) {
+        seen.add(fw.id);
+        results.push(fw);
+      }
+      if (results.length >= limit) break;
+    }
+    for (const peer of index.playbooks) {
+      if (peer.category === entity.category && !seen.has(peer.id)) {
+        seen.add(peer.id);
+        results.push(peer);
+      }
+      if (results.length >= limit) break;
+    }
+  } else {
+    const parentFw = index.byId.get(`fw:${entity.frameworkId}`);
+    if (parentFw && !seen.has(parentFw.id)) {
+      seen.add(parentFw.id);
+      results.push(parentFw);
+    }
+    for (const peer of index.controls) {
+      if (
+        peer.frameworkId === entity.frameworkId &&
+        peer.family === entity.family &&
+        !seen.has(peer.id)
+      ) {
+        seen.add(peer.id);
+        results.push(peer);
       }
       if (results.length >= limit) break;
     }
@@ -254,7 +439,7 @@ export function getRelatedEntitySuggestions(
 }
 
 /**
- * Build contextual follow-up prompt chips based on the active entities & command.
+ * Build contextual follow-up prompt chips based on active entities & command.
  */
 export function buildFollowUpSuggestions(
   parsed: ParsedComposerState,
@@ -361,14 +546,10 @@ export function buildFollowUpSuggestions(
       chips.push({
         id: `glossary-${primary.id}`,
         label: `Review ${primary.code} FRD definitions`,
-        value: [
-          createCommandToken('glossary'),
-          ' ',
-          createEntityToken(primary),
-        ],
+        value: [createCommandToken('glossary'), ' ', createEntityToken(primary)],
       });
     }
-  } else {
+  } else if (primary.kind === 'family') {
     const firstKsi = index.byId.get(primary.ksiIds[0] || '');
     if (firstKsi) {
       chips.push({
@@ -382,6 +563,178 @@ export function buildFollowUpSuggestions(
       label: `Crosswalk ${primary.code} family to 800-53`,
       value: [createCommandToken('crosswalk'), ' ', createEntityToken(primary), ' to 800-53'],
     });
+  } else if (primary.kind === 'framework') {
+    const cwPeer = primary.crosswalkTargets
+      .map((c) => index.byId.get(`fw:${c.id}`))
+      .find((e): e is ExplorerEntity => Boolean(e));
+    const domainPeer = index.frameworks.find(
+      (f) => f.domain === primary.domain && f.id !== primary.id,
+    );
+    const compareTarget = cwPeer || domainPeer;
+
+    if (compareTarget && parsed.entities.length < 2) {
+      chips.push({
+        id: `compare-${primary.id}-${compareTarget.id}`,
+        label: `Compare ${primary.code} vs ${compareTarget.code}`,
+        value: [
+          createCommandToken('compare'),
+          ' ',
+          createEntityToken(primary),
+          ' vs ',
+          createEntityToken(compareTarget),
+        ],
+      });
+    }
+
+    const playbook = primary.relatedPlaybookIds
+      .map((id) => index.byId.get(`pb:${id}`))
+      .find((e): e is ExplorerEntity => Boolean(e));
+    if (playbook) {
+      chips.push({
+        id: `pb-${playbook.id}`,
+        label: `Hardening playbook: ${playbook.code}`,
+        value: [
+          createCommandToken('evidence'),
+          ' ',
+          createEntityToken(primary),
+          ' with ',
+          createEntityToken(playbook),
+        ],
+      });
+    }
+
+    const firstControl = index.controls.find((c) => c.frameworkId === primary.frameworkId);
+    if (firstControl) {
+      chips.push({
+        id: `ctrl-${firstControl.id}`,
+        label: `Inspect ${firstControl.code}`,
+        value: [
+          'What does ',
+          createEntityToken(firstControl),
+          ' in ',
+          createEntityToken(primary),
+          ' require?',
+        ],
+      });
+    }
+
+    if (parsed.command !== 'crosswalk' && cwPeer) {
+      chips.push({
+        id: `cw-${primary.id}-${cwPeer.id}`,
+        label: `Crosswalk ${primary.code} to ${cwPeer.code}`,
+        value: [
+          createCommandToken('crosswalk'),
+          ' ',
+          createEntityToken(primary),
+          ' to ',
+          createEntityToken(cwPeer),
+        ],
+      });
+    }
+
+    if (parsed.command !== 'requirements') {
+      chips.push({
+        id: `req-${primary.id}`,
+        label: `Inspect ${primary.code} ${primary.familyLabel.toLowerCase()}`,
+        value: [
+          createCommandToken('requirements'),
+          ' ',
+          createEntityToken(primary),
+          ...(parsed.entities[1] ? [' vs ', createEntityToken(parsed.entities[1])] : []),
+        ],
+      });
+    }
+
+    if (chips.length === 0) {
+      chips.push({
+        id: `ev-${primary.id}`,
+        label: `Check ${primary.code} evidence & tooling`,
+        value: [createCommandToken('evidence'), ' ', createEntityToken(primary)],
+      });
+    }
+  } else if (primary.kind === 'playbook') {
+    if (parsed.command !== 'evidence') {
+      chips.push({
+        id: `ev-${primary.id}`,
+        label: `CLI checks for ${primary.code}`,
+        value: [
+          createCommandToken('evidence'),
+          ' ',
+          createEntityToken(primary),
+          ' audit logging and hardening',
+        ],
+      });
+    }
+
+    const mappedFw = primary.controlMappings
+      .map((m) => index.byId.get(`fw:${m.frameworkId}`))
+      .find((e): e is ExplorerEntity => Boolean(e));
+    if (mappedFw) {
+      chips.push({
+        id: `fw-${mappedFw.id}`,
+        label: `View ${mappedFw.code} mappings`,
+        value: [
+          createCommandToken('crosswalk'),
+          ' ',
+          createEntityToken(primary),
+          ' to ',
+          createEntityToken(mappedFw),
+        ],
+      });
+    }
+
+    if (parsed.entities.length < 2) {
+      const peerPlaybook = index.playbooks.find(
+        (p) => p.category === primary.category && p.id !== primary.id,
+      );
+      if (peerPlaybook) {
+        chips.push({
+          id: `cmp-${primary.id}-${peerPlaybook.id}`,
+          label: `Compare ${primary.code} vs ${peerPlaybook.code}`,
+          value: [
+            createCommandToken('compare'),
+            ' ',
+            createEntityToken(primary),
+            ' vs ',
+            createEntityToken(peerPlaybook),
+          ],
+        });
+      }
+    }
+  } else {
+    const parentFw = index.byId.get(`fw:${primary.frameworkId}`);
+    if (parentFw) {
+      chips.push({
+        id: `parent-${parentFw.id}`,
+        label: `Browse ${parentFw.code} (${primary.family})`,
+        value: [
+          createCommandToken('requirements'),
+          ' ',
+          createEntityToken(primary),
+          ' in ',
+          createEntityToken(parentFw),
+        ],
+      });
+    }
+    const peerCtrl = index.controls.find(
+      (c) =>
+        c.frameworkId === primary.frameworkId &&
+        c.family === primary.family &&
+        c.id !== primary.id,
+    );
+    if (peerCtrl && parsed.entities.length < 2) {
+      chips.push({
+        id: `compare-${primary.id}-${peerCtrl.id}`,
+        label: `Compare ${primary.code} vs ${peerCtrl.code}`,
+        value: [
+          createCommandToken('compare'),
+          ' ',
+          createEntityToken(primary),
+          ' vs ',
+          createEntityToken(peerCtrl),
+        ],
+      });
+    }
   }
 
   return chips.slice(0, 3);
@@ -411,8 +764,8 @@ function fitLinesToBudget(lines: string[], maxChars: number): string {
 }
 
 /**
- * Synthesize a 100% deterministic, zero-AI-cost compliance brief from local
- * FedRAMP 20x datasets, plus a grounded prompt ready for BYOK/Grok/Ollama/MCP.
+ * Synthesize a deterministic local compliance brief from indexed datasets,
+ * plus a budgeted grounded prompt ready for BYOK/Grok/Ollama/MCP.
  */
 export function buildDeterministicBrief(
   parsed: ParsedComposerState,
@@ -424,8 +777,15 @@ export function buildDeterministicBrief(
   const summaryPoints: string[] = [];
   const requirementsHighlights: DeterministicBrief['requirementsHighlights'] = [];
   const commandSnippets: BriefCommandSnippet[] = [];
-  const controlSet = new Set<string>();
+  const controlSet = new Map<string, string>(); // uppercase ID -> href
   const glossaryMap = new Map<string, GlossaryTerm>();
+
+  const addNistControlRef = (id: string) => {
+    const key = id.toUpperCase();
+    if (!controlSet.has(key)) {
+      controlSet.set(key, `/frameworks/nist-800-53-r5/${slugifyControlId(id)}`);
+    }
+  };
 
   for (const term of parsed.glossaryTerms) {
     glossaryMap.set(term.id, term);
@@ -435,23 +795,23 @@ export function buildDeterministicBrief(
     const cmp = compareEntities(entities[0], entities[1], index);
     summaryPoints.push(
       `Comparing ${cmp.left.code} (${cmp.left.title}) and ${cmp.right.code} (${cmp.right.title}).`,
-      `Control overlap: ${cmp.sharedControls.length} shared NIST 800-53 controls (${cmp.sharedControls.slice(0, 6).map((c) => c.toUpperCase()).join(', ') || 'none'}).`,
-      `Shared tooling coverage: ${cmp.sharedToolNames.length > 0 ? cmp.sharedToolNames.join(', ') : 'distinct provider checks'}.`,
+      `Overlap: ${cmp.sharedControls.length} shared items (${cmp.sharedControls.slice(0, 6).map((c) => c.toUpperCase()).join(', ') || 'distinct domains'}).`,
     );
   }
 
   for (const entity of entities) {
     if (entity.kind === 'ksi') {
-      const impact = [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
-        .filter(Boolean)
-        .join(' & ');
+      const impact =
+        [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
+          .filter(Boolean)
+          .join(' & ') || 'Moderate';
       summaryPoints.push(
-        `${entity.code} (${entity.title}, ${impact || 'Moderate'} impact): ${entity.description}`,
+        `${entity.code} (${entity.title}, ${impact} impact): ${entity.description}`,
       );
       if (entity.implementationInsight) {
         summaryPoints.push(`Mature 20x pattern (${entity.code}): ${entity.implementationInsight}`);
       }
-      for (const ctrl of entity.relatedControls) controlSet.add(ctrl);
+      for (const ctrl of entity.relatedControls) addNistControlRef(ctrl);
       for (const term of entity.glossaryTerms) glossaryMap.set(term.id, term);
 
       for (const tool of entity.tools) {
@@ -500,7 +860,7 @@ export function buildDeterministicBrief(
       for (const ksiId of entity.linkedKsiIds) {
         const ksi = index.byId.get(ksiId);
         if (ksi && ksi.kind === 'ksi') {
-          for (const ctrl of ksi.relatedControls) controlSet.add(ctrl);
+          for (const ctrl of ksi.relatedControls) addNistControlRef(ctrl);
           for (const tool of ksi.tools.slice(0, 1)) {
             const firstCmd = tool.commands[0];
             if (firstCmd) {
@@ -514,12 +874,79 @@ export function buildDeterministicBrief(
           }
         }
       }
-    } else {
+    } else if (entity.kind === 'family') {
       summaryPoints.push(
         `${entity.code} (${entity.title}): covers ${entity.ksiIds.length} KSIs, ${entity.relatedControls.length} NIST 800-53 controls, and ${entity.totalTools} programmatic tool integrations.`,
       );
-      for (const ctrl of entity.relatedControls) controlSet.add(ctrl);
+      for (const ctrl of entity.relatedControls) addNistControlRef(ctrl);
       for (const term of entity.glossaryTerms) glossaryMap.set(term.id, term);
+    } else if (entity.kind === 'framework') {
+      const topFamilies = entity.families
+        .slice(0, 5)
+        .map((f) => `${f.name} (${f.count})`)
+        .join(', ');
+      summaryPoints.push(
+        `${entity.code} (${entity.version}): ${entity.controlCount} ${entity.itemLabel} across ${entity.families.length} ${entity.familyLabel.toLowerCase()}. ${entity.description}`,
+      );
+      if (topFamilies) {
+        summaryPoints.push(`Key ${entity.familyLabel.toLowerCase()} in ${entity.code}: ${topFamilies}.`);
+      }
+      if (entity.crosswalkTargets.length > 0) {
+        summaryPoints.push(
+          `Direct crosswalks from ${entity.code}: ${entity.crosswalkTargets.map((c) => c.name).join(', ')}.`,
+        );
+      }
+      for (const pbId of entity.relatedPlaybookIds.slice(0, 2)) {
+        const pb = index.byId.get(`pb:${pbId}`);
+        if (pb && pb.kind === 'playbook') {
+          for (const cmd of pb.commands.slice(0, 1)) {
+            commandSnippets.push({
+              sourceLabel: pb.code,
+              toolName: cmd.tool || 'cli',
+              description: cmd.description,
+              command: cmd.command,
+            });
+          }
+        }
+      }
+    } else if (entity.kind === 'playbook') {
+      const mappingText = entity.controlMappings
+        .map((m) => `${m.frameworkName} (${m.controlIds.slice(0, 4).join(', ')})`)
+        .join('; ');
+      summaryPoints.push(
+        `${entity.code}${entity.vendor ? ` (${entity.vendor})` : ''}: ${entity.description}`,
+      );
+      if (mappingText) {
+        summaryPoints.push(`Mapped controls: ${mappingText}.`);
+      }
+      for (const m of entity.controlMappings) {
+        if (m.frameworkId === 'nist-800-53-r5') {
+          for (const id of m.controlIds) addNistControlRef(id);
+        }
+      }
+      for (const cmd of entity.commands.slice(0, 3)) {
+        commandSnippets.push({
+          sourceLabel: entity.code,
+          toolName: cmd.tool || 'cli',
+          description: cmd.description,
+          command: cmd.command,
+        });
+      }
+    } else {
+      summaryPoints.push(
+        `${entity.code} (${entity.frameworkName}, ${entity.familyName || entity.family}): ${entity.description}`,
+      );
+      for (const rel of entity.relatedControls) {
+        if (entity.frameworkId === 'nist-csf-v2' || entity.frameworkId === 'nist-800-53-r5') {
+          addNistControlRef(rel);
+        } else {
+          const matchedCtrl = index.byCode.get(rel.toLowerCase());
+          const url = matchedCtrl ? matchedCtrl.url : entity.url;
+          if (!controlSet.has(rel.toUpperCase())) {
+            controlSet.set(rel.toUpperCase(), url);
+          }
+        }
+      }
     }
   }
 
@@ -530,21 +957,18 @@ export function buildDeterministicBrief(
       );
     } else if (parsed.topics.length > 0) {
       summaryPoints.push(
-        `Detected ${parsed.topics.length} compliance topic signal${parsed.topics.length === 1 ? '' : 's'}. Type @ or a KSI ID (such as KSI-IAM-APM or VDR) to anchor specific FedRAMP 20x controls.`,
+        `Detected ${parsed.topics.length} compliance topic signal${parsed.topics.length === 1 ? '' : 's'}. Type @ or a code like NIST 800-53, HIPAA, LLM01, or KSI-IAM-APM to anchor specific controls.`,
       );
     } else {
       summaryPoints.push(
-        'No KSI or FRMR token selected yet. Type @ to pick a KSI or FRMR process.',
+        'No item selected yet. Type @ to pick a framework, control, playbook, or FedRAMP 20x KSI.',
       );
     }
   }
 
-  const relatedControls = Array.from(controlSet)
+  const relatedControls = Array.from(controlSet.entries())
     .slice(0, 16)
-    .map((id) => ({
-      id: id.toUpperCase(),
-      url: `/frameworks/nist-800-53-r5/${slugifyControlId(id)}`,
-    }));
+    .map(([id, url]) => ({ id, url }));
 
   const glossaryTerms = Array.from(glossaryMap.values()).slice(0, 8);
 
@@ -553,12 +977,21 @@ export function buildDeterministicBrief(
       ? `${entities[0].code} vs ${entities[1].code}`
       : primary
         ? `${primary.code}: ${primary.title}`
-        : 'FedRAMP 20x Summary';
+        : index.frameworks.length > 0
+          ? 'GRC Summary'
+          : 'FedRAMP 20x Summary';
+
+  const hasNonFedRampEntity = entities.some(
+    (e) => e.kind === 'framework' || e.kind === 'playbook' || e.kind === 'control',
+  );
+  const groundedHeader = hasNonFedRampEntity
+    ? 'Grounded GRC Reference Context (from myctrl.tools):'
+    : 'Grounded FedRAMP 20x Reference Context (from myctrl.tools):';
 
   const groundedLines: string[] = [
     `Question: ${parsed.plainText || title}`,
     '',
-    'Grounded FedRAMP 20x Reference Context (from myctrl.tools):',
+    groundedHeader,
   ];
 
   for (const point of summaryPoints.slice(0, 6)) {
@@ -571,7 +1004,7 @@ export function buildDeterministicBrief(
     }
   }
   if (relatedControls.length > 0) {
-    groundedLines.push('', `Related NIST SP 800-53 Rev 5: ${relatedControls.map((c) => c.id).join(', ')}`);
+    groundedLines.push('', `Related Controls: ${relatedControls.map((c) => c.id).join(', ')}`);
   }
   if (glossaryTerms.length > 0) {
     groundedLines.push('', 'FRD Defined Terms:');
@@ -580,7 +1013,7 @@ export function buildDeterministicBrief(
     }
   }
   if (commandSnippets.length > 0) {
-    groundedLines.push('', 'Example Evidence Collection Commands:');
+    groundedLines.push('', 'Example Verification Commands:');
     for (const snip of commandSnippets.slice(0, 4)) {
       groundedLines.push(`- ${snip.sourceLabel} / ${snip.toolName} (${snip.description}): \`${snip.command}\``);
     }

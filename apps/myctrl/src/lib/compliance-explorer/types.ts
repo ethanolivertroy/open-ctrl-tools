@@ -3,7 +3,21 @@ import type { FRMRRequirement } from '@/data/fedramp-20x-requirements';
 import type { GlossaryTerm } from '@/data/fedramp-20x-glossary';
 import type { KSITool, TrustCenterComponent } from '@/data/types';
 
-export type ExplorerEntityKind = 'ksi' | 'frmr-process' | 'family';
+export type ExplorerEntityKind =
+  | 'ksi'
+  | 'frmr-process'
+  | 'family'
+  | 'framework'
+  | 'playbook'
+  | 'control';
+
+export type GrcDomainKey =
+  | 'federal'
+  | 'ai'
+  | 'owasp'
+  | 'privacy'
+  | 'international'
+  | 'enterprise';
 
 export type ExplorerCommandId =
   | 'compare'
@@ -101,7 +115,151 @@ export interface FamilyEntity {
   url: string;
 }
 
-export type ExplorerEntity = KSIEntity | FRMRProcessEntity | FamilyEntity;
+export interface FrameworkEntity {
+  kind: 'framework';
+  id: string;
+  frameworkId: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  accent: ExplorerAccent;
+  version: string;
+  frameworkType: 'framework' | 'risk-list';
+  domain: GrcDomainKey;
+  basePath: '/frameworks' | '/risk-lists';
+  controlCount: number;
+  familyLabel: string;
+  itemLabel: string;
+  tags: string[];
+  families: Array<{ code: string; name: string; count: number }>;
+  crosswalkTargets: Array<{ id: string; name: string; href: string }>;
+  relatedPlaybookIds: string[];
+  officialUrl?: string;
+  glossaryTerms: GlossaryTerm[];
+  url: string;
+}
+
+export interface PlaybookEntity {
+  kind: 'playbook';
+  id: string;
+  playbookId: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  accent: ExplorerAccent;
+  vendor?: string;
+  category: string;
+  controlMappings: Array<{
+    frameworkId: string;
+    frameworkName: string;
+    controlIds: string[];
+  }>;
+  commands: Array<{
+    description: string;
+    command: string;
+    tool?: string;
+  }>;
+  sources: Array<{ title: string; url: string }>;
+  glossaryTerms: GlossaryTerm[];
+  url: string;
+}
+
+export interface ControlEntity {
+  kind: 'control';
+  id: string;
+  controlId: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  accent: ExplorerAccent;
+  frameworkId: string;
+  frameworkName: string;
+  family: string;
+  familyName: string;
+  domain: GrcDomainKey;
+  isRiskList?: boolean;
+  relatedControls: string[];
+  glossaryTerms: GlossaryTerm[];
+  url: string;
+}
+
+export type ExplorerEntity =
+  | KSIEntity
+  | FRMRProcessEntity
+  | FamilyEntity
+  | FrameworkEntity
+  | PlaybookEntity
+  | ControlEntity;
+
+/** Serializable build-time summaries transferred from Astro pages or static JSON */
+export interface ExplorerFrameworkSummary {
+  id: string;
+  code: string;
+  aliases: string[];
+  name: string;
+  version: string;
+  description: string;
+  frameworkType: 'framework' | 'risk-list';
+  domain: GrcDomainKey;
+  basePath: '/frameworks' | '/risk-lists';
+  controlCount: number;
+  familyLabel: string;
+  itemLabel: string;
+  tags: string[];
+  families: Array<{ code: string; name: string; count: number }>;
+  crosswalkTargets: Array<{ id: string; name: string; href: string }>;
+  relatedPlaybookIds: string[];
+  officialUrl?: string;
+  url: string;
+}
+
+export interface ExplorerPlaybookSummary {
+  id: string;
+  code: string;
+  aliases: string[];
+  name: string;
+  vendor?: string;
+  category: string;
+  description: string;
+  controlMappings: Array<{
+    frameworkId: string;
+    frameworkName: string;
+    controlIds: string[];
+  }>;
+  commands: Array<{
+    description: string;
+    command: string;
+    tool?: string;
+  }>;
+  sources: Array<{ title: string; url: string }>;
+  url: string;
+}
+
+export interface ExplorerControlSummary {
+  id: string;
+  controlId: string;
+  code: string;
+  aliases: string[];
+  title: string;
+  description: string;
+  frameworkId: string;
+  frameworkName: string;
+  family: string;
+  familyName: string;
+  domain: GrcDomainKey;
+  isRiskList?: boolean;
+  relatedControls: string[];
+  url: string;
+}
+
+export interface SiteExplorerCatalog {
+  frameworks: ExplorerFrameworkSummary[];
+  playbooks: ExplorerPlaybookSummary[];
+  controls: ExplorerControlSummary[];
+}
 
 export interface AutoTokenRule {
   phrase: string;
@@ -111,7 +269,14 @@ export interface AutoTokenRule {
 
 export type HighlightSection = 'overview' | 'metrics' | 'evidence' | 'glossary';
 
-export type TopicCategory = 'glossary' | 'evidence' | 'crosswalk' | 'requirement' | 'architecture';
+export type TopicCategory =
+  | 'glossary'
+  | 'evidence'
+  | 'crosswalk'
+  | 'requirement'
+  | 'architecture'
+  | 'ai-governance'
+  | 'privacy';
 
 export interface TopicRule {
   key: string;
@@ -206,6 +371,9 @@ export interface FedRamp20xExplorerIndex {
   ksis: KSIEntity[];
   processes: FRMRProcessEntity[];
   families: FamilyEntity[];
+  frameworks: FrameworkEntity[];
+  playbooks: PlaybookEntity[];
+  controls: ControlEntity[];
   glossaryTerms: GlossaryTerm[];
   autoTokenRules: AutoTokenRule[];
   topicRules: TopicRule[];

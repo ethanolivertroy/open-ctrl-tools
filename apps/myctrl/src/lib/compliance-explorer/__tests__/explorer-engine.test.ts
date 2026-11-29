@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { getFedRamp20xExplorerIndex } from '../fedramp-20x-index';
+import {
+  buildComplianceExplorerIndex,
+  getFedRamp20xExplorerIndex,
+} from '../fedramp-20x-index';
 import {
   autoTokenizeValue,
   createCommandToken,
@@ -11,10 +14,12 @@ import {
 import {
   EXAMPLE_PROMPTS,
   MAX_GROUNDED_PROMPT_CHARS,
+  SITE_EXAMPLE_PROMPTS,
   buildDeterministicBrief,
   buildFollowUpSuggestions,
   compareEntities,
 } from '../brief-builder';
+import { buildSiteExplorerCatalog } from '../site-catalog-builder';
 
 describe('FedRAMP 20x compliance explorer index', () => {
   const index = getFedRamp20xExplorerIndex();
@@ -185,5 +190,88 @@ describe('composer parsing, comparison, follow-ups, and deterministic brief', ()
     expect(brief.groundedPrompt).toContain('Grounded FedRAMP 20x Reference Context');
     expect(brief.groundedPrompt.length).toBeLessThanOrEqual(MAX_GROUNDED_PROMPT_CHARS);
     expect(brief.groundedPrompt.length).toBeLessThanOrEqual(5000);
+  });
+});
+
+describe('site-wide GRC explorer catalog & engine', () => {
+  const coreCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: false });
+  const fullCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: true });
+  const siteIndex = buildComplianceExplorerIndex(fullCatalog);
+
+  it('indexes all 80 frameworks, 29 playbooks, and flagship + OWASP controls', () => {
+    expect(coreCatalog.frameworks).toHaveLength(80);
+    expect(coreCatalog.playbooks).toHaveLength(29);
+    expect(coreCatalog.controls).toHaveLength(56);
+
+    expect(fullCatalog.frameworks).toHaveLength(80);
+    expect(fullCatalog.playbooks).toHaveLength(29);
+    expect(fullCatalog.controls.length).toBeGreaterThanOrEqual(650);
+
+    expect(siteIndex.frameworks).toHaveLength(80);
+    expect(siteIndex.playbooks).toHaveLength(29);
+    expect(siteIndex.controls.length).toBeGreaterThanOrEqual(650);
+  });
+
+  it('auto-tokenizes cross-GRC phrases without misfiring on lowercase prose', () => {
+    const cases: Array<{ text: string; expectedIds: string[] }> = [
+      { text: 'EU AI Act vs NIST AI RMF ', expectedIds: ['fw:eu-ai-act', 'fw:nist-ai-rmf'] },
+      { text: 'LLM01 in Amazon Bedrock ', expectedIds: ['ctrl:owasp-llm-top10:LLM01', 'pb:bedrock'] },
+      { text: 'AC-2 in NIST 800-53 ', expectedIds: ['ctrl:nist-800-53-r5:AC-2', 'fw:nist-800-53-r5'] },
+      { text: 'HIPAA vs GDPR ', expectedIds: ['fw:hipaa-security', 'fw:gdpr'] },
+      { text: 'Kubernetes ', expectedIds: ['pb:kubernetes'] },
+    ];
+
+    for (const { text, expectedIds } of cases) {
+      const tokenized = autoTokenizeValue([text], siteIndex, { includeTrailingEnd: true });
+      const parsed = parseComposerValue(tokenized.value, siteIndex);
+      for (const expectedId of expectedIds) {
+        expect(parsed.entityIds).toContain(expectedId);
+      }
+    }
+
+    const proseMatches = findAutoTokenMatches(
+      'check our security and access controls daily',
+      siteIndex,
+      { includeTrailingEnd: true },
+    );
+    expect(proseMatches).toHaveLength(0);
+  });
+
+  it('resolves every SITE_EXAMPLE_PROMPTS starter query cleanly and stays within prompt budget', () => {
+    expect(SITE_EXAMPLE_PROMPTS.length).toBeGreaterThanOrEqual(5);
+
+    for (const example of SITE_EXAMPLE_PROMPTS) {
+      const value = example.createValue(siteIndex);
+      const parsed = parseComposerValue(value, siteIndex);
+      const brief = buildDeterministicBrief(parsed, siteIndex);
+      const followUps = buildFollowUpSuggestions(parsed, siteIndex);
+
+      expect(parsed.entities.length).toBeGreaterThanOrEqual(1);
+      if (parsed.command === 'compare') {
+        expect(parsed.entities.length).toBeGreaterThanOrEqual(2);
+      }
+      expect(brief.summaryPoints.length).toBeGreaterThan(0);
+      expect(followUps.length).toBeGreaterThan(0);
+      expect(brief.groundedPrompt.length).toBeLessThanOrEqual(MAX_GROUNDED_PROMPT_CHARS);
+    }
+  });
+
+  it('compares fw:eu-ai-act vs fw:nist-ai-rmf with grounded GRC prompt budget', () => {
+    const euAiAct = siteIndex.byId.get('fw:eu-ai-act');
+    const nistAiRmf = siteIndex.byId.get('fw:nist-ai-rmf');
+    expect(euAiAct).toBeDefined();
+    expect(nistAiRmf).toBeDefined();
+
+    const cmp = compareEntities(euAiAct!, nistAiRmf!, siteIndex);
+    expect(cmp.metricRows.length).toBeGreaterThanOrEqual(3);
+
+    const parsed = parseComposerValue(
+      [createCommandToken('compare'), ' ', createEntityToken(euAiAct!), ' vs ', createEntityToken(nistAiRmf!)],
+      siteIndex,
+    );
+    const brief = buildDeterministicBrief(parsed, siteIndex);
+
+    expect(brief.groundedPrompt).toContain('Grounded GRC Reference Context (from myctrl.tools):');
+    expect(brief.groundedPrompt.length).toBeLessThanOrEqual(MAX_GROUNDED_PROMPT_CHARS);
   });
 });

@@ -11,12 +11,17 @@ import type { FRMRRequirement } from '@/data/fedramp-20x-requirements';
 import { slugifyControlId } from '@/lib/slugify';
 import type {
   AutoTokenRule,
+  ControlEntity,
   ExplorerAccent,
   ExplorerEntity,
   FamilyEntity,
   FRMRProcessEntity,
+  FrameworkEntity,
+  GrcDomainKey,
   HighlightSection,
   KSIEntity,
+  PlaybookEntity,
+  SiteExplorerCatalog,
   TopicCategory,
   TopicRule,
   FedRamp20xExplorerIndex,
@@ -74,6 +79,49 @@ const FAMILY_ACCENTS: Record<string, ExplorerAccent> = {
   SCR: 'teal',
   SVC: 'slate',
 };
+
+const DOMAIN_ACCENTS: Record<GrcDomainKey, ExplorerAccent> = {
+  federal: 'blue',
+  ai: 'violet',
+  owasp: 'rose',
+  privacy: 'teal',
+  international: 'indigo',
+  enterprise: 'slate',
+};
+
+const PLAYBOOK_CATEGORY_ACCENTS: Record<string, ExplorerAccent> = {
+  cloud: 'cyan',
+  identity: 'blue',
+  containerized: 'emerald',
+  'security-tools': 'amber',
+  devsecops: 'teal',
+  ai: 'violet',
+};
+
+const CASE_INSENSITIVE_SHORT_CODES = new Set([
+  'hipaa',
+  'gdpr',
+  'ccpa',
+  'cmmc',
+  'ssdf',
+  'okta',
+  'snyk',
+]);
+
+function shouldRequireCaseSensitiveAutoRule(phrase: string, kind: 'framework' | 'playbook' | 'control'): boolean {
+  const lower = phrase.toLowerCase();
+  if (CASE_INSENSITIVE_SHORT_CODES.has(lower)) return false;
+  if (kind === 'control') {
+    // Allow lowercase typing for unmistakable long dotted/hyphenated IDs like LLM01, GV.OC-01, GOVERN-1.1
+    if (/^[a-z]{3,}\d{2}$/i.test(phrase) || phrase.length >= 7) {
+      return !/[a-z]/.test(phrase) && phrase.length < 6;
+    }
+    return true;
+  }
+  if (phrase.length <= 4) return true;
+  if (!/[a-z]/.test(phrase) && !/\s/.test(phrase)) return true;
+  return false;
+}
 
 const PROCESS_METADATA: Record<
   string,
@@ -244,6 +292,10 @@ const STATIC_TOPIC_DEFS: Array<{
       'validation hint',
       'dashboard',
       'dashboards',
+      'hardening',
+      'audit logging',
+      'stig',
+      'sbom',
     ],
     category: 'evidence',
     highlightSections: ['evidence'],
@@ -270,7 +322,7 @@ const STATIC_TOPIC_DEFS: Array<{
   },
   {
     key: 'topic-crosswalk',
-    label: 'NIST 800-53 Crosswalk',
+    label: 'Framework Crosswalk',
     phrases: ['800-53', 'nist 800-53', 'crosswalk', 'rev 5', 'related controls'],
     category: 'crosswalk',
     highlightSections: ['metrics'],
@@ -298,8 +350,13 @@ const STATIC_TOPIC_DEFS: Array<{
       'fido2',
       'passkeys',
       'mfa',
+      'zero trust',
+      'rbac',
+      'sso',
       'fips',
       'encryption',
+      'tls',
+      'kms',
       'cryptographic',
     ],
     category: 'architecture',
@@ -310,6 +367,43 @@ const STATIC_TOPIC_DEFS: Array<{
     label: 'Recovery & Backups',
     phrases: ['backups', 'backup', 'rto', 'rpo', 'failover', 'availability'],
     category: 'architecture',
+    highlightSections: ['overview', 'evidence'],
+  },
+  {
+    key: 'topic-ai-governance',
+    label: 'AI Governance & Safety',
+    phrases: [
+      'high-risk ai',
+      'prompt injection',
+      'ai governance',
+      'model risk',
+      'guardrails',
+      'foundation model',
+      'training data',
+    ],
+    category: 'ai-governance',
+    highlightSections: ['overview', 'metrics'],
+  },
+  {
+    key: 'topic-privacy',
+    label: 'Privacy & Data Protection',
+    phrases: [
+      'pii',
+      'phi',
+      'ephi',
+      'breach notification',
+      'data subject',
+      'consent',
+      'privacy',
+    ],
+    category: 'privacy',
+    highlightSections: ['overview', 'metrics'],
+  },
+  {
+    key: 'topic-vulnerability',
+    label: 'Vulnerability Management',
+    phrases: ['cve', 'patching', 'vulnerability'],
+    category: 'requirement',
     highlightSections: ['overview', 'evidence'],
   },
 ];
@@ -361,9 +455,11 @@ function classifyGlossaryTopic(term: GlossaryTerm): {
   return { category: 'glossary', highlightSections: ['glossary', 'overview'] };
 }
 
-let cachedIndex: FedRamp20xExplorerIndex | null = null;
+let cachedFedRampIndex: FedRamp20xExplorerIndex | null = null;
 
-export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
+export function buildComplianceExplorerIndex(
+  siteCatalog?: SiteExplorerCatalog,
+): FedRamp20xExplorerIndex {
   const rawKsi = ksiData as unknown as RawKSIDataset;
   const rawReq = requirementsData as unknown as RawRequirementsDataset;
   const rawGlossary = glossaryData as unknown as RawGlossaryDataset;
@@ -375,6 +471,9 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
   const ksis: KSIEntity[] = [];
   const processes: FRMRProcessEntity[] = [];
   const families: FamilyEntity[] = [];
+  const frameworks: FrameworkEntity[] = [];
+  const playbooks: PlaybookEntity[] = [];
+  const controls: ControlEntity[] = [];
 
   // Map KSI ID -> linked FRMR process codes
   const ksiToProcesses = new Map<string, string[]>();
@@ -535,7 +634,100 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
     byCode.set(`ksi-${familyCode.toLowerCase()}`, entity);
   }
 
-  // 4. Build unambiguous Auto-Token rules (longest phrases first)
+  // 4. Optionally index site-wide frameworks, playbooks, and flagship controls
+  if (siteCatalog) {
+    for (const fw of siteCatalog.frameworks) {
+      const entity: FrameworkEntity = {
+        kind: 'framework',
+        id: `fw:${fw.id}`,
+        frameworkId: fw.id,
+        code: fw.code,
+        title: fw.name,
+        subtitle: `${fw.version} · ${fw.controlCount} ${fw.itemLabel}`,
+        description: fw.description,
+        accent: DOMAIN_ACCENTS[fw.domain] || 'blue',
+        version: fw.version,
+        frameworkType: fw.frameworkType,
+        domain: fw.domain,
+        basePath: fw.basePath,
+        controlCount: fw.controlCount,
+        familyLabel: fw.familyLabel,
+        itemLabel: fw.itemLabel,
+        tags: fw.tags,
+        families: fw.families,
+        crosswalkTargets: fw.crosswalkTargets,
+        relatedPlaybookIds: fw.relatedPlaybookIds,
+        officialUrl: fw.officialUrl,
+        glossaryTerms: [],
+        url: fw.url,
+      };
+      frameworks.push(entity);
+      byId.set(entity.id, entity);
+      if (!byCode.has(fw.code.toLowerCase())) {
+        byCode.set(fw.code.toLowerCase(), entity);
+      }
+      if (!byCode.has(fw.id.toLowerCase())) {
+        byCode.set(fw.id.toLowerCase(), entity);
+      }
+    }
+
+    for (const pb of siteCatalog.playbooks) {
+      const entity: PlaybookEntity = {
+        kind: 'playbook',
+        id: `pb:${pb.id}`,
+        playbookId: pb.id,
+        code: pb.code,
+        title: pb.name,
+        subtitle: pb.vendor ? `${pb.vendor} · ${pb.commands.length} checks` : `${pb.commands.length} checks`,
+        description: pb.description,
+        accent: PLAYBOOK_CATEGORY_ACCENTS[pb.category] || 'teal',
+        vendor: pb.vendor,
+        category: pb.category,
+        controlMappings: pb.controlMappings,
+        commands: pb.commands,
+        sources: pb.sources,
+        glossaryTerms: [],
+        url: pb.url,
+      };
+      playbooks.push(entity);
+      byId.set(entity.id, entity);
+      if (!byCode.has(pb.code.toLowerCase())) {
+        byCode.set(pb.code.toLowerCase(), entity);
+      }
+      if (!byCode.has(pb.id.toLowerCase())) {
+        byCode.set(pb.id.toLowerCase(), entity);
+      }
+    }
+
+    for (const ctrl of siteCatalog.controls) {
+      const entity: ControlEntity = {
+        kind: 'control',
+        id: `ctrl:${ctrl.id}`,
+        controlId: ctrl.controlId,
+        code: ctrl.code,
+        title: ctrl.title,
+        subtitle: `${ctrl.frameworkName} · ${ctrl.familyName || ctrl.family}`,
+        description: ctrl.description,
+        accent: DOMAIN_ACCENTS[ctrl.domain] || 'slate',
+        frameworkId: ctrl.frameworkId,
+        frameworkName: ctrl.frameworkName,
+        family: ctrl.family,
+        familyName: ctrl.familyName,
+        domain: ctrl.domain,
+        isRiskList: ctrl.isRiskList,
+        relatedControls: ctrl.relatedControls,
+        glossaryTerms: [],
+        url: ctrl.url,
+      };
+      controls.push(entity);
+      byId.set(entity.id, entity);
+      if (!byCode.has(ctrl.code.toLowerCase())) {
+        byCode.set(ctrl.code.toLowerCase(), entity);
+      }
+    }
+  }
+
+  // 5. Build unambiguous Auto-Token rules (longest phrases first)
   const autoTokenRules: AutoTokenRule[] = [];
   const seenRuleKeys = new Set<string>();
 
@@ -574,9 +766,35 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
     pushAutoRule(shortCode, fam.id, true);
   }
 
+  if (siteCatalog) {
+    for (const fw of siteCatalog.frameworks) {
+      const entityId = `fw:${fw.id}`;
+      pushAutoRule(fw.code, entityId, shouldRequireCaseSensitiveAutoRule(fw.code, 'framework'));
+      if (fw.name !== fw.code) {
+        pushAutoRule(fw.name, entityId, shouldRequireCaseSensitiveAutoRule(fw.name, 'framework'));
+      }
+      for (const alias of fw.aliases) {
+        pushAutoRule(alias, entityId, shouldRequireCaseSensitiveAutoRule(alias, 'framework'));
+      }
+    }
+
+    for (const pb of siteCatalog.playbooks) {
+      const entityId = `pb:${pb.id}`;
+      pushAutoRule(pb.code, entityId, shouldRequireCaseSensitiveAutoRule(pb.code, 'playbook'));
+      for (const alias of pb.aliases) {
+        pushAutoRule(alias, entityId, shouldRequireCaseSensitiveAutoRule(alias, 'playbook'));
+      }
+    }
+
+    for (const ctrl of siteCatalog.controls) {
+      const entityId = `ctrl:${ctrl.id}`;
+      pushAutoRule(ctrl.code, entityId, shouldRequireCaseSensitiveAutoRule(ctrl.code, 'control'));
+    }
+  }
+
   autoTokenRules.sort((a, b) => b.phrase.length - a.phrase.length);
 
-  // 5. Build Topic rules (49 FRD glossary terms + alts + compliance topic keywords)
+  // 6. Build Topic rules (49 FRD glossary terms + alts + universal GRC topic keywords)
   const topicRules: TopicRule[] = [];
   const seenTopicPhrases = new Set<string>();
 
@@ -609,7 +827,6 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
         glossaryTerm: term,
       });
     }
-    // Extract parenthetical acronyms like "KEV" from "Known Exploited Vulnerability (KEV)"
     const parenAcronym = /\(([A-Z0-9]{2,6})\)/.exec(term.term)?.[1];
     if (parenAcronym) {
       pushTopicRule({
@@ -640,7 +857,14 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
 
   topicRules.sort((a, b) => b.phrase.length - a.phrase.length);
 
-  const entities: ExplorerEntity[] = [...ksis, ...processes, ...families];
+  const entities: ExplorerEntity[] = [
+    ...frameworks,
+    ...playbooks,
+    ...controls,
+    ...ksis,
+    ...processes,
+    ...families,
+  ];
 
   return {
     entities,
@@ -649,16 +873,22 @@ export function buildFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
     ksis,
     processes,
     families,
+    frameworks,
+    playbooks,
+    controls,
     glossaryTerms,
     autoTokenRules,
     topicRules,
-    allControlsLink: '/frameworks/fedramp-20x-ksi',
+    allControlsLink: siteCatalog ? '/all' : '/frameworks/fedramp-20x-ksi',
   };
 }
 
+export const buildFedRamp20xExplorerIndex = (): FedRamp20xExplorerIndex =>
+  buildComplianceExplorerIndex();
+
 export function getFedRamp20xExplorerIndex(): FedRamp20xExplorerIndex {
-  if (!cachedIndex) {
-    cachedIndex = buildFedRamp20xExplorerIndex();
+  if (!cachedFedRampIndex) {
+    cachedFedRampIndex = buildComplianceExplorerIndex();
   }
-  return cachedIndex;
+  return cachedFedRampIndex;
 }

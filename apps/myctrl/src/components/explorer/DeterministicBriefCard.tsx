@@ -7,6 +7,7 @@ import { TermPopover } from '@/components/ui/term-popover';
 import { useAIProviderState } from '@/components/ai/useAIProviderState';
 import { requestOpenAIChat, requestOpenAISettings } from '@/lib/ai-chat-events';
 import { PROVIDERS } from '@/lib/ai/providers';
+import { slugifyControlId } from '@/lib/slugify';
 import type { DeterministicBrief, ExplorerEntity } from '@/lib/compliance-explorer/types';
 import {
   Check,
@@ -54,13 +55,31 @@ export function DeterministicBriefCard({
   };
 
   const handleAskConfiguredAgent = () => {
-    const controlSlug =
-      primaryEntity?.kind === 'ksi' ? primaryEntity.code.toLowerCase() : undefined;
+    let frameworkId: string | undefined;
+    let controlSlug: string | undefined;
+    let controlTitle: string | undefined = primaryEntity?.title;
+
+    if (primaryEntity) {
+      if (primaryEntity.kind === 'ksi') {
+        frameworkId = 'fedramp-20x-ksi';
+        controlSlug = slugifyControlId(primaryEntity.code);
+      } else if (primaryEntity.kind === 'frmr-process' || primaryEntity.kind === 'family') {
+        frameworkId = 'fedramp-20x-ksi';
+      } else if (primaryEntity.kind === 'framework') {
+        frameworkId = primaryEntity.frameworkId;
+      } else if (primaryEntity.kind === 'control') {
+        frameworkId = primaryEntity.frameworkId;
+        controlSlug = slugifyControlId(primaryEntity.code);
+      } else if (primaryEntity.kind === 'playbook') {
+        frameworkId = primaryEntity.controlMappings[0]?.frameworkId;
+      }
+    }
+
     requestOpenAIChat({
       prompt: brief.groundedPrompt,
-      frameworkId: 'fedramp-20x-ksi',
+      frameworkId,
       controlSlug,
-      controlTitle: primaryEntity?.title,
+      controlTitle,
       newThread: true,
     });
   };
