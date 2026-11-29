@@ -29,7 +29,6 @@ import {
   ChevronRight,
   Layers,
   ShieldCheck,
-  Sparkles,
   Terminal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -1160,7 +1159,7 @@ export function EntityPreviewStage({
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Layers className="h-4 w-4 text-primary shrink-0" />
               <span>
-                Topic detected in your query. Type <kbd className="rounded border border-border px-1 font-mono text-[10px]">@</kbd> or a KSI code like <code className="font-mono text-foreground">KSI-IAM-APM</code> or <code className="font-mono text-foreground">VDR</code> to attach live control cards.
+                Type @ or a code like KSI-IAM-APM or VDR to inspect matching controls.
               </span>
             </div>
           </CardContent>
@@ -1169,23 +1168,17 @@ export function EntityPreviewStage({
 
       {/* Follow-up Suggestion Chips */}
       {followUps.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Toolbar aria-label="Suggested follow-up compliance queries" className="flex-wrap">
-            {followUps.map((chip) => (
-              <ToolbarButton
-                key={chip.id}
-                type="button"
-                onClick={() => onApplyPrompt(chip.value)}
-              >
-                <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
-                <span>{chip.label}</span>
-              </ToolbarButton>
-            ))}
-          </Toolbar>
-          <span className="font-mono text-[11px] text-muted-foreground ml-auto">
-            FedRAMP 20x Consolidated Rules · Instant local preview ($0 AI)
-          </span>
-        </div>
+        <Toolbar aria-label="Suggested follow-up compliance queries" className="flex-wrap">
+          {followUps.map((chip) => (
+            <ToolbarButton
+              key={chip.id}
+              type="button"
+              onClick={() => onApplyPrompt(chip.value)}
+            >
+              <span>{chip.label}</span>
+            </ToolbarButton>
+          ))}
+        </Toolbar>
       )}
     </div>
   );

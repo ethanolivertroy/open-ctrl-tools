@@ -15,7 +15,6 @@ import {
   Copy,
   ExternalLink,
   KeyRound,
-  Sparkles,
   Terminal,
   X,
 } from 'lucide-react';
@@ -71,19 +70,13 @@ export function DeterministicBriefCard({
       <CardHeader className="pb-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className="font-mono text-[10px] uppercase tracking-wider border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              >
-                Local Synthesis · $0 AI
-              </Badge>
-              {brief.command && (
+            {brief.command && (
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary" className="font-mono text-[11px]">
                   /{brief.command}
                 </Badge>
-              )}
-            </div>
+              </div>
+            )}
             <CardTitle className="text-base sm:text-lg leading-snug">{brief.title}</CardTitle>
           </div>
           {onDismiss && (
@@ -196,72 +189,58 @@ export function DeterministicBriefCard({
             {brief.commandSnippets.slice(0, 3).map((snip, idx) => (
               <CommandBlock
                 key={`${snip.sourceLabel}-${snip.toolName}-${idx}`}
-                description={`${snip.sourceLabel} · ${snip.toolName} — ${snip.description}`}
+                description={`${snip.sourceLabel} · ${snip.toolName}: ${snip.description}`}
                 command={snip.command}
               />
             ))}
           </div>
         )}
 
-        {/* Zero-Server-Bill BYOK / Subscription / External Agent Handoff */}
-        <div className="rounded-xl border border-border/80 bg-muted/35 p-3 sm:p-3.5 flex flex-col gap-3">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-foreground leading-snug">
-              Want open-ended AI synthesis on top of this grounded FedRAMP 20x context?
-            </p>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              {hasProvider
-                ? `Connected to ${providerLabel} via your local BYOK/OAuth credentials — $0 server cost.`
-                : 'Use your own SuperGrok / X Premium subscription, API key, local Ollama, or copy into any external agent.'}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {hasProvider ? (
-              <Button type="button" size="sm" onClick={handleAskConfiguredAgent} className="gap-1.5">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Ask GRCLanker ({providerLabel})</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                variant="default"
-                onClick={() => requestOpenAISettings()}
-                className="gap-1.5"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span>Connect Grok / BYOK / Ollama</span>
-              </Button>
-            )}
-
+        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/60">
+          {hasProvider ? (
+            <Button type="button" size="sm" onClick={handleAskConfiguredAgent}>
+              Ask {providerLabel}
+            </Button>
+          ) : (
             <Button
               type="button"
               size="sm"
-              variant="outline"
-              onClick={handleCopyPrompt}
+              variant="default"
+              onClick={() => requestOpenAISettings()}
               className="gap-1.5"
             >
-              {copiedPrompt ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-500" />
-                  <span>Copied prompt</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>Copy grounded prompt</span>
-                </>
-              )}
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>Connect AI</span>
             </Button>
+          )}
 
-            <a
-              href="/agent-api"
-              className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/35 transition-colors"
-            >
-              <span>MCP / WebMCP</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleCopyPrompt}
+            className="gap-1.5"
+          >
+            {copiedPrompt ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                <span>Copy prompt</span>
+              </>
+            )}
+          </Button>
+
+          <a
+            href="/agent-api"
+            className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/80 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:border-foreground/35 transition-colors"
+          >
+            <span>Agent API</span>
+            <ExternalLink className="h-3 w-3" />
+          </a>
         </div>
       </CardContent>
     </Card>

@@ -27,7 +27,7 @@ function tokenOrCode(index: FedRamp20xExplorerIndex, id: string): string | Retur
 export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   {
     id: 'apm-passwordless',
-    label: 'What does KSI-IAM-APM require for persistent validation?',
+    label: 'KSI-IAM-APM passwordless',
     createValue: (index) => [
       'What does ',
       tokenOrCode(index, 'KSI-IAM-APM'),
@@ -36,7 +36,7 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
   {
     id: 'compare-iam',
-    label: '/compare KSI-IAM-APM vs KSI-IAM-JIT on privileged account',
+    label: '/compare KSI-IAM-APM vs KSI-IAM-JIT',
     createValue: (index) => [
       createCommandToken('compare'),
       ' ',
@@ -48,7 +48,7 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
   {
     id: 'req-vdr',
-    label: '/requirements VDR on Overdue Vulnerability and KEV',
+    label: '/requirements VDR',
     createValue: (index) => [
       createCommandToken('requirements'),
       ' ',
@@ -58,7 +58,7 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
   {
     id: 'evidence-siem',
-    label: '/evidence KSI-MLA-OSM for SIEM and CLI queries',
+    label: '/evidence KSI-MLA-OSM',
     createValue: (index) => [
       createCommandToken('evidence'),
       ' ',
@@ -68,7 +68,7 @@ export const EXAMPLE_PROMPTS: ExamplePromptDef[] = [
   },
   {
     id: 'crosswalk-cna',
-    label: '/crosswalk KSI-CNA-MAT to 800-53',
+    label: '/crosswalk KSI-CNA-MAT',
     createValue: (index) => [
       createCommandToken('crosswalk'),
       ' ',
@@ -423,7 +423,7 @@ export function buildDeterministicBrief(
         .filter(Boolean)
         .join(' & ');
       summaryPoints.push(
-        `${entity.code} (${entity.title}) — ${impact || 'Moderate'} impact: ${entity.description}`,
+        `${entity.code} (${entity.title}, ${impact || 'Moderate'} impact): ${entity.description}`,
       );
       if (entity.implementationInsight) {
         summaryPoints.push(`Mature 20x pattern (${entity.code}): ${entity.implementationInsight}`);
@@ -511,7 +511,7 @@ export function buildDeterministicBrief(
       );
     } else {
       summaryPoints.push(
-        'No KSI or FRMR token selected yet. Type @ to insert any of the 46 KSIs or 11 FRMR processes, or pick a starter prompt above.',
+        'No KSI or FRMR token selected yet. Type @ to pick a KSI or FRMR process.',
       );
     }
   }
@@ -527,10 +527,10 @@ export function buildDeterministicBrief(
 
   const title =
     parsed.command === 'compare' && entities.length >= 2
-      ? `Local Comparison Brief: ${entities[0].code} vs ${entities[1].code}`
+      ? `${entities[0].code} vs ${entities[1].code}`
       : primary
-        ? `Local Compliance Brief: ${primary.code} — ${primary.title}`
-        : 'Local FedRAMP 20x Brief';
+        ? `${primary.code}: ${primary.title}`
+        : 'FedRAMP 20x Summary';
 
   const groundedLines: string[] = [
     `Question: ${parsed.plainText || title}`,

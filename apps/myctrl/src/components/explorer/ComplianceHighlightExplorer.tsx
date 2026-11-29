@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
   Popover,
   PopoverContent,
@@ -59,14 +58,12 @@ import {
   ArrowLeftRight,
   ArrowUp,
   ArrowUpRight,
-  AtSign,
   BookOpen,
   FileText,
   GitBranch,
   RotateCcw,
   Shield,
   Slash,
-  Sparkles,
   Terminal,
   Trash2,
   X,
@@ -237,9 +234,9 @@ export function ComplianceHighlightExplorer({
     }));
 
     return [
-      { type: 'group', label: 'FRMR Processes (11)', items: procItems },
-      { type: 'group', label: 'KSI Families (10)', items: familyItems },
-      { type: 'group', label: 'FedRAMP 20x KSIs (46)', items: ksiItems },
+      { type: 'group', label: 'FRMR Processes', items: procItems },
+      { type: 'group', label: 'KSI Families', items: familyItems },
+      { type: 'group', label: 'FedRAMP 20x KSIs', items: ksiItems },
     ];
   }, [index]);
 
@@ -606,7 +603,7 @@ export function ComplianceHighlightExplorer({
               anchor: event.currentTarget,
             });
           }}
-          title={entity ? `${entity.title} — click to inspect or swap` : token.label}
+          title={entity ? `${entity.title} (click to inspect)` : token.label}
         >
           <Shield className="h-3 w-3 shrink-0 opacity-85" aria-hidden="true" />
           <span>{token.label}</span>
@@ -699,26 +696,15 @@ export function ComplianceHighlightExplorer({
   return (
     <div className={cn('space-y-5', variant === 'embedded' && 'rounded-xl border border-border/70 bg-card/40 p-4 sm:p-5')}>
       {variant === 'embedded' && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-foreground">
-                Interactive FedRAMP 20x Explorer
-              </h2>
-              <Badge variant="outline" className="font-mono text-[10px]">
-                $0 local preview
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Type a KSI ID (e.g. <code className="font-mono text-foreground">KSI-IAM-APM</code>), FRMR process (<code className="font-mono text-foreground">VDR</code>, <code className="font-mono text-foreground">PVA</code>), <kbd className="font-mono">/</kbd> command, or <kbd className="font-mono">@</kbd> mention.
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-foreground">
+            FedRAMP 20x Explorer
+          </h2>
           <a
             href="/explore"
-            className="inline-flex items-center gap-1 text-xs font-mono text-primary hover:underline"
+            className="inline-flex items-center gap-1 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors"
           >
-            <span>Open full explorer</span>
+            <span>Full view</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -770,7 +756,7 @@ export function ComplianceHighlightExplorer({
             >
               <TokenInputEditor
                 aria-label="Explore FedRAMP 20x KSIs, FRMR requirements, and defined terms"
-                placeholder="Ask about KSI-IAM-APM, VDR, persistent validation, or type /compare..."
+                placeholder="Search KSI-IAM-APM, VDR, or type /compare..."
                 className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-3.5 text-[15px] leading-6"
               />
               <TriggerMenu triggers={triggers} autoHighlight>
@@ -801,8 +787,8 @@ export function ComplianceHighlightExplorer({
               size="icon"
               disabled={isEmpty}
               onClick={() => handleSubmit()}
-              aria-label="Generate local compliance brief"
-              title="Generate instant local brief (Enter)"
+              aria-label="Summarize query"
+              title="Summarize (Enter)"
               className="h-8 w-8 rounded-full shrink-0"
             >
               <ArrowUp className="h-4 w-4" />
@@ -814,8 +800,8 @@ export function ComplianceHighlightExplorer({
         {showCompareHint ? (
           <p className="text-xs text-muted-foreground pl-1" role="status">
             {parsed.entities.length === 0
-              ? 'Add two KSIs or FRMR processes to compare — type @ or e.g. KSI-IAM-APM vs KSI-IAM-JIT.'
-              : 'Add one more KSI or FRMR process to compare side by side.'}
+              ? 'Select two KSIs or FRMR processes to compare (e.g. KSI-IAM-APM vs KSI-IAM-JIT).'
+              : 'Add one more KSI or FRMR process to compare.'}
           </p>
         ) : null}
 
@@ -833,16 +819,10 @@ export function ComplianceHighlightExplorer({
                 </ToolbarButton>
               ))}
             </Toolbar>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground pl-0.5">
-              <span className="inline-flex items-center gap-1">
-                <Slash className="h-3 w-3 text-primary" />
-                Type <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">/</kbd> for <code className="font-mono text-foreground">/compare</code>, <code className="font-mono text-foreground">/evidence</code>, <code className="font-mono text-foreground">/requirements</code>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <AtSign className="h-3 w-3 text-primary" />
-                Type <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">@</kbd> to insert any of the 46 KSIs or 11 FRMR processes
-              </span>
-            </div>
+            <p className="text-xs text-muted-foreground pl-1">
+              Type <span className="font-mono text-foreground/80">/</span> for commands or{' '}
+              <span className="font-mono text-foreground/80">@</span> for KSIs and FRMR processes.
+            </p>
           </div>
         )}
       </div>
