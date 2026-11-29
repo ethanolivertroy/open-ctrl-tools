@@ -27,7 +27,7 @@ const savedPages = [
       (function () {
         try {
           var theme = localStorage.getItem('theme');
-          if (theme === 'dracula' || theme === 'latte') {
+          if (theme === 'latte') {
             document.documentElement.setAttribute('data-theme', theme);
           }
         } catch (e) {
@@ -44,15 +44,6 @@ const savedPages = [
         --border: #45475a;
         --accent: #cba6f7;
         --on-accent: #1e1e2e;
-      }
-      [data-theme='dracula'] {
-        --base: #282a36;
-        --mantle: #21222c;
-        --text: #f8f8f2;
-        --muted: #c5c8d6;
-        --border: #44475a;
-        --accent: #bd93f9;
-        --on-accent: #282a36;
       }
       [data-theme='latte'] {
         --base: #eff1f5;

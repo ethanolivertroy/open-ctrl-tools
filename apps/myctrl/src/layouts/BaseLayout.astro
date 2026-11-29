@@ -95,7 +95,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       (function() {
         const stored = localStorage.getItem('theme');
         let theme = stored;
-        var valid = ['mocha', 'dracula', 'latte'];
+        var valid = ['mocha', 'latte'];
         var legacyLight = ['zinc-light','gruvbox-light','solarized-light','earth-light','flexoki-light'];
         if (!theme || valid.indexOf(theme) === -1) {
           // Migrate retired themes: light ones land on Latte, everything else Mocha
@@ -144,6 +144,7 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
         </div>
         <div class="flex items-center gap-5">
           <a href="https://ethantroy.dev" class="hover:text-foreground transition-colors">ethantroy.dev</a>
+          <a href="/about" class="hover:text-foreground transition-colors">About</a>
           <a href={REPO_URL} target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">GitHub</a>
           <a href="/preferences" class="hover:text-foreground transition-colors">Preferences</a>
           <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="hover:text-foreground transition-colors">CC BY 4.0</a>

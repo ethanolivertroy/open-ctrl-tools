@@ -1,4 +1,4 @@
-import type { AIContext, AIUserData } from '@/lib/ai-data-context';
+import type { AIContext } from '@/lib/ai-data-context';
 import type { ConversationTurn } from '@/lib/ai/conversation';
 import { clipConversationHistory } from '@/lib/ai/conversation';
 import { PROVIDERS, type ProviderId } from '@/lib/ai/providers';
@@ -10,8 +10,6 @@ import {
 export interface StreamServerProviderOptions {
   prompt: string;
   context?: AIContext;
-  includeUserData?: boolean;
-  userData?: AIUserData;
   apiKey?: string;
   provider: ProviderId;
   model?: string;
@@ -29,8 +27,6 @@ export interface StreamServerProviderOptions {
 export async function streamServerProviderResponse({
   prompt,
   context,
-  includeUserData = false,
-  userData,
   apiKey,
   provider,
   model,
@@ -76,8 +72,6 @@ export async function streamServerProviderResponse({
       body: JSON.stringify({
         prompt,
         context,
-        includeUserData,
-        userData,
         apiKey,
         provider,
         model,

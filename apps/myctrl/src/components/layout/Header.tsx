@@ -19,12 +19,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getFavorites } from '@/lib/storage/favorites-store';
-import { getRecentlyViewed } from '@/lib/storage/recently-viewed-store';
 import { useEdgeSwipe } from '@/hooks/useEdgeSwipe';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import { PARENT_PROJECT } from '@/lib/site-links';
-import { Mic } from 'lucide-react';
+import { applyTheme, normalizeTheme } from '@/lib/theme';
+import { Mic, Moon, Sun } from 'lucide-react';
 
 interface HeaderProps {
   frameworkId?: string;
@@ -63,10 +63,6 @@ const CORE_TOOL_LINKS: NavLink[] = [
   { href: '/assess', label: 'Assessment Workbench', featured: true },
   { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
   { href: '/crosswalk', label: 'Crosswalk Index' },
-];
-
-const REFERENCE_TOOL_LINKS: NavLink[] = [
-  { href: '/playbooks', label: 'Playbooks' },
   { href: '/search', label: 'Full Search' },
 ];
 
@@ -93,30 +89,41 @@ const MOBILE_TOOL_LINKS: NavLink[] = [
   { href: '/search', label: 'Full Search' },
 ];
 
-const MOBILE_ABOUT_LINKS: NavLink[] = [
-  { href: '/about', label: 'About myctrl.tools' },
-  { href: '/about/user-data', label: 'User Data & Privacy' },
-];
-
-const DEVELOPER_LINKS: NavLink[] = [
-  { href: '/developers', label: 'Developer Hub' },
-  { href: '/developers/api', label: 'API Reference' },
-  { href: '/playbooks/nist-cmvp-api', label: 'Build a CMVP API' },
-  { href: '/llms.txt', label: 'llms.txt' },
-];
-
 export default function Header({ frameworkId }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   useEdgeSwipe({ onSwipe: () => { if (!mobileMenuOpen) setMobileMenuOpen(true); } });
   const [favorites, setFavorites] = React.useState<string[]>([]);
-  const [recentlyViewed, setRecentlyViewed] = React.useState<Awaited<ReturnType<typeof getRecentlyViewed>>>([]);
+  const [isLight, setIsLight] = React.useState(false);
+
+  // Keep theme toggle synced with data-theme changes from Preferences / Command Palette.
+  React.useEffect(() => {
+    const syncTheme = () => {
+      const domTheme = document.documentElement.getAttribute('data-theme');
+      setIsLight(normalizeTheme(domTheme) === 'latte');
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const toggleTheme = () => {
+    const next = isLight ? 'mocha' : 'latte';
+    setIsLight(next === 'latte');
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      // Ignore storage errors
+    }
+    applyTheme(next);
+  };
 
   // Load local browser data on mount.
   React.useEffect(() => {
-    Promise.all([getFavorites(), getRecentlyViewed()]).then(([favs, recent]) => {
-      setFavorites(favs);
-      setRecentlyViewed(recent);
-    });
+    getFavorites().then(setFavorites);
   }, [mobileMenuOpen]); // Refresh when menu opens
 
   const [headerQuery, setHeaderQuery] = React.useState('');
@@ -231,27 +238,6 @@ export default function Header({ frameworkId }: HeaderProps) {
                 </div>
               )}
 
-              {/* Recently viewed */}
-              {recentlyViewed.length > 0 && (
-                <div className="px-4 py-4 border-t border-dashed border-border/40">
-                  <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                    Recently Viewed
-                  </div>
-                  <div className="space-y-0.5">
-                    {recentlyViewed.slice(0, 5).map((item) => (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors truncate"
-                      >
-                        {item.title}
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Popular frameworks */}
               <div className="px-4 py-4 border-t border-dashed border-border/40">
                 <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -294,38 +280,16 @@ export default function Header({ frameworkId }: HeaderProps) {
                 </div>
               </div>
 
-              {/* Developers */}
-              <div className="px-4 py-4 border-t border-dashed border-border/40">
-                <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  Developers
-                </div>
-                <div className="space-y-0.5">
-                  {DEVELOPER_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
-                </div>
-              </div>
-
               {/* About + Preferences */}
               <div className="px-4 py-4 border-t border-dashed border-border/40">
                 <div className="space-y-0.5">
-                  {MOBILE_ABOUT_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
+                  <a
+                    href="/about"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+                  >
+                    About myctrl.tools
+                  </a>
                   <a
                     href="/preferences"
                     onClick={() => setMobileMenuOpen(false)}
@@ -349,7 +313,7 @@ export default function Header({ frameworkId }: HeaderProps) {
           <a href={PARENT_PROJECT.url} target="_blank" rel="noopener noreferrer" className="hidden sm:inline ml-2 whitespace-nowrap text-xs text-muted-foreground font-normal tracking-normal hover:text-foreground transition-colors">by {PARENT_PROJECT.name}</a>
         </div>
 
-        {/* Desktop Navigation Dropdowns - hidden on mobile */}
+        {/* Desktop Navigation - hidden on mobile */}
         <nav className="hidden lg:flex items-center gap-1 ml-4">
           {/* Frameworks Dropdown */}
           <DropdownMenu>
@@ -379,6 +343,14 @@ export default function Header({ frameworkId }: HeaderProps) {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Playbooks Direct Link */}
+          <a
+            href="/playbooks"
+            className={buttonVariants({ variant: 'ghost', className: 'text-muted-foreground hover:text-foreground' })}
+          >
+            Playbooks
+          </a>
+
           {/* Tools Dropdown */}
           <DropdownMenu>
             <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1 text-muted-foreground hover:text-foreground' })}>
@@ -397,31 +369,8 @@ export default function Header({ frameworkId }: HeaderProps) {
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Core Tools</DropdownMenuLabel>
+              <DropdownMenuLabel>Tools</DropdownMenuLabel>
               {CORE_TOOL_LINKS.map((link) => (
-                <DropdownMenuItem key={link.href} render={<a href={link.href} className="cursor-pointer" />}>
-                  {link.label}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Reference</DropdownMenuLabel>
-              {REFERENCE_TOOL_LINKS.map((link) => (
-                <DropdownMenuItem key={link.href} render={<a href={link.href} className="cursor-pointer" />}>
-                  {link.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Developers Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1 text-muted-foreground hover:text-foreground' })}>
-              Developers
-              <ChevronDownIcon className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-[14rem]">
-              <DropdownMenuLabel>Developer Resources</DropdownMenuLabel>
-              {DEVELOPER_LINKS.map((link) => (
                 <DropdownMenuItem key={link.href} render={<a href={link.href} className="cursor-pointer" />}>
                   {link.label}
                 </DropdownMenuItem>
@@ -444,22 +393,6 @@ export default function Header({ frameworkId }: HeaderProps) {
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'audit-interview' })}>
                 Mock Audit Interview
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* About Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1 text-muted-foreground hover:text-foreground' })}>
-              About
-              <ChevronDownIcon className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem render={<a href="/about" className="cursor-pointer" />}>
-                About myctrl.tools
-              </DropdownMenuItem>
-              <DropdownMenuItem render={<a href="/about/user-data" className="cursor-pointer" />}>
-                User Data &amp; Privacy
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -498,11 +431,23 @@ export default function Header({ frameworkId }: HeaderProps) {
           <span className="sr-only">Search</span>
         </Button>
 
+        {/* Dark / Light theme toggle */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-1 sm:ml-2 text-muted-foreground hover:text-foreground"
+          onClick={toggleTheme}
+          title={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+          aria-label={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+        >
+          {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </Button>
+
         {/* Quick Voice Copilot button */}
         <Button
           variant="ghost"
           size="icon"
-          className="ml-1 sm:ml-2 text-muted-foreground hover:text-primary"
+          className="ml-1 text-muted-foreground hover:text-primary"
           onClick={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}
           title="Voice Copilot (⌘⇧V)"
           aria-label="Open Voice Copilot"
@@ -513,7 +458,7 @@ export default function Header({ frameworkId }: HeaderProps) {
         {/* Preferences link */}
         <a
           href="/preferences"
-          className="ml-2 sm:ml-4 text-muted-foreground hover:text-primary transition-colors"
+          className="ml-2 sm:ml-3 text-muted-foreground hover:text-primary transition-colors"
           title="Preferences"
         >
           <SettingsIcon className="h-5 w-5" />

@@ -643,13 +643,6 @@ export function CommandSearch({ contextFrameworkId }: CommandSearchProps) {
         kind: 'nav' as const,
         run: () => handleSelect('/preferences'),
       },
-      {
-        id: 'nav-api',
-        label: 'Developer API Docs',
-        group: 'Navigation',
-        kind: 'nav' as const,
-        run: () => handleSelect('/developers/api'),
-      },
     ];
     if (!commandQuery) return base;
     return base.filter(

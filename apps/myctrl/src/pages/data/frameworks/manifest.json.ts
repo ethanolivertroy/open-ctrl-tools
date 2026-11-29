@@ -10,7 +10,6 @@ import {
   hasFrameworkData,
 } from '@/data/controls';
 import { getFrameworkCrosswalkTargets } from '@/data/crosswalk';
-import { getDataVersion } from '@/lib/api-response';
 
 export const prerender = true;
 
@@ -51,7 +50,7 @@ export const GET: APIRoute = async () => {
 
   return new Response(
     JSON.stringify({
-      generatedAt: getDataVersion(),
+      generatedAt: new Date().toISOString().slice(0, 10).replace(/-/g, '.'),
       loadedCount: loadedIds.length,
       totalLoadedControls,
       loadedIds,

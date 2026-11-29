@@ -1,7 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { CosmosBackground } from '../components/hero/CosmosBackground';
-import { SkyControls } from '../components/hero/SkyControls';
 import { HeroSearch } from '../components/hero/HeroSearch';
 import {
   getLoadedFrameworkIds,
@@ -138,8 +137,6 @@ const workbenches = [
     data-cosmos-anchor
     class="relative min-h-[540px] lg:min-h-[min(44rem,calc(100svh-6rem))] flex items-center"
   >
-    <SkyControls client:idle />
-
     <div class="relative z-10 container mx-auto px-4 pt-16 pb-24 sm:py-16 md:py-24 max-w-6xl">
       <div data-cosmos-copy class="max-w-3xl space-y-6">
         <div class="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/75 backdrop-blur-md px-3 py-1 text-xs font-mono text-muted-foreground">

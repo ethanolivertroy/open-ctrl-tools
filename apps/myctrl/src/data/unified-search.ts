@@ -109,15 +109,12 @@ export function generateUnifiedSearchIndex(): UnifiedSearchEntry[] {
     { type: 'page', title: 'Preferences', description: 'Manage theme, favorites, notes, and all stored data', href: '/preferences', tags: [] },
     { type: 'page', title: 'Crosswalk Explorer', description: 'Browse cross-framework control mappings', href: '/crosswalk', tags: [] },
     { type: 'page', title: 'Playbooks', description: 'Technology-specific security playbooks, authoritative sources, and verification commands', href: '/playbooks', tags: [] },
-    { type: 'page', title: 'Developers', description: 'Developer hub for API keys, API references, and integration resources', href: '/developers', tags: ['Developers'] },
-    { type: 'page', title: 'API Reference', description: 'Authenticated REST API endpoint documentation for myctrl.tools', href: '/developers/api', tags: ['Developers', 'API'] },
     { type: 'page', title: 'All Frameworks', description: 'Browse all security and compliance frameworks', href: '/all', tags: [] },
     { type: 'page', title: 'US Federal Frameworks', description: 'NIST, FedRAMP, CMMC, and other US federal security frameworks', href: '/us-federal', tags: ['Federal'] },
     { type: 'page', title: 'AI Frameworks', description: 'AI risk management and governance frameworks', href: '/ai', tags: ['AI'] },
     { type: 'page', title: 'Privacy Frameworks', description: 'HIPAA, GDPR, CCPA, and privacy regulation frameworks', href: '/privacy', tags: ['Privacy'] },
     { type: 'page', title: 'International Frameworks', description: 'Global security frameworks from Australia, Canada, UK, EU, and more', href: '/international', tags: ['International'] },
     { type: 'page', title: 'OWASP Risk Lists', description: 'OWASP Top 10 for Web, API, Mobile, LLM, and Smart Contract applications', href: '/owasp', tags: ['OWASP'] },
-    { type: 'page', title: 'Meta-Frameworks', description: 'Comprehensive control frameworks like Adobe CCF, HITRUST, and CSA CCM', href: '/meta', tags: [] },
   ];
   entries.push(...pages);
 

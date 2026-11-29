@@ -241,12 +241,6 @@ export function renderLlmsTxt(): string {
   lines.push(`- [Framework Comparison](${SITE_URL}/compare.md): Side-by-side framework comparison tool`);
   lines.push('');
 
-  // Optional section (secondary info)
-  lines.push('## Optional');
-  lines.push('');
-  lines.push(`- [API Documentation](${SITE_URL}/api-docs.md): Authenticated REST API for programmatic access to all framework and control data`);
-  lines.push('');
-
   return lines.join('\n');
 }
 
@@ -376,72 +370,5 @@ The comparison tool lets you select two or more frameworks and view them side-by
 - **Tags and categories** (Federal, AI, Privacy, Enterprise, International)
 
 All ${getActiveFrameworks().length} frameworks and ${getActiveRiskLists().length} risk lists are available for comparison.
-`;
-}
-
-// ---------------------------------------------------------------------------
-// API docs markdown
-// ---------------------------------------------------------------------------
-
-export function renderApiDocsMarkdown(): string {
-  return `# API Documentation
-
-> Public read-only REST API for programmatic access to framework and control data.
-
-Base URL: \`${SITE_URL}/api/v1\`
-
-## Access
-
-No API key, GitHub sign-in, or server-side account is required.
-
-## Endpoints
-
-### List Frameworks
-
-\`GET /api/v1/frameworks\`
-
-Query parameters:
-- \`category\` — Filter by tag (e.g., \`Federal\`, \`AI\`, \`Privacy\`)
-- \`limit\` — Results per page (1-200, default 50)
-- \`cursor\` — Pagination cursor
-
-Returns: Framework metadata including name, version, description, tags, control count, baselines, and canonical URL.
-
-### Get Framework Details
-
-\`GET /api/v1/frameworks/{slug}\`
-
-Returns: Full framework metadata including families, baselines, and data source info.
-
-### Get Control Details
-
-\`GET /api/v1/controls/{frameworkSlug}/{controlId}\`
-
-Returns: Control metadata, description, framework-specific fields, and cross-framework mappings.
-
-### Search
-
-\`GET /api/v1/search?q={query}\`
-
-Query parameters:
-- \`q\` — Search query (required)
-- \`framework\` — Filter by framework slug
-- \`limit\` — Results per page (default 20)
-
-Returns: Matching controls and frameworks with relevance scoring.
-
-### Crosswalk Mappings
-
-\`GET /api/v1/crosswalks\`
-
-Returns: Available cross-framework mapping pairs.
-
-### Playbooks
-
-\`GET /api/v1/playbooks/{slug}\`
-
-Returns: Technology-specific security playbooks with verification commands.
-
-User workspace data is not exposed through this API. Favorites, notes, assessments, and provider settings stay local to each browser through IndexedDB/Dexie.
 `;
 }

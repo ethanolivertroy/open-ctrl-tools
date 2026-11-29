@@ -1,4 +1,4 @@
-const CACHE_NAME = 'myctrl-v6';
+const CACHE_NAME = 'myctrl-v7';
 const OFFLINE_URL = '/offline/';
 
 // Pages are listed at their canonical trailing-slash URL: the host redirects

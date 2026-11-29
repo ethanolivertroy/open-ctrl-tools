@@ -6,10 +6,7 @@ export const PROJECTS_CHANGED_EVENT = 'myctrl:projects-changed';
 export const ACTIVE_PROJECT_CHANGED_EVENT = 'myctrl:active-project-changed';
 
 export interface ProjectSummary extends Project {
-  noteCount: number;
   assessmentCount: number;
-  savedViewCount: number;
-  whiteboardCount: number;
 }
 
 async function openDb(): Promise<MyCtrlDB> {
@@ -29,7 +26,7 @@ async function ensureDefaultProject(db?: MyCtrlDB): Promise<MyCtrlDB> {
     await resolvedDb.projects.put({
       id: DEFAULT_PROJECT_ID,
       name: DEFAULT_PROJECT_NAME,
-      description: 'Default project for general notes and assessments.',
+      description: 'Default project for compliance assessments.',
       createdAt: now,
       updatedAt: now,
     });
@@ -122,10 +119,7 @@ export async function getProjectSummaries(): Promise<ProjectSummary[]> {
   const projects = await getProjects();
   const summaries = await Promise.all(projects.map(async project => ({
     ...project,
-    noteCount: await db.controlNotes.where('projectId').equals(project.id).count(),
     assessmentCount: await db.assessments.where('projectId').equals(project.id).count(),
-    savedViewCount: await db.savedViews.where('projectId').equals(project.id).count(),
-    whiteboardCount: await db.whiteboards.where('projectId').equals(project.id).count(),
   })));
   return summaries;
 }

@@ -1,9 +1,9 @@
 /**
- * Shared theme utilities — 3 curated themes (Mocha, Dracula, Latte).
+ * Shared theme utilities — 2 curated themes (Mocha dark, Latte light).
  * Legacy theme keys stored in localStorage / IndexedDB normalize cleanly.
  */
 
-export type Theme = 'mocha' | 'dracula' | 'latte';
+export type Theme = 'mocha' | 'latte';
 
 export const LIGHT_THEMES: ReadonlySet<Theme> = new Set(['latte']);
 
@@ -16,7 +16,6 @@ const LEGACY_LIGHT_THEMES = new Set([
 ]);
 
 export function normalizeTheme(value: string | null | undefined): Theme {
-  if (value === 'dracula') return 'dracula';
   if (value && LEGACY_LIGHT_THEMES.has(value)) return 'latte';
   return 'mocha';
 }
@@ -33,9 +32,8 @@ export interface ThemeInfo {
 }
 
 export const THEMES: ThemeInfo[] = [
-  { value: 'mocha', label: 'Mocha' },
-  { value: 'dracula', label: 'Dracula' },
-  { value: 'latte', label: 'Latte' },
+  { value: 'mocha', label: 'Dark (Mocha)' },
+  { value: 'latte', label: 'Light (Latte)' },
 ];
 
 export function getThemeColor(token: string, fallback = '#888888'): string {
@@ -76,7 +74,6 @@ export const SEMANTIC_COLORS = {
 export type SemanticColor = keyof typeof SEMANTIC_COLORS;
 
 export const THEME_COLORS: Record<Theme, { base: string; text: string; surface0: string; mauve: string }> = {
-  mocha:   { base: '#1e1e2e', text: '#cdd6f4', surface0: '#313244', mauve: '#cba6f7' },
-  dracula: { base: '#282a36', text: '#f8f8f2', surface0: '#44475a', mauve: '#bd93f9' },
-  latte:   { base: '#eff1f5', text: '#4c4f69', surface0: '#ccd0da', mauve: '#8839ef' },
+  mocha: { base: '#1e1e2e', text: '#cdd6f4', surface0: '#313244', mauve: '#cba6f7' },
+  latte: { base: '#eff1f5', text: '#4c4f69', surface0: '#ccd0da', mauve: '#8839ef' },
 };

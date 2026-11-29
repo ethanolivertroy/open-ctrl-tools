@@ -12,7 +12,6 @@ import { normalizeTheme, type Theme } from '@/lib/theme';
 
 const SHIKI_THEME_BY_SITE_THEME: Record<Theme, string> = {
   mocha: 'catppuccin-mocha',
-  dracula: 'dracula',
   latte: 'catppuccin-latte',
 };
 

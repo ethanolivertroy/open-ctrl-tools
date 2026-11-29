@@ -1,27 +1,30 @@
 import { useState, useEffect } from 'react';
-import { type Theme, THEMES, THEME_COLORS, LIGHT_THEMES, applyTheme } from '@/lib/theme';
-
-const DARK_THEMES = THEMES.filter(t => !LIGHT_THEMES.has(t.value));
-const LIGHT_THEME_LIST = THEMES.filter(t => LIGHT_THEMES.has(t.value));
+import { type Theme, THEMES, THEME_COLORS, normalizeTheme, applyTheme } from '@/lib/theme';
 
 export function ThemeSection() {
-  const [current, setCurrent] = useState<Theme>('dracula');
+  const [current, setCurrent] = useState<Theme>('mocha');
 
   useEffect(() => {
-    const stored = localStorage.getItem('theme') as Theme | null;
-    if (stored && THEMES.some(t => t.value === stored)) {
-      setCurrent(stored);
-    } else {
-      const dom = document.documentElement.getAttribute('data-theme') as Theme | null;
-      if (dom && THEMES.some(t => t.value === dom)) {
-        setCurrent(dom);
+    try {
+      const stored = localStorage.getItem('theme');
+      if (stored) {
+        setCurrent(normalizeTheme(stored));
+        return;
       }
+    } catch {
+      // Ignore storage errors
     }
+    const dom = document.documentElement.getAttribute('data-theme');
+    setCurrent(normalizeTheme(dom));
   }, []);
 
   const handleSelect = (theme: Theme) => {
     setCurrent(theme);
-    localStorage.setItem('theme', theme);
+    try {
+      localStorage.setItem('theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
     applyTheme(theme);
   };
 
@@ -31,37 +34,18 @@ export function ThemeSection() {
         <span className="text-primary">{'>'}</span> Theme
       </h2>
       <p className="text-sm text-muted-foreground">
-        Choose a color theme. Changes apply instantly.
+        Choose dark or light mode. Changes apply instantly.
       </p>
 
-      <div className="space-y-6">
-        <div>
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Dark</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {DARK_THEMES.map(t => (
-              <ThemeSwatch
-                key={t.value}
-                theme={t}
-                isActive={current === t.value}
-                onSelect={handleSelect}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Light</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {LIGHT_THEME_LIST.map(t => (
-              <ThemeSwatch
-                key={t.value}
-                theme={t}
-                isActive={current === t.value}
-                onSelect={handleSelect}
-              />
-            ))}
-          </div>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+        {THEMES.map(t => (
+          <ThemeSwatch
+            key={t.value}
+            theme={t}
+            isActive={current === t.value}
+            onSelect={handleSelect}
+          />
+        ))}
       </div>
     </section>
   );

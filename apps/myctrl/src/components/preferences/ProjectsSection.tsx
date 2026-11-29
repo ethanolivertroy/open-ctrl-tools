@@ -54,7 +54,7 @@ export function ProjectsSection() {
   }
 
   async function handleDelete(projectId: string, projectNameToDelete: string) {
-    if (!confirm(`Delete project "${projectNameToDelete}" and all of its notes and assessments?`)) return;
+    if (!confirm(`Delete project "${projectNameToDelete}" and all of its assessments?`)) return;
     await deleteProject(projectId);
     await load();
   }
@@ -65,7 +65,7 @@ export function ProjectsSection() {
         <span className="text-primary">{'>'}</span> Projects
       </h2>
       <p className="text-sm text-muted-foreground">
-        Organize control notes and gap assessments into reusable buckets for different systems, clients, or frameworks.
+        Organize gap assessments into reusable buckets for different systems, clients, or frameworks.
       </p>
 
       <div className="grid gap-3">
@@ -98,7 +98,7 @@ export function ProjectsSection() {
                     <p className="text-sm text-muted-foreground">{project.description}</p>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    {project.assessmentCount} assessment{project.assessmentCount !== 1 ? 's' : ''} and {project.noteCount} note{project.noteCount !== 1 ? 's' : ''}
+                    {project.assessmentCount} assessment{project.assessmentCount !== 1 ? 's' : ''}
                   </p>
                 </div>
 
@@ -132,7 +132,7 @@ export function ProjectsSection() {
         <div>
           <h3 className="font-medium">Create Project</h3>
           <p className="text-xs text-muted-foreground mt-1">
-            New notes and assessments will save into whichever project is active.
+            New assessments will save into whichever project is active.
           </p>
         </div>
         <input

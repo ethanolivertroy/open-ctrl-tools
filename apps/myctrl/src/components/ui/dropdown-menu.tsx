@@ -55,7 +55,7 @@ function DropdownMenuSubTrigger({
     <UiMenuSubTrigger
       data-slot="dropdown-menu-sub-trigger"
       className={cn(
-        'flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent/50 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground',
+        'flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted data-[highlighted]:bg-muted data-[highlighted]:text-foreground',
         inset && 'pl-8',
         className,
       )}
@@ -92,7 +92,7 @@ function DropdownMenuItem({
     <UiMenuItem
       data-slot="dropdown-menu-item"
       className={cn(
-        'relative flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent/50 data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
+        'relative flex cursor-pointer select-none items-center rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-muted data-[highlighted]:bg-muted data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
         inset && 'pl-8',
         className,
       )}

@@ -71,7 +71,7 @@ describe('browser backup and restore', () => {
   it('exports all project and assessment records and respects includeApiKey', async () => {
     const { db } = createFakeBackupDb({
       settings: [
-        { key: 'theme', value: 'dracula' },
+        { key: 'theme', value: 'latte' },
         { key: 'api-key', value: 'sk-secret-value' },
       ],
       projects: [{ id: 'proj-1', name: 'Prod', createdAt: 1, updatedAt: 1 }],
@@ -82,7 +82,7 @@ describe('browser backup and restore', () => {
     });
 
     const redactedExport = await exportBackupTables(db, { includeApiKey: false });
-    expect(redactedExport.settings).toEqual([{ key: 'theme', value: 'dracula' }]);
+    expect(redactedExport.settings).toEqual([{ key: 'theme', value: 'latte' }]);
     expect(redactedExport.projects).toHaveLength(1);
     expect(redactedExport.assessments).toHaveLength(1);
     expect(redactedExport.controlStatuses).toHaveLength(1);

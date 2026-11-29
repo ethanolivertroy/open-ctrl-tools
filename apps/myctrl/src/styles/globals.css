@@ -92,40 +92,6 @@
   color-scheme: light;
 }
 
-/* Dracula (Dark Purple/Pink) */
-[data-theme="dracula"] {
-  --ctp-base: #282a36;        /* Background */
-  --ctp-mantle: #21222c;
-  --ctp-crust: #191a21;
-  --ctp-surface0: #44475a;    /* Current Line / Selection */
-  --ctp-surface1: #44475a;
-  --ctp-surface2: #6272a4;    /* Comment */
-  --ctp-overlay0: #6272a4;
-  --ctp-overlay1: #7082b4;
-  --ctp-overlay2: #8292c4;
-
-  --ctp-text: #f8f8f2;        /* Foreground */
-  --ctp-subtext1: #f8f8f2;
-  --ctp-subtext0: #bfbfbf;
-
-  --ctp-mauve: #bd93f9;       /* Purple - Primary */
-  --ctp-pink: #ff79c6;        /* Pink */
-  --ctp-red: #ff5555;         /* Red */
-  --ctp-maroon: #ff5555;
-  --ctp-peach: #ffb86c;       /* Orange */
-  --ctp-yellow: #f1fa8c;      /* Yellow */
-  --ctp-green: #50fa7b;       /* Green */
-  --ctp-teal: #8be9fd;        /* Cyan */
-  --ctp-sky: #8be9fd;         /* Cyan */
-  --ctp-sapphire: #8be9fd;    /* Cyan */
-  --ctp-blue: #6272a4;        /* Comment blue */
-  --ctp-lavender: #bd93f9;    /* Purple */
-  --ctp-flamingo: #ffb86c;    /* Orange */
-  --ctp-rosewater: #ff79c6;   /* Pink */
-
-  color-scheme: dark;
-}
-
 /* ============================================
    Semantic Color Mappings (Tailwind Theme)
    ============================================ */
