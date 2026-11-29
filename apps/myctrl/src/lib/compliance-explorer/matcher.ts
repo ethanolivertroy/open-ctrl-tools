@@ -362,3 +362,278 @@ export function parseComposerValue(
     hasContent,
   };
 }
+
+export interface InlineAutocompleteResult {
+  query: string;
+  start: number;
+  end: number;
+  items: ExplorerEntity[];
+}
+
+const INLINE_STOP_WORDS = new Set([
+  'vs',
+  'and',
+  'or',
+  'in',
+  'on',
+  'for',
+  'to',
+  'with',
+  'of',
+  'the',
+  'a',
+  'an',
+  'what',
+  'how',
+  'does',
+  'do',
+  'is',
+  'are',
+  'compare',
+  'check',
+  'show',
+  'list',
+  'between',
+  'about',
+  'my',
+  'our',
+  'this',
+  'that',
+  'these',
+  'those',
+  'require',
+  'requires',
+  'from',
+  'by',
+  'at',
+  'into',
+  'as',
+  'be',
+  'can',
+  'we',
+]);
+
+const ENTITY_KIND_RANK: Record<ExplorerEntity['kind'], number> = {
+  framework: 0,
+  playbook: 1,
+  ksi: 2,
+  'frmr-process': 3,
+  family: 4,
+  control: 5,
+};
+
+const aliasCache = new WeakMap<FedRamp20xExplorerIndex, Map<string, string[]>>();
+
+function getEntityAliasMap(index: FedRamp20xExplorerIndex): Map<string, string[]> {
+  const cached = aliasCache.get(index);
+  if (cached) return cached;
+
+  const map = new Map<string, Set<string>>();
+  for (const rule of index.autoTokenRules) {
+    const phrase = rule.phrase.trim().toLowerCase();
+    if (!phrase) continue;
+    let set = map.get(rule.entityId);
+    if (!set) {
+      set = new Set<string>();
+      map.set(rule.entityId, set);
+    }
+    set.add(phrase);
+  }
+
+  const out = new Map<string, string[]>();
+  for (const [id, set] of map.entries()) {
+    out.set(id, Array.from(set));
+  }
+  aliasCache.set(index, out);
+  return out;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function scoreEntityForAutocomplete(
+  q: string,
+  entity: ExplorerEntity,
+  aliases: string[],
+  allowLowSignal: boolean,
+): number {
+  const codeLower = entity.code.toLowerCase();
+  const titleLower = entity.title.toLowerCase();
+
+  if (codeLower === q) return 120;
+  for (const alias of aliases) {
+    if (alias === q) return 110;
+  }
+  if (codeLower.startsWith(q)) return 90;
+  for (const alias of aliases) {
+    if (alias.startsWith(q)) return 80;
+  }
+  if (titleLower === q) return 75;
+  if (titleLower.startsWith(q)) return 65;
+
+  const extraIds: string[] = [];
+  if (entity.kind === 'framework') extraIds.push(entity.frameworkId.toLowerCase());
+  else if (entity.kind === 'playbook') {
+    extraIds.push(entity.playbookId.toLowerCase());
+    if (entity.vendor) extraIds.push(entity.vendor.toLowerCase());
+  } else if (entity.kind === 'ksi' && entity.fka) {
+    extraIds.push(entity.fka.toLowerCase());
+  }
+
+  for (const extra of extraIds) {
+    if (extra === q) return 105;
+    if (extra.startsWith(q)) return 55;
+  }
+
+  if (codeLower.includes(q)) return 50;
+  if (q.length >= 2) {
+    for (const extra of extraIds) {
+      if (extra.includes(q)) return 45;
+    }
+  }
+  if (q.length >= 3) {
+    for (const alias of aliases) {
+      if (alias.includes(q)) return 42;
+    }
+  }
+
+  if (titleLower.includes(q)) {
+    const wordRe = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(q)}`);
+    if (wordRe.test(titleLower)) return 40;
+    if (q.length >= 3) return 30;
+  }
+
+  if (allowLowSignal) {
+    if (entity.subtitle.toLowerCase().includes(q)) return 15;
+    if (entity.kind === 'framework' && entity.tags.some((t) => t.toLowerCase().includes(q))) {
+      return 15;
+    }
+  }
+
+  return 0;
+}
+
+/**
+ * Search indexed GRC entities with weighted exact/prefix/alias ranking.
+ */
+export function searchExplorerEntities(
+  query: string,
+  index: FedRamp20xExplorerIndex,
+  options?: {
+    limit?: number;
+    excludeIds?: ReadonlySet<string>;
+    minScore?: number;
+  },
+): ExplorerEntity[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+
+  const limit = options?.limit ?? 8;
+  const excludeIds = options?.excludeIds;
+  const minScore = options?.minScore ?? 1;
+  const allowLowSignal = minScore < 30;
+  const aliasMap = getEntityAliasMap(index);
+
+  const scored: Array<{ entity: ExplorerEntity; score: number }> = [];
+  for (const entity of index.entities) {
+    if (excludeIds?.has(entity.id)) continue;
+    const aliases = aliasMap.get(entity.id) ?? [];
+    const score = scoreEntityForAutocomplete(q, entity, aliases, allowLowSignal);
+    if (score >= minScore) {
+      scored.push({ entity, score });
+    }
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const kindDiff = ENTITY_KIND_RANK[a.entity.kind] - ENTITY_KIND_RANK[b.entity.kind];
+    if (kindDiff !== 0) return kindDiff;
+    if (a.entity.code.length !== b.entity.code.length) {
+      return a.entity.code.length - b.entity.code.length;
+    }
+    return a.entity.code.localeCompare(b.entity.code);
+  });
+
+  return scored.slice(0, limit).map((item) => item.entity);
+}
+
+/**
+ * Inspect text before the caret (outside `@` and `/` trigger matches) and
+ * return matching inline entity autocomplete suggestions for bare typing.
+ */
+export function findInlineAutocomplete(
+  textBeforeCaret: string,
+  baseOffset: number,
+  index: FedRamp20xExplorerIndex,
+  options?: {
+    limit?: number;
+    excludeIds?: ReadonlySet<string>;
+  },
+): InlineAutocompleteResult | null {
+  if (!textBeforeCaret || /\s$/.test(textBeforeCaret)) return null;
+
+  const lastBreak = Math.max(
+    textBeforeCaret.lastIndexOf('\uFFFC'),
+    textBeforeCaret.lastIndexOf('\n'),
+  );
+  const tailOffset = lastBreak >= 0 ? lastBreak + 1 : 0;
+  const tail = textBeforeCaret.slice(tailOffset);
+  if (!tail || !tail.trim()) return null;
+
+  const words: Array<{ text: string; start: number; end: number }> = [];
+  const wordRe = /\S+/g;
+  let match: RegExpExecArray | null;
+  while ((match = wordRe.exec(tail)) !== null) {
+    words.push({
+      text: match[0],
+      start: baseOffset + tailOffset + match.index,
+      end: baseOffset + tailOffset + match.index + match[0].length,
+    });
+  }
+
+  if (words.length === 0) return null;
+  const lastWord = words[words.length - 1];
+  if (lastWord.text.startsWith('/') || lastWord.text.startsWith('@')) {
+    return null;
+  }
+  const lastLower = lastWord.text.toLowerCase();
+  if (INLINE_STOP_WORDS.has(lastLower)) {
+    return null;
+  }
+
+  const maxSpan = Math.min(3, words.length);
+  const endPos = lastWord.end;
+
+  for (let count = maxSpan; count >= 1; count--) {
+    const startIdx = words.length - count;
+    const slice = words.slice(startIdx);
+    const firstText = slice[0].text;
+    if (firstText.startsWith('/') || firstText.startsWith('@')) {
+      continue;
+    }
+    if (INLINE_STOP_WORDS.has(firstText.toLowerCase())) {
+      continue;
+    }
+    const query = slice.map((w) => w.text).join(' ');
+    if (query.length < 2) {
+      continue;
+    }
+
+    const items = searchExplorerEntities(query, index, {
+      limit: options?.limit ?? 8,
+      excludeIds: options?.excludeIds,
+      minScore: 30,
+    });
+    if (items.length > 0) {
+      return {
+        query,
+        start: slice[0].start,
+        end: endPos,
+        items,
+      };
+    }
+  }
+
+  return null;
+}

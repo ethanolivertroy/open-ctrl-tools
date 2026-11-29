@@ -8,8 +8,10 @@ import {
   createCommandToken,
   createEntityToken,
   findAutoTokenMatches,
+  findInlineAutocomplete,
   findTopicMatches,
   parseComposerValue,
+  searchExplorerEntities,
 } from '../matcher';
 import {
   EXAMPLE_PROMPTS,
@@ -440,5 +442,57 @@ describe('site-wide GRC explorer catalog & engine', () => {
     const cisItem = cmp.sharedItems.find((i) => i.key === 'cis-controls-v8:5.4');
     expect(nistItem?.url).toBe('/frameworks/nist-800-53-r5/ac-3');
     expect(cisItem?.url).toBeUndefined();
+  });
+
+  it('provides inline autocomplete after command tokens and during bare typing', () => {
+    const afterCompare = findInlineAutocomplete('\uFFFC ac-2', 0, siteIndex);
+    expect(afterCompare).not.toBeNull();
+    expect(afterCompare!.query).toBe('ac-2');
+    expect(afterCompare!.start).toBe(2);
+    expect(afterCompare!.end).toBe(6);
+    expect(afterCompare!.items[0].id).toBe('ctrl:nist-800-53-r5:AC-2');
+
+    const withOffset = findInlineAutocomplete('\uFFFC ac-2', 5, siteIndex);
+    expect(withOffset).not.toBeNull();
+    expect(withOffset!.start).toBe(7);
+    expect(withOffset!.end).toBe(11);
+
+    const euAi = findInlineAutocomplete('eu ai', 0, siteIndex);
+    expect(euAi).not.toBeNull();
+    expect(euAi!.items.map((i) => i.id)).toContain('fw:eu-ai-act');
+
+    const vsNist = findInlineAutocomplete('\uFFFC vs nist 800', 0, siteIndex);
+    expect(vsNist).not.toBeNull();
+    expect(vsNist!.query).toBe('nist 800');
+    expect(vsNist!.items.map((i) => i.id)).toContain('fw:nist-800-53-r5');
+
+    const bedrock = findInlineAutocomplete('how to harden amazon bedr', 0, siteIndex);
+    expect(bedrock).not.toBeNull();
+    expect(bedrock!.query).toBe('amazon bedr');
+    expect(bedrock!.items[0].id).toBe('pb:bedrock');
+
+    const aliasK8s = findInlineAutocomplete('k8s', 0, siteIndex);
+    expect(aliasK8s?.items.map((i) => i.id)).toContain('pb:kubernetes');
+
+    const aliasKsi = findInlineAutocomplete('ksi-iam-02', 0, siteIndex);
+    expect(aliasKsi?.items.map((i) => i.id)).toContain('KSI-IAM-APM');
+
+    // Suppression rules
+    expect(findInlineAutocomplete('\uFFFC ac-2 ', 0, siteIndex)).toBeNull();
+    expect(findInlineAutocomplete('/com', 0, siteIndex)).toBeNull();
+    expect(findInlineAutocomplete('@ac', 0, siteIndex)).toBeNull();
+    expect(findInlineAutocomplete('a', 0, siteIndex)).toBeNull();
+    expect(findInlineAutocomplete('what does this require', 0, siteIndex)).toBeNull();
+    expect(findInlineAutocomplete('\uFFFC vs', 0, siteIndex)).toBeNull();
+
+    // Respects excludeIds for already inserted tokens
+    const excluded = findInlineAutocomplete('\uFFFC ac-2', 0, siteIndex, {
+      excludeIds: new Set(['ctrl:nist-800-53-r5:AC-2']),
+    });
+    expect(excluded?.items.some((i) => i.id === 'ctrl:nist-800-53-r5:AC-2')).toBe(false);
+
+    // Weighted direct entity search prioritizes exact code matches
+    const awsResults = searchExplorerEntities('aws', siteIndex, { limit: 5 });
+    expect(awsResults[0].id).toBe('pb:aws');
   });
 });

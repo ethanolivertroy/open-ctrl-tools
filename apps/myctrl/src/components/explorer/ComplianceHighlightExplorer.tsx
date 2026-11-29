@@ -24,6 +24,7 @@ import {
   TriggerMenuItem,
   TriggerMenuItemIcon,
   TriggerMenuList,
+  createTriggerMenuController,
   type TriggerDefinition,
   type TriggerMenuContentState,
   type TriggerMenuDataGroup,
@@ -36,9 +37,11 @@ import {
   autoTokenizeValue,
   createEntityToken,
   findAutoTokenMatches,
+  findInlineAutocomplete,
   findTopicMatches,
   parseComposerValue,
   resolveEntityFromToken,
+  type InlineAutocompleteResult,
 } from '@/lib/compliance-explorer/matcher';
 import {
   EXAMPLE_PROMPTS,
@@ -300,13 +303,24 @@ export function ComplianceHighlightExplorer({
   const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
   const [comparePairIds, setComparePairIds] = React.useState<[string, string] | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
+  const [inlineAutocomplete, setInlineAutocomplete] =
+    React.useState<InlineAutocompleteResult | null>(null);
+  const [inlineHighlightIndex, setInlineHighlightIndex] = React.useState(0);
 
+  const composerContainerRef = React.useRef<HTMLDivElement | null>(null);
   const composerRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
   const suppressedRef = React.useRef<Set<string>>(new Set());
   const pendingAutoTokenRef = React.useRef<PendingAutoToken | null>(null);
+  const inlineAutocompleteRef = React.useRef<InlineAutocompleteResult | null>(null);
+  const inlineHighlightRef = React.useRef<number>(0);
+  const dismissedInlineKeyRef = React.useRef<string | null>(null);
+
+  inlineAutocompleteRef.current = inlineAutocomplete;
+  inlineHighlightRef.current = inlineHighlightIndex;
 
   const tokenController = React.useMemo(() => createTokenInputController(), []);
+  const triggerMenuController = React.useMemo(() => createTriggerMenuController(), []);
   const popoverController = React.useMemo(
     () => createPopoverController<TokenPopoverPayload>(),
     [],
@@ -315,6 +329,11 @@ export function ComplianceHighlightExplorer({
   const parsed = React.useMemo(
     () => parseComposerValue(value, index),
     [index, value],
+  );
+
+  const excludeEntityIds = React.useMemo(
+    () => new Set(parsed.entityIds),
+    [parsed.entityIds],
   );
 
   const slashItems = React.useMemo<TriggerMenuDataItem<string>[]>(
@@ -643,6 +662,153 @@ export function ComplianceHighlightExplorer({
     };
   }, [measureUnderlines]);
 
+  const recomputeInlineAutocomplete = React.useCallback(() => {
+    const editor = tokenController.editor;
+    if (triggerMenuController.isOpen() || editor.composing()) {
+      setInlineAutocomplete(null);
+      return;
+    }
+    const sel = editor.selection();
+    if (!sel || sel.start !== sel.end) {
+      setInlineAutocomplete(null);
+      return;
+    }
+    const before = editor.textBefore(60);
+    if (!before) {
+      setInlineAutocomplete(null);
+      return;
+    }
+
+    const match = findInlineAutocomplete(before.text, before.offset, index, {
+      limit: 8,
+      excludeIds: excludeEntityIds,
+    });
+    if (!match) {
+      dismissedInlineKeyRef.current = null;
+      setInlineAutocomplete(null);
+      return;
+    }
+
+    const matchKey = `${match.start}:${match.query}`;
+    if (dismissedInlineKeyRef.current === matchKey) {
+      setInlineAutocomplete(null);
+      return;
+    }
+
+    dismissedInlineKeyRef.current = null;
+    setInlineAutocomplete((prev) => {
+      if (
+        !prev ||
+        prev.query !== match.query ||
+        prev.items[0]?.id !== match.items[0]?.id
+      ) {
+        setInlineHighlightIndex(0);
+      }
+      return match;
+    });
+  }, [excludeEntityIds, index, tokenController, triggerMenuController]);
+
+  const selectInlineEntity = React.useCallback(
+    (entity: ExplorerEntity) => {
+      const active = inlineAutocompleteRef.current;
+      if (!active) return;
+
+      suppressedRef.current.delete(entity.code.toLowerCase());
+      suppressedRef.current.delete(entity.id.toLowerCase());
+      pendingAutoTokenRef.current = null;
+      dismissedInlineKeyRef.current = null;
+      setInlineAutocomplete(null);
+
+      tokenController.insert([createEntityToken(entity), ' '], {
+        at: { start: active.start, end: active.end },
+        reason: 'item-press',
+      });
+      tokenController.editor.element?.focus();
+    },
+    [tokenController],
+  );
+
+  React.useEffect(() => {
+    const unsubscribe = tokenController.editor.subscribe((change) => {
+      if (change.type === 'input') {
+        dismissedInlineKeyRef.current = null;
+      }
+      recomputeInlineAutocomplete();
+    });
+    return unsubscribe;
+  }, [recomputeInlineAutocomplete, tokenController]);
+
+  React.useEffect(() => {
+    recomputeInlineAutocomplete();
+  }, [recomputeInlineAutocomplete]);
+
+  React.useEffect(() => {
+    const composerEl = composerRef.current;
+    if (!composerEl) return;
+
+    const handleCaptureKeyDown = (event: KeyboardEvent) => {
+      const active = inlineAutocompleteRef.current;
+      if (!active || triggerMenuController.isOpen() || tokenController.editor.composing()) {
+        return;
+      }
+
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        event.stopPropagation();
+        setInlineHighlightIndex((prev) => (prev + 1) % active.items.length);
+        return;
+      }
+
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        event.stopPropagation();
+        setInlineHighlightIndex(
+          (prev) => (prev - 1 + active.items.length) % active.items.length,
+        );
+        return;
+      }
+
+      if (
+        event.key === 'Tab' ||
+        (event.key === 'Enter' &&
+          !event.shiftKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey)
+      ) {
+        const chosen = active.items[inlineHighlightRef.current] ?? active.items[0];
+        if (chosen) {
+          event.preventDefault();
+          event.stopPropagation();
+          selectInlineEntity(chosen);
+        }
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        dismissedInlineKeyRef.current = `${active.start}:${active.query}`;
+        setInlineAutocomplete(null);
+      }
+    };
+
+    const handleDocumentPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (composerContainerRef.current && !composerContainerRef.current.contains(target)) {
+        setInlineAutocomplete(null);
+      }
+    };
+
+    composerEl.addEventListener('keydown', handleCaptureKeyDown, true);
+    document.addEventListener('pointerdown', handleDocumentPointerDown);
+    return () => {
+      composerEl.removeEventListener('keydown', handleCaptureKeyDown, true);
+      document.removeEventListener('pointerdown', handleDocumentPointerDown);
+    };
+  }, [selectInlineEntity, tokenController, triggerMenuController]);
+
   const handleValueChange = React.useCallback(
     (nextValue: TokenInputValue, details: TokenInputValueChangeDetails) => {
       if (nextValue.length === 0) {
@@ -681,6 +847,8 @@ export function ComplianceHighlightExplorer({
 
   const handleSubmit = React.useCallback(
     (submitValue?: TokenInputValue) => {
+      dismissedInlineKeyRef.current = null;
+      setInlineAutocomplete(null);
       const rawValue = submitValue ?? value;
       const tokenized = autoTokenizeValue(rawValue, index, {
         suppressed: suppressedRef.current,
@@ -715,6 +883,8 @@ export function ComplianceHighlightExplorer({
     (nextValue: TokenInputValue, autoSubmit = false) => {
       suppressedRef.current.clear();
       pendingAutoTokenRef.current = null;
+      dismissedInlineKeyRef.current = null;
+      setInlineAutocomplete(null);
       setComparePairIds(null);
       popoverController.close();
       setValue(nextValue);
@@ -749,6 +919,8 @@ export function ComplianceHighlightExplorer({
   const handleClear = React.useCallback(() => {
     suppressedRef.current.clear();
     pendingAutoTokenRef.current = null;
+    dismissedInlineKeyRef.current = null;
+    setInlineAutocomplete(null);
     setComparePairIds(null);
     popoverController.close();
     setSubmittedBrief(null);
@@ -894,100 +1066,162 @@ export function ComplianceHighlightExplorer({
 
       {/* Composer Box */}
       <div className="space-y-2.5">
-        <div
-          ref={composerRef}
-          className={cn(
-            'relative flex items-end gap-2 rounded-2xl border border-border bg-card shadow-sm transition-all',
-            'focus-within:border-primary/70 focus-within:ring-2 focus-within:ring-primary/15',
-          )}
-        >
-          {/* Floating topic underline/tint layer behind the editor text */}
-          <div ref={overlayRef} className="explorer-topic-underlines" aria-hidden="true">
-            {underlineBoxes.map((box, idx) => (
-              <React.Fragment key={idx}>
-                <span
-                  className="explorer-topic-underline-tint"
-                  style={{
-                    left: box.left - 1,
-                    top: box.top,
-                    width: box.width + 2,
-                    height: box.height,
-                  }}
-                />
-                <span
-                  className="explorer-topic-underline-bar"
-                  style={{
-                    left: box.left,
-                    top: box.top + box.height - 2,
-                    width: box.width,
-                  }}
-                />
-              </React.Fragment>
-            ))}
-          </div>
+        <div ref={composerContainerRef} className="relative">
+          <div
+            ref={composerRef}
+            className={cn(
+              'relative flex items-end gap-2 rounded-2xl border border-border bg-card shadow-sm transition-all',
+              'focus-within:border-primary/70 focus-within:ring-2 focus-within:ring-primary/15',
+            )}
+          >
+            {/* Floating topic underline/tint layer behind the editor text */}
+            <div ref={overlayRef} className="explorer-topic-underlines" aria-hidden="true">
+              {underlineBoxes.map((box, idx) => (
+                <React.Fragment key={idx}>
+                  <span
+                    className="explorer-topic-underline-tint"
+                    style={{
+                      left: box.left - 1,
+                      top: box.top,
+                      width: box.width + 2,
+                      height: box.height,
+                    }}
+                  />
+                  <span
+                    className="explorer-topic-underline-bar"
+                    style={{
+                      left: box.left,
+                      top: box.top + box.height - 2,
+                      width: box.width,
+                    }}
+                  />
+                </React.Fragment>
+              ))}
+            </div>
 
-          <div className="relative z-10 min-w-0 flex-1">
-            <TokenInput
-              value={value}
-              onValueChange={handleValueChange}
-              onSubmit={(submitVal) => handleSubmit(submitVal)}
-              controller={tokenController}
-              tokenDeletion="revert"
-              copy="label"
-              renderToken={renderToken}
-            >
-              <TokenInputEditor
-                aria-label={
-                  scope === 'all'
-                    ? 'Explore frameworks, controls, OWASP risks, playbooks, and FedRAMP 20x KSIs'
-                    : 'Explore FedRAMP 20x KSIs, FRMR requirements, and defined terms'
-                }
-                placeholder={
-                  scope === 'all'
-                    ? 'Search NIST 800-53, HIPAA, EU AI Act, LLM01, AWS, or type /compare...'
-                    : 'Search KSI-IAM-APM, VDR, or type /compare...'
-                }
-                className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-3.5 text-[15px] leading-6"
-              />
-              <TriggerMenu triggers={triggers} autoHighlight>
-                <TriggerMenuContent sideOffset={8}>
-                  <TriggerMenuEmpty>
-                    {scope === 'all'
-                      ? 'No matching framework, control, playbook, or command'
-                      : 'No matching FedRAMP 20x control or command'}
-                  </TriggerMenuEmpty>
-                  <TriggerMenuList>{renderTriggerMenuList}</TriggerMenuList>
-                </TriggerMenuContent>
-              </TriggerMenu>
-            </TokenInput>
-          </div>
+            <div className="relative z-10 min-w-0 flex-1">
+              <TokenInput
+                value={value}
+                onValueChange={handleValueChange}
+                onSubmit={(submitVal) => handleSubmit(submitVal)}
+                controller={tokenController}
+                tokenDeletion="revert"
+                copy="label"
+                renderToken={renderToken}
+              >
+                <TokenInputEditor
+                  aria-label={
+                    scope === 'all'
+                      ? 'Explore frameworks, controls, OWASP risks, playbooks, and FedRAMP 20x KSIs'
+                      : 'Explore FedRAMP 20x KSIs, FRMR requirements, and defined terms'
+                  }
+                  placeholder={
+                    scope === 'all'
+                      ? 'Search controls, frameworks, or /compare...'
+                      : 'Search KSI-IAM-APM, VDR, or /compare...'
+                  }
+                  className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-4 text-[15px] leading-6"
+                />
+                <TriggerMenu
+                  triggers={triggers}
+                  controller={triggerMenuController}
+                  autoHighlight
+                  onOpenChange={(open) => {
+                    if (open) setInlineAutocomplete(null);
+                  }}
+                >
+                  <TriggerMenuContent sideOffset={8}>
+                    <TriggerMenuEmpty>
+                      {scope === 'all'
+                        ? 'No matching framework, control, playbook, or command'
+                        : 'No matching FedRAMP 20x control or command'}
+                    </TriggerMenuEmpty>
+                    <TriggerMenuList>{renderTriggerMenuList}</TriggerMenuList>
+                  </TriggerMenuContent>
+                </TriggerMenu>
+              </TokenInput>
+            </div>
 
-          <div className="relative z-10 flex items-center gap-1.5 pb-2.5 pr-2.5 shrink-0">
-            {!isEmpty && (
+            <div className="relative z-10 flex items-center gap-1.5 pb-3 pr-2.5 shrink-0">
+              {!isEmpty && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleClear}
+                  aria-label="Clear query"
+                  title="Clear"
+                  className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="ghost"
                 size="icon"
-                onClick={handleClear}
-                aria-label="Clear query"
-                title="Clear"
-                className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+                disabled={isEmpty}
+                onClick={() => handleSubmit()}
+                aria-label="Summarize query"
+                title="Summarize (Enter)"
+                className="h-8 w-8 rounded-full shrink-0"
               >
-                <X className="h-4 w-4" />
+                <ArrowUp className="h-4 w-4" />
               </Button>
-            )}
-            <Button
-              type="button"
-              size="icon"
-              disabled={isEmpty}
-              onClick={() => handleSubmit()}
-              aria-label="Summarize query"
-              title="Summarize (Enter)"
-              className="h-8 w-8 rounded-full shrink-0"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
+            </div>
           </div>
+
+          {inlineAutocomplete && inlineAutocomplete.items.length > 0 && (
+            <div
+              role="listbox"
+              aria-label="Matching controls, frameworks, and playbooks"
+              className="absolute left-0 right-0 top-full z-50 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 text-foreground shadow-xl scrollbar-thin"
+            >
+              <div className="flex items-center justify-between px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span>Suggestions</span>
+                <span className="hidden sm:inline font-sans font-normal normal-case tracking-normal text-[11px]">
+                  Enter or Tab to insert
+                </span>
+              </div>
+              <div className="space-y-0.5">
+                {inlineAutocomplete.items.map((entity, idx) => {
+                  const accent = getAccentStyle(entity.accent);
+                  const isHighlighted = idx === inlineHighlightIndex;
+                  return (
+                    <button
+                      key={entity.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isHighlighted}
+                      onMouseDown={(event) => {
+                        event.preventDefault();
+                        selectInlineEntity(entity);
+                      }}
+                      onMouseEnter={() => setInlineHighlightIndex(idx)}
+                      className={cn(
+                        'flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none transition-colors',
+                        isHighlighted ? 'bg-muted text-foreground' : 'hover:bg-muted/70',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold',
+                          accent.badge,
+                        )}
+                      >
+                        {entity.code}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-foreground">
+                        {entity.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                        {entity.subtitle}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Helpful contextual status or hint */}
@@ -1025,9 +1259,9 @@ export function ComplianceHighlightExplorer({
             <p className="text-xs text-muted-foreground pl-1">
               {scope === 'all' ? (
                 <>
-                  Type <span className="font-mono text-foreground/80">/</span> for commands or{' '}
-                  <span className="font-mono text-foreground/80">@</span> for frameworks, controls,
-                  playbooks, and FedRAMP 20x.
+                  Start typing any control, framework, or playbook, or use{' '}
+                  <span className="font-mono text-foreground/80">/</span> for commands and{' '}
+                  <span className="font-mono text-foreground/80">@</span> to browse.
                 </>
               ) : (
                 <>

@@ -860,6 +860,12 @@
   color: var(--color-muted-foreground);
   pointer-events: none;
   position: absolute;
+  inset-inline: 1rem;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 [data-slot="token-input-host"] {
