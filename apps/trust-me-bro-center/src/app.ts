@@ -37,8 +37,11 @@ async function tokensMatch(provided: string, expected: string): Promise<boolean>
   return different === 0;
 }
 
+const PLACEHOLDER_ADMIN_TOKENS = new Set(['replace-with-a-long-random-admin-token']);
+
 async function isAdmin(request: Request, expected: string): Promise<boolean> {
-  if (!expected) return false;
+  const trimmed = expected.trim();
+  if (!trimmed || PLACEHOLDER_ADMIN_TOKENS.has(trimmed)) return false;
   const authorization = request.headers.get('authorization') ?? '';
   if (!authorization.startsWith('Bearer ')) return false;
   return tokensMatch(authorization.slice(7), expected);
