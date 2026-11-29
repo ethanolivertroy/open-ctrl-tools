@@ -204,7 +204,6 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
         client:load
         pageTitle={`${tech.name} Hardening Playbook`}
         markdownUrl={markdownUrl}
-        askPrompt={`Summarize the highest-priority hardening controls, verification commands, and evidence expectations for ${tech.name}.`}
       />
 
       {hardeningTocItems.length >= 2 && (

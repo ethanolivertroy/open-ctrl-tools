@@ -119,7 +119,6 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
         client:load
         pageTitle={isAwsRsc ? `${rscServiceName} Secure Configuration` : `${tech.name} — ${section.title}`}
         markdownUrl={markdownUrl}
-        askPrompt={`Explain ${isAwsRsc ? rscServiceName : `${tech.name} ${section.title}`} secure configuration requirements, audit evidence, and verification steps.`}
       />
 
       {tocItems.length >= 2 && (
