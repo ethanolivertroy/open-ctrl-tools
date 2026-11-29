@@ -9,8 +9,8 @@ import {
   isNIST171Control,
 } from '@/data/types';
 
-// Data-level registry of plain-prose framework sections, shared by CopyForLLM
-// (markdown export) and ComparisonControlCard (collapsible prose sections).
+// Data-level registry of plain-prose framework sections used by ComparisonControlCard
+// (collapsible prose sections).
 // Consumers pick entries by key so each keeps its existing section coverage.
 export interface FrameworkSectionContent {
   key: string;

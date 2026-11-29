@@ -28,6 +28,15 @@ function formatBytes(bytes: number): string {
 
 const TABLE_LABELS = BACKUP_TABLE_LABELS;
 
+const LEGACY_TABLES = new Set([
+  'controlNotes',
+  'recentlyViewed',
+  'savedViews',
+  'whiteboards',
+  'whiteboardSnapshots',
+  'assessmentCryptoModules',
+]);
+
 const HOLD_MS = 2000;
 const SNAP_BACK_MS = 200;
 
@@ -200,7 +209,7 @@ export function StorageSection() {
     await db.open();
 
     // Reapply default theme
-    const defaultTheme: Theme = 'dracula';
+    const defaultTheme: Theme = 'mocha';
     localStorage.setItem('theme', defaultTheme);
     applyTheme(defaultTheme);
 
@@ -214,6 +223,8 @@ export function StorageSection() {
     await refresh();
     window.location.reload();
   };
+
+  const visibleTables = tables.filter((t) => !LEGACY_TABLES.has(t.name) || t.count > 0);
 
   return (
     <section id="storage" className="space-y-4">
@@ -234,7 +245,7 @@ export function StorageSection() {
             </tr>
           </thead>
           <tbody>
-            {tables.map(({ name, label, count }) => (
+            {visibleTables.map(({ name, label, count }) => (
               <tr key={name} className="border-b border-border/50 last:border-0">
                 <td className="px-4 py-2">{label}</td>
                 <td className="px-4 py-2 text-right font-mono text-muted-foreground">

@@ -25,8 +25,6 @@ function makeContext(overrides: Partial<GrcLankerContext> = {}): GrcLankerContex
     evidenceItems: overrides.evidenceItems,
     application: overrides.application,
     frequency: overrides.frequency,
-    linkedCmvpModules: overrides.linkedCmvpModules,
-    assessmentCryptoSummary: overrides.assessmentCryptoSummary,
     assessmentName: overrides.assessmentName,
     assessorName: overrides.assessorName,
     assessorOrg: overrides.assessorOrg,

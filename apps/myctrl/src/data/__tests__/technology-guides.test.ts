@@ -1,50 +1,58 @@
 import { describe, expect, it } from 'vitest';
-import { renderGuidanceMarkdown } from '@/lib/markdown-renderer';
+import { renderPlaybooksMarkdown } from '@/lib/markdown-renderer';
 import {
+  getAllTechnologyGuides,
   getTechnologiesForControl,
   getTechnologyById,
+  getTechnologyPath,
 } from '@/data/technology-guides';
 import { generateUnifiedSearchIndex } from '@/data/unified-search';
 
-describe('NIST CMVP API guide integration', () => {
-  it('exposes the CMVP API as a security-tools guide', () => {
-    const guide = getTechnologyById('nist-cmvp-api');
+describe('technology playbooks integration', () => {
+  it('loads technology guides and resolves canonical paths', () => {
+    const okta = getTechnologyById('okta');
+    expect(okta).toBeDefined();
+    expect(okta?.name).toBe('Okta');
+    expect(okta?.category).toBe('identity');
+    expect(getTechnologyPath(okta!)).toBe('/playbooks/okta');
 
-    expect(guide).toBeDefined();
-    expect(guide?.name).toBe('NIST CMVP API');
-    expect(guide?.category).toBe('security-tools');
-    expect(guide?.officialUrl).toBe('https://hackidle.github.io/nist-cmvp-api/');
+    const githubActions = getTechnologyById('github-actions');
+    expect(githubActions?.playbook).toBeDefined();
+    expect(githubActions?.commands.length).toBeGreaterThan(0);
+    expect(githubActions?.tools?.length).toBeGreaterThan(0);
+
+    expect(getAllTechnologyGuides().length).toBeGreaterThan(10);
   });
 
-  it('adds the CMVP API guide to the unified search index', () => {
-    const entry = generateUnifiedSearchIndex().find(
+  it('excludes the retired nist-cmvp-api playbook', () => {
+    expect(getTechnologyById('nist-cmvp-api')).toBeUndefined();
+  });
+
+  it('indexes active playbooks without retired developer/CMVP routes', () => {
+    const index = generateUnifiedSearchIndex();
+    const oktaEntry = index.find(
       (candidate) =>
         candidate.type === 'guide' &&
-        candidate.title === 'NIST CMVP API' &&
-        candidate.href === '/guidance/nist-cmvp-api',
+        candidate.title === 'Okta' &&
+        candidate.href === '/playbooks/okta',
     );
+    expect(oktaEntry).toBeDefined();
 
-    expect(entry).toBeDefined();
+    const retiredHrefs = new Set(['/developers', '/developers/api', '/playbooks/nist-cmvp-api', '/meta']);
+    expect(index.some((entry) => retiredHrefs.has(entry.href))).toBe(false);
   });
 
-  it('maps the guide to curated crypto-related controls', () => {
+  it('maps playbooks to controls across frameworks', () => {
     expect(
-      getTechnologiesForControl('SC-13', 'nist-800-53-r5').some(
-        (guide) => guide.id === 'nist-cmvp-api',
-      ),
-    ).toBe(true);
-
-    expect(
-      getTechnologiesForControl('3.13.11', 'nist-800-171-r2').some(
-        (guide) => guide.id === 'nist-cmvp-api',
+      getTechnologiesForControl('AC-2', 'nist-800-53-r5').some(
+        (guide) => guide.id === 'okta',
       ),
     ).toBe(true);
   });
 
-  it('includes the guide in guidance markdown exports', () => {
-    const markdown = renderGuidanceMarkdown();
-
-    expect(markdown).toContain('**NIST CMVP API** (Ethan Troy)');
-    expect(markdown).toContain('Unofficial static JSON API for NIST CMVP cryptographic module data');
+  it('renders playbooks markdown without retired entries', () => {
+    const markdown = renderPlaybooksMarkdown();
+    expect(markdown).toContain('**Okta** (Okta, Inc.):');
+    expect(markdown).not.toContain('NIST CMVP API');
   });
 });

@@ -5,7 +5,7 @@ import {
   isFedRAMPControl, isISO27001Control, isNIST171Control,
 } from '../../data/types';
 import { isEnhancement, parseParentControlId } from '../../lib/control-graph';
-import { slugify } from '../../data/controls';
+import { slugifyControlId as slugify } from '../../lib/slugify';
 import { CollapsibleSection } from './CollapsibleSection';
 import { Badge } from '../ui/badge';
 import {
@@ -215,7 +215,7 @@ function FrameworkSections({
 }) {
   const sections: React.ReactNode[] = [];
 
-  // Plain-prose sections shared with CopyForLLM via the data-level registry
+  // Plain-prose sections from the shared data-level registry
   const proseByKey = new Map(
     getFrameworkSectionContent(control).map((s) => [s.key, s]),
   );

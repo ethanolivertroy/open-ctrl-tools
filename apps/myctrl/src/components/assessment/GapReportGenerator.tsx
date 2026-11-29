@@ -28,7 +28,6 @@ import {
 } from '@/lib/assessment-frameworks';
 import {
   getAllControlStatuses,
-  getAssessmentCryptoModules,
 } from '@/lib/storage/assessment-store';
 import {
   getStatusDistribution,
@@ -39,11 +38,6 @@ import {
   getRelatedRev5Statuses,
   type RelatedControlStatus,
 } from '@/lib/assessment-20x-crosswalk';
-import {
-  buildAssessmentCryptoSummary,
-  getFedRampCryptoPriorityControls,
-  type AssessmentCryptoModule,
-} from '@/lib/cmvp';
 import type { AIUCEvidence, Control, FedRampKSIControl } from '@/data/types';
 import { isAIUCControl, isFedRampKSIControl } from '@/data/types';
 import { computeAssessmentScoreSummary } from '@/lib/services/assessment-summary';
@@ -68,7 +62,6 @@ export function GapReportGenerator({
   const baseline = normalizeAssessmentBaseline(frameworkId, assessment.targetBaseline);
   const [score, setScore] = useState<BaselineScore | null>(providedScore);
   const [controlStatuses, setControlStatuses] = useState<Map<string, ControlStatus>>(new Map());
-  const [assessmentCryptoModules, setAssessmentCryptoModules] = useState<AssessmentCryptoModule[]>([]);
   const [crosswalkCache, setCrosswalkCache] = useState<Map<string, RelatedControlStatus[]>>(new Map());
   const [loading, setLoading] = useState(!providedScore);
 
@@ -78,10 +71,7 @@ export function GapReportGenerator({
 
   async function loadData() {
     setLoading(true);
-    const [statusMap, cryptoModules] = await Promise.all([
-      getAllControlStatuses(assessment.id),
-      getAssessmentCryptoModules(assessment.id),
-    ]);
+    const statusMap = await getAllControlStatuses(assessment.id);
     if (!providedScore) {
       setScore(computeAssessmentScoreSummary(assessment, statusMap).score);
     }
@@ -96,7 +86,6 @@ export function GapReportGenerator({
       map.set(r.controlId, r);
     }
     setControlStatuses(map);
-    setAssessmentCryptoModules(cryptoModules);
     setLoading(false);
   }
 
@@ -111,7 +100,6 @@ export function GapReportGenerator({
       assessment,
       score,
       controlStatuses: Array.from(controlStatuses.values()),
-      assessmentCryptoModules,
       metadata: {
         totalControls: score?.totalControls || 0,
         assessedControls: (score?.totalControls || 0) - (score?.notAssessedCount || 0),
@@ -159,30 +147,6 @@ export function GapReportGenerator({
   const generatedAt = new Date().toLocaleDateString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric',
   });
-  const assessmentCryptoSummary = buildAssessmentCryptoSummary(assessmentCryptoModules);
-  const linkedModulesByControl = new Map<string, AssessmentCryptoModule[]>();
-  for (const status of controlStatuses.values()) {
-    const linkedIds = new Set(status.linkedCmvpModuleIds ?? []);
-    if (linkedIds.size === 0) continue;
-    linkedModulesByControl.set(
-      status.controlId,
-      assessmentCryptoModules.filter((module) => linkedIds.has(module.moduleId)),
-    );
-  }
-  const historicalCryptoModules = assessmentCryptoModules.filter((module) => module.dataset === 'historical');
-  const sunsetCryptoModules = assessmentCryptoModules.filter((module) => !!module.sunsetDate);
-  const priorityControlIds = getFedRampCryptoPriorityControls();
-  const priorityControls = frameworkId === 'fedramp-rev5'
-    ? priorityControlIds.map((controlId) => {
-        const control = controls.find((candidate) => candidate.control_id === controlId);
-        return {
-          controlId,
-          control,
-          status: controlStatuses.get(controlId)?.status || 'not-assessed',
-          linkedModules: linkedModulesByControl.get(controlId) ?? [],
-        };
-      }).filter((entry) => !!entry.control)
-    : [];
 
   return (
     <div className="space-y-4">
@@ -269,112 +233,6 @@ export function GapReportGenerator({
           </div>
         </section>
 
-        {/* Cryptographic Module Inventory */}
-        {assessmentCryptoModules.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">Cryptographic Module Inventory</h2>
-            <p className="text-sm text-muted-foreground print:text-gray-600 mb-3">
-              {assessmentCryptoSummary}
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 pr-4">Certificate</th>
-                    <th className="text-left py-2 pr-4">Vendor / Module</th>
-                    <th className="text-left py-2 pr-4">Status</th>
-                    <th className="text-left py-2 pr-4">Usage</th>
-                    <th className="text-left py-2">Algorithms</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {assessmentCryptoModules.map((module) => (
-                    <tr key={module.id} className="border-b border-border/50 align-top">
-                      <td className="py-2 pr-4 font-mono text-xs">
-                        {module.certificateNumber ?? module.moduleId}
-                      </td>
-                      <td className="py-2 pr-4">
-                        <div className="font-medium">{module.vendorName} / {module.moduleName}</div>
-                        <div className="text-xs text-muted-foreground print:text-gray-600">
-                          {module.standard ?? 'Unknown standard'}
-                          {module.componentName && ` · ${module.componentName}`}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-4">
-                        <div>{module.status}</div>
-                        <div className="text-xs text-muted-foreground print:text-gray-600">
-                          {module.dataset}
-                          {module.sunsetDate && ` · Sunset ${module.sunsetDate}`}
-                          {module.stale && ' · Snapshot stale'}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-4 text-xs text-muted-foreground print:text-gray-600">
-                        {(module.usageTypes ?? []).length > 0 ? module.usageTypes!.join(', ') : 'Not tagged'}
-                      </td>
-                      <td className="py-2 text-xs text-muted-foreground print:text-gray-600">
-                        {module.algorithms.length > 0 ? module.algorithms.join(', ') : 'Not listed'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
-        {/* FedRAMP cryptography coverage */}
-        {frameworkId === 'fedramp-rev5' && assessmentCryptoModules.length > 0 && (
-          <section>
-            <h2 className="text-lg font-semibold mb-3">FedRAMP Cryptography Coverage</h2>
-            <p className="text-sm text-muted-foreground print:text-gray-600 mb-3">
-              Priority crypto controls linked to the current cryptographic module inventory. Historical modules:
-              {' '}{historicalCryptoModules.length}. Modules with recorded sunset dates: {sunsetCryptoModules.length}.
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-2 pr-4">Control</th>
-                    <th className="text-left py-2 pr-4">Status</th>
-                    <th className="text-left py-2 pr-4">Linked Modules</th>
-                    <th className="text-left py-2">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {priorityControls.map((entry) => (
-                    <tr key={entry.controlId} className="border-b border-border/50 align-top">
-                      <td className="py-2 pr-4">
-                        <div className="font-mono font-medium">{entry.controlId}</div>
-                        <div className="text-xs text-muted-foreground print:text-gray-600">
-                          {entry.control?.title}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-4">
-                        <span
-                          className="inline-flex rounded-full border px-2 py-0.5 text-xs"
-                          style={{ borderColor: STATUS_COLORS[entry.status] + '60' }}
-                        >
-                          {STATUS_LABELS[entry.status]}
-                        </span>
-                      </td>
-                      <td className="py-2 pr-4 text-xs text-muted-foreground print:text-gray-600">
-                        {entry.linkedModules.length > 0
-                          ? entry.linkedModules.map((module) => module.certificateNumber ?? module.moduleId).join(', ')
-                          : 'No modules linked'}
-                      </td>
-                      <td className="py-2 text-xs text-muted-foreground print:text-gray-600">
-                        {entry.linkedModules.length > 0
-                          ? entry.linkedModules.map((module) => `${module.vendorName} / ${module.moduleName}`).join('; ')
-                          : 'Link relevant cryptographic modules in the assessment controls view.'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
         {/* Family Breakdown */}
         <section className="break-before-page">
           <h2 className="text-lg font-semibold mb-3">Readiness by Control Family</h2>
@@ -428,7 +286,6 @@ export function GapReportGenerator({
                 const status = cs?.status || 'not-assessed';
                 const aiuc = isAIUCControl(c);
                 const parameterInfo = getAssessmentParameterInfo(frameworkId, c, baseline);
-                const linkedModules = linkedModulesByControl.get(c.control_id) ?? [];
 
                 return (
                   <div key={c.control_id} className="border rounded-lg p-3 break-inside-avoid">
@@ -477,24 +334,6 @@ export function GapReportGenerator({
                     {cs?.notes && (
                       <div className="text-xs p-2 rounded bg-blue-500/5 print:bg-blue-50 border border-blue-500/20 print:border-blue-200 mb-2">
                         <strong>Notes:</strong> {cs.notes}
-                      </div>
-                    )}
-                    {linkedModules.length > 0 && (
-                      <div className="text-xs p-2 rounded bg-emerald-500/5 print:bg-green-50 border border-emerald-500/20 print:border-green-200 mb-2">
-                        <strong>Linked CMVP Modules:</strong>
-                        <ul className="mt-1 ml-4 space-y-0.5">
-                          {linkedModules.map((module) => (
-                            <li key={module.id}>
-                              {(module.certificateNumber ?? module.moduleId)} — {module.vendorName} / {module.moduleName}
-                              {module.algorithms.length > 0 && ` (${module.algorithms.join(', ')})`}
-                              {module.componentName && ` · ${module.componentName}`}
-                              {module.detailSnapshot?.validationHistory.length
-                                ? ` · History: ${module.detailSnapshot.validationHistory.map((entry) => `${entry.date} ${entry.type}`).join('; ')}`
-                                : ''}
-                              {module.stale ? ' · Snapshot stale' : ''}
-                            </li>
-                          ))}
-                        </ul>
                       </div>
                     )}
                     {/* Assessment questions */}

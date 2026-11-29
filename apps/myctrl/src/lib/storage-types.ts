@@ -1,6 +1,12 @@
 import type { ProviderId } from './ai/providers';
 import type { AssessmentTargetBaseline } from './assessment-frameworks';
-import type { AssessmentCryptoModule, CryptoUsageType } from './cmvp';
+
+export interface LegacyAssessmentCryptoModuleRecord {
+  id: string;
+  assessmentId?: string;
+  moduleId?: string;
+  [key: string]: unknown;
+}
 
 export interface FilterPreset {
   id: string;
@@ -98,10 +104,7 @@ export interface ControlStatus {
   autoSuggested?: boolean;
   autoSuggestSource?: string;
   confidence?: 'high' | 'medium' | 'low';
-  linkedCmvpModuleIds?: string[];
 }
-
-export type { AssessmentCryptoModule, CryptoUsageType };
 
 import { getThemeColor, SEMANTIC_COLORS, type SemanticColor } from './theme';
 

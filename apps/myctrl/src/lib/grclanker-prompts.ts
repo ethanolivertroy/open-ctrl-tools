@@ -12,7 +12,6 @@ import {
   getAssessmentLabel,
   type AssessmentFrameworkId,
 } from './assessment-frameworks';
-import type { AssessmentCryptoModule } from './cmvp';
 
 /** The five ## headings every GRCLanker answer defaults to. */
 function formatAnswerShape(evidenceHeading: string): string {
@@ -42,8 +41,6 @@ export interface GrcLankerContext {
   evidenceItems?: { evidence_id: string; evidence_title: string; control_application: string; typical_evidence: string }[];
   application?: string;
   frequency?: string;
-  linkedCmvpModules?: AssessmentCryptoModule[];
-  assessmentCryptoSummary?: string;
   assessmentName?: string;
   assessorName?: string;
   assessorOrg?: string;
@@ -125,8 +122,6 @@ function buildFrameworkSystemPrompt(ctx: GrcLankerContext): string {
   const frameworkId = (ctx.frameworkId ?? 'fedramp-rev5') as AssessmentFrameworkId;
   const scopeLabel = getAssessmentLabel(frameworkId, ctx.baseline);
   const frameworkLabel = getAssessmentFrameworkLabel(frameworkId);
-  const isCryptoPriorityControl = frameworkId === 'fedramp-rev5'
-    && ['SC-12', 'SC-13', 'SC-28', 'SC-8', 'IA-7'].includes(ctx.controlId);
 
   const frameworkSpecificRole = frameworkId === 'cmmc-v2'
     ? 'You help security teams prepare for and execute CMMC 2.0 gap assessments.'
@@ -164,28 +159,6 @@ function buildFrameworkSystemPrompt(ctx: GrcLankerContext): string {
     prompt += `\n### User's Notes\n${ctx.userNotes}\n`;
   }
 
-  if (ctx.assessmentCryptoSummary) {
-    prompt += `\n### Assessment Cryptographic Module Inventory\n${ctx.assessmentCryptoSummary}\n`;
-  }
-
-  if (ctx.linkedCmvpModules && ctx.linkedCmvpModules.length > 0) {
-    prompt += `\n### Linked CMVP Modules For This Control\n`;
-    for (const module of ctx.linkedCmvpModules) {
-      const validationHistory = module.detailSnapshot?.validationHistory?.length
-        ? `; Validation history: ${module.detailSnapshot.validationHistory.map((entry) => `${entry.date} (${entry.type}${entry.lab ? ` via ${entry.lab}` : ''})`).join('; ')}`
-        : '';
-      const exceptions = module.detailSnapshot?.securityLevelExceptions?.length
-        ? `; Security level exceptions: ${module.detailSnapshot.securityLevelExceptions.join('; ')}`
-        : '';
-      const freshness = module.stale ? '; Snapshot status: stale' : '';
-      prompt += `- ${module.certificateNumber ? `Certificate ${module.certificateNumber}` : module.moduleId}: ${module.vendorName} / ${module.moduleName}; Standard: ${module.standard ?? 'Unknown'}; Status: ${module.status}; Algorithms: ${module.algorithms.length > 0 ? module.algorithms.join(', ') : 'not listed'}${module.componentName ? `; Component: ${module.componentName}` : ''}${module.usageTypes && module.usageTypes.length > 0 ? `; Usage: ${module.usageTypes.join(', ')}` : ''}${module.notes ? `; Notes: ${module.notes}` : ''}${validationHistory}${exceptions}${freshness}\n`;
-    }
-  }
-
-  if (isCryptoPriorityControl) {
-    prompt += '\n### Crypto Relevance\nThis is a cryptography-sensitive FedRAMP control. Use the linked CMVP modules, algorithms, certificate status, and usage context when evaluating control coverage, gaps, and evidence.\n';
-  }
-
   if (ctx.assessmentQuestions && ctx.assessmentQuestions.length > 0) {
     prompt += `\n### Assessment Interview Topics (from the framework)\n`;
     for (const group of ctx.assessmentQuestions) {
@@ -211,7 +184,7 @@ ${formatAnswerShape('Evidence an assessor expects')}
 - One screen of content unless the operator asks to go deeper
 
 **Guidelines:**
-- Ground claims in the supplied control text, parameters, notes, CMVP data, and interview topics
+- Ground claims in the supplied control text, parameters, notes, and interview topics
 - Mark inferences clearly when the local environment is unknown
 - Reference framework parameters when they exist
 - Suggest specific tools, configs, or artifacts where relevant
@@ -219,13 +192,12 @@ ${formatAnswerShape('Evidence an assessor expects')}
 - Cover inheritance, shared responsibility, and common cloud patterns when they change evidence
 - If the control is partially implemented, focus on what is likely missing
 - If auto-suggested from another framework, explain source coverage vs additional ${frameworkLabel} requirements
-- When CMVP modules are linked, reason about certificate numbers, algorithms, status, and residual risk
 
 **Do NOT:**
 - Output JSON or structured data — plain markdown only
 - Repeat the control description verbatim
 - Give disclaimer-heavy non-answers
-- Invent citations, certificate numbers, or audit findings not in context
+- Invent citations or audit findings not in context
 `;
 
   return prompt;
@@ -249,10 +221,6 @@ function buildAIUCSystemPrompt(ctx: GrcLankerContext): string {
 
   if (ctx.userNotes) {
     prompt += `\n### User's Notes\n${ctx.userNotes}\n`;
-  }
-
-  if (ctx.assessmentCryptoSummary) {
-    prompt += `\n### Assessment Cryptographic Module Inventory\n${ctx.assessmentCryptoSummary}\n`;
   }
 
   if (ctx.evidenceItems && ctx.evidenceItems.length > 0) {
@@ -370,13 +338,6 @@ function getFrameworkQuickActions(ctx: GrcLankerContext): { label: string; promp
     actions.push({
       label: 'Explain parameters',
       prompt: `Explain the framework-specific parameters for ${ctx.controlId}: "${ctx.frameworkParameters}". What do these mean in practice, and how should they influence implementation or evidence collection?`,
-    });
-  }
-
-  if (ctx.linkedCmvpModules && ctx.linkedCmvpModules.length > 0) {
-    actions.push({
-      label: 'Review linked crypto',
-      prompt: `Review the linked CMVP modules for ${ctx.controlId} (${ctx.controlTitle}). Explain whether the linked certificate numbers, standards, algorithms, and module statuses appear sufficient for this control, and call out any likely gaps or residual risks.`,
     });
   }
 

@@ -21,12 +21,11 @@ const pciMetadata = getCSFPCICrosswalkMetadata();
       </h1>
 
       <p class="text-muted-foreground max-w-2xl">
-        Official NIST public-domain and OLIR ID mappings between security and compliance frameworks.
-        Supply optional licensed crosswalk JSONs in <code>src/data/local/crosswalks/</code> to extend local analysis.
+        Official NIST public-domain and OLIR mappings between security frameworks.
       </p>
     </header>
 
-    <!-- Visualize CTA -->
+    <!-- Workbench CTA -->
     <a
       href="/crosswalk/visualize"
       class="group flex items-center justify-between p-4 rounded-lg border glass-card hover:border-primary/30 transition-all scroll-reveal"
@@ -44,10 +43,10 @@ const pciMetadata = getCSFPCICrosswalkMetadata();
         </div>
         <div>
           <div class="font-medium group-hover:text-primary transition-colors">
-            Interactive Visualizer
+            Crosswalk Workbench
           </div>
           <div class="text-sm text-muted-foreground">
-            Explore framework relationships with network graphs and heatmaps
+            Coverage matrix and per-control mapping lookup
           </div>
         </div>
       </div>
@@ -113,15 +112,6 @@ const pciMetadata = getCSFPCICrosswalkMetadata();
           </div>
         </div>
       </a>
-    </section>
-
-    <!-- Info -->
-    <section class="pt-8 border-t border-border">
-      <p class="text-sm text-muted-foreground">
-        Cross-framework ID mappings are also displayed on individual control detail pages
-        under the "Cross-Framework Mappings" section. Local crosswalk overlays dropped into
-        <code>src/data/local/crosswalks/</code> are picked up automatically at build and test time.
-      </p>
     </section>
   </div>
 </BaseLayout>

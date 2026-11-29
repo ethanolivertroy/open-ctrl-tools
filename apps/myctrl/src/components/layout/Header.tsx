@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Sheet,
   SheetContent,
@@ -19,25 +19,28 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getFavorites } from '@/lib/storage/favorites-store';
-import { getRecentlyViewed } from '@/lib/storage/recently-viewed-store';
 import { useEdgeSwipe } from '@/hooks/useEdgeSwipe';
+import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
+import { PARENT_PROJECT } from '@/lib/site-links';
+import { applyTheme, normalizeTheme } from '@/lib/theme';
+import { Mic, Moon, Sun } from 'lucide-react';
 
 interface HeaderProps {
   frameworkId?: string;
   lastUpdated?: string;
 }
 
-// Popular frameworks for quick access
+// Popular loaded frameworks for quick access
 const POPULAR_FRAMEWORKS = [
-  { id: 'nist-800-53-r5', label: 'NIST 800-53', color: 'bg-blue-500/10 text-blue-400 border-blue-500/30' },
-  { id: 'pci-dss-v4', label: 'PCI-DSS v4', color: 'bg-orange-500/10 text-orange-400 border-orange-500/30' },
-  { id: 'soc2-tsc', label: 'SOC 2', color: 'bg-teal-500/10 text-teal-400 border-teal-500/30' },
-  { id: 'fedramp-rev5', label: 'FedRAMP', color: 'bg-red-500/10 text-red-400 border-red-500/30' },
-  { id: 'cis-controls-v8', label: 'CIS v8', color: 'bg-green-500/10 text-green-400 border-green-500/30' },
-  { id: 'iso-27001-2022', label: 'ISO 27001', color: 'bg-purple-500/10 text-purple-400 border-purple-500/30' },
-  { id: 'nist-csf-v2', label: 'NIST CSF', color: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' },
-  { id: 'cmmc-v2', label: 'CMMC v2', color: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30' },
+  { id: 'nist-800-53-r5', label: 'NIST 800-53' },
+  { id: 'fedramp-rev5', label: 'FedRAMP Rev 5' },
+  { id: 'fedramp-20x-ksi', label: 'FedRAMP 20x' },
+  { id: 'nist-csf-v2', label: 'NIST CSF 2.0' },
+  { id: 'cmmc-v2', label: 'CMMC v2' },
+  { id: 'owasp-web-top10', label: 'OWASP Top 10' },
+  { id: 'owasp-llm-top10', label: 'OWASP LLM' },
+  { id: 'eu-ai-act', label: 'EU AI Act' },
 ];
 
 // Framework display name, from the canonical config registry
@@ -57,71 +60,70 @@ const COMPARE_LINKS: NavLink[] = [
 ];
 
 const CORE_TOOL_LINKS: NavLink[] = [
-  { href: '/assess', label: 'Gap Analysis', featured: true },
-  { href: '/graph', label: 'Knowledge Graph' },
-  { href: '/crosswalk', label: 'Crosswalk Explorer' },
-  { href: '/cmvp', label: 'CMVP Explorer' },
-  { href: '/whiteboard', label: 'Whiteboard' },
-];
-
-const REFERENCE_TOOL_LINKS: NavLink[] = [
-  { href: '/guidance', label: 'Technology Guidance' },
-  { href: '/stigs', label: 'DISA STIGs' },
+  { href: '/assess', label: 'Assessment Workbench', featured: true },
+  { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
+  { href: '/crosswalk', label: 'Crosswalk Index' },
   { href: '/search', label: 'Full Search' },
 ];
 
 // Mobile menu: flattened, uniform lists
 const MOBILE_BROWSE_LINKS: NavLink[] = [
   { href: '/all', label: 'All Frameworks' },
-  { href: '/guidance', label: 'Technology Guidance' },
-  { href: '/stigs', label: 'DISA STIGs' },
-  { href: '/build', label: 'AI View Builder' },
+  { href: '/playbooks', label: 'Playbooks' },
 ];
 
 const MOBILE_CATEGORY_LINKS: NavLink[] = [
   { href: '/us-federal', label: 'Federal' },
   { href: '/ai', label: 'AI' },
-  { href: '/enterprise', label: 'Enterprise' },
   { href: '/privacy', label: 'Privacy' },
   { href: '/international', label: 'International' },
   { href: '/owasp', label: 'OWASP' },
 ];
 
 const MOBILE_TOOL_LINKS: NavLink[] = [
-  { href: '/assess', label: 'Gap Analysis', featured: true },
+  { href: '/assess', label: 'Assessment Workbench', featured: true },
   { href: '/compare', label: 'Compare Frameworks' },
   { href: '/compare/controls', label: 'Compare Controls' },
-  { href: '/graph', label: 'Knowledge Graph' },
-  { href: '/crosswalk', label: 'Crosswalk Explorer' },
-  { href: '/cmvp', label: 'CMVP Explorer' },
-  { href: '/whiteboard', label: 'Whiteboard' },
+  { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
+  { href: '/crosswalk', label: 'Crosswalk Index' },
   { href: '/search', label: 'Full Search' },
-];
-
-const MOBILE_ABOUT_LINKS: NavLink[] = [
-  { href: '/about', label: 'About myctrl.tools' },
-  { href: '/about/user-data', label: 'User Data & Privacy' },
-];
-
-const DEVELOPER_LINKS: NavLink[] = [
-  { href: '/developers', label: 'Developer Hub' },
-  { href: '/developers/api', label: 'API Reference' },
-  { href: '/guidance/nist-cmvp-api', label: 'Upstream CMVP API' },
-  { href: '/llms.txt', label: 'llms.txt' },
 ];
 
 export default function Header({ frameworkId }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
   useEdgeSwipe({ onSwipe: () => { if (!mobileMenuOpen) setMobileMenuOpen(true); } });
   const [favorites, setFavorites] = React.useState<string[]>([]);
-  const [recentlyViewed, setRecentlyViewed] = React.useState<Awaited<ReturnType<typeof getRecentlyViewed>>>([]);
+  const [isLight, setIsLight] = React.useState(false);
+
+  // Keep theme toggle synced with data-theme changes from Preferences / Command Palette.
+  React.useEffect(() => {
+    const syncTheme = () => {
+      const domTheme = document.documentElement.getAttribute('data-theme');
+      setIsLight(normalizeTheme(domTheme) === 'latte');
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const toggleTheme = () => {
+    const next = isLight ? 'mocha' : 'latte';
+    setIsLight(next === 'latte');
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      // Ignore storage errors
+    }
+    applyTheme(next);
+  };
 
   // Load local browser data on mount.
   React.useEffect(() => {
-    Promise.all([getFavorites(), getRecentlyViewed()]).then(([favs, recent]) => {
-      setFavorites(favs);
-      setRecentlyViewed(recent);
-    });
+    getFavorites().then(setFavorites);
   }, [mobileMenuOpen]); // Refresh when menu opens
 
   const [headerQuery, setHeaderQuery] = React.useState('');
@@ -144,11 +146,11 @@ export default function Header({ frameworkId }: HeaderProps) {
           open={mobileMenuOpen}
           onOpenChange={setMobileMenuOpen}
         >
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="lg:hidden mr-1 sm:mr-2">
-              <MenuIcon className="h-5 w-5" />
-              <span className="sr-only">Toggle menu</span>
-            </Button>
+          <SheetTrigger
+            className={buttonVariants({ variant: 'ghost', size: 'icon', className: 'lg:hidden mr-1 sm:mr-2' })}
+          >
+            <MenuIcon className="h-5 w-5" />
+            <span className="sr-only">Toggle menu</span>
           </SheetTrigger>
           <SheetContent side="left" className="w-[85vw] max-w-80 p-0 bg-background/80 backdrop-blur-xl border-r-border/30 flex flex-col" style={{ WebkitBackdropFilter: 'blur(24px)' }}>
             <SheetHeader className="px-6 py-4 border-b border-dashed border-border/40 shrink-0">
@@ -156,7 +158,7 @@ export default function Header({ frameworkId }: HeaderProps) {
                 <span className="font-semibold tracking-tight">
                   myctrl<span className="text-primary">.tools</span>
                 </span>
-                <a href="https://www.hackidle.com/" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground font-normal tracking-normal hover:text-foreground transition-colors">by hackIDLE</a>
+                <a href={PARENT_PROJECT.url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-xs text-muted-foreground font-normal tracking-normal hover:text-foreground transition-colors">by {PARENT_PROJECT.name}</a>
               </SheetTitle>
             </SheetHeader>
             <div className="overflow-y-auto flex-1 min-h-0 overscroll-contain scrollbar-thin" style={{ WebkitOverflowScrolling: 'touch' }}>
@@ -236,27 +238,6 @@ export default function Header({ frameworkId }: HeaderProps) {
                 </div>
               )}
 
-              {/* Recently viewed */}
-              {recentlyViewed.length > 0 && (
-                <div className="px-4 py-4 border-t border-dashed border-border/40">
-                  <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                    Recently Viewed
-                  </div>
-                  <div className="space-y-0.5">
-                    {recentlyViewed.slice(0, 5).map((item) => (
-                      <a
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors truncate"
-                      >
-                        {item.title}
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Popular frameworks */}
               <div className="px-4 py-4 border-t border-dashed border-border/40">
                 <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -296,41 +277,29 @@ export default function Header({ frameworkId }: HeaderProps) {
                       {link.label}
                     </a>
                   ))}
-                </div>
-              </div>
-
-              {/* Developers */}
-              <div className="px-4 py-4 border-t border-dashed border-border/40">
-                <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                  Developers
-                </div>
-                <div className="space-y-0.5">
-                  {DEVELOPER_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      requestOpenAIChat({ tab: 'chat' });
+                    }}
+                    className="w-full text-left rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+                  >
+                    GRCLanker Chat
+                  </button>
                 </div>
               </div>
 
               {/* About + Preferences */}
               <div className="px-4 py-4 border-t border-dashed border-border/40">
                 <div className="space-y-0.5">
-                  {MOBILE_ABOUT_LINKS.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
-                    >
-                      {link.label}
-                    </a>
-                  ))}
+                  <a
+                    href="/about"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+                  >
+                    About myctrl.tools
+                  </a>
                   <a
                     href="/preferences"
                     onClick={() => setMobileMenuOpen(false)}
@@ -350,124 +319,90 @@ export default function Header({ frameworkId }: HeaderProps) {
           <a href="/" className="font-semibold text-lg tracking-tight">
             myctrl<span className="text-primary">.tools</span>
           </a>
-          <a href="https://www.hackidle.com/" target="_blank" rel="noopener noreferrer" className="ml-2 text-xs text-muted-foreground font-normal tracking-normal hover:text-foreground transition-colors">by hackIDLE</a>
+          {/* No room beside the icons on phones; the byline stays in the menu sheet there. */}
+          <a href={PARENT_PROJECT.url} target="_blank" rel="noopener noreferrer" className="hidden sm:inline ml-2 whitespace-nowrap text-xs text-muted-foreground font-normal tracking-normal hover:text-foreground transition-colors">by {PARENT_PROJECT.name}</a>
         </div>
 
-        {/* Desktop Navigation Dropdowns - hidden on mobile */}
+        {/* Desktop Navigation - hidden on mobile */}
         <nav className="hidden lg:flex items-center gap-1 ml-4">
           {/* Frameworks Dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-1">
-                Frameworks
-                <ChevronDownIcon className="h-4 w-4" />
-              </Button>
+            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1' })}>
+              Frameworks
+              <ChevronDownIcon className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
               <DropdownMenuLabel>Browse by Category</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <a href="/us-federal" className="cursor-pointer">US Federal</a>
+              <DropdownMenuItem render={<a href="/us-federal" className="cursor-pointer" />}>
+                US Federal
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href="/ai" className="cursor-pointer">AI</a>
+              <DropdownMenuItem render={<a href="/ai" className="cursor-pointer" />}>
+                AI
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href="/privacy" className="cursor-pointer">Privacy</a>
+              <DropdownMenuItem render={<a href="/privacy" className="cursor-pointer" />}>
+                Privacy
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href="/international" className="cursor-pointer">International</a>
+              <DropdownMenuItem render={<a href="/international" className="cursor-pointer" />}>
+                International
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <a href="/all" className="cursor-pointer">All Frameworks</a>
+              <DropdownMenuItem render={<a href="/all" className="cursor-pointer" />}>
+                All Frameworks
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Playbooks Direct Link */}
+          <a
+            href="/playbooks"
+            className={buttonVariants({ variant: 'ghost', className: 'text-muted-foreground hover:text-foreground' })}
+          >
+            Playbooks
+          </a>
+
           {/* Tools Dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-1 text-muted-foreground hover:text-foreground">
-                Tools
-                <ChevronDownIcon className="h-4 w-4" />
-              </Button>
+            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1 text-muted-foreground hover:text-foreground' })}>
+              Tools
+              <ChevronDownIcon className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="min-w-[14rem]">
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>Compare</DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
                   {COMPARE_LINKS.map((link) => (
-                    <DropdownMenuItem key={link.href} asChild>
-                      <a href={link.href} className="cursor-pointer">{link.label}</a>
+                    <DropdownMenuItem key={link.href} render={<a href={link.href} className="cursor-pointer" />}>
+                      {link.label}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Core Tools</DropdownMenuLabel>
+              <DropdownMenuLabel>Tools</DropdownMenuLabel>
               {CORE_TOOL_LINKS.map((link) => (
-                <DropdownMenuItem key={link.href} asChild>
-                  <a href={link.href} className="cursor-pointer">{link.label}</a>
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Reference</DropdownMenuLabel>
-              {REFERENCE_TOOL_LINKS.map((link) => (
-                <DropdownMenuItem key={link.href} asChild>
-                  <a href={link.href} className="cursor-pointer">{link.label}</a>
+                <DropdownMenuItem key={link.href} render={<a href={link.href} className="cursor-pointer" />}>
+                  {link.label}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Developers Dropdown */}
+          {/* AI Copilot Dropdown */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-1 text-muted-foreground hover:text-foreground">
-                Developers
-                <ChevronDownIcon className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-[14rem]">
-              <DropdownMenuLabel>Developer Resources</DropdownMenuLabel>
-              {DEVELOPER_LINKS.map((link) => (
-                <DropdownMenuItem key={link.href} asChild>
-                  <a href={link.href} className="cursor-pointer">{link.label}</a>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* AI Tools Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-1 text-muted-foreground hover:text-foreground">
-                AI Tools
-                <ChevronDownIcon className="h-4 w-4" />
-              </Button>
+            <DropdownMenuTrigger className={buttonVariants({ variant: 'ghost', className: 'gap-1 text-muted-foreground hover:text-foreground' })}>
+              GRCLanker
+              <ChevronDownIcon className="h-4 w-4" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <a href="/build" className="cursor-pointer">AI View Builder</a>
+              <DropdownMenuItem onSelect={() => requestOpenAIChat({ tab: 'chat' })}>
+                Open Chat Copilot (⌘J)
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* About Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="gap-1 text-muted-foreground hover:text-foreground">
-                About
-                <ChevronDownIcon className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <a href="/about" className="cursor-pointer">About myctrl.tools</a>
+              <DropdownMenuItem onSelect={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}>
+                Voice Copilot (⌘⇧V)
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href="/about/user-data" className="cursor-pointer">User Data &amp; Privacy</a>
+              <DropdownMenuItem onSelect={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'audit-interview' })}>
+                Mock Audit Interview
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -506,10 +441,34 @@ export default function Header({ frameworkId }: HeaderProps) {
           <span className="sr-only">Search</span>
         </Button>
 
+        {/* Dark / Light theme toggle */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-1 sm:ml-2 text-muted-foreground hover:text-foreground"
+          onClick={toggleTheme}
+          title={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+          aria-label={isLight ? 'Switch to dark theme' : 'Switch to light theme'}
+        >
+          {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+        </Button>
+
+        {/* Quick Voice Copilot button */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-1 text-muted-foreground hover:text-primary"
+          onClick={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}
+          title="Voice Copilot (⌘⇧V)"
+          aria-label="Open Voice Copilot"
+        >
+          <Mic className="h-4 w-4" />
+        </Button>
+
         {/* Preferences link */}
         <a
           href="/preferences"
-          className="ml-2 sm:ml-4 text-muted-foreground hover:text-primary transition-colors"
+          className="ml-2 sm:ml-3 text-muted-foreground hover:text-primary transition-colors"
           title="Preferences"
         >
           <SettingsIcon className="h-5 w-5" />
@@ -559,42 +518,6 @@ function MenuIcon({ className }: { className?: string }) {
   );
 }
 
-function StarIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
-    </svg>
-  );
-}
-
-function WrenchIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
-    </svg>
-  );
-}
-
 function ChevronDownIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -608,23 +531,6 @@ function ChevronDownIcon({ className }: { className?: string }) {
       className={className}
     >
       <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-
-function ChevronRightIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="m9 6 6 6-6 6" />
     </svg>
   );
 }

@@ -5,11 +5,11 @@ import {
   DEFAULT_PROJECT_NAME,
   type AgentConversation,
   type Assessment,
-  type AssessmentCryptoModule,
   type ControlNote,
   type ControlStatus,
   type FavoriteFramework,
   type FilterPreset,
+  type LegacyAssessmentCryptoModuleRecord,
   type Project,
   type ProviderConfigRecord,
   type RecentlyViewed,
@@ -32,7 +32,7 @@ export class MyCtrlDB extends Dexie {
   projects!: Table<Project & { userId?: string | null }, string>;
   assessments!: Table<Assessment & { userId?: string | null }, string>;
   controlStatuses!: Table<ControlStatus & { userId?: string | null }, string>;
-  assessmentCryptoModules!: Table<AssessmentCryptoModule & { userId?: string | null }, string>;
+  assessmentCryptoModules!: Table<LegacyAssessmentCryptoModuleRecord & { userId?: string | null }, string>;
   agentConversations!: Table<AgentConversation, string>;
 
   constructor() {

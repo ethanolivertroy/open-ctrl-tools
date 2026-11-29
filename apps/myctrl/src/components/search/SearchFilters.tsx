@@ -18,7 +18,7 @@ const TYPE_OPTIONS: { value: SearchEntryType | null; label: string; key: string 
   { value: null, label: 'All', key: 'all' },
   { value: 'control', label: 'Controls', key: 'control' },
   { value: 'framework', label: 'Frameworks', key: 'framework' },
-  { value: 'guide', label: 'Guides', key: 'guide' },
+  { value: 'guide', label: 'Playbooks', key: 'guide' },
   { value: 'crosswalk', label: 'Crosswalks', key: 'crosswalk' },
   { value: 'page', label: 'Pages', key: 'page' },
 ];
@@ -173,7 +173,7 @@ export function SearchFilters({
         <div className="flex flex-wrap gap-1.5 lg:hidden">
           {typeFilter && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary border border-primary/20">
-              {typeFilter}
+              {typeFilter === 'guide' ? 'playbook' : typeFilter}
               <button onClick={() => onTypeChange(null)} className="hover:text-foreground">x</button>
             </span>
           )}

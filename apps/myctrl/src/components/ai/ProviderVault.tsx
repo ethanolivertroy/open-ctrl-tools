@@ -2,7 +2,6 @@
  * ProviderVault Component
  *
  * Settings panel listing all supported AI providers.
- * Replaces the single-provider APIKeyDialog for the settings gear icon.
  */
 
 import {

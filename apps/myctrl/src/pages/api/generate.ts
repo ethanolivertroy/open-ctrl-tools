@@ -7,7 +7,6 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { createXai } from '@ai-sdk/xai';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
-import { adaptPromptForProvider } from '@/lib/ai/prompt-adapters';
 import {
   clipConversationHistory,
   DEFAULT_CONVERSATION_TURN_CAP,
@@ -31,12 +30,6 @@ const RequestSchema = z.object({
     assessmentId: z.string().optional(),
     baseline: z.string().optional(),
     systemName: z.string().optional(),
-  }).optional(),
-  includeUserData: z.boolean().default(false),
-  userData: z.object({
-    favorites: z.array(z.string()).optional(),
-    noteCount: z.number().optional(),
-    recentlyViewed: z.array(z.string()).optional(),
   }).optional(),
   // User-provided API key (BYOK)
   apiKey: z.string().optional(),
@@ -141,8 +134,6 @@ export const POST: APIRoute = async ({ request }) => {
     const {
       prompt,
       context,
-      includeUserData,
-      userData,
       apiKey: userApiKey,
       provider,
       model,
@@ -172,14 +163,13 @@ export const POST: APIRoute = async ({ request }) => {
     // Build the user message with context
     const userMessage = systemPromptOverride
       ? prompt
-      : buildUserMessage(prompt, context, includeUserData ? userData : undefined);
+      : buildUserMessage(prompt, context);
 
     // Use custom system prompt if provided (GRCLanker mode), otherwise use a compact
-    // server prompt. The full JSON-render catalog is kept client-side to avoid
-    // bundling the framework dataset into the Cloudflare Worker.
+    // server prompt.
     const systemPrompt = systemPromptOverride
       ? systemPromptOverride
-      : adaptPromptForProvider(generateLightweightSystemPrompt(context), provider);
+      : generateLightweightSystemPrompt(context);
 
     // Create the appropriate model
     const aiModel = createProviderModel(provider, apiKey, model, baseUrlCheck.baseUrl);
@@ -288,8 +278,7 @@ function buildUserMessage(
     assessmentId?: string;
     baseline?: string;
     systemName?: string;
-  },
-  userData?: { favorites?: string[]; noteCount?: number; recentlyViewed?: string[] }
+  }
 ): string {
   const parts: string[] = [];
 
@@ -319,23 +308,6 @@ function buildUserMessage(
     }
   }
 
-  // Add user data if provided and opted-in
-  if (userData) {
-    const userParts: string[] = [];
-    if (userData.favorites && userData.favorites.length > 0) {
-      userParts.push(`User's favorite frameworks: ${userData.favorites.join(', ')}`);
-    }
-    if (userData.noteCount && userData.noteCount > 0) {
-      userParts.push(`User has ${userData.noteCount} control notes saved`);
-    }
-    if (userData.recentlyViewed && userData.recentlyViewed.length > 0) {
-      userParts.push(`Recently viewed: ${userData.recentlyViewed.slice(0, 5).join(', ')}`);
-    }
-    if (userParts.length > 0) {
-      parts.push(`<user_preferences>\n${userParts.join('\n')}\n</user_preferences>`);
-    }
-  }
-
   // Add the main prompt
   parts.push(prompt);
 
@@ -360,13 +332,6 @@ function generateLightweightSystemPrompt(context?: {
 
   return `You are a security compliance assistant for myctrl.tools.
 
-Answer questions about security controls, regulatory requirements, assessment evidence, and implementation guidance. Be concise, factual, and practical.
-
-When returning a UI view, respond with ONLY a JSON object. Every component MUST include "type". TextBlock MUST include "content" and SHOULD include "variant" ("default", "callout", "warning", "info", or "success").
-
-Allowed types: TextBlock, Section, StatCard, ControlCard, ControlList, FrameworkCard.
-
-Example:
-{"title":"Brief title","components":[{"type":"TextBlock","content":"Markdown content","variant":"default"}]}
+Answer questions about security controls, regulatory requirements, assessment evidence, and implementation steps. Be concise, factual, and practical. Use concise plain markdown for readability.
 ${contextLines.length > 0 ? `\nCurrent context:\n${contextLines.join('\n')}` : ''}`;
 }
