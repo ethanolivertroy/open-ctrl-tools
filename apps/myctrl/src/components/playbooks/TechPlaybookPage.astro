@@ -94,7 +94,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
   markdownUrl={markdownUrl}
 >
   <div class="max-w-5xl mx-auto space-y-8">
-    <header class="space-y-4">
+    <header class="space-y-4 pb-6 border-b border-border/50">
       <nav class="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
@@ -130,7 +130,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
             href={tech.officialUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-border/70 bg-card/50 text-foreground hover:border-primary/50 hover:text-primary transition-colors w-fit"
+            class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-border/70 bg-card/50 text-foreground hover:border-foreground/35 hover:text-primary transition-colors w-fit"
           >
             <span>Official Docs</span>
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -195,11 +195,6 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
             <h2 class="text-lg font-semibold tracking-tight">
               {isLandingPage ? 'Overview' : 'Authoritative Sources'}
             </h2>
-            {!isLandingPage && (
-              <p class="text-sm text-muted-foreground">
-                Key reference documents from authoritative organizations. Click to view the original source.
-              </p>
-            )}
             <div class="grid gap-3 min-w-0">
               {sources.map((source) => (
                 <AuthoritativeSourceCard source={source} client:load />
@@ -211,9 +206,6 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
         {githubRepoData.length > 0 && (
           <section id="open-source-tools" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Open Source Tools</h2>
-            <p class="text-sm text-muted-foreground">
-              Community and open-source tools for {tech.name}.
-            </p>
             <div class="grid gap-3 sm:grid-cols-2">
               {githubRepoData.map((repo) => (
                 <GitHubRepoCard {...repo} client:load />
@@ -243,7 +235,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
                 return (
                   <a
                     href={`${techPath}/${section.id}`}
-                    class="group h-full flex flex-col justify-between rounded-lg border border-border/60 bg-card/40 p-4 hover:border-primary/40 hover:bg-card/70 transition-colors"
+                    class="group h-full flex flex-col justify-between rounded-lg border border-border/70 bg-card/40 p-4 hover:border-foreground/35 hover:bg-card/80 transition-colors"
                   >
                     <div>
                       <h3 class="font-semibold text-base tracking-tight text-foreground group-hover:text-primary transition-colors mb-1">
@@ -331,9 +323,6 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
         {commands.length > 0 && (
           <section id="verification-commands" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Verification Commands</h2>
-            <p class="text-sm text-muted-foreground">
-              Commands and queries for testing and verifying security configurations.
-            </p>
             <div class={hasCommandGroups ? 'space-y-6' : 'space-y-3'}>
               {hasCommandGroups ? (
                 groupedCommands.map((group) => (
@@ -401,9 +390,6 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
         {controlMappings.length > 0 && (
           <section id="related-controls" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Related Controls</h2>
-            <p class="text-sm text-muted-foreground">
-              Security controls from various frameworks that relate to {tech.name}.
-            </p>
             <div class="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
               {controlMappings.map((mapping) => {
                 const frameworkConfig = getFrameworkConfig(mapping.frameworkId);
@@ -429,7 +415,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
                         <a
                           href={isLoaded ? `/frameworks/${mapping.frameworkId}/${slugify(controlId)}` : `/frameworks/${mapping.frameworkId}`}
                           title={isLoaded ? undefined : `${frameworkConfig.name} ${controlId} (view official source & local overlay instructions)`}
-                          class="px-2.5 py-0.5 text-xs font-mono rounded-md border border-border/70 bg-card/50 text-foreground/90 hover:border-primary/50 hover:text-primary transition-colors"
+                          class="px-2.5 py-0.5 text-xs font-mono rounded-md border border-border/70 bg-card/50 text-foreground/90 hover:border-foreground/35 hover:text-primary transition-colors"
                         >
                           {controlId}
                         </a>
@@ -452,7 +438,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
                 return (
                   <a
                     href={getTechnologyPath(related)}
-                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/60 bg-card/40 hover:bg-card/70 hover:border-primary/40 transition-colors"
+                    class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-border/70 bg-card/40 hover:bg-card/80 hover:border-foreground/35 transition-colors"
                   >
                     <span class="text-sm font-medium">{related.name}</span>
                     <svg class="w-3.5 h-3.5 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

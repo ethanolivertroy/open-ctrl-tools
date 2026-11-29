@@ -67,9 +67,9 @@ export function SearchFilters({
               <button
                 key={key}
                 onClick={() => onTypeChange(isSelected ? null : value)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-all ${
+                className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                   isSelected
-                    ? 'bg-primary/10 text-primary border-primary/30 shadow-sm'
+                    ? 'bg-primary/10 text-primary border-primary/30'
                     : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground'
                 }`}
               >
@@ -93,9 +93,9 @@ export function SearchFilters({
               <button
                 key={id}
                 onClick={() => toggleCategory(id)}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-all ${
+                className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                   isSelected
-                    ? `${colorClass} shadow-sm ring-1 ring-current/20`
+                    ? colorClass
                     : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground'
                 }`}
               >

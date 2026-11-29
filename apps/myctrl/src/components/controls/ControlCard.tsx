@@ -11,7 +11,7 @@ interface ControlCardProps {
 export function ControlCard({ control }: ControlCardProps) {
   return (
     <a href={control.url} className="block group">
-      <Card className="control-card h-full rounded-lg border border-border/60 bg-card/40 hover:border-primary/40 hover:bg-card/70 transition-colors">
+      <Card className="h-full rounded-lg border border-border/70 bg-card/40 hover:border-foreground/35 hover:bg-card/80 transition-colors">
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">

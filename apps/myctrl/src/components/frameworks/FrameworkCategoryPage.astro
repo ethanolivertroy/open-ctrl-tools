@@ -27,24 +27,23 @@ interface Props {
   breadcrumbLabel: string;
   /** H1 text */
   heading: string;
-  /** Optional quiet monospace category label beside/under the H1 */
-  badge?: { label: string; class: string };
-  /** Paragraph under the H1 (pages compute their own count sentence) */
-  description: string;
+  /** Paragraph under the H1 */
+  description?: string;
+  /** Quiet monospace metadata line under the description */
+  meta?: string;
   groups: FrameworkGroup[];
   /** Shown when every group is empty */
   emptyMessage?: string;
 }
 
-const { title, breadcrumbLabel, heading, badge, description, groups, emptyMessage } = Astro.props;
+const { title, breadcrumbLabel, heading, description, meta, groups, emptyMessage } = Astro.props;
 
 const totalFrameworks = groups.reduce((sum, g) => sum + g.frameworks.length, 0);
 const hasGroupHeadings = groups.some((g) => g.heading !== undefined);
 ---
 
-<BaseLayout title={title} showSidebar={false}>
+<BaseLayout title={title} description={description} showSidebar={false}>
   <div class="max-w-5xl mx-auto space-y-8">
-    <!-- Header -->
     <header class="space-y-3 pb-6 border-b border-border/50">
       <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
@@ -58,20 +57,21 @@ const hasGroupHeadings = groups.some((g) => g.heading !== undefined);
         )}
       </div>
 
-      <div class="flex flex-wrap items-baseline gap-3">
-        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-          {heading}
-        </h1>
-        {badge && (
-          <span class="text-xs font-mono px-2 py-0.5 rounded border border-border/70 bg-muted/40 text-muted-foreground">
-            {badge.label}
-          </span>
-        )}
-      </div>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+        {heading}
+      </h1>
 
-      <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
-        {description}
-      </p>
+      {description && (
+        <p class="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+          {description}
+        </p>
+      )}
+
+      {meta && (
+        <p class="text-xs font-mono tabular-nums text-muted-foreground">
+          {meta}
+        </p>
+      )}
     </header>
 
     <slot name="info" />

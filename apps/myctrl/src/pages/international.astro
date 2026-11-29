@@ -24,16 +24,14 @@ const groups = Object.entries(regions).map(([region, ids]) => ({
 
 const allFrameworks = groups.flatMap(g => g.frameworks);
 const totalItems = allFrameworks.reduce((sum, fw) => sum + (fw.stats.total || 0), 0);
-const description =
-  `Security and privacy frameworks from regulatory bodies around the world. ` +
-  `${totalItems.toLocaleString()} items across ${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's' : ''}.`;
+const meta = `${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
   title="International Frameworks"
   breadcrumbLabel="International"
   heading="International Frameworks"
-  badge={{ label: 'International', class: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-400' }}
-  description={description}
+  description="Regional and global security standards by geography."
+  meta={meta}
   groups={groups}
 />

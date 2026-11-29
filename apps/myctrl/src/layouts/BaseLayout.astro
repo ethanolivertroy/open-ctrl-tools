@@ -7,7 +7,6 @@ import CommandSearchBootstrap from '../components/search/CommandSearchBootstrap.
 import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShortcutsProvider';
 import GrcLankerBootstrap from '../components/ai/GrcLankerBootstrap.astro';
 import StructuredData from '../components/seo/StructuredData.astro';
-import ScrollReveal from '../components/ui/ScrollReveal.astro';
 import { REPO_URL } from '../lib/site-links';
 
 interface Props {
@@ -218,9 +217,6 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
       import { initClientStorage } from '../lib/client-storage-init';
       void initClientStorage();
     </script>
-
-    <!-- Scroll-reveal IntersectionObserver -->
-    <ScrollReveal />
 
     <!-- Service Worker Registration -->
     <script is:inline>

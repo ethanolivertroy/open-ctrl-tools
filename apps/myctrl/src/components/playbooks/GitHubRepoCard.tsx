@@ -58,7 +58,7 @@ export function GitHubRepoCard({
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className={`group block rounded-lg border border-border bg-card p-4 hover:bg-muted/50 hover:border-primary/50 transition-all ${className}`}
+      className={`group block rounded-lg border border-border/70 bg-card/40 p-4 hover:bg-card/80 hover:border-foreground/35 transition-colors ${className}`}
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-3">

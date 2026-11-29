@@ -9,17 +9,15 @@ const publicDomainContent = publicDomainConfigs.map((config) => ({
 }));
 
 const totalItems = publicDomainContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const description =
-  `Frameworks and references published as public domain works (primarily NIST, FedRAMP, DoD, and open OWASP lists). ` +
-  `${totalItems.toLocaleString()} items across ${publicDomainContent.length} resource${publicDomainContent.length !== 1 ? 's' : ''}.`;
+const meta = `${publicDomainContent.length} resource${publicDomainContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
   title="Public Domain Resources"
   breadcrumbLabel="Public Domain"
   heading="Public Domain Resources"
-  badge={{ label: 'Public Domain', class: '' }}
-  description={description}
+  description="Public domain government and open security frameworks."
+  meta={meta}
   groups={[{ frameworks: publicDomainContent }]}
   emptyMessage="No public domain content available yet."
 >

@@ -4,31 +4,30 @@ import { ComparisonTool } from '../components/compare/ComparisonTool';
 ---
 
 <BaseLayout title="Compare Frameworks" showSidebar={false}>
-  <div class="max-w-6xl mx-auto space-y-8 py-12 px-4">
-    <!-- Header -->
-    <header class="space-y-4">
-      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+  <div class="max-w-6xl mx-auto space-y-8">
+    <header class="space-y-3 pb-6 border-b border-border/50">
+      <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
         <span class="text-foreground">Compare</span>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-3xl font-bold tracking-tight">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
           Compare Frameworks
         </h1>
         <a
           href="/compare/controls"
-          class="inline-flex items-center gap-2 px-4 py-2 text-sm bg-primary/10 text-primary rounded-md hover:bg-primary/20 transition-colors whitespace-nowrap"
+          class="inline-flex items-center gap-2 rounded-md border border-border/70 bg-card/50 px-3 py-1.5 text-xs font-medium text-foreground hover:border-foreground/35 hover:bg-muted/50 transition-colors whitespace-nowrap"
         >
           Compare Controls
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
           </svg>
         </a>
       </div>
 
-      <p class="text-muted-foreground max-w-2xl">
+      <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">
         Compare frameworks side by side: control counts, family breakdowns, and shared crosswalks.
       </p>
     </header>

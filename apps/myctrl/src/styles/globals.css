@@ -297,69 +297,6 @@
   }
 
   /* Grid background pattern */
-  .grid-pattern {
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--ctp-mauve) 8%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in srgb, var(--ctp-mauve) 8%, transparent) 1px, transparent 1px);
-    background-size: 50px 50px;
-  }
-
-  /* Dot pattern background */
-  .dot-pattern {
-    background-image: radial-gradient(color-mix(in srgb, var(--ctp-mauve) 15%, transparent) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
-  /* Pulsing status indicator */
-  .pulse-accent {
-    animation: pulse-accent 2s ease-in-out infinite;
-  }
-  @keyframes pulse-accent {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-  }
-
-  /* Typing cursor effect for typewriter animation
-   * Animation budget: This is 1 of 2-3 essential micro-interactions (PERF-02)
-   * Purpose: Demonstrate search functionality, invite interaction
-   */
-  .typing-cursor::after {
-    content: '|';
-    color: var(--ctp-mauve);
-    margin-left: 1px;
-    animation: blink 0.75s step-end infinite;
-  }
-
-  /* Slower blink when paused (between phrases) */
-  .typing-cursor.paused::after {
-    animation: blink 1s step-end infinite;
-  }
-
-  @keyframes blink {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .typing-cursor::after,
-    .typing-cursor.paused::after {
-      animation: none;
-    }
-  }
-
-  /* Control card hover effect */
-  .control-card {
-    transition: border-color 0.2s ease-in-out;
-  }
-  .control-card:hover {
-    border-color: color-mix(in srgb, var(--ctp-mauve) 50%, transparent);
-  }
-
-  /* Table row hover */
-  .table-row-hover:hover {
-    background-color: color-mix(in srgb, var(--ctp-mauve) 5%, transparent);
-  }
-
   /* Sidebar active state */
   .sidebar-active {
     border-left: 2px solid var(--ctp-mauve);
@@ -421,51 +358,6 @@
     background-color: color-mix(in srgb, var(--ctp-overlay0) 10%, transparent);
   }
 
-  /* ── Card surface base ── */
-  .glass-card {
-    background: var(--ctp-mantle);
-    border-color: color-mix(in srgb, var(--ctp-overlay0) 20%, transparent);
-    transition: border-color 0.2s ease-out;
-  }
-  .glass-card:hover {
-    border-color: color-mix(in srgb, var(--ctp-overlay0) 40%, transparent);
-  }
-
-  /* Prominent surface variant for large panels */
-  .glass-card-thick {
-    background: var(--ctp-mantle);
-    border-color: color-mix(in srgb, var(--ctp-overlay0) 20%, transparent);
-    transition: border-color 0.2s ease-out;
-  }
-  .glass-card-thick:hover {
-    border-color: color-mix(in srgb, var(--ctp-overlay0) 40%, transparent);
-  }
-
-  /* Glow overlay — now a no-op; kept for markup compat */
-  .glass-glow {
-    display: none;
-  }
-
-  /* ── Fade-in-up entrance (hero, toasts, graph panels) ── */
-  @keyframes fade-in-up {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  .animate-fade-in-up {
-    animation: fade-in-up 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-fade-in-up {
-      animation: none;
-    }
-  }
-
   /* ── Reveal-rise: interruptible entrance for toggled content ── */
   .reveal-rise {
     opacity: 1;
@@ -484,41 +376,6 @@
       transform: none !important;
       transition: opacity 200ms ease;
     }
-  }
-
-  /* ── Scroll-reveal animations ── */
-  .scroll-reveal {
-    opacity: 0;
-    transform: translateY(12px);
-    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
-    will-change: transform, opacity;
-  }
-  .scroll-reveal.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .scroll-reveal {
-      opacity: 1 !important;
-      transform: none !important;
-      transition: none !important;
-    }
-  }
-
-  /* ── Section numbering (mazehq 01/02/03 style) ── */
-
-  /* ── Light theme card adjustments ── */
-  :root:not(.dark) .glass-card,
-  :root:not(.dark) .glass-card-thick {
-    background: var(--ctp-mantle);
-    border-color: color-mix(in srgb, var(--ctp-overlay0) 30%, transparent);
-  }
-
-  /* Accent surface: tinted with the primary colour but still opaque, so
-     whatever is behind the page never shows through the copy */
-  .glass-card.glass-card-accent,
-  :root:not(.dark) .glass-card.glass-card-accent {
-    background: color-mix(in srgb, var(--ctp-mauve) 6%, var(--ctp-mantle));
   }
 
   /* Warning banner - theme adaptive */

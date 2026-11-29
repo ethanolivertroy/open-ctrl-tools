@@ -20,89 +20,34 @@ function formatImpactLevel(level: string): string {
 const totalControlIds = new Set(applicableReqs.flatMap((r) => r.controlIds));
 ---
 
-{/* AWS Official provenance banner */}
-<div class="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 sm:p-5 space-y-3">
-  <div class="flex items-start gap-3">
-    <svg class="w-5 h-5 text-amber-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
-    </svg>
-    <div class="space-y-1">
-      <p class="text-sm font-semibold text-foreground">AWS Official Secure Configuration</p>
-      <p class="text-xs text-muted-foreground leading-relaxed">
-        Based on the <strong>AWS Responsibility Summary and Customer Configuration</strong> documentation submitted to the FedRAMP Program Management Office.
-        This is the official AWS-authored guidance for configuring <strong>{data.serviceName}</strong> to meet FedRAMP security requirements.
-      </p>
-    </div>
-  </div>
-</div>
-
-{/* Governance metadata header */}
-<div class="rounded-lg border border-border bg-card p-4 sm:p-5 space-y-4">
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-red-500/10 text-red-500 border border-red-500/20">FedRAMP RSC</span>
-    <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-amber-600/10 text-amber-600 border border-amber-600/20">AWS Official</span>
-    <span class="px-2.5 py-1 text-xs rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
-      {applicableReqs.length} applicable {applicableReqs.length === 1 ? 'requirement' : 'requirements'}
-    </span>
-    {totalControlIds.size > 0 && (
-      <span class="px-2.5 py-1 text-xs rounded-full bg-purple-500/10 text-purple-500 border border-purple-500/20">
-        {totalControlIds.size} {totalControlIds.size === 1 ? 'FedRAMP control' : 'FedRAMP controls'}
-      </span>
-    )}
-    {data.securitySensitivity && (
-      <span class="px-2.5 py-1 text-xs rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-        {data.securitySensitivity.toUpperCase()} sensitivity
-      </span>
-    )}
-    <span class="text-xs text-muted-foreground ml-auto">
-      Last updated: {data.lastUpdated}
-    </span>
-  </div>
-
+<div class="rounded-lg border border-border/70 bg-card/40 p-4 sm:p-5 space-y-3">
+  <p class="text-sm font-medium text-foreground">
+    Official AWS FedRAMP Responsibility Summary and Customer Configuration (RSC) baseline for {data.serviceName}.
+  </p>
+  <p class="text-xs font-mono text-muted-foreground tabular-nums">
+    FedRAMP RSC &middot; {applicableReqs.length} {applicableReqs.length === 1 ? 'requirement' : 'requirements'}{totalControlIds.size > 0 ? ` · ${totalControlIds.size} ${totalControlIds.size === 1 ? 'control' : 'controls'}` : ''}{data.securitySensitivity ? ` · ${data.securitySensitivity.toUpperCase()} sensitivity` : ''} &middot; Updated {data.lastUpdated}
+  </p>
   {data.impactLevels && (
-    <div class="rounded-md border border-border/60 bg-muted/20 px-3 py-2">
-      <div class="flex flex-wrap gap-4 text-xs">
-        <span class="text-muted-foreground font-medium">FIPS 199 Impact Levels:</span>
-        <span class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-red-500/70"></span>
-          Confidentiality: <strong class="text-foreground">{formatImpactLevel(data.impactLevels.confidentiality)}</strong>
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-blue-500/70"></span>
-          Integrity: <strong class="text-foreground">{formatImpactLevel(data.impactLevels.integrity)}</strong>
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-green-500/70"></span>
-          Availability: <strong class="text-foreground">{formatImpactLevel(data.impactLevels.availability)}</strong>
-        </span>
-      </div>
-    </div>
+    <p class="text-xs font-mono text-muted-foreground">
+      FIPS 199: C {formatImpactLevel(data.impactLevels.confidentiality)} &middot; I {formatImpactLevel(data.impactLevels.integrity)} &middot; A {formatImpactLevel(data.impactLevels.availability)}
+    </p>
   )}
-
   {data.overview && (
-    <div class="text-sm text-muted-foreground leading-relaxed [&_a]:text-primary [&_a]:underline [&_a:hover]:text-primary/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-muted [&_code]:text-xs [&_code]:font-mono [&_strong]:text-foreground" set:html={data.overview} />
+    <div class="pt-1 text-sm text-muted-foreground leading-relaxed [&_a]:text-primary [&_a]:underline [&_a:hover]:text-primary/80 [&_code]:px-1 [&_code]:py-0.5 [&_code]:rounded [&_code]:bg-muted [&_code]:text-xs [&_code]:font-mono [&_strong]:text-foreground" set:html={data.overview} />
   )}
 </div>
 
 {/* Requirements table of contents */}
 {applicableReqs.length > 1 && (
   <nav class="space-y-3" aria-label="Requirements navigation">
-    <h2 class="text-lg font-semibold flex items-center gap-2">
-      <svg class="w-5 h-5 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15a2.25 2.25 0 012.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25z" />
-      </svg>
-      FedRAMP Requirements
-    </h2>
-    <p class="text-sm text-muted-foreground">
-      Jump to a specific requirement section. Each requirement maps to one or more FedRAMP Rev 5 controls.
-    </p>
+    <h2 class="text-lg font-semibold tracking-tight">FedRAMP Requirements</h2>
     <div class="grid gap-2 sm:grid-cols-2">
       {applicableReqs.map((req) => (
         <a
           href={`#${req.id.toLowerCase()}`}
-          class="flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-2.5 hover:bg-muted/60 hover:border-primary/30 transition-all text-sm group"
+          class="flex items-center gap-3 rounded-md border border-border/70 bg-card/40 px-3 py-2.5 hover:bg-card/80 hover:border-foreground/35 transition-colors text-sm group"
         >
-          <span class="font-mono text-xs text-primary shrink-0 group-hover:text-primary/80">{req.id}</span>
+          <span class="font-mono text-xs text-primary shrink-0">{req.id}</span>
           <span class="text-foreground truncate">{req.title}</span>
           {req.controlIds.length > 0 && (
             <span class="text-xs text-muted-foreground ml-auto shrink-0 tabular-nums">
@@ -123,9 +68,9 @@ const totalControlIds = new Set(applicableReqs.flatMap((r) => r.controlIds));
 {/* Requirement content sections */}
 {applicableReqs.map((req, reqIndex) => (
   <section id={req.id.toLowerCase()} class="space-y-5 scroll-mt-32">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b-2 border-primary/20">
-      <div class="flex items-center gap-3">
-        <span class="font-mono text-sm px-2.5 py-1 rounded bg-primary/10 text-primary font-semibold">{req.id}</span>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-border/50">
+      <div class="flex items-baseline gap-2.5">
+        <span class="font-mono text-sm font-semibold text-muted-foreground">{req.id}</span>
         <h2 class="text-lg sm:text-xl font-semibold">{req.title}</h2>
       </div>
       {req.controlIds.length > 0 && (
@@ -133,7 +78,7 @@ const totalControlIds = new Set(applicableReqs.flatMap((r) => r.controlIds));
           {req.controlIds.map((cid) => (
             <a
               href={`/frameworks/fedramp-rev5/${slugify(cid)}`}
-              class="px-2 py-0.5 text-xs rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors font-mono"
+              class="rounded-md border border-border/70 bg-card/40 px-2 py-0.5 text-xs font-mono text-foreground/90 hover:border-foreground/35 hover:text-primary transition-colors"
             >
               {cid}
             </a>

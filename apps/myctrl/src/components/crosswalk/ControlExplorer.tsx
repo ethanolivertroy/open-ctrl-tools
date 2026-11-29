@@ -1,12 +1,10 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import {
-  CATEGORY_COLORS,
   getCrossFrameworkMappingsFromIndex,
   loadCrosswalkIndex,
   loadFrameworkManifest,
   type CrosswalkIndexPayload,
-  type FrameworkCategory,
 } from '@/lib/client-framework-data';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 
@@ -23,18 +21,6 @@ const SAMPLE_CONTROLS = [
   { id: 'AC.L1-3.1.1', framework: 'cmmc-v2', label: 'CMMC AC.L1-3.1.1' },
   { id: 'Art. 5(1)(a)', framework: 'eu-ai-act', label: 'EU AI Act Art. 5(1)(a)' },
 ];
-
-function getFrameworkCategory(id: string): FrameworkCategory {
-  const config = FRAMEWORK_CONFIGS[id];
-  if (!config) return 'international';
-  const tags = config.tags || [];
-  if (tags.includes('AI')) return 'ai';
-  if (tags.includes('Privacy')) return 'privacy';
-  if (tags.includes('Federal') || tags.includes('DoD')) return 'federal';
-  if (tags.includes('International')) return 'international';
-  if (tags.includes('Enterprise') || tags.includes('Industry')) return 'enterprise';
-  return 'federal';
-}
 
 export function ControlExplorer() {
   const [controlId, setControlId] = useState('');
@@ -188,39 +174,24 @@ export function ControlExplorer() {
 
       {searched && !error && (
         <div className="space-y-4">
-          <div className="flex justify-center">
-            <div
-              className="px-4 py-3 rounded-lg border-2 border-primary bg-primary/10 text-center"
-              style={{ borderColor: CATEGORY_COLORS[getFrameworkCategory(frameworkId)] }}
-            >
-              <div className="text-xs text-muted-foreground">{sourceFrameworkName}</div>
-              <div className="font-mono font-bold text-lg">{controlId}</div>
+          <div className="rounded-lg border border-border/70 bg-card/40 px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <span className="font-mono font-semibold text-base">{controlId}</span>
+              <span className="text-xs text-muted-foreground">{sourceFrameworkName}</span>
             </div>
+            <span className="text-xs font-mono text-muted-foreground tabular-nums">
+              {mappings.length} mapped {mappings.length === 1 ? 'framework' : 'frameworks'}
+            </span>
           </div>
-
-          {mappings.length > 0 && (
-            <div className="flex justify-center">
-              <svg className="w-6 h-8 text-muted-foreground" viewBox="0 0 24 32">
-                <path
-                  d="M12 0 L12 24 M6 18 L12 24 L18 18"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-              </svg>
-            </div>
-          )}
 
           {mappings.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {mappings.map((mapping) => {
-                const category = getFrameworkCategory(mapping.frameworkId);
                 const targetLoaded = loadedIds.has(mapping.frameworkId);
                 return (
                   <div
                     key={mapping.frameworkId}
-                    className="p-4 rounded-lg border bg-card"
-                    style={{ borderLeftColor: CATEGORY_COLORS[category], borderLeftWidth: '4px' }}
+                    className="p-4 rounded-lg border border-border/70 bg-card/40"
                   >
                     <div className="font-medium text-sm mb-2">{mapping.frameworkName}</div>
                     <div className="flex flex-wrap gap-1">

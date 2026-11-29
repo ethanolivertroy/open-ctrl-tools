@@ -29,19 +29,18 @@ const totalItems = [...loadedFrameworks, ...loadedRiskLists].reduce(
   0,
 );
 const loadedCount = loadedFrameworks.length + loadedRiskLists.length;
-const description =
-  `Browse ${loadedCount} built-in open frameworks and risk lists (${totalItems.toLocaleString()} indexed items), ` +
-  `plus ${externalDirectory.length} external publisher directories ready for BYO local overlays.`;
+const meta = `${loadedCount} loaded · ${totalItems.toLocaleString()} items · ${externalDirectory.length} external`;
 
 const chipClass =
-  'px-2.5 py-1 text-xs font-medium rounded-md border border-border/70 bg-card/40 text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors';
+  'px-2.5 py-1 text-xs font-medium rounded-md border border-border/70 bg-card/40 text-muted-foreground hover:text-foreground hover:border-foreground/35 transition-colors';
 ---
 
 <FrameworkCategoryPage
   title="All Frameworks"
   breadcrumbLabel="All Frameworks"
-  heading="All Frameworks & Risk Lists"
-  description={description}
+  heading="All Frameworks"
+  description="Built-in open security frameworks, risk lists, and external publisher directories."
+  meta={meta}
   groups={[
     { heading: 'Loaded Frameworks', frameworks: loadedFrameworks },
     { heading: 'Loaded Risk Lists', frameworks: loadedRiskLists },
@@ -61,18 +60,13 @@ const chipClass =
 
   {externalDirectory.length > 0 && (
     <section slot="footer" class="pt-6 border-t border-border/50">
-      <details class="group rounded-lg border border-border/60 bg-card/30">
+      <details class="group rounded-lg border border-border/70 bg-card/40">
         <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
-          <div>
-            <h2 class="text-base font-semibold tracking-tight">
-              External Publisher Directory ({externalDirectory.length})
-            </h2>
-            <p class="text-xs text-muted-foreground mt-0.5">
-              Licensed or proprietary standards tracked with official publisher references and local BYO overlay support.
-            </p>
-          </div>
-          <span class="font-mono text-xs text-primary group-open:hidden">Show directory +</span>
-          <span class="font-mono text-xs text-primary hidden group-open:inline">Hide directory −</span>
+          <h2 class="text-base font-semibold tracking-tight">
+            External Publisher Directory ({externalDirectory.length})
+          </h2>
+          <span class="font-mono text-xs text-muted-foreground group-open:hidden">Show</span>
+          <span class="font-mono text-xs text-muted-foreground hidden group-open:inline">Hide</span>
         </summary>
         <div class="px-5 pb-5 grid gap-3.5 sm:grid-cols-2 border-t border-border/50 pt-4">
           {externalDirectory.map(({ config, stats }, i) => (

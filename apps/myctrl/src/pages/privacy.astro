@@ -23,16 +23,14 @@ const groups = Object.entries(jurisdictions).map(([jurisdiction, ids]) => ({
 
 const allFrameworks = groups.flatMap(g => g.frameworks);
 const totalItems = allFrameworks.reduce((sum, fw) => sum + (fw.stats.total || 0), 0);
-const description =
-  `Data protection and privacy regulations from around the world. ` +
-  `${totalItems.toLocaleString()} items across ${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's' : ''}.`;
+const meta = `${allFrameworks.length} framework${allFrameworks.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} items`;
 ---
 
 <FrameworkCategoryPage
   title="Privacy Frameworks"
   breadcrumbLabel="Privacy"
   heading="Privacy Frameworks"
-  badge={{ label: 'Privacy', class: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400' }}
-  description={description}
+  description="Data protection and privacy regulations by jurisdiction."
+  meta={meta}
   groups={groups}
 />

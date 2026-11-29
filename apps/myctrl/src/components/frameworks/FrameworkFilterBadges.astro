@@ -56,7 +56,7 @@ const familyPlural =
 const pagePill =
   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium transition-colors tabular-nums';
 const cardChip =
-  'inline-flex items-center gap-1.5 rounded border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] font-mono text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors tabular-nums';
+  'inline-flex items-center gap-1.5 rounded border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] font-mono text-muted-foreground hover:text-foreground hover:border-foreground/35 transition-colors tabular-nums';
 const cardSpan =
   'inline-flex items-center gap-1.5 rounded border border-border/60 bg-muted/30 px-2 py-0.5 text-[11px] font-mono text-muted-foreground tabular-nums';
 ---
@@ -233,21 +233,18 @@ const cardSpan =
       <div class="flex flex-wrap items-center gap-1.5">
         {stats.low !== undefined && stats.low > 0 && (
           <a href={baselineUrl('low')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
             <span>{stats.low}</span>
             <span class="text-muted-foreground/80">Low</span>
           </a>
         )}
         {stats.moderate !== undefined && stats.moderate > 0 && (
           <a href={baselineUrl('moderate')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
             <span>{stats.moderate}</span>
             <span class="text-muted-foreground/80">Mod</span>
           </a>
         )}
         {stats.high !== undefined && stats.high > 0 && (
           <a href={baselineUrl('high')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-high shrink-0" aria-hidden="true" />
             <span>{stats.high}</span>
             <span class="text-muted-foreground/80">High</span>
           </a>
@@ -260,7 +257,6 @@ const cardSpan =
         )}
         {stats.privacy !== undefined && stats.privacy > 0 && (
           <a href={baselineUrl('privacy')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-privacy shrink-0" aria-hidden="true" />
             <span>{stats.privacy}</span>
             <span class="text-muted-foreground/80">Privacy</span>
           </a>
@@ -272,14 +268,12 @@ const cardSpan =
       <div class="flex flex-wrap items-center gap-1.5">
         {stats.low !== undefined && stats.low > 0 && (
           <a href={impactUrl('low')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
             <span>{stats.low}</span>
             <span class="text-muted-foreground/80">Low</span>
           </a>
         )}
         {stats.moderate !== undefined && stats.moderate > 0 && (
           <a href={impactUrl('moderate')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
             <span>{stats.moderate}</span>
             <span class="text-muted-foreground/80">Mod</span>
           </a>
@@ -290,17 +284,14 @@ const cardSpan =
     {hasIG && (
       <div class="flex flex-wrap items-center gap-1.5">
         <a href={igUrl('1')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
           <span>{stats.ig1}</span>
           <span class="text-muted-foreground/80">IG1</span>
         </a>
         <a href={igUrl('2')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
           <span>{stats.ig2}</span>
           <span class="text-muted-foreground/80">IG2</span>
         </a>
         <a href={igUrl('3')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-high shrink-0" aria-hidden="true" />
           <span>{stats.ig3}</span>
           <span class="text-muted-foreground/80">IG3</span>
         </a>
@@ -310,17 +301,14 @@ const cardSpan =
     {hasSeverity && (
       <div class="flex flex-wrap items-center gap-1.5">
         <a href={severityUrl('cat-i')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-high shrink-0" aria-hidden="true" />
           <span>{stats.cat_i}</span>
           <span class="text-muted-foreground/80">CAT I</span>
         </a>
         <a href={severityUrl('cat-ii')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
           <span>{stats.cat_ii}</span>
           <span class="text-muted-foreground/80">CAT II</span>
         </a>
         <a href={severityUrl('cat-iii')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
           <span>{stats.cat_iii}</span>
           <span class="text-muted-foreground/80">CAT III</span>
         </a>
@@ -330,18 +318,15 @@ const cardSpan =
     {hasCMMC && (
       <div class="flex flex-wrap items-center gap-1.5">
         <a href={levelUrl('1')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
           <span>{stats.level1}</span>
           <span class="text-muted-foreground/80">Level 1</span>
         </a>
         <a href={levelUrl('2')} class={cardChip}>
-          <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
           <span>{stats.level2}</span>
           <span class="text-muted-foreground/80">Level 2</span>
         </a>
         {stats.level3 !== undefined && stats.level3 > 0 && (
           <a href={levelUrl('3')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-high shrink-0" aria-hidden="true" />
             <span>{stats.level3}</span>
             <span class="text-muted-foreground/80">Level 3</span>
           </a>
@@ -353,28 +338,24 @@ const cardSpan =
       <div class="flex flex-wrap items-center gap-1.5">
         {stats.prohibited !== undefined && stats.prohibited > 0 && (
           <a href={riskTierUrl('prohibited')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-high shrink-0" aria-hidden="true" />
             <span>{stats.prohibited}</span>
             <span class="text-muted-foreground/80">Prohibited</span>
           </a>
         )}
         {stats.high_risk !== undefined && stats.high_risk > 0 && (
           <a href={riskTierUrl('high-risk')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
             <span>{stats.high_risk}</span>
             <span class="text-muted-foreground/80">High Risk</span>
           </a>
         )}
         {stats.limited_risk !== undefined && stats.limited_risk > 0 && (
           <a href={riskTierUrl('limited-risk')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
             <span>{stats.limited_risk}</span>
             <span class="text-muted-foreground/80">Limited Risk</span>
           </a>
         )}
         {stats.gpai !== undefined && stats.gpai > 0 && (
           <a href={riskTierUrl('gpai')} class={cardChip}>
-            <span class="w-1.5 h-1.5 rounded-full bg-privacy shrink-0" aria-hidden="true" />
             <span>{stats.gpai}</span>
             <span class="text-muted-foreground/80">GPAI</span>
           </a>
@@ -385,12 +366,10 @@ const cardSpan =
     {hasTXRAMP && (
       <div class="flex flex-wrap items-center gap-1.5">
         <span class={cardSpan}>
-          <span class="w-1.5 h-1.5 rounded-full bg-low shrink-0" aria-hidden="true" />
           <span>{stats.tx_level1}</span>
           <span class="text-muted-foreground/80">Level 1</span>
         </span>
         <span class={cardSpan}>
-          <span class="w-1.5 h-1.5 rounded-full bg-moderate shrink-0" aria-hidden="true" />
           <span>{stats.tx_level2}</span>
           <span class="text-muted-foreground/80">Level 2</span>
         </span>

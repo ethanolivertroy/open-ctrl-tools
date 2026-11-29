@@ -9,19 +9,17 @@ const proprietaryContent = proprietaryConfigs.map((config) => ({
 }));
 
 const totalItems = proprietaryContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const description =
-  `Copyrighted standards owned by private organizations. Control text is not redistributed; each entry links to its official publisher and supports local BYO overlays. ` +
-  (totalItems > 0
-    ? `${totalItems.toLocaleString()} locally loaded items across ${proprietaryContent.length} resource${proprietaryContent.length !== 1 ? 's' : ''}.`
-    : `${proprietaryContent.length} external reference${proprietaryContent.length !== 1 ? 's' : ''}.`);
+const meta = totalItems > 0
+  ? `${proprietaryContent.length} resource${proprietaryContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} local items`
+  : `${proprietaryContent.length} external reference${proprietaryContent.length !== 1 ? 's' : ''}`;
 ---
 
 <FrameworkCategoryPage
   title="Proprietary Standards"
   breadcrumbLabel="Proprietary"
   heading="Proprietary Standards"
-  badge={{ label: 'Proprietary', class: '' }}
-  description={description}
+  description="Copyrighted standards linked to official publishers with local overlay support."
+  meta={meta}
   groups={[{ frameworks: proprietaryContent }]}
   emptyMessage="No proprietary content available yet."
 >

@@ -9,17 +9,15 @@ const owaspContent = owaspConfigs.map((config) => ({
 }));
 
 const totalItems = owaspContent.reduce((sum, { stats }) => sum + stats.total, 0);
-const description =
-  `Open Web Application Security Project (owasp.org) Top 10 risk documents across web, API, mobile, LLM, and agentic domains. ` +
-  `${totalItems} risks across ${owaspContent.length} risk list${owaspContent.length !== 1 ? 's' : ''}.`;
+const meta = `${owaspContent.length} risk list${owaspContent.length !== 1 ? 's' : ''} · ${totalItems.toLocaleString()} risks`;
 ---
 
 <FrameworkCategoryPage
-  title="OWASP Top 10 Risk Lists"
+  title="OWASP Top 10"
   breadcrumbLabel="OWASP"
-  heading="OWASP Top 10 Risk Lists"
-  badge={{ label: 'OWASP', class: '' }}
-  description={description}
+  heading="OWASP Top 10"
+  description="OWASP risk lists across web, API, mobile, LLM, and agentic domains."
+  meta={meta}
   groups={[{ frameworks: owaspContent }]}
   emptyMessage="No OWASP risk lists available yet."
 />

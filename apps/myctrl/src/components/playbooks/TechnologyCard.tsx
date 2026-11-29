@@ -13,7 +13,7 @@ export function TechnologyCard({ technology }: TechnologyCardProps) {
   return (
     <a
       href={getTechnologyPath(technology)}
-      className="group h-full flex flex-col justify-between p-4 sm:p-5 rounded-lg border border-border/60 bg-card/40 hover:bg-card/70 hover:border-primary/40 transition-colors"
+      className="group h-full flex flex-col justify-between p-4 sm:p-5 rounded-lg border border-border/70 bg-card/40 hover:bg-card/80 hover:border-foreground/35 transition-colors"
     >
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">

@@ -157,12 +157,7 @@ export function AssessmentDashboard() {
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-semibold">Your Assessments</h2>
-            <p className="text-sm text-muted-foreground">
-              Create a gap analysis to track your compliance readiness
-            </p>
-          </div>
+          <h2 className="text-xl font-semibold">Your Assessments</h2>
           <div className="flex flex-wrap items-center gap-3 justify-end">
             <ActiveProjectSelect onChange={handleProjectChange} showManageLink />
             <Button onClick={() => setShowCreate(true)}>
@@ -271,7 +266,7 @@ export function AssessmentDashboard() {
 
         {/* Assessment cards */}
         {assessments.length === 0 && !showCreate ? (
-          <Card className="border-dashed">
+          <Card className="border-border/70 bg-card/40">
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <h3 className="text-lg font-semibold mb-2">No assessments yet</h3>
               <p className="text-sm text-muted-foreground mb-4 max-w-md">
@@ -417,13 +412,13 @@ export function AssessmentDashboard() {
                             {f.familyName}
                           </span>
                           <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full rounded-full transition-all"
-                              style={{
-                                width: `${f.percentComplete}%`,
-                                backgroundColor: '#a6da95',
-                              }}
-                            />
+                              <div
+                                className="h-full rounded-full transition-[width]"
+                                style={{
+                                  width: `${f.percentComplete}%`,
+                                  backgroundColor: '#a6da95',
+                                }}
+                              />
                           </div>
                           <span className="font-mono tabular-nums w-12 text-right">
                             {f.percentComplete}%
@@ -442,7 +437,7 @@ export function AssessmentDashboard() {
                             <span className="w-28">{getAssessmentScopeLabel('fedramp-rev5', bl)}</span>
                             <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                               <div
-                                className="h-full rounded-full transition-all"
+                                className="h-full rounded-full transition-[width]"
                                 style={{
                                   width: `${s.overallPercentComplete}%`,
                                   backgroundColor: isTarget ? '#a6da95' : '#939ab7',
@@ -664,7 +659,7 @@ function ReadinessDonut({ percent, size = 80 }: { percent: number; size?: number
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="transition-all duration-500"
+          className="transition-[stroke-dashoffset] duration-500"
         />
       </svg>
       <span
@@ -702,7 +697,7 @@ function FamilyBar({ family, showFamilyCode = true }: { family: FamilyScore; sho
         {segments.map(s => s.count > 0 && (
           <div
             key={s.status}
-            className="h-full transition-all"
+            className="h-full transition-[width]"
             style={{
               width: `${(s.count / family.total) * 100}%`,
               backgroundColor: s.color,

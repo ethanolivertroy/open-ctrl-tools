@@ -692,7 +692,7 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
               type="button"
               key={id}
               onClick={() => toggleCategory(id)}
-              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-all ${
+              className={`px-2.5 py-1 text-xs font-medium rounded-md border transition-colors ${
                 isSelected
                   ? `${colorClass} shadow-sm ring-1 ring-current/20`
                   : 'bg-muted/50 text-muted-foreground border-border hover:bg-muted hover:text-foreground'

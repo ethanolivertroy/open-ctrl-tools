@@ -234,7 +234,7 @@ export function ComparisonTool() {
             <button
               type="button"
               onClick={addSlot}
-              className="px-4 py-2 border border-dashed border-border rounded-md text-sm text-muted-foreground hover:border-primary hover:text-primary transition-colors"
+              className="px-4 py-2 border border-border/70 bg-card/40 rounded-md text-sm text-muted-foreground hover:border-foreground/35 hover:text-foreground transition-colors"
             >
               + Add Framework
             </button>

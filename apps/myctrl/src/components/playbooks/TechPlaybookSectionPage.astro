@@ -85,7 +85,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
   markdownUrl={markdownUrl}
 >
   <div class="max-w-5xl mx-auto space-y-8">
-    <header class="space-y-4">
+    <header class="space-y-4 pb-6 border-b border-border/50">
       <nav class="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
         <span>/</span>
@@ -109,21 +109,10 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
       </nav>
 
       <div class="space-y-2">
-        {isAwsRsc ? (
-          <>
-            <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-              <span class="px-2 py-0.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400">AWS Official</span>
-              <span class="px-2 py-0.5 rounded border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400">FedRAMP RSC</span>
-            </div>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">{rscServiceName} Secure Configuration</h1>
-            <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">{section.description}</p>
-          </>
-        ) : (
-          <>
-            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">{section.title}</h1>
-            <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">{section.description}</p>
-          </>
-        )}
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+          {isAwsRsc ? `${rscServiceName} Secure Configuration` : section.title}
+        </h1>
+        <p class="text-sm sm:text-base text-muted-foreground max-w-2xl leading-relaxed">{section.description}</p>
       </div>
 
       <PageActionBar
@@ -136,14 +125,6 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
       {tocItems.length >= 2 && (
         <div class="xl:hidden pt-1">
           <OnThisPageToc items={tocItems} variant="mobile" client:idle />
-        </div>
-      )}
-
-      {isAwsRsc && (
-        <div class="p-3.5 rounded-lg border border-border/60 bg-muted/30">
-          <p class="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Derived from the <strong class="text-foreground font-medium">AWS FedRAMP Responsibility Summary and Customer Configuration (RSC)</strong> OSCAL component definitions submitted by AWS.
-          </p>
         </div>
       )}
     </header>
@@ -159,9 +140,6 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
         {content && content.sources.length > 0 && (
           <section id="sources" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Authoritative Sources</h2>
-            <p class="text-sm text-muted-foreground">
-              Key reference documents from authoritative organizations. Click to view the original source.
-            </p>
             <div class="grid gap-3 min-w-0">
               {content.sources.map((source) => (
                 <AuthoritativeSourceCard source={source} client:load />
@@ -173,9 +151,6 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
         {githubRepoData.length > 0 && (
           <section id="open-source-tools" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Open Source Tools</h2>
-            <p class="text-sm text-muted-foreground">
-              Community and open-source tools for {tech.name}.
-            </p>
             <div class="grid gap-3 sm:grid-cols-2">
               {githubRepoData.map((repo) => (
                 <GitHubRepoCard {...repo} client:load />
@@ -230,9 +205,6 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
         {commands.length > 0 && (
           <section id="verification-commands" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Verification Commands</h2>
-            <p class="text-sm text-muted-foreground">
-              Commands and queries for testing and verifying security configurations.
-            </p>
             <div class={hasCommandGroups ? 'space-y-6' : 'space-y-3'}>
               {hasCommandGroups ? (
                 groupedCommands.map((group) => (
@@ -325,7 +297,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
                         <a
                           href={isLoaded ? `/frameworks/${mapping.frameworkId}/${slugify(controlId)}` : `/frameworks/${mapping.frameworkId}`}
                           title={isLoaded ? undefined : `${frameworkConfig.name} ${controlId} (view official source & local overlay instructions)`}
-                          class="px-2.5 py-0.5 text-xs font-mono rounded-md border border-border/70 bg-card/50 text-foreground/90 hover:border-primary/50 hover:text-primary transition-colors"
+                          class="px-2.5 py-0.5 text-xs font-mono rounded-md border border-border/70 bg-card/50 text-foreground/90 hover:border-foreground/35 hover:text-primary transition-colors"
                         >
                           {controlId}
                         </a>
@@ -343,7 +315,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
             {prevSection ? (
               <a
                 href={`${techPath}/${prevSection.id}`}
-                class="flex-1 group rounded-lg border border-border/60 bg-card/30 p-3.5 hover:border-primary/40 hover:bg-muted/30 transition-colors"
+                class="flex-1 group rounded-lg border border-border/70 bg-card/40 p-3.5 hover:border-foreground/35 hover:bg-card/80 transition-colors"
               >
                 <span class="text-xs text-muted-foreground">Previous</span>
                 <div class="flex items-center gap-2 mt-1">
@@ -357,7 +329,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
             {nextSection ? (
               <a
                 href={`${techPath}/${nextSection.id}`}
-                class="flex-1 group rounded-lg border border-border/60 bg-card/30 p-3.5 hover:border-primary/40 hover:bg-muted/30 transition-colors text-right"
+                class="flex-1 group rounded-lg border border-border/70 bg-card/40 p-3.5 hover:border-foreground/35 hover:bg-card/80 transition-colors text-right"
               >
                 <span class="text-xs text-muted-foreground">Next</span>
                 <div class="flex items-center justify-end gap-2 mt-1">
