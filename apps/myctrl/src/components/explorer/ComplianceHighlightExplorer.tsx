@@ -508,7 +508,16 @@ export function ComplianceHighlightExplorer({
 
   const handleSubmit = React.useCallback(
     (submitValue?: TokenInputValue) => {
-      const targetValue = submitValue ?? value;
+      const rawValue = submitValue ?? value;
+      const tokenized = autoTokenizeValue(rawValue, index, {
+        suppressed: suppressedRef.current,
+        includeTrailingEnd: true,
+      });
+      const targetValue = tokenized.value;
+      if (tokenized.changed) {
+        pendingAutoTokenRef.current = null;
+        setValue(targetValue);
+      }
       const targetParsed = parseComposerValue(targetValue, index);
       if (!targetParsed.hasContent) return;
       popoverController.close();
