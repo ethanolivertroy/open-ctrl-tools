@@ -390,7 +390,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
           >
             <span className="flex items-center gap-2 truncate">
               <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Search controls, frameworks, playbooks...</span>
+              <span className="truncate">Search...</span>
             </span>
             <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border/70 bg-muted/70 px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
               /
