@@ -814,17 +814,22 @@ function CompareView({
   const [rightId, setRightId] = React.useState(entities[1]?.id ?? '');
 
   React.useEffect(() => {
-    if (!entities.some((e) => e.id === leftId)) {
-      setLeftId(entities[0]?.id ?? '');
+    const resolvedLeftId = entities.some((e) => e.id === leftId)
+      ? leftId
+      : (entities[0]?.id ?? '');
+    if (resolvedLeftId !== leftId) {
+      setLeftId(resolvedLeftId);
     }
-    if (!entities.some((e) => e.id === rightId) || rightId === leftId) {
-      const alt = entities.find((e) => e.id !== (entities[0]?.id ?? '')) ?? entities[1];
+    if (!entities.some((e) => e.id === rightId) || rightId === resolvedLeftId) {
+      const alt = entities.find((e) => e.id !== resolvedLeftId);
       setRightId(alt?.id ?? '');
     }
   }, [entities, leftId, rightId]);
 
   const left = entities.find((e) => e.id === leftId) ?? entities[0];
-  const right = entities.find((e) => e.id === rightId) ?? entities[1];
+  const right =
+    entities.find((e) => e.id === rightId && e.id !== left?.id) ??
+    entities.find((e) => e.id !== left?.id);
   if (!left || !right) return null;
 
   const cmp = compareEntities(left, right, index);
@@ -837,7 +842,13 @@ function CompareView({
           <select
             aria-label="Left comparison entity"
             value={left.id}
-            onChange={(e) => setLeftId(e.target.value)}
+            onChange={(e) => {
+              const nextLeft = e.target.value;
+              if (nextLeft === right.id) {
+                setRightId(left.id);
+              }
+              setLeftId(nextLeft);
+            }}
             className="rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-foreground"
           >
             {entities.map((e) => (
@@ -850,7 +861,13 @@ function CompareView({
           <select
             aria-label="Right comparison entity"
             value={right.id}
-            onChange={(e) => setRightId(e.target.value)}
+            onChange={(e) => {
+              const nextRight = e.target.value;
+              if (nextRight === left.id) {
+                setLeftId(right.id);
+              }
+              setRightId(nextRight);
+            }}
             className="rounded-md border border-border bg-card px-2 py-1 font-mono text-xs text-foreground"
           >
             {entities.map((e) => (
