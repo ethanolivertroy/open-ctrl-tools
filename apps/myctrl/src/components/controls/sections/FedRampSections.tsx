@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { FedRAMPControl, FedRAMPBaselineData, GovRAMPControl } from '@/data/types';
@@ -102,17 +101,13 @@ export function FedRampBaselineTabs({ control }: { control: FedRAMPControl }) {
           </div>
         )}
         {hasAddlReqs && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-yellow)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               Additional Requirements and Guidance
             </h3>
-            <Card className="bg-amber-500/5 border-amber-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.additional_requirements}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.additional_requirements}
+            </p>
           </div>
         )}
       </div>

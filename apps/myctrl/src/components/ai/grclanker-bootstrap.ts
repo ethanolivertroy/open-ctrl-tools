@@ -1,6 +1,7 @@
 import {
   OPEN_AI_CHAT_EVENT,
   OPEN_AI_SETTINGS_EVENT,
+  TOGGLE_AI_CHAT_EVENT,
   requestOpenAIChat,
   requestOpenAISettings,
   type OpenAIChatDetail,
@@ -105,6 +106,7 @@ export function registerGrcLankerBootstrap() {
   // so these listeners only need to make sure the React tree is mounted.
   document.addEventListener(OPEN_AI_SETTINGS_EVENT, mountChat);
   document.addEventListener(OPEN_AI_CHAT_EVENT, mountChat);
+  document.addEventListener(TOGGLE_AI_CHAT_EVENT, mountChat);
 
   document.addEventListener(
     'click',

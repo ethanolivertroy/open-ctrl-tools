@@ -1,34 +1,43 @@
 import * as React from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface TocItem {
   id: string;
   label: string;
+  level?: number;
 }
 
 interface OnThisPageTocProps {
-  /** Static heading items supplied by the parent page (e.g. playbooks). */
+  /** Static heading items supplied by the parent page (e.g. playbooks or Markdoc). */
   items?: TocItem[];
   /** CSS selector for auto-discovering `section[id][data-toc-label]` inside a container. */
   containerSelector?: string;
   /** Re-scan DOM headings when the viewed document changes. */
   resetKey?: string;
-  /** Optional quick utility links/buttons rendered beneath the TOC links. */
+  /** Section header text. */
+  title?: string;
+  /** Desktop sticky rail or compact mobile accordion. */
+  variant?: 'desktop' | 'mobile';
+  /** Optional quick utility links/buttons rendered beneath the TOC links (desktop). */
   footerActions?: React.ReactNode;
   className?: string;
 }
 
-/** Sticky right-hand table of contents with scroll-spy indicator. */
+/** Sticky right-hand table of contents or mobile accordion with scroll-spy indicator. */
 export function OnThisPageToc({
   items: staticItems,
   containerSelector,
   resetKey,
+  title = 'On this page',
+  variant = 'desktop',
   footerActions,
   className,
 }: OnThisPageTocProps) {
   const [discoveredItems, setDiscoveredItems] = React.useState<TocItem[]>(
     () => staticItems ?? [],
   );
+  const [mobileOpen, setMobileOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (staticItems) {
@@ -97,7 +106,7 @@ export function OnThisPageToc({
         }
       },
       {
-        rootMargin: '-88px 0px -65% 0px',
+        rootMargin: '-112px 0px -65% 0px',
         threshold: 0,
       },
     );
@@ -108,16 +117,81 @@ export function OnThisPageToc({
     return () => observer.disconnect();
   }, [items]);
 
+  if (variant === 'mobile') {
+    if (items.length < 2) return null;
+    const activeItem = items.find((item) => item.id === activeId) ?? items[0];
+
+    return (
+      <div className={cn('rounded-lg border border-border/60 bg-card/40', className)}>
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-expanded={mobileOpen}
+          className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left text-xs cursor-pointer"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <span className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground shrink-0">
+              {title}
+            </span>
+            {activeItem && (
+              <>
+                <span className="text-border" aria-hidden="true">·</span>
+                <span className="truncate font-medium text-foreground">{activeItem.label}</span>
+              </>
+            )}
+          </span>
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+              mobileOpen && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
+        </button>
+
+        {mobileOpen && (
+          <nav aria-label={title} className="border-t border-border/50 px-3 py-2">
+            <ul className="space-y-0.5 text-xs">
+              {items.map((item) => {
+                const isActive = item.id === activeId;
+                return (
+                  <li key={item.id}>
+                    <a
+                      href={`#${item.id}`}
+                      onClick={() => {
+                        setActiveId(item.id);
+                        setMobileOpen(false);
+                      }}
+                      className={cn(
+                        'block rounded-md py-1.5 px-2 leading-snug transition-colors',
+                        item.level === 3 && 'pl-5 text-[11px]',
+                        isActive
+                          ? 'bg-primary/10 text-primary font-medium'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-muted/40',
+                      )}
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+      </div>
+    );
+  }
+
   if (items.length < 2 && !footerActions) {
     return null;
   }
 
   return (
-    <nav aria-label="On this page" className={cn('text-xs space-y-5', className)}>
+    <nav aria-label={title} className={cn('text-xs space-y-5', className)}>
       {items.length >= 2 && (
         <div>
           <div className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            On this page
+            {title}
           </div>
           <ul className="border-l border-border/60 space-y-0.5">
             {items.map((item) => {
@@ -128,7 +202,8 @@ export function OnThisPageToc({
                     href={`#${item.id}`}
                     onClick={() => setActiveId(item.id)}
                     className={cn(
-                      'block -ml-px border-l-2 py-1 pl-3 leading-snug transition-colors',
+                      'block -ml-px border-l-2 py-1 leading-snug transition-colors',
+                      item.level === 3 ? 'pl-5 text-[11px]' : 'pl-3',
                       isActive
                         ? 'border-primary text-foreground font-medium'
                         : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',

@@ -228,9 +228,17 @@ export function ControlDetail({
             controlTitle={control.title}
             assessmentQuestions={flatQuestions}
             markdown={controlMarkdown}
-            markdownUrl={!isTBD ? `${basePath}/${frameworkId}.md` : undefined}
+            markdownUrl={!isTBD ? `${basePath}/${frameworkId}/${slugify(control.control_id)}.md` : undefined}
             showMockAudit={true}
           />
+
+          <div className="xl:hidden pt-1">
+            <OnThisPageToc
+              variant="mobile"
+              containerSelector="[data-toc-container]"
+              resetKey={control.control_id}
+            />
+          </div>
         </header>
 
         {/* Customized Approach Objective (PCI-DSS only) */}
@@ -240,7 +248,7 @@ export function ControlDetail({
         <section
           id="description"
           data-toc-label="Description"
-          className="scroll-mt-24 space-y-4"
+          className="scroll-mt-32 space-y-4"
         >
           <div className="flex items-center justify-between gap-4">
             <SectionHeading>
@@ -488,7 +496,7 @@ export function ControlDetail({
         )}
       </article>
 
-      <aside className="hidden xl:block sticky top-24">
+      <aside className="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
         <OnThisPageToc
           containerSelector="[data-toc-container]"
           resetKey={control.control_id}

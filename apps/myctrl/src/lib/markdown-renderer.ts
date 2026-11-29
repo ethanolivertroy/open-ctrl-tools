@@ -25,6 +25,7 @@ import {
 import {
   TECHNOLOGY_CATEGORIES,
   getTechnologiesByCategory,
+  getTechnologyPath,
 } from '@/data/technology-guides';
 
 const SITE_URL = 'https://myctrl.tools';
@@ -209,6 +210,18 @@ export function renderLlmsTxt(): string {
   lines.push('myctrl.tools is a searchable, static reference for security engineers and GRC professionals. Built-in control catalogs ship exclusively from U.S. federal, state, international public-domain, and permissive open-license publications. Copyrighted and restricted standards forward to their official sources and can be loaded locally via `src/data/local/`.');
   lines.push('');
 
+  // Agent API & Static Endpoints section
+  lines.push('## Agent API & Static Endpoints');
+  lines.push('');
+  lines.push(`- [Agent Skill (${SITE_URL}/SKILL.md)](${SITE_URL}/SKILL.md): Portable SKILL.md specification for Claude Code, Codex, Cursor, and CLI agents`);
+  lines.push(`- [Static API Reference (${SITE_URL}/agent-api.md)](${SITE_URL}/agent-api.md): Full endpoint documentation and curl workflows ([HTML](${SITE_URL}/agent-api))`);
+  lines.push(`- Individual controls: \`${SITE_URL}/frameworks/{framework}/{control-slug}.md\` (e.g. [${SITE_URL}/frameworks/nist-800-53-r5/ac-2.md](${SITE_URL}/frameworks/nist-800-53-r5/ac-2.md))`);
+  lines.push(`- Control families: \`${SITE_URL}/frameworks/{framework}/family/{family}.md\` (e.g. [${SITE_URL}/frameworks/nist-800-53-r5/family/ac.md](${SITE_URL}/frameworks/nist-800-53-r5/family/ac.md))`);
+  lines.push(`- Individual risk entries: \`${SITE_URL}/risk-lists/{risklist}/{risk-slug}.md\``);
+  lines.push(`- Individual playbooks: \`${SITE_URL}/playbooks/{technology}.md\`, \`${SITE_URL}/playbooks/cloud/{platform}/{section}.md\`, \`${SITE_URL}/playbooks/ai/{platform}/{section}.md\``);
+  lines.push(`- Static JSON catalog: [${SITE_URL}/data/frameworks/manifest.json](${SITE_URL}/data/frameworks/manifest.json), \`${SITE_URL}/data/frameworks/{framework}.json\`, [${SITE_URL}/api/search/crosswalk-index.json](${SITE_URL}/api/search/crosswalk-index.json)`);
+  lines.push('');
+
   // Frameworks section
   lines.push('## Frameworks');
   lines.push('');
@@ -342,7 +355,14 @@ export function renderPlaybooksMarkdown(): string {
 
     if (techs.length > 0) {
       for (const tech of techs) {
-        lines.push(`- **${tech.name}** (${tech.vendor}): ${tech.description}`);
+        const path = getTechnologyPath(tech);
+        const vendor = tech.vendor ? ` (${tech.vendor})` : '';
+        lines.push(`- **${tech.name}**${vendor}: ${tech.description} ([Markdown](${SITE_URL}${path}.md) | [HTML](${SITE_URL}${path}))`);
+        if (tech.sections && tech.sections.length > 0) {
+          for (const sec of tech.sections) {
+            lines.push(`  - [${sec.title}](${SITE_URL}${path}/${sec.id}.md): ${sec.description}`);
+          }
+        }
       }
       lines.push('');
     }

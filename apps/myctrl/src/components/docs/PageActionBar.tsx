@@ -8,7 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { requestOpenAIChat, requestOpenAISettings } from '@/lib/ai-chat-events';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { cn } from '@/lib/utils';
 
 const SITE_ORIGIN = 'https://myctrl.tools';
@@ -52,19 +53,23 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function resolveAbsoluteUrl(pathOrUrl: string): string {
+  return pathOrUrl.startsWith('http') ? pathOrUrl : `${SITE_ORIGIN}${pathOrUrl}`;
+}
+
 function HairlineSep() {
   return (
     <span
-      className="mx-1 hidden h-3.5 w-px bg-border/70 sm:inline-block"
+      className="mx-1 inline-block h-3.5 w-px shrink-0 bg-border/70"
       aria-hidden="true"
     />
   );
 }
 
 const ACTION_BTN_CLASS =
-  'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
+  'inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
 
-/** Stripe Docs-inspired page utility bar placed beneath documentation page titles. */
+/** Stripe Docs-inspired utility strip placed beneath page titles. */
 export function PageActionBar({
   pageTitle,
   frameworkId,
@@ -78,32 +83,54 @@ export function PageActionBar({
   className,
 }: PageActionBarProps) {
   const [llmCopied, setLlmCopied] = React.useState(false);
-  const [markdownDialogCopied, setMarkdownDialogCopied] = React.useState(false);
-  const [markdownOpen, setMarkdownOpen] = React.useState(false);
   const [agentOpen, setAgentOpen] = React.useState(false);
   const [copiedAgentKey, setCopiedAgentKey] = React.useState<string | null>(null);
 
-  const resolvedMarkdownAbsoluteUrl = markdownUrl
-    ? markdownUrl.startsWith('http')
-      ? markdownUrl
-      : `${SITE_ORIGIN}${markdownUrl}`
-    : null;
-
-  const isFrameworkMarkdownUrl = Boolean(
-    markdownUrl &&
-      (markdownUrl.startsWith('/frameworks/') ||
-        markdownUrl.startsWith('/risk-lists/') ||
-        markdownUrl === '/playbooks.md'),
-  );
+  const resolvedMarkdownAbsoluteUrl = markdownUrl ? resolveAbsoluteUrl(markdownUrl) : null;
 
   const agentSnippet = [
-    'When referencing security compliance controls or implementation playbooks, fetch authoritative definitions from https://myctrl.tools/llms.txt (or directly from https://myctrl.tools/frameworks/<id>.md) instead of relying on memory.',
-    resolvedMarkdownAbsoluteUrl && isFrameworkMarkdownUrl
-      ? `Current page reference: ${resolvedMarkdownAbsoluteUrl}`
-      : '',
+    'When implementing or reviewing security controls, verify exact wording, parameters, crosswalks, and verification commands against https://myctrl.tools/SKILL.md and static `.md` endpoints instead of relying on memory.',
+    'Discovery index: https://myctrl.tools/llms.txt',
+    'Static API reference: https://myctrl.tools/agent-api.md',
+    resolvedMarkdownAbsoluteUrl ? `Current page Markdown: ${resolvedMarkdownAbsoluteUrl}` : '',
   ]
     .filter(Boolean)
     .join('\n');
+
+  const agentTabs = [
+    {
+      id: 'claude',
+      label: 'Claude Code',
+      description: 'Install myctrl.tools as a global Claude Code skill in `~/.claude/skills/myctrl/SKILL.md`.',
+      command:
+        'mkdir -p ~/.claude/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.claude/skills/myctrl/SKILL.md',
+    },
+    {
+      id: 'codex',
+      label: 'Codex',
+      description: 'Install myctrl.tools into `~/.codex/skills/myctrl/SKILL.md` for OpenAI Codex CLI.',
+      command:
+        'mkdir -p ~/.codex/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.codex/skills/myctrl/SKILL.md',
+    },
+    {
+      id: 'cursor',
+      label: 'Cursor',
+      description: 'Save myctrl.tools instructions as a project rule in `.cursor/rules/myctrl.mdc`.',
+      command:
+        'mkdir -p .cursor/rules && curl -fsSL https://myctrl.tools/SKILL.md -o .cursor/rules/myctrl.mdc',
+    },
+    {
+      id: 'api',
+      label: 'curl / API',
+      description: 'Fetch standalone UTF-8 Markdown or static JSON directly with plain HTTP GET and CORS enabled.',
+      command: [
+        resolvedMarkdownAbsoluteUrl
+          ? `curl -fsSL ${resolvedMarkdownAbsoluteUrl}`
+          : `curl -fsSL ${SITE_ORIGIN}/SKILL.md`,
+        `curl -fsSL ${SITE_ORIGIN}/data/frameworks/manifest.json | jq '.frameworks[] | {id, controlCount}'`,
+      ].join('\n'),
+    },
+  ];
 
   const handleCopyForLlm = async () => {
     let text = markdown;
@@ -129,14 +156,6 @@ export function PageActionBar({
     }
   };
 
-  const handleCopyDialogMarkdown = async () => {
-    if (!markdown) return;
-    if (await copyText(markdown)) {
-      setMarkdownDialogCopied(true);
-      window.setTimeout(() => setMarkdownDialogCopied(false), 1800);
-    }
-  };
-
   const handleCopyAgentValue = async (key: string, value: string) => {
     if (await copyText(value)) {
       setCopiedAgentKey(key);
@@ -154,7 +173,7 @@ export function PageActionBar({
     <>
       <div
         className={cn(
-          'flex flex-wrap items-center gap-x-1 gap-y-1.5 border-y border-border/50 py-2 text-xs',
+          'flex items-center gap-x-1 overflow-x-auto whitespace-nowrap scrollbar-none border-y border-border/50 py-2 text-xs -mx-1 px-1',
           className,
         )}
       >
@@ -190,28 +209,15 @@ export function PageActionBar({
           </>
         )}
 
-        {markdown ? (
+        {markdownUrl && (
           <>
             <HairlineSep />
-            <button type="button" className={ACTION_BTN_CLASS} onClick={() => setMarkdownOpen(true)}>
-              <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>View as Markdown</span>
-            </button>
-          </>
-        ) : markdownUrl ? (
-          <>
-            <HairlineSep />
-            <a
-              href={markdownUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={ACTION_BTN_CLASS}
-            >
+            <a href={markdownUrl} className={ACTION_BTN_CLASS}>
               <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>View as Markdown</span>
             </a>
           </>
-        ) : null}
+        )}
 
         {showMockAudit && (
           <>
@@ -243,74 +249,86 @@ export function PageActionBar({
         </button>
       </div>
 
-      {/* View as Markdown dialog (when page has client-generated Markdown) */}
-      {markdown && (
-        <Dialog open={markdownOpen} onOpenChange={setMarkdownOpen}>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle className="text-base">{pageTitle} — Markdown</DialogTitle>
-              <DialogDescription className="text-xs">
-                Copy structured Markdown for Claude, ChatGPT, Codex, or local compliance notes.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3">
-              <pre className="max-h-[55vh] overflow-auto rounded-lg border border-border/60 bg-muted/40 p-4 font-mono text-xs leading-relaxed text-foreground whitespace-pre-wrap select-all">
-                {markdown}
-              </pre>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {markdownUrl ? (
-                  <a
-                    href={markdownUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    <span>Open full framework .md</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
-                ) : (
-                  <span />
-                )}
-                <Button type="button" size="sm" onClick={handleCopyDialogMarkdown}>
-                  {markdownDialogCopied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy Markdown</span>
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* Set up agent dialog */}
+      {/* External Agent Setup Dialog */}
       <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-base">Use myctrl.tools with an agent</DialogTitle>
+            <DialogTitle className="text-base">Connect your coding agent to myctrl.tools</DialogTitle>
             <DialogDescription className="text-xs">
-              Give coding and compliance agents direct access to authoritative Markdown endpoints or open the built-in assistant.
+              Configure Claude Code, Codex, Cursor, or any script to read standalone `.md` control specs and static JSON directly — no API keys required.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-5 text-xs">
+            <Tabs defaultValue="claude" className="w-full">
+              <TabsList className="w-full grid grid-cols-4 h-9">
+                {agentTabs.map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id} className="text-xs px-2 py-1">
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              {agentTabs.map((tab) => (
+                <TabsContent key={tab.id} value={tab.id} className="mt-3 space-y-2.5">
+                  <p className="text-muted-foreground leading-relaxed">{tab.description}</p>
+                  <div className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1.5">
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {tab.id === 'api' ? 'bash' : 'install command'}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => handleCopyAgentValue(`cmd-${tab.id}`, tab.command)}
+                      >
+                        {copiedAgentKey === `cmd-${tab.id}` ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{copiedAgentKey === `cmd-${tab.id}` ? 'Copied' : 'Copy'}</span>
+                      </Button>
+                    </div>
+                    <pre className="p-3 font-mono text-[11px] leading-relaxed text-foreground whitespace-pre-wrap break-all">
+                      {tab.command}
+                    </pre>
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
+                  Instruction snippet (CLAUDE.md / AGENTS.md)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyAgentValue('snippet', agentSnippet)}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
+                >
+                  {copiedAgentKey === 'snippet' ? 'Copied' : 'Copy snippet'}
+                </button>
+              </div>
+              <pre className="rounded-lg border border-border/60 bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground/90 whitespace-pre-wrap">
+                {agentSnippet}
+              </pre>
+            </div>
+
             <div className="space-y-2">
               <div className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
-                Machine-readable endpoints
+                Static Text & Agent Endpoints
               </div>
               <div className="divide-y divide-border/50 rounded-lg border border-border/60 bg-muted/20">
                 {[
+                  { key: 'skill', label: 'Agent Skill', url: `${SITE_ORIGIN}/SKILL.md` },
+                  { key: 'api-md', label: 'Static API (Markdown)', url: `${SITE_ORIGIN}/agent-api.md` },
                   { key: 'llms', label: 'Catalog index', url: `${SITE_ORIGIN}/llms.txt` },
-                  { key: 'llms-full', label: 'Full reference', url: `${SITE_ORIGIN}/llms-full.txt` },
-                  ...(resolvedMarkdownAbsoluteUrl && isFrameworkMarkdownUrl
-                    ? [{ key: 'current-md', label: 'Current Markdown', url: resolvedMarkdownAbsoluteUrl }]
+                  { key: 'manifest', label: 'Framework manifest JSON', url: `${SITE_ORIGIN}/data/frameworks/manifest.json` },
+                  ...(resolvedMarkdownAbsoluteUrl
+                    ? [{ key: 'current-md', label: 'This page (.md)', url: resolvedMarkdownAbsoluteUrl }]
                     : []),
                 ].map((endpoint) => (
                   <div
@@ -347,57 +365,17 @@ export function PageActionBar({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
-                  Instruction snippet (CLAUDE.md / AGENTS.md)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopyAgentValue('snippet', agentSnippet)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline cursor-pointer"
-                >
-                  {copiedAgentKey === 'snippet' ? 'Copied' : 'Copy snippet'}
-                </button>
-              </div>
-              <pre className="rounded-lg border border-border/60 bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground/90 whitespace-pre-wrap">
-                {agentSnippet}
-              </pre>
-            </div>
-
-            <div className="space-y-2 border-t border-border/50 pt-4">
-              <p className="text-muted-foreground leading-relaxed">
-                This site also exposes WebMCP tools in the browser and includes GRCLanker using your own configured API key or local provider.
-              </p>
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setAgentOpen(false);
-                    requestOpenAIChat({
-                      tab: 'chat',
-                      frameworkId,
-                      controlSlug,
-                      controlTitle,
-                      assessmentQuestions,
-                    });
-                  }}
-                >
-                  Open GRCLanker (⌘J)
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setAgentOpen(false);
-                    requestOpenAISettings();
-                  }}
-                >
-                  Configure Provider Keys
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+              <span className="text-muted-foreground">
+                Prefer interactive API docs?
+              </span>
+              <a
+                href="/agent-api"
+                className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline"
+              >
+                <span>Read full Static Agent API guide</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
             </div>
           </div>
         </DialogContent>

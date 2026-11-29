@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { FormattedSTIGContent } from '../FormattedSTIGContent';
 import type { STIGControl } from '@/data/types';
@@ -10,22 +9,14 @@ export function StigSections({ control }: { control: STIGControl }) {
       {/* STIG Check Content */}
       {control.check_content && (
         <ControlSection title="Check Content">
-          <Card className="bg-muted/50 border-border py-3">
-            <CardContent>
-              <FormattedSTIGContent content={control.check_content} type="check" />
-            </CardContent>
-          </Card>
+          <FormattedSTIGContent content={control.check_content} type="check" />
         </ControlSection>
       )}
 
       {/* STIG Fix Text */}
       {control.fix_text && (
         <ControlSection title="Remediation">
-          <Card className="bg-primary/5 border-primary/20 py-3">
-            <CardContent>
-              <FormattedSTIGContent content={control.fix_text} type="remediation" />
-            </CardContent>
-          </Card>
+          <FormattedSTIGContent content={control.fix_text} type="remediation" />
         </ControlSection>
       )}
 

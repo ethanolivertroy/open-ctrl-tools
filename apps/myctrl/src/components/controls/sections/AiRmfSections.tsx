@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { FormattedMarkdown } from '../FormattedMarkdown';
 import type { AIRMFControl } from '@/data/types';
@@ -10,44 +9,28 @@ export function AiRmfSections({ control }: { control: AIRMFControl }) {
       {/* AI RMF About */}
       {control.about && (
         <ControlSection title="About">
-          <Card className="bg-muted/50 border-border py-3">
-            <CardContent>
-              <FormattedMarkdown text={control.about} />
-            </CardContent>
-          </Card>
+          <FormattedMarkdown text={control.about} />
         </ControlSection>
       )}
 
       {/* AI RMF Suggested Actions */}
       {control.suggested_actions && (
         <ControlSection title="Suggested Actions">
-          <Card className="bg-primary/5 border-primary/20 py-3">
-            <CardContent>
-              <FormattedMarkdown text={control.suggested_actions} />
-            </CardContent>
-          </Card>
+          <FormattedMarkdown text={control.suggested_actions} />
         </ControlSection>
       )}
 
       {/* AI RMF Documentation Guidance */}
       {control.documentation && (
         <ControlSection title="Documentation Guidance">
-          <Card className="bg-muted/50 border-border py-3">
-            <CardContent>
-              <FormattedMarkdown text={control.documentation} />
-            </CardContent>
-          </Card>
+          <FormattedMarkdown text={control.documentation} />
         </ControlSection>
       )}
 
       {/* AI RMF References */}
       {control.references && (
         <ControlSection title="References">
-          <Card className="bg-muted/50 border-border py-3">
-            <CardContent>
-              <FormattedMarkdown text={control.references} />
-            </CardContent>
-          </Card>
+          <FormattedMarkdown text={control.references} />
         </ControlSection>
       )}
 

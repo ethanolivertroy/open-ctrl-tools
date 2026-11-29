@@ -32,7 +32,12 @@ const families = getAllFamilies(risklistId);
 const isTBD = Boolean(config.tags?.includes('TBD'));
 ---
 
-<BaseLayout title={`${config.name} ${config.version}`} showSidebar={true} frameworkId={risklistId}>
+<BaseLayout
+  title={`${config.name} ${config.version}`}
+  showSidebar={true}
+  frameworkId={risklistId}
+  markdownUrl={!isTBD ? `/risk-lists/${risklistId}.md` : undefined}
+>
   <div class="max-w-4xl space-y-8">
     <!-- Header -->
     <header class="space-y-4">

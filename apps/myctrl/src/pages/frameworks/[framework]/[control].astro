@@ -103,6 +103,11 @@ const flatQuestions = control?.assessment_questions
   controlTitle={control?.title}
   assessmentQuestions={flatQuestions}
   sidebarData={sidebarData}
+  markdownUrl={
+    control && config && !config.tags?.includes('TBD')
+      ? `/frameworks/${frameworkId}/${slugifyControlId(control.control_id)}.md`
+      : undefined
+  }
 >
   {control && config ? (
     <ControlDetail

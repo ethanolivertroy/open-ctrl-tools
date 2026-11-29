@@ -2,6 +2,7 @@
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../../components/controls/ControlCard';
 import { ExportButton } from '../../../../components/export/ExportButton';
+import { PageActionBar } from '../../../../components/docs/PageActionBar';
 import {
   getAllFamilies,
   getControlsByFamily,
@@ -37,9 +38,16 @@ if (!isValidFramework(frameworkId)) {
 const config = getFrameworkConfig(frameworkId);
 const familyName = getFamilyName(frameworkId, familyAbbr);
 const controls = getControlsByFamily(frameworkId, familyAbbr);
+const isTBD = Boolean(config.tags?.includes('TBD'));
+const familyMarkdownUrl = !isTBD ? `/frameworks/${frameworkId}/family/${familyAbbr.toLowerCase()}.md` : undefined;
 ---
 
-<BaseLayout title={`${familyAbbr} - ${familyName} | ${config.name}`} showSidebar={true} frameworkId={frameworkId}>
+<BaseLayout
+  title={`${familyAbbr} - ${familyName} | ${config.name}`}
+  showSidebar={true}
+  frameworkId={frameworkId}
+  markdownUrl={familyMarkdownUrl}
+>
   <div class="max-w-4xl space-y-8">
     <!-- Header -->
     <header class="space-y-3 pb-6 border-b border-border/50">
@@ -70,6 +78,15 @@ const controls = getControlsByFamily(frameworkId, familyAbbr);
       <p class="text-sm text-muted-foreground font-mono tabular-nums">
         {controls.length} {config.itemLabel} in {familyName}
       </p>
+
+      {familyMarkdownUrl && (
+        <PageActionBar
+          client:load
+          pageTitle={`${familyAbbr} — ${familyName}`}
+          frameworkId={frameworkId}
+          markdownUrl={familyMarkdownUrl}
+        />
+      )}
     </header>
 
     <!-- Controls List -->

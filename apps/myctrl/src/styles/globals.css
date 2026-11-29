@@ -24,12 +24,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================
-   Catppuccin Color Themes
+   Catppuccin Color Themes + Structural Layout
    ============================================ */
 
 /* Mocha (Default Dark) */
 :root,
 [data-theme="mocha"] {
+  --header-height: 6rem;
+  --sidebar-width: 264px;
+  --ai-dock-width: 400px;
+
   --ctp-rosewater: #f5e0dc;
   --ctp-flamingo: #f2cdcd;
   --ctp-pink: #f5c2e7;
@@ -654,4 +658,252 @@
 [data-theme="latte"] [data-selected="true"] [data-slot="badge"] {
   background-color: var(--ctp-mantle);
   color: var(--ctp-text);
+}
+
+/* ============================================
+   Stripe-Style Structural Docs Layout
+   ============================================ */
+
+.app-shell {
+  transition: padding-right 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1024px) {
+  html[data-ai-dock-open="true"] .app-shell {
+    padding-right: var(--ai-dock-width);
+  }
+
+  html[data-sidebar-collapsed="true"] .docs-sidebar-aside {
+    width: 0;
+    border-right-width: 0;
+    overflow: hidden;
+  }
+
+  .docs-sidebar-expand-wrap {
+    display: none;
+  }
+
+  html[data-sidebar-collapsed="true"] .docs-sidebar-expand-wrap {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  html[data-ai-dock-open="true"] .docs-toc-rail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell {
+    transition: none;
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================
+   Markdoc Documentation Typography
+   ============================================ */
+
+.markdoc-prose {
+  color: var(--color-foreground);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+
+.markdoc-prose > h1 {
+  font-size: clamp(1.625rem, 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  margin-bottom: 0.875rem;
+}
+
+.markdoc-prose > h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+.markdoc-prose > h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdoc-prose p {
+  color: var(--ctp-subtext1);
+  margin-bottom: 1rem;
+}
+
+.markdoc-prose strong {
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+.markdoc-prose a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+}
+
+.markdoc-prose a:hover {
+  text-decoration-color: var(--color-primary);
+}
+
+.markdoc-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.8125em;
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
+  background: color-mix(in srgb, var(--ctp-mantle) 80%, transparent);
+  color: var(--color-foreground);
+}
+
+.markdoc-prose ul,
+.markdoc-prose ol {
+  margin: 0.75rem 0 1.25rem;
+  padding-left: 1.375rem;
+  color: var(--ctp-subtext1);
+}
+
+.markdoc-prose ul {
+  list-style-type: disc;
+}
+
+.markdoc-prose ol {
+  list-style-type: decimal;
+}
+
+.markdoc-prose li + li {
+  margin-top: 0.45rem;
+}
+
+.markdoc-codeblock {
+  margin: 1.125rem 0 1.375rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+  background: var(--ctp-crust);
+  overflow: hidden;
+}
+
+[data-theme="latte"] .markdoc-codeblock {
+  background: var(--ctp-mantle);
+}
+
+.markdoc-codeblock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.4rem 0.875rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 50%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--color-muted-foreground);
+  text-transform: lowercase;
+}
+
+.markdoc-codeblock pre {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-foreground);
+}
+
+.markdoc-table-wrap {
+  margin: 1.25rem 0 1.5rem;
+  overflow-x: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+  background: color-mix(in srgb, var(--ctp-mantle) 45%, transparent);
+}
+
+.markdoc-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.markdoc-table-wrap th {
+  font-weight: 600;
+  color: var(--color-foreground);
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+  white-space: nowrap;
+}
+
+.markdoc-table-wrap td {
+  padding: 0.625rem 0.875rem;
+  color: var(--ctp-subtext1);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border) 35%, transparent);
+  vertical-align: top;
+}
+
+.markdoc-table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdoc-callout {
+  margin: 1.25rem 0;
+  border-radius: var(--radius-lg);
+  border: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--ctp-mantle) 55%, transparent);
+  padding: 0.875rem 1rem;
+}
+
+.markdoc-callout--note {
+  border-left-color: var(--ctp-blue);
+}
+
+.markdoc-callout--tip {
+  border-left-color: var(--ctp-green);
+}
+
+.markdoc-callout--warning {
+  border-left-color: var(--ctp-yellow);
+}
+
+.markdoc-callout--caution {
+  border-left-color: var(--ctp-red);
+}
+
+.markdoc-callout-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-foreground) !important;
+  margin-bottom: 0.35rem !important;
+}
+
+.markdoc-callout-body p:last-child {
+  margin-bottom: 0;
+}
+
+.markdoc-steps {
+  margin: 1.25rem 0;
+  border-left: 2px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+  padding-left: 1rem;
 }

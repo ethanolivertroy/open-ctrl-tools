@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { EUAIActControl } from '@/data/types';
 import { SectionHeading } from './ControlSection';
@@ -73,20 +72,16 @@ export function EuAiActSections({ control }: { control: EUAIActControl }) {
 
       {/* Key Requirements */}
       {control.key_requirements && control.key_requirements.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <SectionHeading>Key Requirements</SectionHeading>
-          <Card className="bg-muted/50 border-border">
-            <CardContent>
-              <ul className="space-y-2">
-                {control.key_requirements.map((req, i) => (
-                  <li key={i} className="text-sm text-muted-foreground leading-relaxed flex gap-2">
-                    <span className="text-primary shrink-0">•</span>
-                    <span>{req}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <ul className="space-y-2">
+            {control.key_requirements.map((req, i) => (
+              <li key={i} className="text-sm text-foreground/85 leading-relaxed flex gap-2">
+                <span className="text-primary shrink-0">•</span>
+                <span>{req}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

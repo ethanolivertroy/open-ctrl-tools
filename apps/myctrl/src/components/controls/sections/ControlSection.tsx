@@ -55,7 +55,7 @@ export function ControlSection({
       id={resolvedId}
       data-toc-label={resolvedLabel}
       className={cn(
-        'scroll-mt-24 space-y-4',
+        'scroll-mt-32 space-y-4',
         bordered && 'border-t border-border/50 pt-7',
         className,
       )}

@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { AIUCControl } from '@/data/types';
 import { SectionHeading } from './ControlSection';
@@ -55,14 +54,14 @@ export function AiucSections({ control }: { control: AIUCControl }) {
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
                   {category}
                 </h3>
-                {items.map((ev) => (
-                  <Card key={ev.evidence_id} className="bg-muted/50 border-border">
-                    <CardContent className="space-y-2 py-3">
+                <div className="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
+                  {items.map((ev) => (
+                    <div key={ev.evidence_id} className="p-4 space-y-2">
                       <div className="flex items-start gap-2">
                         <Badge variant="outline" className="text-[11px] px-1.5 py-0 shrink-0 font-mono">
                           {ev.evidence_id}
                         </Badge>
-                        <span className="text-sm font-medium">{ev.evidence_title.replace(/^[A-F]\d{3}\.\d+\s*/, '')}</span>
+                        <span className="text-sm font-medium text-foreground">{ev.evidence_title.replace(/^[A-F]\d{3}\.\d+\s*/, '')}</span>
                       </div>
                       {ev.control_application && (
                         <p className="text-xs text-primary/80 font-medium">{ev.control_application}</p>
@@ -71,7 +70,7 @@ export function AiucSections({ control }: { control: AIUCControl }) {
                         <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">{ev.control_text}</p>
                       )}
                       {ev.typical_evidence && (
-                        <div className="text-xs text-muted-foreground/80 border-t border-border pt-2 mt-2">
+                        <div className="text-xs text-muted-foreground/80 border-t border-border/50 pt-2 mt-2">
                           <span className="font-semibold">Typical evidence:</span> {ev.typical_evidence}
                         </div>
                       )}
@@ -80,9 +79,9 @@ export function AiucSections({ control }: { control: AIUCControl }) {
                           <span className="font-semibold">Location:</span> {ev.location}
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
-                ))}
+                    </div>
+                  ))}
+                </div>
               </div>
             ));
           })()}

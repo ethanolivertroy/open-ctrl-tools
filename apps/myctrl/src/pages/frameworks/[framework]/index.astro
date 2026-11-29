@@ -44,7 +44,12 @@ const allControls = getAllControls(frameworkId);
 const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
 ---
 
-<BaseLayout title={`${config.name} ${config.version}`} showSidebar={true} frameworkId={frameworkId}>
+<BaseLayout
+  title={`${config.name} ${config.version}`}
+  showSidebar={true}
+  frameworkId={frameworkId}
+  markdownUrl={!isTBD ? `/frameworks/${frameworkId}.md` : undefined}
+>
   <div class="max-w-4xl space-y-8">
     <!-- Header -->
     <header class="space-y-4">

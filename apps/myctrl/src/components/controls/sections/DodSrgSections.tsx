@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { DoDSRGControl, DoDImpactLevelData } from '@/data/types';
 import { ControlSection, ProseSection } from './ControlSection';
@@ -43,45 +42,33 @@ function DodSrgImpactLevelTabs({ control }: { control: DoDSRGControl }) {
     return (
       <div className="space-y-6">
         {hasFedrampParams && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-green)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               FedRAMP Parameter Values
             </h3>
-            <Card className="bg-emerald-500/5 border-emerald-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.fedramp_parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.fedramp_parameters}
+            </p>
           </div>
         )}
         {hasDodParams && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-blue)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               DoD FedRAMP+ Parameters
             </h3>
-            <Card className="bg-blue-500/5 border-blue-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.dod_parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.dod_parameters}
+            </p>
           </div>
         )}
         {hasAddlReqs && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-foreground/80">
+          <div className="space-y-2 border-l-2 border-[var(--ctp-yellow)] pl-4">
+            <h3 className="text-sm font-semibold text-foreground/85">
               Additional Requirements and Guidance
             </h3>
-            <Card className="bg-amber-500/5 border-amber-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {data.additional_requirements}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap">
+              {data.additional_requirements}
+            </p>
           </div>
         )}
       </div>

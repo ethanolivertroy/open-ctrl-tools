@@ -31,6 +31,7 @@ const {
 const resolvedCategoryHref = categoryHref ?? categoryMeta?.path;
 const isLandingPage = hasSubpages(tech);
 const techPath = getTechnologyPath(tech);
+const markdownUrl = `${techPath}.md`;
 
 const overview = isLandingPage ? getOverviewContent(tech) : null;
 
@@ -90,6 +91,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
   title={`${tech.name} Security Playbook`}
   description={`Security implementation and verification playbook for ${tech.name}. ${tech.description}`}
   showSidebar={false}
+  markdownUrl={markdownUrl}
 >
   <div class="max-w-5xl mx-auto space-y-8">
     <header class="space-y-4">
@@ -141,13 +143,19 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
       <PageActionBar
         client:load
         pageTitle={`${tech.name} Security Playbook`}
-        markdownUrl="/playbooks.md"
+        markdownUrl={markdownUrl}
         askPrompt={`Summarize security hardening priorities, configuration responsibilities, and verification commands for ${tech.name}.`}
       />
+
+      {tocItems.length >= 2 && (
+        <div class="xl:hidden pt-1">
+          <OnThisPageToc items={tocItems} variant="mobile" client:idle />
+        </div>
+      )}
     </header>
 
     <div class={tocItems.length >= 2 ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-10 items-start' : ''}>
-      <div class="min-w-0 space-y-8 [&>section]:scroll-mt-24 [&>section]:border-t [&>section]:border-border/50 [&>section]:pt-7 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
+      <div class="min-w-0 space-y-8 [&>section]:scroll-mt-32 [&>section]:border-t [&>section]:border-border/50 [&>section]:pt-7 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
         {tech.agentInstructions && (
           <section id="agent-instructions" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Agent Instructions</h2>
@@ -459,7 +467,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
       </div>
 
       {tocItems.length >= 2 && (
-        <aside class="hidden xl:block sticky top-24">
+        <aside class="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
           <OnThisPageToc items={tocItems} client:idle />
         </aside>
       )}

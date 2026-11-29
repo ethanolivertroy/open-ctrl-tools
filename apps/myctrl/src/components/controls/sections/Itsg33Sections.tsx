@@ -1,4 +1,3 @@
-import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import type { ITSG33Control } from '@/data/types';
 import { ControlSection, ProseSection } from './ControlSection';
@@ -14,11 +13,7 @@ export function Itsg33GuidanceSections({ control }: { control: ITSG33Control }) 
 
       {/* ITSG-33 Tailoring Guidance */}
       {control.tailoring_guidance && (
-        <ProseSection
-          title="Tailoring Guidance"
-          text={control.tailoring_guidance}
-          cardClassName="bg-emerald-500/5 border-emerald-500/20 py-3"
-        />
+        <ProseSection title="Tailoring Guidance" text={control.tailoring_guidance} />
       )}
     </>
   );
@@ -30,7 +25,6 @@ export function Itsg33ProfileParameters({ control }: { control: ITSG33Control })
   const inPBMM = profiles.pbmm?.included;
   const inSecret = profiles.secret?.included;
 
-  // Check if either profile has parameters to display
   const hasParams = profiles.pbmm?.parameters || profiles.secret?.parameters;
   if (!hasParams) return null;
 
@@ -57,13 +51,9 @@ export function Itsg33ProfileParameters({ control }: { control: ITSG33Control })
         </TabsList>
         <TabsContent value="pbmm" className="mt-0">
           {profiles.pbmm?.parameters ? (
-            <Card className="bg-emerald-500/5 border-emerald-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {profiles.pbmm.parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap border-l-2 border-[var(--ctp-green)] pl-4">
+              {profiles.pbmm.parameters}
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground italic">
               No specific parameters for PBMM profile.
@@ -72,13 +62,9 @@ export function Itsg33ProfileParameters({ control }: { control: ITSG33Control })
         </TabsContent>
         <TabsContent value="secret" className="mt-0">
           {profiles.secret?.parameters ? (
-            <Card className="bg-amber-500/5 border-amber-500/20">
-              <CardContent>
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                  {profiles.secret.parameters}
-                </p>
-              </CardContent>
-            </Card>
+            <p className="text-sm text-foreground/85 leading-relaxed whitespace-pre-wrap border-l-2 border-[var(--ctp-yellow)] pl-4">
+              {profiles.secret.parameters}
+            </p>
           ) : (
             <p className="text-sm text-muted-foreground italic">
               No specific parameters for Secret profile.

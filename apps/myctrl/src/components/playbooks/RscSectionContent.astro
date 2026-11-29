@@ -122,7 +122,7 @@ const totalControlIds = new Set(applicableReqs.flatMap((r) => r.controlIds));
 
 {/* Requirement content sections */}
 {applicableReqs.map((req, reqIndex) => (
-  <section id={req.id.toLowerCase()} class="space-y-5 scroll-mt-20">
+  <section id={req.id.toLowerCase()} class="space-y-5 scroll-mt-32">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b-2 border-primary/20">
       <div class="flex items-center gap-3">
         <span class="font-mono text-sm px-2.5 py-1 rounded bg-primary/10 text-primary font-semibold">{req.id}</span>

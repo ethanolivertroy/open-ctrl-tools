@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
+import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
 import { isInputElement, NAVIGATION_ROUTES } from '@/lib/keyboard-shortcuts';
 
 const CHORD_TIMEOUT_MS = 500;
@@ -84,10 +84,17 @@ export function useKeyboardShortcuts(
         return;
       }
 
+      // Handle Cmd+I / Ctrl+I to toggle docked AI pane
+      if (key === 'i' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        requestToggleAIChat();
+        return;
+      }
+
       // Handle Cmd+J / Ctrl+J for AI dialog
       if (key === 'j' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        requestOpenAIChat();
+        requestToggleAIChat();
         return;
       }
 
@@ -95,6 +102,13 @@ export function useKeyboardShortcuts(
       if (key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
         setHelpOpen(true);
+        return;
+      }
+
+      // Handle / to open search palette
+      if (e.key === '/' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        document.dispatchEvent(new CustomEvent('open-search'));
         return;
       }
 

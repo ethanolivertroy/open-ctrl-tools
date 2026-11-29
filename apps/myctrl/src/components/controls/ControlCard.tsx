@@ -46,17 +46,17 @@ export function ControlCardCompact({ control }: ControlCardCompactProps) {
   return (
     <a
       href={control.url}
-      className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-muted/40 transition-colors group"
+      className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-3.5 py-3 sm:py-2.5 hover:bg-muted/40 transition-colors group"
     >
-      <div className="flex items-baseline gap-3 min-w-0">
-        <span className="font-mono text-[13px] font-medium text-primary shrink-0 min-w-[5.25rem] tabular-nums">
+      <div className="flex items-baseline gap-2.5 sm:gap-3 min-w-0">
+        <span className="font-mono text-[13px] font-medium text-primary shrink-0 sm:min-w-[5.25rem] tabular-nums">
           {control.control_id}
         </span>
-        <span className="text-sm text-foreground/85 group-hover:text-foreground truncate transition-colors">
+        <span className="text-sm text-foreground/85 group-hover:text-foreground sm:truncate line-clamp-2 sm:line-clamp-none transition-colors">
           {control.title}
         </span>
       </div>
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center flex-wrap gap-1.5 shrink-0 pl-0 sm:pl-2">
         <BaselineBadges control={control} />
         <ImpactBadges control={control} />
       </div>

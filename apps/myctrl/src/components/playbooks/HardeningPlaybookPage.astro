@@ -6,6 +6,7 @@ import { PageActionBar } from '@/components/docs/PageActionBar';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
 import PlaybookGrcLanker from '@/components/playbooks/PlaybookGrcLanker';
 import { getFrameworkConfig } from '@/data/frameworks';
+import { getTechnologyPath } from '@/data/technology-guides';
 import {
   getGoodBadExamplePresentation,
   resolveComparisonTitle,
@@ -39,6 +40,7 @@ if (!tech.playbook) {
 
 const playbook = tech.playbook;
 const resolvedCategoryHref = categoryHref ?? categoryMeta?.path;
+const markdownUrl = `${getTechnologyPath(tech)}.md`;
 
 const COMMAND_TYPES = {
   cli: { label: 'CLI', color: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20' },
@@ -166,6 +168,7 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
   title={`${tech.name} Hardening Playbook`}
   description={`Practical hardening and verification playbook for ${tech.name}. ${playbook.intro}`}
   showSidebar={false}
+  markdownUrl={markdownUrl}
 >
   <div class="max-w-6xl mx-auto space-y-8">
     <header class="space-y-4">
@@ -199,9 +202,15 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
       <PageActionBar
         client:load
         pageTitle={`${tech.name} Hardening Playbook`}
-        markdownUrl="/playbooks.md"
+        markdownUrl={markdownUrl}
         askPrompt={`Summarize the highest-priority hardening controls, verification commands, and evidence expectations for ${tech.name}.`}
       />
+
+      {hardeningTocItems.length >= 2 && (
+        <div class="xl:hidden pt-1">
+          <OnThisPageToc items={hardeningTocItems} variant="mobile" client:idle />
+        </div>
+      )}
 
       <div class="grid gap-4 sm:grid-cols-3 border-b border-border/50 pb-5 text-xs leading-relaxed">
         <div>
@@ -222,7 +231,7 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
     <div class="grid gap-10 xl:grid-cols-[minmax(0,1fr)_22rem] items-start">
       <div class="min-w-0 space-y-8">
         {criticalSections.length > 0 && (
-          <section id="fix-first" class="scroll-mt-24 space-y-4">
+          <section id="fix-first" class="scroll-mt-32 space-y-4">
             <div>
               <h2 class="text-lg font-semibold tracking-tight">Fix These First</h2>
               <p class="text-sm text-muted-foreground mt-1">
@@ -261,7 +270,7 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
 
         <div class="space-y-8">
           {sectionViews.map((section) => (
-            <section id={section.id} class="scroll-mt-24 border-t border-border/50 pt-8 space-y-5">
+            <section id={section.id} class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
               <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
@@ -463,7 +472,7 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
         </div>
 
         {groupedToolkitCommands.length > 0 && (
-          <section id="verification-toolkit" class="scroll-mt-24 border-t border-border/50 pt-8 space-y-5">
+          <section id="verification-toolkit" class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
             <div class="space-y-1.5">
               <h2 class="text-xl font-semibold tracking-tight">Verification Toolkit</h2>
               <p class="max-w-3xl text-sm text-muted-foreground leading-relaxed">
@@ -510,7 +519,7 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
           </section>
         )}
 
-        <section id="references" class="scroll-mt-24 border-t border-border/50 pt-8 space-y-5">
+        <section id="references" class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
           <div class="space-y-1.5">
             <h2 class="text-xl font-semibold tracking-tight">References and Framework Mappings</h2>
             <p class="max-w-3xl text-sm text-muted-foreground leading-relaxed">
@@ -575,8 +584,10 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
         </section>
       </div>
 
-      <aside class="space-y-6 xl:sticky xl:top-24">
-        <OnThisPageToc items={hardeningTocItems} className="hidden xl:block" client:idle />
+      <aside class="space-y-6 xl:sticky xl:top-[calc(var(--header-height)+1.5rem)]">
+        <div class="docs-toc-rail hidden xl:block">
+          <OnThisPageToc items={hardeningTocItems} client:idle />
+        </div>
 
         <PlaybookGrcLanker
           client:idle

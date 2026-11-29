@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Search, X } from 'lucide-react';
+import { PanelLeftClose, Search, X } from 'lucide-react';
 import {
   getAllFrameworkIds,
   getBasePath,
@@ -24,6 +24,7 @@ export interface SidebarInitialData {
 interface SidebarProps {
   frameworkId?: string;
   initialData?: SidebarInitialData;
+  showCollapseToggle?: boolean;
 }
 
 function sortFamilyCodes(codes: string[]): string[] {
@@ -35,7 +36,7 @@ function sortFamilyCodes(codes: string[]): string[] {
   });
 }
 
-export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
+export default function Sidebar({ frameworkId, initialData, showCollapseToggle = false }: SidebarProps) {
   const frameworkIds = React.useMemo(() => getAllFrameworkIds(), []);
 
   const [activeFramework] = React.useState<string>(() => {
@@ -220,13 +221,36 @@ export default function Sidebar({ frameworkId, initialData }: SidebarProps) {
     <nav className="space-y-3" aria-label="Framework navigation">
       {/* Framework Context Header */}
       <div className="space-y-2 pb-3 border-b border-border/60">
-        <a
-          href="/all"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <span aria-hidden="true">←</span>
-          <span>All frameworks</span>
-        </a>
+        <div className="flex items-center justify-between gap-2">
+          <a
+            href="/all"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <span aria-hidden="true">←</span>
+            <span>All frameworks</span>
+          </a>
+
+          {showCollapseToggle && (
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof document !== 'undefined') {
+                  document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+                }
+                try {
+                  localStorage.setItem('myctrl-sidebar-collapsed', '1');
+                } catch {
+                  // Ignore storage errors.
+                }
+              }}
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+              className="hidden lg:inline-flex items-center justify-center rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+            >
+              <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         <div>
           <a
