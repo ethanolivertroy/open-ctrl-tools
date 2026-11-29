@@ -47,7 +47,7 @@ curl -s https://myctrl.tools/.well-known/agent-skills/index.json
 
 ## Markdown endpoints (\`.md\`)
 
-Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL returning \`Content-Type: text/markdown; charset=utf-8\`. Individual control pages (\`/frameworks/{framework}/{control}\`) also honor \`Accept: text/markdown\` with \`Vary: Accept\` and canonical/alternate \`Link\` headers. You can also find the exact Markdown URL in any page's \`<link rel="alternate" type="text/markdown" href="..." />\` tag or the **View as Markdown** button in the page action bar.
+Every human-readable page on myctrl.tools has a standalone \`.md\` sibling URL returning \`Content-Type: text/markdown; charset=utf-8\`. Individual control pages (\`/frameworks/{framework}/{control}\`) also honor \`Accept: text/markdown\` with \`Vary: Accept\` and canonical/alternate \`Link\` headers. You can also find the exact Markdown URL in any page's \`<link rel="alternate" type="text/markdown" href="..." />\` tag or the **Copy page** menu in the page action bar.
 
 | Resource | URL Pattern | Example |
 | --- | --- | --- |

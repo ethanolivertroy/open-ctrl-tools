@@ -76,17 +76,11 @@ function resolveAbsoluteUrl(pathOrUrl: string): string {
   return pathOrUrl.startsWith('http') ? pathOrUrl : `${SITE_ORIGIN}${pathOrUrl}`;
 }
 
-function HairlineSep() {
-  return (
-    <span
-      className="mx-1 hidden sm:inline-block h-3.5 w-px shrink-0 bg-border/70"
-      aria-hidden="true"
-    />
-  );
-}
+const SPLIT_PILL_CLASS =
+  'inline-flex items-center rounded-md border border-border/70 bg-card/40 overflow-hidden divide-x divide-border/70';
 
-const ACTION_BTN_CLASS =
-  'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border/60 sm:border-transparent bg-card/40 sm:bg-transparent px-2.5 py-1.5 min-h-[36px] sm:min-h-0 sm:px-2 sm:py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer';
+const SPLIT_SEGMENT_CLASS =
+  'inline-flex h-9 sm:h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-foreground/90 hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap';
 
 /** Stripe/Vercel-inspired utility strip placed beneath documentation page titles. */
 export function PageActionBar({
@@ -224,133 +218,133 @@ export function PageActionBar({
 
   return (
     <>
-      <div
-        className={cn(
-          'flex flex-wrap items-center gap-1.5 sm:gap-x-1 sm:gap-y-1 border-y border-border/50 py-2 text-xs',
-          className,
-        )}
-      >
-        <button
-          type="button"
-          className={ACTION_BTN_CLASS}
-          onClick={() =>
-            requestOpenAIChat({
-              tab: 'chat',
-              frameworkId,
-              controlSlug,
-              controlTitle,
-              assessmentQuestions,
-              prompt: defaultAskPrompt,
-            })
-          }
-        >
-          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span className="sm:hidden">Ask AI</span>
-          <span className="hidden sm:inline">Ask about this page</span>
-        </button>
-
-        {(markdown || markdownUrl || isExternalOnly) && (
-          <>
-            <HairlineSep />
-            <button type="button" className={ACTION_BTN_CLASS} onClick={handleCopyForLlm}>
+      <div className={cn('flex flex-wrap items-center gap-2 pt-0.5 text-xs', className)}>
+        <div className={SPLIT_PILL_CLASS}>
+          {(markdown || markdownUrl || isExternalOnly) && (
+            <button type="button" className={SPLIT_SEGMENT_CLASS} onClick={handleCopyForLlm}>
               {llmCopied ? (
                 <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
               ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               )}
-              {llmCopied ? (
-                <span>Copied</span>
-              ) : isExternalOnly ? (
-                <>
-                  <span className="sm:hidden">Copy prompt</span>
-                  <span className="hidden sm:inline">Copy reference prompt</span>
-                </>
-              ) : (
-                <>
-                  <span className="sm:hidden">Copy</span>
-                  <span className="hidden sm:inline">Copy for LLM</span>
-                </>
-              )}
+              <span>{llmCopied ? 'Copied' : isExternalOnly ? 'Copy prompt' : 'Copy page'}</span>
             </button>
-          </>
-        )}
-
-        {markdownUrl && (
-          <>
-            <HairlineSep />
-            <a href={markdownUrl} className={ACTION_BTN_CLASS}>
-              <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="sm:hidden">Markdown</span>
-              <span className="hidden sm:inline">View as Markdown</span>
-            </a>
-          </>
-        )}
-
-        <HairlineSep />
-        <DropdownMenu>
-          <DropdownMenuTrigger className={ACTION_BTN_CLASS}>
-            <span>{promptCopied ? 'Prompt copied' : 'Open in'}</span>
-            <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-              Send page reference to AI
-            </DropdownMenuLabel>
-            <DropdownMenuItem onSelect={() => void handleCopyPrompt()}>
-              <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-              <span>Copy prompt</span>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              render={
-                <a
-                  href={`https://claude.ai/new?q=${encodedPrompt}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="More page and AI actions"
+              title="Markdown, AI apps, and MCP setup"
+              className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
             >
-              <span>Open in Claude</span>
-              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              render={
-                <a
-                  href={`https://chatgpt.com/?q=${encodedPrompt}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-            >
-              <span>Open in ChatGPT</span>
-              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              render={
-                <a
-                  href={`https://www.perplexity.ai/search?q=${encodedPrompt}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-            >
-              <span>Open in Perplexity</span>
-              <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setAgentOpen(true)}>
-              <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
-              <span>Connect coding agent / MCP…</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {(markdownUrl || !isExternalOnly) && (
+                <>
+                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                    Page &amp; Markdown
+                  </DropdownMenuLabel>
+                  {markdownUrl && (
+                    <DropdownMenuItem
+                      className="py-2 text-xs"
+                      render={<a href={markdownUrl} />}
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                      <span>View as Markdown</span>
+                    </DropdownMenuItem>
+                  )}
+                  {!isExternalOnly && (
+                    <DropdownMenuItem
+                      className="py-2 text-xs"
+                      onSelect={() => void handleCopyPrompt()}
+                    >
+                      <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                      <span>{promptCopied ? 'Prompt copied' : 'Copy AI prompt'}</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                </>
+              )}
+              <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                Open in AI
+              </DropdownMenuLabel>
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                render={
+                  <a
+                    href={`https://claude.ai/new?q=${encodedPrompt}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <span>Open in Claude</span>
+                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                render={
+                  <a
+                    href={`https://chatgpt.com/?q=${encodedPrompt}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <span>Open in ChatGPT</span>
+                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                render={
+                  <a
+                    href={`https://www.perplexity.ai/search?q=${encodedPrompt}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+              >
+                <span>Open in Perplexity</span>
+                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="py-2 text-xs" onSelect={() => setAgentOpen(true)}>
+                <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
+                <span>Connect agent / MCP…</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                render={<a href="/agent-api" />}
+              >
+                <span>Agent API &amp; SKILL.md</span>
+                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
-        {showMockAudit && (
-          <>
-            <HairlineSep />
+        {showMockAudit ? (
+          <div className={SPLIT_PILL_CLASS}>
             <button
               type="button"
-              className={ACTION_BTN_CLASS}
+              className={SPLIT_SEGMENT_CLASS}
+              onClick={() =>
+                requestOpenAIChat({
+                  tab: 'chat',
+                  frameworkId,
+                  controlSlug,
+                  controlTitle,
+                  assessmentQuestions,
+                  prompt: defaultAskPrompt,
+                })
+              }
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <span>Ask AI</span>
+            </button>
+            <button
+              type="button"
+              className={SPLIT_SEGMENT_CLASS}
               onClick={() =>
                 requestOpenAIChat({
                   tab: 'voice',
@@ -362,18 +356,29 @@ export function PageActionBar({
                 })
               }
             >
-              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+              <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span>Mock Audit</span>
             </button>
-          </>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className={cn(SPLIT_SEGMENT_CLASS, 'rounded-md border border-border/70 bg-card/40')}
+            onClick={() =>
+              requestOpenAIChat({
+                tab: 'chat',
+                frameworkId,
+                controlSlug,
+                controlTitle,
+                assessmentQuestions,
+                prompt: defaultAskPrompt,
+              })
+            }
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>Ask AI</span>
+          </button>
         )}
-
-        <HairlineSep />
-        <button type="button" className={ACTION_BTN_CLASS} onClick={() => setAgentOpen(true)}>
-          <Bot className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sm:hidden">Agent</span>
-          <span className="hidden sm:inline">Set up agent</span>
-        </button>
       </div>
 
       {/* External Agent Setup Dialog */}
