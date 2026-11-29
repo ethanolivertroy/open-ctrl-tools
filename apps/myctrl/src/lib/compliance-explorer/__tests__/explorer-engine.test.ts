@@ -18,6 +18,7 @@ import {
   buildDeterministicBrief,
   buildFollowUpSuggestions,
   compareEntities,
+  resolveControlRef,
 } from '../brief-builder';
 import { buildSiteExplorerCatalog } from '../site-catalog-builder';
 
@@ -273,5 +274,75 @@ describe('site-wide GRC explorer catalog & engine', () => {
 
     expect(brief.groundedPrompt).toContain('Grounded GRC Reference Context (from myctrl.tools):');
     expect(brief.groundedPrompt.length).toBeLessThanOrEqual(MAX_GROUNDED_PROMPT_CHARS);
+  });
+
+  it('normalizes control identifiers case-insensitively when comparing KSI with playbook', () => {
+    const apm = siteIndex.byId.get('KSI-IAM-APM')!;
+    const okta = siteIndex.byId.get('pb:okta')!;
+    expect(apm).toBeDefined();
+    expect(okta).toBeDefined();
+
+    const cmp = compareEntities(apm, okta, siteIndex);
+    const reversed = compareEntities(okta, apm, siteIndex);
+
+    expect(cmp.overlapKind).toBe('controls');
+    expect(reversed.overlapKind).toBe('controls');
+
+    const sharedLower = cmp.sharedControls.map((c) => c.toLowerCase());
+    const reversedLower = reversed.sharedControls.map((c) => c.toLowerCase());
+    for (const expectedCtrl of ['ac-2', 'ac-3', 'ia-2', 'ia-5', 'ia-8']) {
+      expect(sharedLower).toContain(expectedCtrl);
+      expect(reversedLower).toContain(expectedCtrl);
+    }
+  });
+
+  it('preserves target frameworks on crosswalk references across briefs and controls', () => {
+    const pm11 = siteIndex.byId.get('ctrl:nist-800-53-r5:PM-11')!;
+    expect(pm11).toBeDefined();
+    const pm11Brief = buildDeterministicBrief(
+      parseComposerValue([createEntityToken(pm11)], siteIndex),
+      siteIndex,
+    );
+    const pm11Map = new Map(pm11Brief.relatedControls.map((c) => [c.id, c.url]));
+    expect(pm11Map.get('CP-2')).toBe('/frameworks/nist-800-53-r5/cp-2');
+    expect(pm11Map.get('DE.AE-04')).toBe('/frameworks/nist-csf-v2/de-ae-4');
+    expect(pm11Map.get('GV.OC-01')).toBe('/frameworks/nist-csf-v2/gv-oc-1');
+
+    const prAa01 = siteIndex.byId.get('ctrl:nist-csf-v2:PR.AA-01')!;
+    expect(prAa01).toBeDefined();
+    const prAa01Brief = buildDeterministicBrief(
+      parseComposerValue([createEntityToken(prAa01)], siteIndex),
+      siteIndex,
+    );
+    const csfMap = new Map(prAa01Brief.relatedControls.map((c) => [c.id, c.url]));
+    expect(csfMap.get('AC-1')).toBe('/frameworks/nist-800-53-r5/ac-1');
+    expect(csfMap.get('AC-2')).toBe('/frameworks/nist-800-53-r5/ac-2');
+
+    const cmmc = siteIndex.byId.get('ctrl:cmmc-v2:AC.L1-3.1.1')!;
+    expect(cmmc).toBeDefined();
+    const cmmcBrief = buildDeterministicBrief(
+      parseComposerValue([createEntityToken(cmmc)], siteIndex),
+      siteIndex,
+    );
+    const cmmcMap = new Map(cmmcBrief.relatedControls.map((c) => [c.id, c.url]));
+    expect(cmmcMap.get('800-171 3.1.1')).toBe('/frameworks/nist-800-171-r2/3-1-1');
+
+    // Pattern-based resolution works even without the full catalog loaded.
+    const minimalIndex = getFedRamp20xExplorerIndex();
+    expect(resolveControlRef('DE.AE-04', minimalIndex, 'nist-800-53-r5').url).toBe(
+      '/frameworks/nist-csf-v2/de-ae-4',
+    );
+  });
+
+  it('reports framework-to-framework overlap as families rather than control IDs', () => {
+    const nist53 = siteIndex.byId.get('fw:nist-800-53-r5')!;
+    const rev5 = siteIndex.byId.get('fw:fedramp-rev5')!;
+    expect(nist53).toBeDefined();
+    expect(rev5).toBeDefined();
+
+    const cmp = compareEntities(nist53, rev5, siteIndex);
+    expect(cmp.overlapKind).toBe('families');
+    expect(cmp.sharedControls).toContain('AC');
+    expect(cmp.sharedControls).toContain('AT');
   });
 });

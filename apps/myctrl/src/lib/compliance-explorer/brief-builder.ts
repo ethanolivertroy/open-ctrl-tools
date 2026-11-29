@@ -262,6 +262,94 @@ function getEntityMetricsSummary(entity: ExplorerEntity): {
   };
 }
 
+function normalizeComparisonId(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^([A-Za-z]{2})-0+(\d+(?:\(\d+\))?)$/, '$1-$2')
+    .toLowerCase();
+}
+
+export function resolveControlRef(
+  rawId: string,
+  index: FedRamp20xExplorerIndex,
+  defaultFrameworkId?: string,
+): { id: string; label: string; url: string; entity?: ExplorerEntity } {
+  const trimmed = rawId.trim();
+
+  const nist171Prefixed = /^800-171\s+(.+)$/i.exec(trimmed);
+  if (nist171Prefixed) {
+    const ctrlId = nist171Prefixed[1].trim();
+    return {
+      id: trimmed.toUpperCase(),
+      label: `800-171 ${ctrlId}`,
+      url: `/frameworks/nist-800-171-r2/${slugifyControlId(ctrlId)}`,
+    };
+  }
+
+  const normalized = trimmed.replace(/^([A-Za-z]{2})-0+(\d+(?:\(\d+\))?)$/, '$1-$2');
+  const label = /^Art\./i.test(normalized) ? normalized : normalized.toUpperCase();
+  const id = normalized.toUpperCase();
+
+  if (defaultFrameworkId) {
+    const exactMatch =
+      index.byId.get(`ctrl:${defaultFrameworkId}:${normalized}`) ??
+      index.byId.get(`ctrl:${defaultFrameworkId}:${normalized.toUpperCase()}`);
+    if (exactMatch && exactMatch.kind === 'control') {
+      return {
+        id: exactMatch.code.toUpperCase(),
+        label: exactMatch.code,
+        url: exactMatch.url,
+        entity: exactMatch,
+      };
+    }
+  }
+
+  const byCodeMatch = index.byCode.get(normalized.toLowerCase());
+  if (byCodeMatch && byCodeMatch.kind === 'control') {
+    return {
+      id: byCodeMatch.code.toUpperCase(),
+      label: byCodeMatch.code,
+      url: byCodeMatch.url,
+      entity: byCodeMatch,
+    };
+  }
+
+  const slug = slugifyControlId(normalized);
+  if (/^(GV|ID|PR|DE|RS|RC)\.[A-Z]{2}-\d{2}$/i.test(normalized)) {
+    return { id, label, url: `/frameworks/nist-csf-v2/${slug}` };
+  }
+  if (/^(GOVERN|MAP|MEASURE|MANAGE)-\d+\.\d+$/i.test(normalized)) {
+    return { id, label, url: `/frameworks/nist-ai-rmf/${slug}` };
+  }
+  if (/^Art\.\s*\d/i.test(normalized)) {
+    return { id, label, url: `/frameworks/eu-ai-act/${slug}` };
+  }
+  if (/^[A-Z]{2}\.L[1-3]-3\.\d+\.\d+$/i.test(normalized)) {
+    return { id, label, url: `/frameworks/cmmc-v2/${slug}` };
+  }
+  if (/^3\.\d+\.\d+$/.test(normalized)) {
+    return { id, label, url: `/frameworks/nist-800-171-r2/${slug}` };
+  }
+  if (/^[A-Z]{2}-\d+(?:\(\d+\))?$/i.test(normalized)) {
+    return { id, label, url: `/frameworks/nist-800-53-r5/${slug}` };
+  }
+
+  if (defaultFrameworkId) {
+    const fw = index.byId.get(`fw:${defaultFrameworkId}`);
+    return {
+      id,
+      label,
+      url: fw ? `${fw.url}/${slug}` : `/frameworks/${defaultFrameworkId}/${slug}`,
+    };
+  }
+
+  return {
+    id,
+    label,
+    url: `/frameworks/nist-800-53-r5/${slug}`,
+  };
+}
+
 /**
  * Compare any two GRC entities (frameworks, controls, playbooks, KSIs, FRMR
  * processes, or families) side by side.
@@ -271,27 +359,56 @@ export function compareEntities(
   right: ExplorerEntity,
   index: FedRamp20xExplorerIndex,
 ): EntityComparison {
-  const leftControls = getEntityControls(left, index);
-  const rightControls = getEntityControls(right, index);
-  const rightControlSet = new Set(rightControls);
-  const leftControlSet = new Set(leftControls);
+  const dedupeEntries = (items: string[]) => {
+    const map = new Map<string, string>();
+    for (const raw of items) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      const key = normalizeComparisonId(trimmed);
+      if (!map.has(key)) map.set(key, trimmed);
+    }
+    return Array.from(map.entries()).map(([key, value]) => ({ key, value }));
+  };
 
-  const sharedControls = leftControls.filter((c) => rightControlSet.has(c));
-  const leftOnlyControls = leftControls.filter((c) => !rightControlSet.has(c));
-  const rightOnlyControls = rightControls.filter((c) => !leftControlSet.has(c));
+  const leftEntries = dedupeEntries(getEntityControls(left, index));
+  const rightEntries = dedupeEntries(getEntityControls(right, index));
+  const rightKeySet = new Set(rightEntries.map((e) => e.key));
+  const leftKeySet = new Set(leftEntries.map((e) => e.key));
+
+  const sharedControls = leftEntries
+    .filter((e) => rightKeySet.has(e.key))
+    .map((e) => e.value);
+  const leftOnlyControls = leftEntries
+    .filter((e) => !rightKeySet.has(e.key))
+    .map((e) => e.value);
+  const rightOnlyControls = rightEntries
+    .filter((e) => !leftKeySet.has(e.key))
+    .map((e) => e.value);
+
+  const overlapKind: 'families' | 'controls' =
+    left.kind === 'framework' && right.kind === 'framework' ? 'families' : 'controls';
 
   const rightTermIds = new Set(right.glossaryTerms.map((t) => t.id));
   const sharedTerms: GlossaryTerm[] = left.glossaryTerms.filter((t) => rightTermIds.has(t.id));
 
-  const leftTools = getEntityToolNames(left, index);
-  const rightToolsSet = new Set(getEntityToolNames(right, index));
-  const sharedToolNames = Array.from(new Set(leftTools.filter((name) => rightToolsSet.has(name))));
+  const rightToolKeys = new Set(
+    getEntityToolNames(right, index).map((name) => name.trim().toLowerCase()),
+  );
+  const seenToolKeys = new Set<string>();
+  const sharedToolNames: string[] = [];
+  for (const rawName of getEntityToolNames(left, index)) {
+    const name = rawName.trim();
+    const key = name.toLowerCase();
+    if (!name || !rightToolKeys.has(key) || seenToolKeys.has(key)) continue;
+    seenToolKeys.add(key);
+    sharedToolNames.push(name);
+  }
 
   const leftMetrics = getEntityMetricsSummary(left);
   const rightMetrics = getEntityMetricsSummary(right);
 
   const controlsRowLabel =
-    left.kind === 'framework' && right.kind === 'framework'
+    overlapKind === 'families'
       ? 'Shared Domains / Families'
       : 'Control Mappings';
 
@@ -323,6 +440,7 @@ export function compareEntities(
   return {
     left,
     right,
+    overlapKind,
     sharedControls,
     leftOnlyControls,
     rightOnlyControls,
@@ -793,9 +911,10 @@ export function buildDeterministicBrief(
 
   if (parsed.command === 'compare' && entities.length >= 2) {
     const cmp = compareEntities(entities[0], entities[1], index);
+    const overlapNoun = cmp.overlapKind === 'families' ? 'shared families' : 'shared controls';
     summaryPoints.push(
       `Comparing ${cmp.left.code} (${cmp.left.title}) and ${cmp.right.code} (${cmp.right.title}).`,
-      `Overlap: ${cmp.sharedControls.length} shared items (${cmp.sharedControls.slice(0, 6).map((c) => c.toUpperCase()).join(', ') || 'distinct domains'}).`,
+      `Overlap: ${cmp.sharedControls.length} ${overlapNoun} (${cmp.sharedControls.slice(0, 6).map((c) => c.toUpperCase()).join(', ') || 'distinct domains'}).`,
     );
   }
 
@@ -937,14 +1056,9 @@ export function buildDeterministicBrief(
         `${entity.code} (${entity.frameworkName}, ${entity.familyName || entity.family}): ${entity.description}`,
       );
       for (const rel of entity.relatedControls) {
-        if (entity.frameworkId === 'nist-csf-v2' || entity.frameworkId === 'nist-800-53-r5') {
-          addNistControlRef(rel);
-        } else {
-          const matchedCtrl = index.byCode.get(rel.toLowerCase());
-          const url = matchedCtrl ? matchedCtrl.url : entity.url;
-          if (!controlSet.has(rel.toUpperCase())) {
-            controlSet.set(rel.toUpperCase(), url);
-          }
+        const ref = resolveControlRef(rel, index, entity.frameworkId);
+        if (!controlSet.has(ref.id)) {
+          controlSet.set(ref.id, ref.url);
         }
       }
     }

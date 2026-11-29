@@ -327,6 +327,7 @@ export interface ComparisonMetricRow {
 export interface EntityComparison {
   left: ExplorerEntity;
   right: ExplorerEntity;
+  overlapKind: 'families' | 'controls';
   sharedControls: string[];
   leftOnlyControls: string[];
   rightOnlyControls: string[];

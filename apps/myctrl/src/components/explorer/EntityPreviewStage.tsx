@@ -9,6 +9,7 @@ import { slugifyControlId } from '@/lib/slugify';
 import {
   buildFollowUpSuggestions,
   compareEntities,
+  resolveControlRef,
 } from '@/lib/compliance-explorer/brief-builder';
 import type {
   ControlEntity,
@@ -1381,27 +1382,27 @@ function ControlDetailCards({
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {entity.relatedControls.map((rel) => {
-                  const matched = index.byCode.get(rel.toLowerCase());
-                  if (matched && matched.id !== entity.id) {
+                  const resolved = resolveControlRef(rel, index, entity.frameworkId);
+                  if (resolved.entity && resolved.entity.id !== entity.id) {
+                    const targetEntity = resolved.entity;
                     return (
                       <button
                         key={rel}
                         type="button"
-                        onClick={() => onInsertEntity(matched)}
+                        onClick={() => onInsertEntity(targetEntity)}
                         className="inline-flex cursor-pointer items-center rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
                       >
-                        + {rel.toUpperCase()}
+                        + {resolved.label}
                       </button>
                     );
                   }
-                  const nistHref = `/frameworks/nist-800-53-r5/${slugifyControlId(rel)}`;
                   return (
                     <a
                       key={rel}
-                      href={nistHref}
+                      href={resolved.url}
                       className="inline-flex items-center rounded border border-border/70 bg-background/80 px-2 py-0.5 font-mono text-[11px] text-foreground/90 hover:border-primary/50 hover:text-primary transition-colors"
                     >
-                      {rel.toUpperCase()}
+                      {resolved.label}
                     </a>
                   );
                 })}
@@ -1599,26 +1600,66 @@ function CompareView({
             ))}
           </div>
 
-          {/* Shared Controls & Tooling */}
+          {/* Shared Controls / Families & Tooling */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-border/50">
             <div className="space-y-1.5">
               <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Shared NIST 800-53 Controls ({cmp.sharedControls.length})
+                {cmp.overlapKind === 'families' && left.kind === 'framework' && right.kind === 'framework'
+                  ? `Shared ${left.familyLabel === right.familyLabel ? left.familyLabel : 'Families'} (${cmp.sharedControls.length})`
+                  : left.kind !== 'framework' &&
+                      left.kind !== 'playbook' &&
+                      left.kind !== 'control' &&
+                      right.kind !== 'framework' &&
+                      right.kind !== 'playbook' &&
+                      right.kind !== 'control'
+                    ? `Shared NIST 800-53 Controls (${cmp.sharedControls.length})`
+                    : `Shared Controls (${cmp.sharedControls.length})`}
               </div>
               {cmp.sharedControls.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
-                  {cmp.sharedControls.map((ctrl) => (
-                    <a
-                      key={ctrl}
-                      href={`/frameworks/nist-800-53-r5/${slugifyControlId(ctrl)}`}
-                      className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
-                    >
-                      {ctrl.toUpperCase()}
-                    </a>
-                  ))}
+                  {cmp.overlapKind === 'families' && left.kind === 'framework'
+                    ? cmp.sharedControls.map((famCode) => {
+                        const leftFam = left.families.find(
+                          (f) => f.code.toLowerCase() === famCode.toLowerCase(),
+                        );
+                        const href =
+                          left.frameworkType === 'framework'
+                            ? `/frameworks/${left.frameworkId}/family/${encodeURIComponent((leftFam?.code ?? famCode).toLowerCase())}`
+                            : left.url;
+                        return (
+                          <a
+                            key={famCode}
+                            href={href}
+                            title={leftFam?.name}
+                            className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
+                          >
+                            {leftFam ? leftFam.code : famCode}
+                          </a>
+                        );
+                      })
+                    : cmp.sharedControls.map((ctrl) => {
+                        const resolved = resolveControlRef(
+                          ctrl,
+                          index,
+                          left.kind === 'control' ? left.frameworkId : undefined,
+                        );
+                        return (
+                          <a
+                            key={ctrl}
+                            href={resolved.url}
+                            className="rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300 hover:underline"
+                          >
+                            {resolved.label}
+                          </a>
+                        );
+                      })}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">No directly overlapping 800-53 IDs.</p>
+                <p className="text-xs text-muted-foreground">
+                  {cmp.overlapKind === 'families'
+                    ? 'No directly overlapping family codes.'
+                    : 'No directly overlapping control IDs.'}
+                </p>
               )}
             </div>
 
