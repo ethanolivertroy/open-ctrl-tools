@@ -387,6 +387,29 @@ export function buildFollowUpSuggestions(
   return chips.slice(0, 3);
 }
 
+export const MAX_GROUNDED_PROMPT_CHARS = 4800;
+
+function fitLinesToBudget(lines: string[], maxChars: number): string {
+  const kept: string[] = [];
+  let length = 0;
+
+  for (const line of lines) {
+    const separator = kept.length > 0 ? 1 : 0;
+    if (length + separator + line.length <= maxChars) {
+      kept.push(line);
+      length += separator + line.length;
+      continue;
+    }
+    const remaining = maxChars - length - separator;
+    if (remaining > 20) {
+      kept.push(`${line.slice(0, remaining - 3).trimEnd()}...`);
+    }
+    break;
+  }
+
+  return kept.join('\n').trimEnd();
+}
+
 /**
  * Synthesize a 100% deterministic, zero-AI-cost compliance brief from local
  * FedRAMP 20x datasets, plus a grounded prompt ready for BYOK/Grok/Ollama/MCP.
@@ -571,6 +594,6 @@ export function buildDeterministicBrief(
     commandSnippets: commandSnippets.slice(0, 6),
     relatedControls,
     glossaryTerms,
-    groundedPrompt: groundedLines.join('\n'),
+    groundedPrompt: fitLinesToBudget(groundedLines, MAX_GROUNDED_PROMPT_CHARS),
   };
 }

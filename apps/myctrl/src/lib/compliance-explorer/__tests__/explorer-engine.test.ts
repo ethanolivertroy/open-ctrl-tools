@@ -10,6 +10,7 @@ import {
 } from '../matcher';
 import {
   EXAMPLE_PROMPTS,
+  MAX_GROUNDED_PROMPT_CHARS,
   buildDeterministicBrief,
   buildFollowUpSuggestions,
   compareEntities,
@@ -170,5 +171,19 @@ describe('composer parsing, comparison, follow-ups, and deterministic brief', ()
       expect(brief.groundedPrompt).toContain('Grounded FedRAMP 20x Reference Context');
       expect(followUps.length).toBeGreaterThan(0);
     }
+  });
+
+  it('caps grounded prompts within /api/generate 5,000-character limit even on heavy comparisons', () => {
+    const ced = index.byId.get('KSI-CED-RAT')!;
+    const scr = index.byId.get('KSI-SCR-MON')!;
+    const parsed = parseComposerValue(
+      [createCommandToken('compare'), ' ', createEntityToken(ced), ' vs ', createEntityToken(scr)],
+      index,
+    );
+    const brief = buildDeterministicBrief(parsed, index);
+
+    expect(brief.groundedPrompt).toContain('Grounded FedRAMP 20x Reference Context');
+    expect(brief.groundedPrompt.length).toBeLessThanOrEqual(MAX_GROUNDED_PROMPT_CHARS);
+    expect(brief.groundedPrompt.length).toBeLessThanOrEqual(5000);
   });
 });
