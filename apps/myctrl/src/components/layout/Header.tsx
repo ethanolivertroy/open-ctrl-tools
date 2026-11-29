@@ -11,8 +11,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
@@ -431,18 +429,14 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'icon',
-                className: 'h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground cursor-pointer',
+                className:
+                  'h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground aria-[expanded=true]:bg-muted/70 aria-[expanded=true]:text-foreground cursor-pointer',
               })}
-              title="Switch theme"
               aria-label="Switch theme"
             >
               {isLight ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
-                Theme
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
+            <DropdownMenuContent align="end" className="w-44 p-1">
               {THEMES.map((t) => {
                 const swatch = THEME_COLORS[t.value];
                 const active = currentTheme === t.value;
@@ -450,24 +444,20 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
                   <DropdownMenuItem
                     key={t.value}
                     onSelect={() => selectTheme(t.value)}
-                    className="flex items-center gap-2.5 py-2 cursor-pointer"
+                    className={cn(
+                      'flex items-center gap-2.5 px-2 py-1.5 text-xs cursor-pointer',
+                      active ? 'bg-muted/60 font-medium text-foreground' : 'text-muted-foreground',
+                    )}
                   >
                     <span
-                      className="flex h-4 w-6 shrink-0 overflow-hidden rounded border border-border/70"
+                      className="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-inset ring-foreground/20"
+                      style={{
+                        background: `linear-gradient(135deg, ${swatch.base} 50%, ${swatch.mauve} 50%)`,
+                      }}
                       aria-hidden="true"
-                    >
-                      <span className="w-1/2 h-full" style={{ backgroundColor: swatch.base }} />
-                      <span className="w-1/2 h-full" style={{ backgroundColor: swatch.mauve }} />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-xs font-medium text-foreground truncate">
-                        {t.label}
-                      </span>
-                      <span className="block text-[10px] text-muted-foreground truncate">
-                        {t.description}
-                      </span>
-                    </span>
-                    {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />}
+                    />
+                    <span className="flex-1 truncate">{t.label}</span>
+                    {active && <Check className="h-3.5 w-3.5 shrink-0 text-foreground" aria-hidden="true" />}
                   </DropdownMenuItem>
                 );
               })}
