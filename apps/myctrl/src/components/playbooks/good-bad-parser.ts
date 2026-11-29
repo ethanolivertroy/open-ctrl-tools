@@ -256,3 +256,303 @@ export function resolveComparisonTitle(
 
   return deriveComparisonTitle(title) ?? title;
 }
+
+export interface DiffAnnotationSpec {
+  side: 'additions' | 'deletions';
+  lineNumber: number;
+  fromLabel: 'BAD' | 'GOOD';
+  toLabel: 'GOOD' | 'BETTER';
+  fromNote?: string;
+  toNote?: string;
+  rationale?: string;
+  source?: string;
+  sourceUrl?: string;
+}
+
+export interface DiffTransitionData {
+  id: 'bad-to-good' | 'good-to-better';
+  fromLabel: 'BAD' | 'GOOD';
+  toLabel: 'GOOD' | 'BETTER';
+  oldCode: string;
+  newCode: string;
+  copyCode: string;
+  annotation: DiffAnnotationSpec | null;
+}
+
+export interface ExtractedDiffComparison {
+  sharedPrelude: string | null;
+  primary: DiffTransitionData;
+  enhanced: DiffTransitionData | null;
+}
+
+const LEADING_SECTION_COMMENT_LINE =
+  /^(?:\/\/|#|<!--)\s*(GOOD|RECOMMENDED|SECURE|BAD|INSECURE|AVOID|WEAK|VULNERABLE|BETTER)\s*:\s*(.*?)(?:\s*-->)?\s*$/i;
+const COMMENT_ONLY_LINE = /^(?:\/\/|#|<!--)/;
+
+function cleanCommentText(line: string): string {
+  return line
+    .trim()
+    .replace(/^(?:\/\/|#|<!--)\s*/, '')
+    .replace(/\s*-->$/, '')
+    .trim();
+}
+
+function joinAnnotationLines(headline: string, continuation: string[]): string | null {
+  const cleanHead = headline.trim();
+  const cleanTail = continuation.map((line) => line.trim()).filter(Boolean).join(' ').trim();
+
+  if (cleanHead && cleanTail) {
+    const separator = /[.!?]$/.test(cleanHead) ? ' ' : '. ';
+    return `${cleanHead}${separator}${cleanTail}`;
+  }
+  return cleanHead || cleanTail || null;
+}
+
+/**
+ * Strip the leading BAD/GOOD/BETTER marker comment (and any contiguous
+ * prose comment lines right beneath it when real code follows) so the diff
+ * compares configuration lines rather than comment headings.
+ */
+export function stripLeadingSectionComment(sectionCode: string): {
+  code: string;
+  note: string | null;
+} {
+  const trimmed = sectionCode.trim();
+  const lines = trimmed.split('\n');
+  const firstMatch = lines[0]?.trim().match(LEADING_SECTION_COMMENT_LINE);
+
+  if (!firstMatch) {
+    return { code: trimmed, note: null };
+  }
+
+  const headline = (firstMatch[2] ?? '').trim();
+  const rest = lines.slice(1);
+  const hasExecutableBody = rest.some(
+    (line) => line.trim() !== '' && !COMMENT_ONLY_LINE.test(line.trim()),
+  );
+
+  const continuation: string[] = [];
+  let bodyStartIdx = 0;
+
+  if (hasExecutableBody) {
+    while (bodyStartIdx < rest.length) {
+      const candidate = rest[bodyStartIdx].trim();
+      if (!candidate || !COMMENT_ONLY_LINE.test(candidate)) {
+        break;
+      }
+      const cleaned = cleanCommentText(candidate);
+      if (cleaned) {
+        continuation.push(cleaned);
+      }
+      bodyStartIdx++;
+    }
+  }
+
+  const remainingCode = rest.slice(bodyStartIdx).join('\n').trim();
+  if (!remainingCode) {
+    return { code: trimmed, note: null };
+  }
+
+  return {
+    code: remainingCode,
+    note: joinAnnotationLines(headline, continuation),
+  };
+}
+
+/**
+ * Locate the end of the first contiguous added block (or deleted block when no
+ * additions exist) using exact line-level LCS so inline diff annotations appear
+ * right beneath the key hardened lines without splitting a hunk.
+ */
+export function findFirstChangedAnchor(
+  oldCode: string,
+  newCode: string,
+): { side: 'additions' | 'deletions'; lineNumber: number } | null {
+  if (oldCode === newCode) {
+    return null;
+  }
+
+  const oldLines = oldCode.split('\n');
+  const newLines = newCode.split('\n');
+  const m = oldLines.length;
+  const n = newLines.length;
+
+  // Guard against quadratic memory for abnormally large blocks.
+  if (m * n > 250_000) {
+    return { side: 'additions', lineNumber: 1 };
+  }
+
+  const stride = n + 1;
+  const dp = new Int32Array((m + 1) * stride);
+
+  for (let i = m - 1; i >= 0; i--) {
+    const rowOffset = i * stride;
+    const nextRowOffset = (i + 1) * stride;
+    for (let j = n - 1; j >= 0; j--) {
+      if (oldLines[i] === newLines[j]) {
+        dp[rowOffset + j] = dp[nextRowOffset + j + 1] + 1;
+      } else {
+        const down = dp[nextRowOffset + j];
+        const right = dp[rowOffset + j + 1];
+        dp[rowOffset + j] = down >= right ? down : right;
+      }
+    }
+  }
+
+  type DiffOp =
+    | { type: 'eq' }
+    | { type: 'del'; lineNumber: number }
+    | { type: 'add'; lineNumber: number };
+  const ops: DiffOp[] = [];
+
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (oldLines[i] === newLines[j]) {
+      ops.push({ type: 'eq' });
+      i++;
+      j++;
+    } else if (dp[(i + 1) * stride + j] >= dp[i * stride + j + 1]) {
+      ops.push({ type: 'del', lineNumber: i + 1 });
+      i++;
+    } else {
+      ops.push({ type: 'add', lineNumber: j + 1 });
+      j++;
+    }
+  }
+  while (i < m) {
+    ops.push({ type: 'del', lineNumber: i + 1 });
+    i++;
+  }
+  while (j < n) {
+    ops.push({ type: 'add', lineNumber: j + 1 });
+    j++;
+  }
+
+  let firstAddLine: number | null = null;
+  for (const op of ops) {
+    if (op.type === 'add') {
+      firstAddLine = op.lineNumber;
+    } else if (firstAddLine !== null) {
+      return { side: 'additions', lineNumber: firstAddLine };
+    }
+  }
+  if (firstAddLine !== null) {
+    return { side: 'additions', lineNumber: firstAddLine };
+  }
+
+  let firstDelLine: number | null = null;
+  for (const op of ops) {
+    if (op.type === 'del') {
+      firstDelLine = op.lineNumber;
+    } else if (firstDelLine !== null) {
+      return { side: 'deletions', lineNumber: firstDelLine };
+    }
+  }
+  if (firstDelLine !== null) {
+    return { side: 'deletions', lineNumber: firstDelLine };
+  }
+
+  return null;
+}
+
+function normalizeSentenceKey(value: string | undefined): string {
+  return (value ?? '').trim().replace(/\.+$/, '').replace(/\s+/g, ' ').toLowerCase();
+}
+
+function buildTransition(params: {
+  id: 'bad-to-good' | 'good-to-better';
+  fromLabel: 'BAD' | 'GOOD';
+  toLabel: 'GOOD' | 'BETTER';
+  rawFrom: string;
+  rawTo: string;
+  discussion?: string;
+  source?: string;
+  sourceUrl?: string;
+}): DiffTransitionData {
+  const fromStripped = stripLeadingSectionComment(params.rawFrom);
+  const toStripped = stripLeadingSectionComment(params.rawTo);
+  const anchor = findFirstChangedAnchor(fromStripped.code, toStripped.code);
+
+  const fromNote =
+    fromStripped.note &&
+    normalizeSentenceKey(fromStripped.note) !== normalizeSentenceKey(toStripped.note ?? undefined)
+      ? fromStripped.note
+      : undefined;
+  const toNote = toStripped.note ?? undefined;
+  const rawDiscussion = params.discussion?.trim() || undefined;
+  const rationale =
+    rawDiscussion && normalizeSentenceKey(rawDiscussion) !== normalizeSentenceKey(toNote)
+      ? rawDiscussion
+      : undefined;
+
+  const hasNoteContent = Boolean(fromNote || toNote || rationale);
+
+  const annotation: DiffAnnotationSpec | null =
+    anchor && hasNoteContent
+      ? {
+          side: anchor.side,
+          lineNumber: anchor.lineNumber,
+          fromLabel: params.fromLabel,
+          toLabel: params.toLabel,
+          fromNote,
+          toNote,
+          rationale,
+          source: params.source,
+          sourceUrl: params.sourceUrl,
+        }
+      : null;
+
+  return {
+    id: params.id,
+    fromLabel: params.fromLabel,
+    toLabel: params.toLabel,
+    oldCode: fromStripped.code,
+    newCode: toStripped.code,
+    copyCode: toStripped.code,
+    annotation,
+  };
+}
+
+/**
+ * Convert a comparable BAD/GOOD(/BETTER) snippet into old/new diff pairs
+ * with extracted inline annotations anchored to the first hardened change.
+ */
+export function extractDiffComparisonData(
+  code: string,
+  options?: { discussion?: string; source?: string; sourceUrl?: string },
+): ExtractedDiffComparison | null {
+  const parsed = parseGoodBadCode(code);
+  if (!isComparableGoodBadCode(parsed) || !parsed.bad || !parsed.good) {
+    return null;
+  }
+
+  const primary = buildTransition({
+    id: 'bad-to-good',
+    fromLabel: 'BAD',
+    toLabel: 'GOOD',
+    rawFrom: parsed.bad,
+    rawTo: parsed.good,
+    discussion: options?.discussion,
+    source: options?.source,
+    sourceUrl: options?.sourceUrl,
+  });
+
+  const enhanced = parsed.better
+    ? buildTransition({
+        id: 'good-to-better',
+        fromLabel: 'GOOD',
+        toLabel: 'BETTER',
+        rawFrom: parsed.good,
+        rawTo: parsed.better,
+        source: options?.source,
+        sourceUrl: options?.sourceUrl,
+      })
+    : null;
+
+  return {
+    sharedPrelude: parsed.sharedPrelude,
+    primary,
+    enhanced,
+  };
+}

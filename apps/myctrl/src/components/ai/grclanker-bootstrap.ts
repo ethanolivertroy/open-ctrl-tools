@@ -2,6 +2,9 @@ import {
   OPEN_AI_CHAT_EVENT,
   OPEN_AI_SETTINGS_EVENT,
   TOGGLE_AI_CHAT_EVENT,
+  hasPendingAIChatRequest,
+  hasPendingAISettingsRequest,
+  hasPendingAIToggleRequest,
   requestOpenAIChat,
   requestOpenAISettings,
   type OpenAIChatDetail,
@@ -108,6 +111,14 @@ export function registerGrcLankerBootstrap() {
   document.addEventListener(OPEN_AI_CHAT_EVENT, mountChat);
   document.addEventListener(TOGGLE_AI_CHAT_EVENT, mountChat);
 
+  if (
+    hasPendingAIChatRequest() ||
+    hasPendingAIToggleRequest() ||
+    hasPendingAISettingsRequest()
+  ) {
+    mountChat();
+  }
+
   document.addEventListener(
     'click',
     (event) => {
@@ -136,7 +147,7 @@ export function registerGrcLankerBootstrap() {
       if (event.pointerType !== 'mouse') return;
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (!target.closest('[data-ai-chat-trigger],[data-ai-settings-trigger]')) return;
+      if (!target.closest('[data-ai-chat-trigger],[data-ai-toggle-trigger],[data-ai-settings-trigger]')) return;
       void loadMount();
     },
     true,

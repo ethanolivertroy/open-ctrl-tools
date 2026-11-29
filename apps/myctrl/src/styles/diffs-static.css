@@ -13,8 +13,8 @@
    LOCKSTEP WARNING: these selectors target @pierre/diffs'
    private DOM contract ([data-code], [data-gutter],
    [data-line], ...). The dependency is pinned to an exact
-   version in package.json for this reason. When bumping
-   it, re-derive this subset from the [data-*] rules in
+   version in package.json (1.7.2) for this reason. When
+   bumping it, re-derive this subset from the [data-*] rules in
    node_modules/@pierre/diffs/dist/style.js and update the
    two together.
 
@@ -101,6 +101,10 @@
   color: light-dark(
     var(--diffs-token-light, var(--diffs-light)),
     var(--diffs-token-dark, var(--diffs-dark))
+  );
+  background-color: light-dark(
+    var(--diffs-token-light-bg, inherit),
+    var(--diffs-token-dark-bg, inherit)
   );
   font-weight: var(--diffs-token-dark-font-weight, inherit);
   font-style: var(--diffs-token-dark-font-style, inherit);

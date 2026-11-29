@@ -1,29 +1,20 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FileOptions } from '@pierre/diffs/react';
 import type { FileContents } from '@pierre/diffs';
-import { shikiLanguage, shikiThemeForSiteTheme } from '@/lib/code-theme';
+import {
+  getPreferredHighlighter,
+  shikiLanguage,
+  shikiThemeForSiteTheme,
+  siteThemeMode,
+} from '@/lib/code-theme';
+import {
+  getCachedPierreDiffsReact,
+  loadPierreDiffsReact,
+  useSiteTheme,
+} from '@/lib/diffs-client';
 import { cn } from '@/lib/utils';
 
 type DiffFileComponent = typeof import('@pierre/diffs/react').File;
-
-let cachedFileComponent: DiffFileComponent | null = null;
-let loadFilePromise: Promise<DiffFileComponent> | null = null;
-
-function loadDiffFileComponent(): Promise<DiffFileComponent> {
-  if (cachedFileComponent) {
-    return Promise.resolve(cachedFileComponent);
-  }
-  loadFilePromise ??= import('@pierre/diffs/react')
-    .then((mod) => {
-      cachedFileComponent = mod.File;
-      return mod.File;
-    })
-    .catch((err) => {
-      loadFilePromise = null;
-      throw err;
-    });
-  return loadFilePromise;
-}
 
 interface CodeBlockProps {
   code: string;
@@ -41,47 +32,12 @@ interface CodeBlockProps {
   unsafeCSS?: string;
 }
 
-// ── Shared site-theme subscription ──────────────────────────────────────────
-// All CodeBlock instances share ONE MutationObserver on <html data-theme>.
-
-const themeListeners = new Set<() => void>();
-let themeObserver: MutationObserver | null = null;
-
-function subscribeToSiteTheme(listener: () => void): () => void {
-  themeListeners.add(listener);
-  if (themeObserver === null && typeof document !== 'undefined') {
-    themeObserver = new MutationObserver(() => {
-      themeListeners.forEach((notify) => notify());
-    });
-    themeObserver.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme'],
-    });
-  }
-  return () => {
-    themeListeners.delete(listener);
-    if (themeListeners.size === 0 && themeObserver !== null) {
-      themeObserver.disconnect();
-      themeObserver = null;
-    }
-  };
-}
-
-function getSiteTheme(): string | null {
-  return document.documentElement.getAttribute('data-theme');
-}
-
-function getServerSiteTheme(): string | null {
-  return null;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
 const CODE_BLOCK_STYLE = {
   '--diffs-font-family': 'var(--font-mono, ui-monospace, monospace)',
   '--diffs-font-size': '12px',
   '--diffs-line-height': '18px',
   '--diffs-gap-block': '10px',
+  '--diffs-bg': 'var(--ctp-mantle)',
 } as React.CSSProperties;
 
 /**
@@ -97,15 +53,17 @@ export function CodeBlock({
   className = '',
   unsafeCSS,
 }: CodeBlockProps) {
-  const [DiffFile, setDiffFile] = useState<DiffFileComponent | null>(() => cachedFileComponent);
+  const [DiffFile, setDiffFile] = useState<DiffFileComponent | null>(
+    () => getCachedPierreDiffsReact()?.File ?? null,
+  );
 
   useEffect(() => {
     if (DiffFile) return;
     let cancelled = false;
-    void loadDiffFileComponent()
-      .then((FileComp) => {
+    void loadPierreDiffsReact()
+      .then((mod) => {
         if (!cancelled) {
-          setDiffFile(() => FileComp);
+          setDiffFile(() => mod.File);
         }
       })
       .catch(() => {
@@ -116,11 +74,7 @@ export function CodeBlock({
     };
   }, [DiffFile]);
 
-  const siteTheme = useSyncExternalStore(
-    subscribeToSiteTheme,
-    getSiteTheme,
-    getServerSiteTheme,
-  );
+  const siteTheme = useSiteTheme();
 
   const file = useMemo<FileContents>(
     () => ({
@@ -131,9 +85,11 @@ export function CodeBlock({
     [code, language],
   );
 
-  const options = useMemo<FileOptions<undefined>>(
+  const options = useMemo<FileOptions<undefined, undefined>>(
     () => ({
       theme: shikiThemeForSiteTheme(siteTheme),
+      themeType: siteThemeMode(siteTheme),
+      preferredHighlighter: getPreferredHighlighter(),
       disableFileHeader: true,
       disableLineNumbers: !lineNumbers,
       overflow: wrap ? 'wrap' : 'scroll',

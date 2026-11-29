@@ -294,16 +294,18 @@ export async function renderMarkdocHighlighted(source: string): Promise<Rendered
   let html = Markdoc.renderers.html(renderable);
 
   if (fenceSlots.length > 0) {
-    const [{ FileRenderer }, { STATIC_CODE_THEMES, shikiLanguage }] = await Promise.all([
+    const [{ FileRenderer }, { STATIC_CODE_THEMES, getPreferredHighlighter, shikiLanguage }] = await Promise.all([
       import('@pierre/diffs'),
       import('./code-theme'),
     ]);
 
+    const preferredHighlighter = getPreferredHighlighter();
     const renderedFences = await Promise.all(
       fenceSlots.map(async (fence) => {
         const renderer = new FileRenderer();
         renderer.setOptions({
           theme: STATIC_CODE_THEMES,
+          preferredHighlighter,
           disableFileHeader: true,
           disableLineNumbers: true,
           overflow: 'scroll',

@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StaticCodeBlock from '@/components/playbooks/StaticCodeBlock.astro';
+import { GoodBadComparison } from '@/components/playbooks/GoodBadComparison';
 import { OnThisPageToc, type TocItem } from '@/components/docs/OnThisPageToc';
 import { PageActionBar } from '@/components/docs/PageActionBar';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
@@ -327,17 +328,6 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                   <div class="space-y-4">
                     {section.examples.map((example) => {
                       const { presentation } = example;
-                      const panels = [
-                        presentation.parsed.bad
-                          ? { key: 'bad', label: 'BAD', code: presentation.parsed.bad }
-                          : null,
-                        presentation.parsed.good
-                          ? { key: 'good', label: 'GOOD', code: presentation.parsed.good }
-                          : null,
-                        presentation.parsed.better
-                          ? { key: 'better', label: 'BETTER', code: presentation.parsed.better }
-                          : null,
-                      ].filter((panel): panel is { key: 'bad' | 'good' | 'better'; label: string; code: string } => Boolean(panel));
 
                       return (
                         <article class="rounded-lg border border-border/60 bg-card/30 p-4 space-y-3">
@@ -355,38 +345,34 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
                             )}
                           </div>
 
-                          {presentation.parsed.sharedPrelude && (
-                            <div class="space-y-1.5">
-                              <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Shared setup</div>
-                              <StaticCodeBlock code={presentation.parsed.sharedPrelude} label={example.language} />
-                            </div>
-                          )}
-
                           {presentation.mode === 'comparison' ? (
-                            <div class={`grid gap-3 ${panels.length === 3 ? 'xl:grid-cols-3 md:grid-cols-2' : 'md:grid-cols-2'} grid-cols-1`}>
-                              {panels.map((panel) => (
-                                <div class="space-y-1.5">
-                                  <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${EXAMPLE_STATUS_STYLES[panel.key]}`}>
-                                    {panel.label}
-                                  </span>
-                                  <StaticCodeBlock code={panel.code} label={example.language} />
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <StaticCodeBlock
-                              code={
-                                presentation.parsed.bad ??
-                                presentation.parsed.good ??
-                                presentation.parsed.better ??
-                                example.code
-                              }
-                              label={example.language}
+                            <GoodBadComparison
+                              client:visible
+                              code={example.code}
+                              language={example.language}
+                              discussion={example.discussion}
                             />
-                          )}
-
-                          {example.discussion && (
-                            <p class="text-sm leading-6 text-muted-foreground">{example.discussion}</p>
+                          ) : (
+                            <>
+                              {presentation.parsed.sharedPrelude && (
+                                <div class="space-y-1.5">
+                                  <div class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Shared setup</div>
+                                  <StaticCodeBlock code={presentation.parsed.sharedPrelude} label={example.language} />
+                                </div>
+                              )}
+                              <StaticCodeBlock
+                                code={
+                                  presentation.parsed.bad ??
+                                  presentation.parsed.good ??
+                                  presentation.parsed.better ??
+                                  example.code
+                                }
+                                label={example.language}
+                              />
+                              {example.discussion && (
+                                <p class="text-sm leading-6 text-muted-foreground">{example.discussion}</p>
+                              )}
+                            </>
                           )}
                         </article>
                       );

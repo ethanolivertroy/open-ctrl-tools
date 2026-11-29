@@ -52,6 +52,10 @@ export function hasPendingAIChatRequest(): boolean {
   return window.__myctrlPendingAIChat !== undefined;
 }
 
+export function hasPendingAIToggleRequest(): boolean {
+  return Boolean(window.__myctrlPendingAIToggle);
+}
+
 export function hasPendingAISettingsRequest(): boolean {
   return Boolean(window.__myctrlPendingAISettings);
 }

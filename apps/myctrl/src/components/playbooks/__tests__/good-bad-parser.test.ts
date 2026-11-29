@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   deriveComparisonTitle,
+  extractDiffComparisonData,
+  findFirstChangedAnchor,
   getGoodBadExamplePresentation,
   hasGoodBadComparison,
   isComparableGoodBadCode,
   parseGoodBadCode,
   resolveComparisonTitle,
+  stripLeadingSectionComment,
 } from '@/components/playbooks/good-bad-parser';
 
 describe('parseGoodBadCode', () => {
@@ -196,5 +199,130 @@ describe('resolveComparisonTitle', () => {
         isSemanticExample: false,
       }),
     ).toBe('Branch Protection via API');
+  });
+});
+
+describe('extractDiffComparisonData', () => {
+  it('strips marker comments and attaches discussion annotation to single-line diff', () => {
+    const code = `# BAD: Mutable action reference
+- uses: actions/checkout@v4
+
+# GOOD: Immutable commit SHA
+- uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608`;
+
+    const extracted = extractDiffComparisonData(code, {
+      discussion: 'Pin external actions to an immutable commit SHA.',
+    });
+
+    expect(extracted).not.toBeNull();
+    expect(extracted?.primary.oldCode).toBe('- uses: actions/checkout@v4');
+    expect(extracted?.primary.newCode).toBe(
+      '- uses: actions/checkout@8ade135a41bc03ea155e62e844d188df1ea18608',
+    );
+    expect(extracted?.primary.annotation).toMatchObject({
+      side: 'additions',
+      lineNumber: 1,
+      fromLabel: 'BAD',
+      toLabel: 'GOOD',
+      fromNote: 'Mutable action reference',
+      toNote: 'Immutable commit SHA',
+      rationale: 'Pin external actions to an immutable commit SHA.',
+    });
+    expect(extracted?.enhanced).toBeNull();
+  });
+
+  it('absorbs contiguous prose comment lines above executable JSON and anchors to first added line', () => {
+    const code = `// BAD: No network binding - sessions can be hijacked
+{
+  "type": "admin",
+  "settings": {
+    "session": {
+      "bindToNetwork": false
+    }
+  }
+}
+
+// GOOD: Bind admin sessions to ASN to prevent session hijacking
+// Okta Best Practice: "ASN binding invalidates sessions if network changes."
+{
+  "type": "admin",
+  "settings": {
+    "session": {
+      "bindToNetwork": true
+    }
+  }
+}`;
+
+    const extracted = extractDiffComparisonData(code);
+
+    expect(extracted).not.toBeNull();
+    expect(extracted?.primary.newCode.startsWith('{')).toBe(true);
+    expect(extracted?.primary.annotation).toMatchObject({
+      side: 'additions',
+      lineNumber: 5,
+      fromNote: 'No network binding - sessions can be hijacked',
+      toNote:
+        'Bind admin sessions to ASN to prevent session hijacking. Okta Best Practice: "ASN binding invalidates sessions if network changes."',
+    });
+  });
+
+  it('preserves comment-only body lines when no executable lines exist', () => {
+    const badOnlyComments = `# BAD: No SPF record or permissive "+all"
+# "v=spf1 +all"  # INSECURE - allows any sender`;
+
+    const stripped = stripLeadingSectionComment(badOnlyComments);
+    expect(stripped.note).toBe('No SPF record or permissive "+all"');
+    expect(stripped.code).toBe('# "v=spf1 +all"  # INSECURE - allows any sender');
+  });
+
+  it('emits primary and enhanced transitions when BETTER exists', () => {
+    const code = `// BAD: broad policy
+allow = "*"
+
+// GOOD: scoped policy
+allow = "repo:read"
+
+// BETTER: ephemeral policy
+allow = "repo:read:short-lived"`;
+
+    const extracted = extractDiffComparisonData(code);
+
+    expect(extracted?.primary).toMatchObject({
+      id: 'bad-to-good',
+      oldCode: 'allow = "*"',
+      newCode: 'allow = "repo:read"',
+      copyCode: 'allow = "repo:read"',
+    });
+    expect(extracted?.enhanced).toMatchObject({
+      id: 'good-to-better',
+      fromLabel: 'GOOD',
+      toLabel: 'BETTER',
+      oldCode: 'allow = "repo:read"',
+      newCode: 'allow = "repo:read:short-lived"',
+      copyCode: 'allow = "repo:read:short-lived"',
+      annotation: {
+        side: 'additions',
+        lineNumber: 1,
+        fromLabel: 'GOOD',
+        toLabel: 'BETTER',
+        fromNote: 'scoped policy',
+        toNote: 'ephemeral policy',
+      },
+    });
+  });
+
+  it('returns null for non-comparable single-sided snippets', () => {
+    expect(
+      extractDiffComparisonData(`# GOOD: enforce least privilege
+permissions:
+  contents: read`),
+    ).toBeNull();
+  });
+
+  it('anchors deletion-only diffs to deletions side', () => {
+    expect(findFirstChangedAnchor('line1\nunsafe\nline3', 'line1\nline3')).toEqual({
+      side: 'deletions',
+      lineNumber: 2,
+    });
   });
 });

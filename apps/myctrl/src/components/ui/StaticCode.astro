@@ -9,7 +9,7 @@
  * blocks stay legible across all site themes.
  */
 import { FileRenderer } from '@pierre/diffs';
-import { STATIC_CODE_THEMES, shikiLanguage } from '@/lib/code-theme';
+import { STATIC_CODE_THEMES, getPreferredHighlighter, shikiLanguage } from '@/lib/code-theme';
 
 interface Props {
   code: string;
@@ -34,6 +34,7 @@ const normalizedCode = code.replace(/\n+$/, '');
 const renderer = new FileRenderer();
 renderer.setOptions({
   theme: STATIC_CODE_THEMES,
+  preferredHighlighter: getPreferredHighlighter(),
   disableFileHeader: true,
   disableLineNumbers: !lineNumbers,
   overflow: wrap ? 'wrap' : 'scroll',
