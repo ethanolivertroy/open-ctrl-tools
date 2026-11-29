@@ -5,7 +5,7 @@
  * the OpenRouter live API. Regenerate with: npm run models:generate
  * (see scripts/generate-model-catalog.mjs to add/remove models)
  *
- * Generated: 2026-07-29
+ * Generated: 2026-11-29
  */
 
 import type { ModelConfig } from './providers';
@@ -79,32 +79,25 @@ export const GENERATED_MODEL_CATALOG: Record<
     ]
   },
   "grok": {
-    "defaultModel": "grok-4.5",
+    "defaultModel": "grok-4.7",
     "models": [
       {
-        "id": "grok-4.5",
-        "name": "Grok 4.5",
+        "id": "grok-4.7",
+        "name": "Grok 4.7",
         "supportsStructuredOutput": true,
         "contextWindow": 500000,
         "maxOutputTokens": 500000
       },
       {
-        "id": "grok-4.3",
-        "name": "Grok 4.3",
+        "id": "grok-4.6",
+        "name": "Grok 4.6",
         "supportsStructuredOutput": true,
-        "contextWindow": 1000000,
-        "maxOutputTokens": 30000
+        "contextWindow": 500000,
+        "maxOutputTokens": 500000
       },
       {
         "id": "grok-4.20-0309-non-reasoning",
         "name": "Grok 4.20 (Non-Reasoning)",
-        "supportsStructuredOutput": true,
-        "contextWindow": 1000000,
-        "maxOutputTokens": 30000
-      },
-      {
-        "id": "grok-4.20-0309-reasoning",
-        "name": "Grok 4.20 (Reasoning)",
         "supportsStructuredOutput": true,
         "contextWindow": 1000000,
         "maxOutputTokens": 30000
@@ -166,14 +159,14 @@ export const GENERATED_MODEL_CATALOG: Record<
         "name": "Llama 3.3 70B Instruct (via OR)",
         "supportsStructuredOutput": true,
         "contextWindow": 131072,
-        "maxOutputTokens": 128000
+        "maxOutputTokens": 32768
       },
       {
         "id": "deepseek/deepseek-v3.2",
         "name": "DeepSeek V3.2 (via OR)",
         "supportsStructuredOutput": true,
         "contextWindow": 163840,
-        "maxOutputTokens": 65536
+        "maxOutputTokens": 147456
       }
     ]
   }

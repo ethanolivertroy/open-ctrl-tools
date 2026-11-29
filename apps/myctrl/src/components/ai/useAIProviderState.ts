@@ -4,6 +4,7 @@ import {
   getProviderConfig,
   hasAnyProvider,
   migrateApiKeyToProviderConfig,
+  PROVIDER_CONFIG_CHANGED_EVENT,
 } from '@/lib/storage/provider-store';
 import type { ProviderId } from '@/lib/ai/providers';
 
@@ -47,6 +48,14 @@ export function useAIProviderState({
 
   useEffect(() => {
     void refreshProviderState();
+    if (typeof window === 'undefined') return;
+    const handleProviderChange = () => {
+      void refreshProviderState();
+    };
+    window.addEventListener(PROVIDER_CONFIG_CHANGED_EVENT, handleProviderChange);
+    return () => {
+      window.removeEventListener(PROVIDER_CONFIG_CHANGED_EVENT, handleProviderChange);
+    };
   }, [refreshProviderState]);
 
   return {

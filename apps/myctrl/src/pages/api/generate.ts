@@ -19,6 +19,7 @@ import {
   type ProviderId,
 } from '@/lib/ai/providers';
 import { resolveSafeBaseUrl } from '@/lib/ai/base-url-guard';
+import { resolveCredentialWithHostedGuard } from '@/lib/ai/hosted-ai-guard';
 
 // Request validation schema — expanded for multi-provider support
 const RequestSchema = z.object({
@@ -94,28 +95,33 @@ function createProviderModel(
   }
 }
 
-/**
- * Resolve the API key: user-provided > environment variable per provider.
- */
-function resolveApiKey(provider: ProviderId, userApiKey?: string): string | null {
-  const trimmed = userApiKey?.trim();
-  if (trimmed) return trimmed;
-
-  // Check environment variables by provider
+function getServerEnvKey(provider: ProviderId): string | undefined {
   switch (provider) {
     case 'anthropic':
-      return import.meta.env.ANTHROPIC_API_KEY || null;
+      return import.meta.env.ANTHROPIC_API_KEY || undefined;
     case 'openai':
-      return import.meta.env.OPENAI_API_KEY || null;
+      return import.meta.env.OPENAI_API_KEY || undefined;
     case 'grok':
-      return import.meta.env.XAI_API_KEY || null;
+      return import.meta.env.XAI_API_KEY || undefined;
     case 'gemini':
-      return import.meta.env.GOOGLE_API_KEY || null;
+      return import.meta.env.GOOGLE_API_KEY || undefined;
     case 'openrouter':
-      return import.meta.env.OPENROUTER_API_KEY || null;
+      return import.meta.env.OPENROUTER_API_KEY || undefined;
     default:
-      return null;
+      return undefined;
   }
+}
+
+/**
+ * Resolve the API key: user-provided (BYOK / OAuth Bearer) > server env var
+ * (only when ENABLE_HOSTED_AI=true).
+ */
+function resolveApiKey(provider: ProviderId, userApiKey?: string): string | null {
+  return resolveCredentialWithHostedGuard(
+    userApiKey,
+    getServerEnvKey(provider),
+    import.meta.env.ENABLE_HOSTED_AI,
+  ).key;
 }
 
 export const POST: APIRoute = async ({ request }) => {

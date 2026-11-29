@@ -7,6 +7,14 @@ import {
 } from '../ai/providers';
 import type { MyCtrlDB } from '../db-runtime';
 
+export const PROVIDER_CONFIG_CHANGED_EVENT = 'myctrl:provider-config-changed';
+
+function notifyProviderConfigChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PROVIDER_CONFIG_CHANGED_EVENT));
+  }
+}
+
 async function openDb(): Promise<MyCtrlDB> {
   return getDb();
 }
@@ -67,12 +75,14 @@ export async function setStoredApiKey(key: string): Promise<void> {
   if (typeof window === 'undefined') return;
   const db = await openDb();
   await db.settings.put({ key: 'api-key', value: key });
+  notifyProviderConfigChanged();
 }
 
 export async function clearStoredApiKey(): Promise<void> {
   if (typeof window === 'undefined') return;
   const db = await openDb();
   await db.settings.delete('api-key');
+  notifyProviderConfigChanged();
 }
 
 export async function hasStoredApiKey(): Promise<boolean> {
@@ -99,12 +109,14 @@ export async function setProviderConfig(config: Omit<ProviderConfigRecord, 'upda
     ...config,
     updatedAt: Date.now(),
   });
+  notifyProviderConfigChanged();
 }
 
 export async function deleteProviderConfig(providerId: ProviderId): Promise<void> {
   if (typeof window === 'undefined') return;
   const db = await openDb();
   await db.providerConfigs.delete(providerId);
+  notifyProviderConfigChanged();
 }
 
 export async function getEnabledProviders(): Promise<ProviderConfigRecord[]> {
@@ -147,6 +159,7 @@ export async function setDefaultProvider(providerId: ProviderId): Promise<void> 
       await db.providerConfigs.update(providerId, { isDefault: true });
     }
   });
+  notifyProviderConfigChanged();
 }
 
 export async function hasAnyProvider(): Promise<boolean> {

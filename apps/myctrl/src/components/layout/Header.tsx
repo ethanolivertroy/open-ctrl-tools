@@ -74,6 +74,11 @@ const TIER2_TABS: Tier2Tab[] = [
       p.startsWith('/proprietary'),
   },
   {
+    href: '/explore',
+    label: 'Explore',
+    isActive: (p) => p.startsWith('/explore'),
+  },
+  {
     href: '/playbooks',
     label: 'Playbooks',
     isActive: (p) => p.startsWith('/playbooks'),
@@ -121,6 +126,7 @@ const MOBILE_CATEGORY_LINKS: NavLink[] = [
 ];
 
 const MOBILE_TOOL_LINKS: NavLink[] = [
+  { href: '/explore', label: 'GRC Explorer', featured: true },
   { href: '/assess', label: 'Assessment Workbench', featured: true },
   { href: '/compare', label: 'Compare Frameworks' },
   { href: '/compare/controls', label: 'Compare Controls' },
