@@ -1,22 +1,18 @@
 import { Badge } from '@/components/ui/badge';
 import { TermPopover } from '@/components/ui/term-popover';
-import { getTermDefinition } from '@/data/fedramp-20x-glossary';
-import { getKSIRequirements } from '@/data/fedramp-20x-requirements';
-import { getTrustCenterComponents, getImplementationInsight } from '@/data/ksi-trust-center-components';
-import { getKSIProgrammaticQueries } from '@/data/ksi-programmatic-queries';
+import type { KsiDetailData } from '@/data/ksi-detail-data';
 import { TrustCenterComponents } from '../TrustCenterComponents';
 import { KSIProgrammaticQueries } from '../KSIProgrammaticQueries';
 import { KSIRequirements } from '../KSIRequirements';
 import type { FedRampKSIControl } from '@/data/types';
 
 // Defined Terms (FedRAMP 20x KSI only) — rendered directly after the Description section
-export function KsiDefinedTerms({ control }: { control: FedRampKSIControl }) {
-  if (!control.terms || control.terms.length === 0) return null;
+export function KsiDefinedTerms({ terms }: Pick<KsiDetailData, 'terms'>) {
+  if (terms.length === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs font-medium text-muted-foreground">Defined terms:</span>
-      {control.terms.map((term) => {
-        const definition = getTermDefinition(term);
+      {terms.map(({ term, definition }) => {
         return definition ? (
           <TermPopover key={term} term={definition}>{term}</TermPopover>
         ) : (
@@ -31,17 +27,12 @@ export function KsiDefinedTerms({ control }: { control: FedRampKSIControl }) {
 
 // FRMR requirements, trust center components, and programmatic queries
 // (FedRAMP 20x KSI only) — rendered after the Related Controls section
-export function KsiExtras({ control }: { control: FedRampKSIControl }) {
-  const requirements = getKSIRequirements(control.control_id);
-  const trustCenterComponents = getTrustCenterComponents(control.control_id);
-  const insight = getImplementationInsight(control.control_id);
-  const queries = getKSIProgrammaticQueries(control.control_id);
-
+export function KsiExtras({ requirements, components, insight, queries }: KsiDetailData) {
   return (
     <>
       {requirements ? <KSIRequirements requirements={requirements} /> : null}
-      {trustCenterComponents ? (
-        <TrustCenterComponents components={trustCenterComponents} implementationInsight={insight} />
+      {components ? (
+        <TrustCenterComponents components={components} implementationInsight={insight} />
       ) : null}
       {queries ? <KSIProgrammaticQueries queries={queries} /> : null}
     </>

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getKsiDetailData } from '@/data/ksi-detail-data';
 import { ControlDetail } from '../../../components/controls/ControlDetail';
 import {
   getAllControls,
@@ -90,6 +91,7 @@ const description = control.description.substring(0, 160);
 >
   <ControlDetail
     control={control}
+    ksiReferences={getKsiDetailData(control)}
     frameworkId={risklistId}
     neighbors={neighbors}
     familyName={familyName}

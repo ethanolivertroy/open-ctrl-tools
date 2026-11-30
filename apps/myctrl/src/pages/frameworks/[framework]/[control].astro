@@ -2,6 +2,7 @@
 export const prerender = false;
 
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getKsiDetailData } from '@/data/ksi-detail-data';
 import { ControlDetail } from '../../../components/controls/ControlDetail';
 import { getFrameworkConfig, isValidFramework } from '@/data/framework-configs';
 import {
@@ -97,6 +98,7 @@ const description = control
   {control && config ? (
     <ControlDetail
       control={control}
+      ksiReferences={getKsiDetailData(control)}
       frameworkId={frameworkId}
       neighbors={neighbors}
       familyName={familyName}

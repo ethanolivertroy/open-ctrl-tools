@@ -11,7 +11,6 @@ import { ChevronRightIcon, ShieldCheckIcon, LightbulbIcon } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { TrustCenterComponent, TrustCenterCategory } from '@/data/types';
-import { getCategoryMeta } from '@/data/ksi-trust-center-components';
 
 // Category color mapping (Tailwind classes)
 const CATEGORY_COLORS: Record<TrustCenterCategory, string> = {
@@ -27,15 +26,16 @@ const CATEGORY_COLORS: Record<TrustCenterCategory, string> = {
   'processes-procedures': 'bg-slate-500/20 text-slate-700 dark:text-slate-400 border-slate-500/30',
 };
 
+type DisplayComponent = TrustCenterComponent & { categoryName: string };
+
 interface TrustCenterComponentsProps {
-  components: TrustCenterComponent[];
+  components: DisplayComponent[];
   implementationInsight?: string;
 }
 
-function TrustCenterComponentCard({ component }: { component: TrustCenterComponent }) {
+function TrustCenterComponentCard({ component }: { component: DisplayComponent }) {
   const [showExamples, setShowExamples] = useState(false);
   const [showEvidence, setShowEvidence] = useState(false);
-  const meta = getCategoryMeta(component.category);
   const colorClass = CATEGORY_COLORS[component.category] || '';
 
   return (
@@ -44,7 +44,7 @@ function TrustCenterComponentCard({ component }: { component: TrustCenterCompone
         <div className="space-y-1 min-w-0">
           <h4 className="text-sm font-semibold leading-tight">{component.name}</h4>
           <Badge variant="secondary" className={`text-xs ${colorClass}`}>
-            {meta?.name || component.category}
+            {component.categoryName}
           </Badge>
         </div>
       </div>

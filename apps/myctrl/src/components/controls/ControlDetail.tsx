@@ -17,6 +17,7 @@ import {
 import { substituteParameters, getBestBaselineParams } from '@/lib/fedramp-param-substitution';
 import type { CloudImplementation as CloudImplementationType } from '@/data/cloud-implementations';
 import type { Control } from '@/data/types';
+import type { KsiDetailData } from '@/data/ksi-detail-data';
 import {
   isNistControl,
   isPciControl,
@@ -36,6 +37,7 @@ interface RelevantTechnology {
 
 interface ControlDetailProps {
   control: Control;
+  ksiReferences?: KsiDetailData;
   frameworkId: string;
   neighbors?: ControlNeighbors;
   familyName?: string;
@@ -47,6 +49,7 @@ interface ControlDetailProps {
 
 export function ControlDetail({
   control,
+  ksiReferences,
   frameworkId,
   neighbors,
   familyName,
@@ -270,7 +273,7 @@ export function ControlDetail({
         </section>
 
         {/* Defined Terms (FedRAMP 20x KSI only) */}
-        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-description" />
+        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-description" ksiReferences={ksiReferences} />
 
         {/* Framework-specific sections (guidance, baseline tabs, discussions, ...) */}
         <FrameworkSections control={control} frameworkId={frameworkId} slot="main" />
@@ -393,7 +396,7 @@ export function ControlDetail({
         )}
 
         {/* FRMR requirements, Trust Center, and programmatic queries (FedRAMP 20x KSI only) */}
-        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-related" />
+        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-related" ksiReferences={ksiReferences} />
 
         {/* Assessment Interview Topics */}
         {control.assessment_questions && control.assessment_questions.length > 0 && (

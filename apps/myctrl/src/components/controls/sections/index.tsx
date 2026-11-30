@@ -1,4 +1,5 @@
 import type { Control } from '@/data/types';
+import type { KsiDetailData } from '@/data/ksi-detail-data';
 import {
   isNistControl,
   isPciControl,
@@ -56,15 +57,16 @@ interface FrameworkSectionsProps {
   control: Control;
   frameworkId: string;
   slot: FrameworkSectionSlot;
+  ksiReferences?: KsiDetailData;
 }
 
-export function FrameworkSections({ control, frameworkId, slot }: FrameworkSectionsProps) {
+export function FrameworkSections({ control, frameworkId, slot, ksiReferences }: FrameworkSectionsProps) {
   switch (slot) {
     case 'pre-description':
       return isPciControl(control) ? <PciCustomizedApproachObjective control={control} /> : null;
 
     case 'after-description':
-      return isFedRampKSIControl(control) ? <KsiDefinedTerms control={control} /> : null;
+      return ksiReferences ? <KsiDefinedTerms terms={ksiReferences.terms} /> : null;
 
     case 'main':
       return (
@@ -105,7 +107,7 @@ export function FrameworkSections({ control, frameworkId, slot }: FrameworkSecti
       return isNistControl(control) ? <NistSupplementalGuidance control={control} /> : null;
 
     case 'after-related':
-      return isFedRampKSIControl(control) ? <KsiExtras control={control} /> : null;
+      return ksiReferences ? <KsiExtras {...ksiReferences} /> : null;
 
     case 'after-assessment':
       return isFedRampKSIControl(control) ? <KsiUpdateHistory control={control} /> : null;
