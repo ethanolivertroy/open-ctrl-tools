@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../components/controls/ControlCard';
-import { PageActionBar } from '../../../components/docs/PageActionBar';
+import PageActionBar from '../../../components/docs/PageActionBar.astro';
 import {
   getAllFamilies,
   getControlsByFamily,
@@ -60,7 +60,6 @@ const isTBD = Boolean(config.tags?.includes('TBD'));
 
       {!isTBD && (
         <PageActionBar
-          client:load
           pageTitle={`${config.name} v${config.version}`}
           frameworkId={risklistId}
           markdownUrl={`/risk-lists/${risklistId}.md`}

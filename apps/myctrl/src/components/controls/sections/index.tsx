@@ -56,11 +56,12 @@ export type FrameworkSectionSlot =
 interface FrameworkSectionsProps {
   control: Control;
   frameworkId: string;
+  basePath?: string;
   slot: FrameworkSectionSlot;
   ksiReferences?: KsiDetailData;
 }
 
-export function FrameworkSections({ control, frameworkId, slot, ksiReferences }: FrameworkSectionsProps) {
+export function FrameworkSections({ control, frameworkId, basePath, slot, ksiReferences }: FrameworkSectionsProps) {
   switch (slot) {
     case 'pre-description':
       return isPciControl(control) ? <PciCustomizedApproachObjective control={control} /> : null;
@@ -93,7 +94,9 @@ export function FrameworkSections({ control, frameworkId, slot, ksiReferences }:
         <>
           {isSSDFControl(control) && <SsdfReferences control={control} />}
           {isOWASPLLMRisk(control) && <OwaspSections control={control} />}
-          {isNistControl(control) && <NistEnhancements control={control} frameworkId={frameworkId} />}
+          {isNistControl(control) && (
+            <NistEnhancements control={control} frameworkId={frameworkId} basePath={basePath} />
+          )}
         </>
       );
 

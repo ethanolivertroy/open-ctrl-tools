@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { getDb } from '@/lib/db';
-import { countStoredAssessments, exportAssessmentBackup } from '@/lib/storage/backup';
+import { hasMyCtrlDatabase } from '@/lib/storage/local-cache';
 
 /**
  * /assess used to be a full workbench that saved assessments in IndexedDB.
@@ -15,10 +14,18 @@ export function LegacyAssessmentExport() {
 
   useEffect(() => {
     let cancelled = false;
-    getDb()
-      .then((db) => countStoredAssessments(db))
+    hasMyCtrlDatabase()
+      .then(async (exists) => {
+        if (!exists || cancelled) return 0;
+        const [{ getDb }, { countStoredAssessments }] = await Promise.all([
+          import('@/lib/db'),
+          import('@/lib/storage/backup'),
+        ]);
+        if (cancelled) return 0;
+        return countStoredAssessments(await getDb());
+      })
       .then((stored) => {
-        if (!cancelled) setCount(stored);
+        if (!cancelled && stored > 0) setCount(stored);
       })
       .catch(() => {
         // No IndexedDB (private mode, blocked storage): nothing to export.
@@ -32,6 +39,10 @@ export function LegacyAssessmentExport() {
 
   async function handleExport() {
     try {
+      const [{ getDb }, { exportAssessmentBackup }] = await Promise.all([
+        import('@/lib/db'),
+        import('@/lib/storage/backup'),
+      ]);
       const backup = await exportAssessmentBackup(await getDb());
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);

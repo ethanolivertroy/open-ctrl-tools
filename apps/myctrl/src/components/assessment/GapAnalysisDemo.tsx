@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { STATUS_COLORS, STATUS_LABELS, type ImplementationStatus } from '@/lib/db';
+import { STATUS_COLORS, STATUS_LABELS, type ImplementationStatus } from '@/lib/storage-types';
 import {
   DEMO_STATUS_ORDER,
   demoStorageKey,

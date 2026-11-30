@@ -7,8 +7,3 @@ const { frameworkId } = Astro.props;
 ---
 
 <div id="myctrl-command-search-root" data-framework-id={frameworkId ?? ''}></div>
-
-<script>
-  import { registerCommandSearchBootstrap } from './command-search-bootstrap';
-  registerCommandSearchBootstrap();
-</script>

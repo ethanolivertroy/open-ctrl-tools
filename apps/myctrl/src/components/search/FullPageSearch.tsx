@@ -1,16 +1,15 @@
 import * as React from 'react';
-import { useSearchCandidates } from './useSearchCandidates';
-import type { SearchEntryType } from '@/data/types';
+import type { SearchEntryType, UnifiedSearchEntry } from '@/data/types';
 import { CATEGORY_PREFIX_MAP } from '@/lib/search-constants';
 import {
   trackSearchQueryExecuted,
   trackSearchSurfaceReady,
 } from '@/lib/search/analytics';
-import {
-  hasUnifiedSearchCache,
-  loadUnifiedSearchResources,
-  type UnifiedSearchResources,
-} from '@/lib/search/precomputed-search';
+import type { FrameworkOption } from '@/lib/search/build-artifacts';
+import type {
+  SearchWorkerRequest,
+  SearchWorkerResponse,
+} from '@/lib/search/unified-search.worker';
 import { SearchFilters } from './SearchFilters';
 import { SearchResultCard } from './SearchResultCard';
 
@@ -62,6 +61,15 @@ function setUrlParams(params: {
   window.history.replaceState(null, '', newUrl);
 }
 
+interface SearchResultsSnapshot {
+  items: UnifiedSearchEntry[];
+  totalMatches: number;
+  totalFiltered: number;
+  typeCounts: Record<string, number>;
+  searchTimeMs: number | null;
+  frameworkOptions: FrameworkOption[];
+}
+
 export function FullPageSearch() {
   const initial = React.useMemo(() => getUrlParams(), []);
   const [query, setQuery] = React.useState(initial.q);
@@ -72,20 +80,26 @@ export function FullPageSearch() {
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const prevQueryRef = React.useRef(initial.q);
   const [debouncedQuery, setDebouncedQuery] = React.useState(initial.q);
-  const [indexState, setIndexState] = React.useState<
-    | { status: 'loading' }
-    | { status: 'ready'; resources: UnifiedSearchResources }
-    | { status: 'error'; message: string }
-  >({ status: 'loading' });
+  const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
+  const [errorMessage, setErrorMessage] = React.useState('');
+  const [snapshot, setSnapshot] = React.useState<SearchResultsSnapshot>({
+    items: [],
+    totalMatches: 0,
+    totalFiltered: 0,
+    typeCounts: {},
+    searchTimeMs: null,
+    frameworkOptions: [],
+  });
   const [reloadToken, setReloadToken] = React.useState(0);
+
+  const workerRef = React.useRef<Worker | null>(null);
+  const fallbackRef = React.useRef<
+    import('@/lib/search/precomputed-search').UnifiedSearchResources | null
+  >(null);
+  const requestIdRef = React.useRef(0);
   const startedAtRef = React.useRef(now());
-  const initialCacheStatusRef = React.useRef<'warm' | 'cold'>(
-    hasUnifiedSearchCache() ? 'warm' : 'cold',
-  );
   const hasTrackedSurfaceReadyRef = React.useRef(false);
   const hasTrackedFirstQueryRef = React.useRef(false);
-
-  const searchResources = indexState.status === 'ready' ? indexState.resources : null;
 
   // Debounce query input — only reset displayPage when query actually changes (preserves deep-linked ?page=N)
   React.useEffect(() => {
@@ -109,19 +123,175 @@ export function FullPageSearch() {
     });
   }, [debouncedQuery, typeFilter, categoryFilters, frameworkFilter, displayPage]);
 
+  // Helper to run fallback query on main thread when Worker is unavailable
+  const runFallbackQuery = React.useCallback(
+    (
+      resources: import('@/lib/search/precomputed-search').UnifiedSearchResources,
+      q: string,
+      type: SearchEntryType | null,
+      categories: string[],
+      fw: string,
+      limit: number,
+    ): SearchResultsSnapshot => {
+      const trimmed = q.trim();
+      let candidates: UnifiedSearchEntry[];
+      let searchTimeMs: number | null = null;
+      if (!trimmed) {
+        candidates = resources.entries;
+      } else {
+        const start = now();
+        candidates = resources.fuse.search(trimmed).map((m) => m.item);
+        searchTimeMs = now() - start;
+      }
+
+      let filtered = candidates;
+      if (categories.length > 0) {
+        const categoryFrameworkIds = new Set<string>();
+        for (const cat of categories) {
+          const fws = CATEGORY_PREFIX_MAP[cat];
+          if (fws) fws.forEach((f) => categoryFrameworkIds.add(f));
+        }
+        filtered = filtered.filter((entry) => {
+          if (entry.type === 'control') return categoryFrameworkIds.has(entry.frameworkId);
+          return entry.tags.some((tag) =>
+            categories.some((cat) => {
+              const label =
+                cat === 'fed'
+                  ? 'Federal'
+                  : cat === 'ent'
+                    ? 'Enterprise'
+                    : cat === 'priv'
+                      ? 'Privacy'
+                      : cat === 'intl'
+                        ? 'International'
+                        : cat === 'owasp'
+                          ? 'OWASP'
+                          : cat === 'ai'
+                            ? 'AI'
+                            : cat;
+              return tag === label;
+            }),
+          );
+        });
+      }
+      if (fw) {
+        filtered = filtered.filter((e) => e.type !== 'control' || e.frameworkId === fw);
+      }
+      const typeCounts: Record<string, number> = {};
+      for (const entry of filtered) {
+        typeCounts[entry.type] = (typeCounts[entry.type] || 0) + 1;
+      }
+      const totalFiltered = filtered.length;
+      if (type) {
+        filtered = filtered.filter((e) => e.type === type);
+      }
+      return {
+        items: filtered.slice(0, limit),
+        totalMatches: filtered.length,
+        totalFiltered,
+        typeCounts,
+        searchTimeMs,
+        frameworkOptions: resources.frameworkOptions,
+      };
+    },
+    [],
+  );
+
+  // Initialize search worker (off-main-thread JSON parse + Fuse indexing) or fall back cleanly
   React.useEffect(() => {
     let cancelled = false;
-    setIndexState({ status: 'loading' });
+    setStatus('loading');
+    setErrorMessage('');
 
-    void loadUnifiedSearchResources()
+    if (typeof Worker !== 'undefined') {
+      try {
+        const worker = new Worker(
+          new URL('../../lib/search/unified-search.worker.ts', import.meta.url),
+          { type: 'module' },
+        );
+        workerRef.current = worker;
+
+        worker.addEventListener('message', (event: MessageEvent<SearchWorkerResponse>) => {
+          if (cancelled) return;
+          const data = event.data;
+          if (data.type === 'error') {
+            setStatus('error');
+            setErrorMessage(data.message);
+            return;
+          }
+          if (data.type === 'results') {
+            if (data.requestId !== requestIdRef.current) return;
+            setSnapshot({
+              items: data.items,
+              totalMatches: data.totalMatches,
+              totalFiltered: data.totalFiltered,
+              typeCounts: data.typeCounts,
+              searchTimeMs: data.searchTimeMs,
+              frameworkOptions: data.frameworkOptions,
+            });
+            setStatus('ready');
+            if (!hasTrackedSurfaceReadyRef.current) {
+              hasTrackedSurfaceReadyRef.current = true;
+              trackSearchSurfaceReady({
+                surface: 'full-page',
+                durationMs: now() - startedAtRef.current,
+                cacheStatus: 'cold',
+              });
+            }
+          }
+        });
+
+        worker.addEventListener('error', () => {
+          if (cancelled) return;
+          worker.terminate();
+          workerRef.current = null;
+          void import('@/lib/search/precomputed-search')
+            .then((m) => m.loadUnifiedSearchResources())
+            .then((resources) => {
+              if (cancelled) return;
+              fallbackRef.current = resources;
+              setStatus('ready');
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setStatus('error');
+                setErrorMessage('Search index failed to load.');
+              }
+            });
+        });
+
+        const initMsg: SearchWorkerRequest = { type: 'init' };
+        worker.postMessage(initMsg);
+
+        return () => {
+          cancelled = true;
+          worker.terminate();
+          workerRef.current = null;
+        };
+      } catch {
+        // Fall through to main-thread fallback below.
+      }
+    }
+
+    void import('@/lib/search/precomputed-search')
+      .then((m) => m.loadUnifiedSearchResources())
       .then((resources) => {
-        if (!cancelled) {
-          setIndexState({ status: 'ready', resources });
+        if (cancelled) return;
+        fallbackRef.current = resources;
+        setStatus('ready');
+        if (!hasTrackedSurfaceReadyRef.current) {
+          hasTrackedSurfaceReadyRef.current = true;
+          trackSearchSurfaceReady({
+            surface: 'full-page',
+            durationMs: now() - startedAtRef.current,
+            cacheStatus: 'cold',
+          });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setIndexState({ status: 'error', message: 'Search index failed to load.' });
+          setStatus('error');
+          setErrorMessage('Search index failed to load.');
         }
       });
 
@@ -130,99 +300,63 @@ export function FullPageSearch() {
     };
   }, [reloadToken]);
 
+  // Dispatch query whenever filters, query, or page changes
   React.useEffect(() => {
-    if (hasTrackedSurfaceReadyRef.current || !searchResources) {
+    const limit = displayPage * PAGE_SIZE;
+    const worker = workerRef.current;
+    if (worker) {
+      const requestId = ++requestIdRef.current;
+      const msg: SearchWorkerRequest = {
+        type: 'query',
+        requestId,
+        q: debouncedQuery,
+        typeFilter,
+        categoryFilters,
+        frameworkFilter,
+        limit,
+      };
+      worker.postMessage(msg);
       return;
     }
 
-    hasTrackedSurfaceReadyRef.current = true;
-    trackSearchSurfaceReady({
-      surface: 'full-page',
-      durationMs: now() - startedAtRef.current,
-      cacheStatus: initialCacheStatusRef.current,
-    });
-  }, [searchResources]);
-
-  // Get frameworks from selected categories
-  const categoryFrameworkIds = React.useMemo(() => {
-    if (categoryFilters.length === 0) return null;
-    const ids = new Set<string>();
-    for (const cat of categoryFilters) {
-      const fws = CATEGORY_PREFIX_MAP[cat];
-      if (fws) fws.forEach(f => ids.add(f));
-    }
-    return ids;
-  }, [categoryFilters]);
-
-  const { candidates, searchTimeMs } = useSearchCandidates(searchResources, debouncedQuery);
-  const { results, typeCounts, totalFiltered } = React.useMemo(() => {
-    // Apply post-search filters
-    let filtered = candidates;
-
-    // Category filter (applies to controls via frameworkId, and to other types via tags)
-    if (categoryFrameworkIds) {
-      filtered = filtered.filter(entry => {
-        if (entry.type === 'control') {
-          return categoryFrameworkIds.has(entry.frameworkId);
-        }
-        // For non-control types, check if any tag matches a category
-        return entry.tags.some(tag => {
-          for (const cat of categoryFilters) {
-            const label = cat === 'fed' ? 'Federal' : cat === 'ent' ? 'Enterprise' : cat === 'priv' ? 'Privacy' : cat === 'intl' ? 'International' : cat === 'owasp' ? 'OWASP' : cat === 'ai' ? 'AI' : cat;
-            if (tag === label) return true;
-          }
-          return false;
-        });
-      });
-    }
-
-    // Framework filter (controls only)
-    if (frameworkFilter) {
-      filtered = filtered.filter(entry =>
-        entry.type !== 'control' || entry.frameworkId === frameworkFilter
+    if (fallbackRef.current) {
+      setSnapshot(
+        runFallbackQuery(
+          fallbackRef.current,
+          debouncedQuery,
+          typeFilter,
+          categoryFilters,
+          frameworkFilter,
+          limit,
+        ),
       );
     }
+  }, [
+    debouncedQuery,
+    typeFilter,
+    categoryFilters,
+    frameworkFilter,
+    displayPage,
+    reloadToken,
+    status === 'ready' && !workerRef.current ? 1 : 0,
+    runFallbackQuery,
+  ]);
 
-    // Compute type counts before type filter
-    const counts: Record<string, number> = {};
-    for (const entry of filtered) {
-      counts[entry.type] = (counts[entry.type] || 0) + 1;
-    }
-    const total = filtered.length;
-
-    // Type filter
-    if (typeFilter) {
-      filtered = filtered.filter(entry => entry.type === typeFilter);
-    }
-
-    return {
-      results: filtered,
-      typeCounts: counts,
-      totalFiltered: total,
-    };
-  }, [candidates, typeFilter, categoryFilters, categoryFrameworkIds, frameworkFilter]);
-
-  const displayedResults = results.slice(0, displayPage * PAGE_SIZE);
-  const hasMore = displayedResults.length < results.length;
-  const frameworkOptions = searchResources?.frameworkOptions ?? [];
+  const { items: displayedResults, totalMatches, totalFiltered, typeCounts, searchTimeMs, frameworkOptions } =
+    snapshot;
+  const hasMore = displayedResults.length < totalMatches;
 
   React.useEffect(() => {
     const trimmedQuery = debouncedQuery.trim();
-
-    if (
-      hasTrackedFirstQueryRef.current ||
-      searchTimeMs === null ||
-      !trimmedQuery
-    ) {
+    if (hasTrackedFirstQueryRef.current || searchTimeMs === null || !trimmedQuery) {
       return;
     }
-
     hasTrackedFirstQueryRef.current = true;
     trackSearchQueryExecuted({
       surface: 'full-page',
       durationMs: searchTimeMs,
       queryLength: trimmedQuery.length,
-      resultCount: results.length,
+      resultCount: totalMatches,
       categoryFilterCount: categoryFilters.length,
       hasFrameworkFilter: Boolean(frameworkFilter),
       typeFilter: typeFilter ?? 'all',
@@ -231,7 +365,7 @@ export function FullPageSearch() {
     categoryFilters.length,
     debouncedQuery,
     frameworkFilter,
-    results.length,
+    totalMatches,
     searchTimeMs,
     typeFilter,
   ]);
@@ -298,11 +432,11 @@ export function FullPageSearch() {
         </div>
 
         {/* Result stats */}
-        <div className="flex items-center gap-3 mb-4 text-xs text-muted-foreground">
+        <div className="flex items-center gap-3 mb-4 text-xs text-muted-foreground min-h-[1rem]">
           <span>
-            {indexState.status === 'ready'
-              ? `${results.length.toLocaleString()} result${results.length !== 1 ? 's' : ''}`
-              : indexState.status === 'error'
+            {status === 'ready'
+              ? `${totalMatches.toLocaleString()} result${totalMatches !== 1 ? 's' : ''}`
+              : status === 'error'
                 ? 'Search unavailable'
                 : 'Loading search index...'}
           </span>
@@ -313,14 +447,14 @@ export function FullPageSearch() {
           )}
         </div>
 
-        {/* Results list */}
-        {indexState.status === 'loading' ? (
-          <div className="text-center py-12">
+        {/* Results list (min-height prevents footer layout shift when results hydrate) */}
+        {status === 'loading' ? (
+          <div className="min-h-[65vh] text-center py-12">
             <p className="text-muted-foreground">Preparing search index...</p>
           </div>
-        ) : indexState.status === 'error' ? (
-          <div className="text-center py-12 space-y-3">
-            <p className="text-muted-foreground">{indexState.message}</p>
+        ) : status === 'error' ? (
+          <div className="min-h-[40vh] text-center py-12 space-y-3">
+            <p className="text-muted-foreground">{errorMessage || 'Search index failed to load.'}</p>
             <button
               type="button"
               onClick={() => setReloadToken((n) => n + 1)}
@@ -330,7 +464,7 @@ export function FullPageSearch() {
             </button>
           </div>
         ) : displayedResults.length === 0 ? (
-          <div className="text-center py-12">
+          <div className="min-h-[40vh] text-center py-12">
             <p className="text-muted-foreground">No results found.</p>
             <p className="text-xs text-muted-foreground mt-2">
               Try adjusting your search term or filters.
@@ -351,7 +485,7 @@ export function FullPageSearch() {
               onClick={() => setDisplayPage(p => p + 1)}
               className="px-4 py-2 text-sm rounded-md border border-border bg-muted/50 text-foreground hover:bg-muted transition-colors"
             >
-              Load more ({results.length - displayedResults.length} remaining)
+              Load more ({totalMatches - displayedResults.length} remaining)
             </button>
           </div>
         )}

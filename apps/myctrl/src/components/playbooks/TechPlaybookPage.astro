@@ -1,8 +1,9 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StaticCode from '@/components/ui/StaticCode.astro';
-import { OnThisPageToc, type TocItem } from '@/components/docs/OnThisPageToc';
-import { PageActionBar } from '@/components/docs/PageActionBar';
+import OnThisPageToc from '@/components/docs/OnThisPageToc.astro';
+import type { TocItem } from '@/components/docs/OnThisPageToc';
+import PageActionBar from '@/components/docs/PageActionBar.astro';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
 import { AuthoritativeSourceCard } from '@/components/playbooks/AuthoritativeSourceCard';
 import { GitHubRepoCard } from '@/components/playbooks/GitHubRepoCard';
@@ -141,14 +142,13 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
       </div>
 
       <PageActionBar
-        client:load
         pageTitle={`${tech.name} Security Playbook`}
         markdownUrl={markdownUrl}
       />
 
       {tocItems.length >= 2 && (
         <div class="xl:hidden pt-1">
-          <OnThisPageToc items={tocItems} variant="mobile" client:idle />
+          <OnThisPageToc items={tocItems} variant="mobile" />
         </div>
       )}
     </header>
@@ -197,7 +197,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
             <div class="grid gap-3 min-w-0">
               {sources.map((source) =>
                 source.configExamples?.length ? (
-                  <AuthoritativeSourceCard source={source} client:load />
+                  <AuthoritativeSourceCard source={source} client:visible />
                 ) : (
                   <AuthoritativeSourceCard source={source} />
                 )
@@ -457,7 +457,7 @@ if (tech.relatedTechnologies && tech.relatedTechnologies.length > 0) {
 
       {tocItems.length >= 2 && (
         <aside class="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
-          <OnThisPageToc items={tocItems} client:idle />
+          <OnThisPageToc items={tocItems} />
         </aside>
       )}
     </div>

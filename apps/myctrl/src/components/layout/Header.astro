@@ -1,0 +1,472 @@
+---
+import { getBasePath } from '@/data/framework-configs';
+import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
+import { THEME_COLORS, THEMES } from '@/lib/theme';
+
+interface Props {
+  frameworkId?: string;
+  lastUpdated?: string;
+  currentPath?: string;
+}
+
+const { frameworkId, currentPath = '/' } = Astro.props;
+
+const POPULAR_FRAMEWORKS = [
+  { id: 'nist-800-53-r5', label: 'NIST 800-53' },
+  { id: 'fedramp-rev5', label: 'FedRAMP Rev 5' },
+  { id: 'fedramp-20x-ksi', label: 'FedRAMP 20x' },
+  { id: 'nist-csf-v2', label: 'NIST CSF 2.0' },
+  { id: 'cmmc-v2', label: 'CMMC v2' },
+  { id: 'owasp-web-top10', label: 'OWASP Top 10' },
+  { id: 'owasp-llm-top10', label: 'OWASP LLM' },
+  { id: 'eu-ai-act', label: 'EU AI Act' },
+];
+
+interface Tier2Tab {
+  href: string;
+  label: string;
+  isActive: (pathname: string) => boolean;
+}
+
+const TIER2_TABS: Tier2Tab[] = [
+  {
+    href: '/all',
+    label: 'Frameworks',
+    isActive: (p) =>
+      p === '/' ||
+      p === '/all' ||
+      p.startsWith('/all/') ||
+      p.startsWith('/frameworks') ||
+      p.startsWith('/us-federal') ||
+      p.startsWith('/ai') ||
+      p.startsWith('/privacy') ||
+      p.startsWith('/international') ||
+      p.startsWith('/owasp') ||
+      p.startsWith('/risk-lists') ||
+      p.startsWith('/public-domain') ||
+      p.startsWith('/open-license') ||
+      p.startsWith('/proprietary'),
+  },
+  {
+    href: '/explore',
+    label: 'Explore',
+    isActive: (p) => p.startsWith('/explore') || p.startsWith('/compare/controls'),
+  },
+  {
+    href: '/playbooks',
+    label: 'Playbooks',
+    isActive: (p) => p.startsWith('/playbooks'),
+  },
+  {
+    href: '/assess',
+    label: 'Assess',
+    isActive: (p) => p.startsWith('/assess'),
+  },
+  {
+    href: '/agent-api',
+    label: 'Agent API',
+    isActive: (p) => p.startsWith('/agent-api'),
+  },
+];
+
+type NavLink = {
+  href: string;
+  label: string;
+  featured?: boolean;
+};
+
+const MOBILE_BROWSE_LINKS: NavLink[] = [
+  { href: '/all', label: 'All Frameworks' },
+  { href: '/playbooks', label: 'Playbooks' },
+  { href: '/agent-api', label: 'Agent API' },
+];
+
+const MOBILE_CATEGORY_LINKS: NavLink[] = [
+  { href: '/us-federal', label: 'Federal' },
+  { href: '/ai', label: 'AI' },
+  { href: '/privacy', label: 'Privacy' },
+  { href: '/international', label: 'International' },
+  { href: '/owasp', label: 'OWASP' },
+];
+
+const MOBILE_TOOL_LINKS: NavLink[] = [
+  { href: '/explore', label: 'GRC Explorer', featured: true },
+  { href: '/assess', label: 'Gap Analysis Demo' },
+  { href: '/compare/controls', label: 'Compare Controls' },
+  { href: '/search', label: 'Full Search' },
+];
+
+const iconBtnClass =
+  'inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring cursor-pointer';
+---
+
+<header class="sticky top-0 z-30 w-full border-b border-border/60 bg-background md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/85">
+  {/* Tier 1: Brand, Command Search, Ask AI & Utility Controls */}
+  <div class="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
+    <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink-0">
+      {/* Mobile navigation trigger */}
+      <button
+        type="button"
+        id="myctrl-mobile-menu-trigger"
+        aria-expanded="false"
+        aria-controls="myctrl-mobile-nav-drawer"
+        class={`${iconBtnClass} md:hidden h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground`}
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+          <line x1="4" x2="20" y1="12" y2="12" />
+          <line x1="4" x2="20" y1="6" y2="6" />
+          <line x1="4" x2="20" y1="18" y2="18" />
+        </svg>
+        <span class="sr-only">Toggle menu</span>
+      </button>
+
+      <a href="/" class="font-semibold text-base sm:text-lg tracking-tight whitespace-nowrap">
+        myctrl<span class="text-primary">.tools</span>
+      </a>
+    </div>
+
+    {/* Center Command Palette Trigger */}
+    <div class="hidden sm:flex flex-1 justify-center max-w-md px-2">
+      <button
+        type="button"
+        data-command-search-trigger=""
+        class="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-card/50 px-3 text-xs text-muted-foreground hover:border-border hover:bg-card/80 hover:text-foreground transition-colors cursor-pointer"
+      >
+        <span class="flex items-center gap-2 truncate">
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span class="truncate">Search...</span>
+        </span>
+        <kbd class="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border/70 bg-muted/70 px-1.5 font-mono text-[10px] font-medium text-muted-foreground shrink-0">
+          /
+        </kbd>
+      </button>
+    </div>
+
+    {/* Right Utilities */}
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        class={`${iconBtnClass} sm:hidden h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground`}
+        data-command-search-trigger=""
+        aria-label="Search controls"
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        data-ai-toggle-trigger=""
+        data-ai-framework-id={frameworkId}
+        title="Toggle AI pane (⌘I)"
+        aria-label="Toggle AI assistant"
+        class="inline-flex h-11 min-w-11 justify-center sm:h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-card/50 px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-card/80 transition-colors cursor-pointer"
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-primary">
+          <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+          <path d="M20 3v4" />
+          <path d="M22 5h-4" />
+          <path d="M4 17v2" />
+          <path d="M5 18H3" />
+        </svg>
+        <span class="hidden xs:inline sm:inline">Ask AI</span>
+        <kbd class="hidden lg:inline-flex items-center rounded border border-border/60 bg-muted/60 px-1 font-mono text-[10px] text-muted-foreground">
+          ⌘I
+        </kbd>
+      </button>
+
+      {/* Theme Switcher Dropdown */}
+      <div class="relative" id="myctrl-theme-dropdown">
+        <button
+          type="button"
+          id="myctrl-theme-trigger"
+          aria-label="Switch theme"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="myctrl-theme-menu"
+          class={`${iconBtnClass} h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground aria-[expanded=true]:bg-muted/70 aria-[expanded=true]:text-foreground`}
+        >
+          {/* Sun shown in light themes, Moon shown in dark themes — zero flash before JS runs */}
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 dark:hidden">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden h-4 w-4 dark:block">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        </button>
+
+        <div
+          id="myctrl-theme-menu"
+          role="menu"
+          aria-labelledby="myctrl-theme-trigger"
+          hidden
+          class="absolute right-0 top-full mt-1.5 z-50 w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+        >
+          {THEMES.map((t) => {
+            const swatch = THEME_COLORS[t.value];
+            return (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked="false"
+                data-theme-option={t.value}
+                class="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:bg-muted/60 focus-visible:text-foreground focus-visible:outline-none cursor-pointer transition-colors"
+              >
+                <span
+                  class="h-3.5 w-3.5 shrink-0 rounded-full ring-1 ring-inset ring-foreground/20"
+                  style={`background: linear-gradient(135deg, ${swatch.base} 50%, ${swatch.mauve} 50%);`}
+                  aria-hidden="true"
+                />
+                <span class="flex-1 truncate">{t.label}</span>
+                <svg
+                  data-theme-check=""
+                  aria-hidden="true"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="h-3.5 w-3.5 shrink-0 text-foreground hidden"
+                >
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <a
+        href="/preferences"
+        class="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+        title="Preferences"
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <span class="sr-only">Preferences</span>
+      </a>
+
+      <a
+        href={REPO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+        title="GitHub repository"
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4">
+          <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+        </svg>
+        <span class="sr-only">GitHub</span>
+      </a>
+    </div>
+  </div>
+
+  {/* Tier 2: Horizontally Scrollable Primary Section Tabs */}
+  <div class="border-t border-border/40 bg-background/80">
+    <div class="mx-auto flex h-10 max-w-[1440px] items-center justify-between gap-4 px-3 sm:px-6">
+      <div class="relative min-w-0 flex-1">
+        <nav
+          aria-label="Primary sections"
+          class="flex items-center gap-1 sm:gap-2 overflow-x-auto whitespace-nowrap scrollbar-none -mx-1 px-1 pr-8 md:pr-1"
+        >
+          {TIER2_TABS.map((tab) => {
+            const active = tab.isActive(currentPath);
+            return (
+              <a
+                href={tab.href}
+                class:list={[
+                  'relative inline-flex h-10 shrink-0 items-center px-2.5 text-xs transition-colors',
+                  active
+                    ? 'text-foreground font-medium'
+                    : 'text-muted-foreground hover:text-foreground',
+                ]}
+              >
+                <span>{tab.label}</span>
+                {active && (
+                  <span
+                    class="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-primary"
+                    aria-hidden="true"
+                  />
+                )}
+              </a>
+            );
+          })}
+        </nav>
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent md:hidden"
+        />
+      </div>
+    </div>
+  </div>
+</header>
+
+{/* Mobile Navigation Drawer (zero-React, opens smoothly on tap) */}
+<div
+  id="myctrl-mobile-nav-drawer"
+  class="fixed inset-0 z-50 md:hidden"
+  role="dialog"
+  aria-modal="true"
+  aria-label="Navigation menu"
+  hidden
+>
+  <div
+    data-mobile-nav-backdrop=""
+    class="fixed inset-0 bg-black/50 transition-opacity duration-200 opacity-0"
+  />
+  <div
+    data-mobile-nav-panel=""
+    class="fixed inset-y-0 left-0 z-10 w-[85vw] max-w-80 bg-background border-r border-border/60 flex flex-col shadow-xl transition-transform duration-200 ease-out -translate-x-full"
+  >
+    <div class="flex items-center justify-between gap-2 px-5 py-4 border-b border-border/60 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-semibold tracking-tight text-foreground">
+          myctrl<span class="text-primary">.tools</span>
+        </span>
+        <a
+          href={PARENT_PROJECT.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="whitespace-nowrap text-xs text-muted-foreground font-normal hover:text-foreground transition-colors"
+        >
+          by {PARENT_PROJECT.name}
+        </a>
+      </div>
+      <button
+        type="button"
+        data-mobile-nav-close=""
+        aria-label="Close menu"
+        class="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+      >
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="overflow-y-auto flex-1 min-h-0 overscroll-contain scrollbar-thin">
+      <div class="px-4 pt-4 pb-2">
+        <button
+          type="button"
+          data-mobile-nav-search=""
+          class="inline-flex h-9 w-full items-center justify-start gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium text-muted-foreground shadow-xs hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
+        >
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span class="flex-1 text-left">Search controls...</span>
+        </button>
+      </div>
+
+      <div class="px-4 py-3">
+        <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Browse
+        </div>
+        <div class="space-y-0.5">
+          {MOBILE_BROWSE_LINKS.map((link) => (
+            <a
+              href={link.href}
+              data-mobile-nav-link=""
+              class="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+        <div class="flex flex-wrap gap-1.5 px-3 pt-3">
+          {MOBILE_CATEGORY_LINKS.map((link) => (
+            <a
+              href={link.href}
+              data-mobile-nav-link=""
+              class="px-2.5 py-1 text-xs rounded-md border border-border/60 text-muted-foreground hover:text-foreground hover:border-foreground/40 transition-colors"
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div id="myctrl-mobile-nav-favorites" class="px-4 py-3 border-t border-border/50" hidden>
+        <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Favorites
+        </div>
+        <div id="myctrl-mobile-nav-favorites-list" class="flex flex-wrap gap-1.5 px-3" />
+      </div>
+
+      <div class="px-4 py-3 border-t border-border/50">
+        <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Popular Frameworks
+        </div>
+        <div class="flex flex-wrap gap-1.5 px-3">
+          {POPULAR_FRAMEWORKS.map((fw) => (
+            <a
+              href={`${getBasePath(fw.id)}/${fw.id}`}
+              data-mobile-nav-link=""
+              class="px-2.5 py-1 text-xs rounded-md border border-border/60 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {fw.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-border/50">
+        <div class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Tools
+        </div>
+        <div class="space-y-0.5">
+          {MOBILE_TOOL_LINKS.map((link) => (
+            <a
+              href={link.href}
+              data-mobile-nav-link=""
+              class:list={[
+                'block rounded-md px-3 py-2 text-sm transition-colors',
+                link.featured
+                  ? 'bg-primary/10 font-medium text-foreground hover:bg-primary/20'
+                  : 'text-foreground/90 hover:bg-muted/60',
+              ]}
+            >
+              {link.label}
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t border-border/50">
+        <div class="space-y-0.5">
+          <a
+            href="/about"
+            data-mobile-nav-link=""
+            class="block rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+          >
+            About myctrl.tools
+          </a>
+          <a
+            href="/preferences"
+            data-mobile-nav-link=""
+            class="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/90 hover:bg-muted/60 transition-colors"
+          >
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-muted-foreground">
+              <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+            <span>Preferences</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+

@@ -1,25 +1,28 @@
+# Exact-match redirects first for fast matching on Cloudflare Assets.
 # The scf-2025 / myctrl-ccf meta-framework was removed; its crosswalk data
 # now powers per-control cross-framework mappings.
 /frameworks/scf-2025 /explore/#mappings 301
-/frameworks/scf-2025/* /explore/#mappings 301
 /frameworks/myctrl-ccf /explore/#mappings 301
-/frameworks/myctrl-ccf/* /explore/#mappings 301
 /whiteboard / 301
 /build / 301
 /graph /explore/#mappings 301
 /enterprise /all 301
 /stigs /frameworks/kubernetes-stig-v2r4 301
-/frameworks/cis-controls-v8/ig/* /frameworks/cis-controls-v8 301
 /cmvp / 301
-/cmvp/* / 301
 /guidance /playbooks 301
-/guidance/* /playbooks/:splat 301
 /guidance.md /playbooks.md 301
-/api/v1/* / 301
 /developers / 301
-/developers/* / 301
 /api-docs.md /agent-api.md 301
 /agents /agent-api 301
 /playbooks/nist-cmvp-api / 301
 /about/user-data /about#privacy 301
 /meta /all 301
+
+# Splat redirects
+/frameworks/scf-2025/* /explore/#mappings 301
+/frameworks/myctrl-ccf/* /explore/#mappings 301
+/frameworks/cis-controls-v8/ig/* /frameworks/cis-controls-v8 301
+/cmvp/* / 301
+/guidance/* /playbooks/:splat 301
+/api/v1/* / 301
+/developers/* / 301

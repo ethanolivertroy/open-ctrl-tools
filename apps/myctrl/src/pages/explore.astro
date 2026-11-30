@@ -6,6 +6,7 @@ import { buildExplorerPageCatalog } from '../lib/compliance-explorer/site-catalo
 export const prerender = true;
 
 const { coreCatalog, version } = buildExplorerPageCatalog();
+const coreCatalogJson = JSON.stringify(coreCatalog).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
@@ -13,7 +14,22 @@ const { coreCatalog, version } = buildExplorerPageCatalog();
   description="Compare security frameworks, find control mappings, and explore OWASP risks and hardening playbooks."
   showSidebar={false}
 >
-  <div class="max-w-4xl mx-auto space-y-6">
+  <div id="myctrl-explorer-shell" class="max-w-4xl mx-auto space-y-6">
+    <script is:inline>
+      (() => {
+        const hash = location.hash || '';
+        const params = new URLSearchParams(location.search);
+        const mode =
+          hash.startsWith('#mappings') || params.get('view') === 'mappings'
+            ? 'mappings'
+            : hash.startsWith('#compare')
+              ? 'compare'
+              : '';
+        if (mode) {
+          document.getElementById('myctrl-explorer-shell')?.setAttribute('data-explorer-mode', mode);
+        }
+      })();
+    </script>
     <header class="space-y-2 pb-4 border-b border-border/50">
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
@@ -26,12 +42,27 @@ const { coreCatalog, version } = buildExplorerPageCatalog();
       </h1>
     </header>
 
+    <script id="myctrl-explorer-core" type="application/json" set:html={coreCatalogJson} />
+
     <ComplianceHighlightExplorer
       client:load
       variant="full"
       scope="all"
-      initialSiteCatalog={coreCatalog}
+      coreCatalogScriptId="myctrl-explorer-core"
       additionalControlsUrl={`/data/explorer-controls/${version}.json`}
     />
   </div>
 </BaseLayout>
+
+<style>
+  /* Prevent CLS on /explore/#mappings and /explore/#compare before hydration hides starter chips or loads panels */
+  #myctrl-explorer-shell[data-explorer-mode="mappings"] :global(.explorer-empty-prompts),
+  #myctrl-explorer-shell[data-explorer-mode="compare"] :global(.explorer-empty-prompts) {
+    display: none;
+  }
+
+  #myctrl-explorer-shell[data-explorer-mode="mappings"],
+  #myctrl-explorer-shell[data-explorer-mode="compare"] {
+    min-height: 44rem;
+  }
+</style>

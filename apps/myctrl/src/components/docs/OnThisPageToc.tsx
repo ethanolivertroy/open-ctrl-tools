@@ -11,6 +11,8 @@ export interface TocItem {
 interface OnThisPageTocProps {
   /** Static heading items supplied by the parent page (e.g. playbooks or Markdoc). */
   items?: TocItem[];
+  /** Initial SSR items for containerSelector mode to prevent post-hydration layout shift. */
+  initialItems?: TocItem[];
   /** CSS selector for auto-discovering `section[id][data-toc-label]` inside a container. */
   containerSelector?: string;
   /** Re-scan DOM headings when the viewed document changes. */
@@ -27,6 +29,7 @@ interface OnThisPageTocProps {
 /** Sticky right-hand table of contents or mobile accordion with scroll-spy indicator. */
 export function OnThisPageToc({
   items: staticItems,
+  initialItems,
   containerSelector,
   resetKey,
   title = 'On this page',
@@ -35,11 +38,22 @@ export function OnThisPageToc({
   className,
 }: OnThisPageTocProps) {
   const [discoveredItems, setDiscoveredItems] = React.useState<TocItem[]>(
-    () => staticItems ?? [],
+    () => staticItems ?? initialItems ?? [],
   );
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [isVariantActive, setIsVariantActive] = React.useState(true);
 
   React.useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 1280px)');
+    const sync = () => setIsVariantActive(variant === 'desktop' ? mq.matches : !mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [variant]);
+
+  React.useEffect(() => {
+    if (!isVariantActive) return;
     if (staticItems) {
       setDiscoveredItems(staticItems);
       return;
@@ -75,7 +89,7 @@ export function OnThisPageToc({
     const observer = new MutationObserver(collect);
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [containerSelector, resetKey, staticItems]);
+  }, [containerSelector, isVariantActive, resetKey, staticItems]);
 
   const items = staticItems ?? discoveredItems;
   const [activeId, setActiveId] = React.useState<string>(() => items[0]?.id ?? '');
@@ -102,8 +116,8 @@ export function OnThisPageToc({
 
   React.useEffect(() => {
     visibleIdsRef.current.clear();
-    if (items.length === 0) {
-      setActiveId('');
+    if (!isVariantActive || items.length === 0) {
+      if (items.length === 0) setActiveId('');
       return;
     }
 
@@ -147,7 +161,7 @@ export function OnThisPageToc({
       observer.observe(el);
     }
     return () => observer.disconnect();
-  }, [items]);
+  }, [isVariantActive, items]);
 
   if (variant === 'mobile') {
     if (items.length < 2) return null;

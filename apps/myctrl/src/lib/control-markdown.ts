@@ -19,19 +19,12 @@ import {
   isTXRAMPControl,
 } from '@/data/types';
 import type { CrossFrameworkMapping } from '@/lib/client-framework-data';
+import { naturalSortIds } from '@/lib/natural-sort';
 import { slugifyControlId } from '@/lib/slugify';
 
+export { naturalSortIds };
+
 const SITE_URL = 'https://myctrl.tools';
-
-const idCollator = new Intl.Collator(undefined, {
-  numeric: true,
-  sensitivity: 'base',
-});
-
-/** Sort control or enhancement identifiers naturally (e.g. AC-2(2) before AC-2(10)). */
-export function naturalSortIds(ids: readonly string[]): string[] {
-  return [...ids].sort((a, b) => idCollator.compare(a, b));
-}
 
 export interface ControlToMarkdownOptions {
   control: Control;

@@ -1,4 +1,5 @@
 import type { MyCtrlDB } from './db-runtime';
+import { clearLocalStorageCaches } from './storage/local-cache';
 
 export * from './storage-types';
 
@@ -23,6 +24,7 @@ export async function getDb(): Promise<MyCtrlDB> {
 
 /** Delete and reopen the IndexedDB database safely, clearing cached handles if needed. */
 export async function resetDb(): Promise<void> {
+  clearLocalStorageCaches();
   const db = await getDb();
   try {
     await db.delete();

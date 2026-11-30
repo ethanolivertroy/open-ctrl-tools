@@ -2,7 +2,13 @@ import * as React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { BaselineBadges } from './BaselineBadge';
 import { ImpactBadges } from './ImpactBadges';
-import type { Control } from '@/data/types';
+import {
+  isDoDSRGControl,
+  isFedRAMPControl,
+  isFedRampKSIControl,
+  isNistControl,
+  type Control,
+} from '@/data/types';
 
 interface ControlCardProps {
   control: Control;
@@ -42,6 +48,42 @@ interface ControlCardCompactProps {
   control: Control;
 }
 
+function CompactRowBadges({ control }: { control: Control }) {
+  const badges: Array<{ label: string; cls: string }> = [];
+
+  if (isNistControl(control)) {
+    if (control.baseline_low) badges.push({ label: 'LOW', cls: 'ctrl-badge badge-low' });
+    if (control.baseline_moderate) badges.push({ label: 'MODERATE', cls: 'ctrl-badge badge-moderate' });
+    if (control.baseline_high) badges.push({ label: 'HIGH', cls: 'ctrl-badge badge-high' });
+    if (control.baseline_privacy) badges.push({ label: 'PRIVACY', cls: 'ctrl-badge badge-privacy' });
+  } else if (isFedRAMPControl(control)) {
+    if (control.baselines.li_saas?.included) badges.push({ label: 'LI-SaaS', cls: 'ctrl-badge ctrl-badge-outline' });
+    if (control.baselines.low?.included) badges.push({ label: 'LOW', cls: 'ctrl-badge badge-low' });
+    if (control.baselines.moderate?.included) badges.push({ label: 'MODERATE', cls: 'ctrl-badge badge-moderate' });
+    if (control.baselines.high?.included) badges.push({ label: 'HIGH', cls: 'ctrl-badge badge-high' });
+  } else if (isFedRampKSIControl(control)) {
+    if (control.impact_low) badges.push({ label: 'LOW', cls: 'ctrl-badge badge-low' });
+    if (control.impact_moderate) badges.push({ label: 'MODERATE', cls: 'ctrl-badge badge-moderate' });
+  } else if (isDoDSRGControl(control)) {
+    if (control.impact_levels.il4_mod?.included) badges.push({ label: 'IL4 Mod', cls: 'ctrl-badge ctrl-badge-il4-mod' });
+    if (control.impact_levels.il4_high?.included) badges.push({ label: 'IL4 High', cls: 'ctrl-badge ctrl-badge-il4-high' });
+    if (control.impact_levels.il5?.included) badges.push({ label: 'IL5', cls: 'ctrl-badge ctrl-badge-il5' });
+    if (control.impact_levels.il6?.included) badges.push({ label: 'IL6', cls: 'ctrl-badge ctrl-badge-il6' });
+  }
+
+  if (badges.length === 0) return null;
+
+  return (
+    <div className="control-row-badges">
+      {badges.map((b) => (
+        <span key={b.label} className={b.cls}>
+          {b.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function ControlCardCompact({ control }: ControlCardCompactProps) {
   return (
     <a
@@ -56,10 +98,7 @@ export function ControlCardCompact({ control }: ControlCardCompactProps) {
           {control.title}
         </span>
       </div>
-      <div className="control-row-badges">
-        <BaselineBadges control={control} />
-        <ImpactBadges control={control} />
-      </div>
+      <CompactRowBadges control={control} />
     </a>
   );
 }

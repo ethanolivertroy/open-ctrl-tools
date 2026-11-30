@@ -13,7 +13,7 @@ export const LEGACY_KEYS = [
 
 let initPromise: Promise<void> | null = null;
 
-function hasLegacyLocalStorageKeys(): boolean {
+export function hasLegacyLocalStorageKeys(): boolean {
   try {
     if (localStorage.getItem(MIGRATED_KEY)) return false;
     return LEGACY_KEYS.some((key) => localStorage.getItem(key) !== null);
@@ -40,8 +40,12 @@ export function initClientStorage(): Promise<void> {
           }
           return;
         }
-        const { migrateFromLocalStorage } = await import('./storage/local-storage-migration');
+        const [{ migrateFromLocalStorage }, { clearLocalStorageCaches }] = await Promise.all([
+          import('./storage/local-storage-migration'),
+          import('./storage/local-cache'),
+        ]);
         await migrateFromLocalStorage();
+        clearLocalStorageCaches();
       } catch (error) {
         initPromise = null;
         console.error('Client storage initialization failed:', error);

@@ -9,6 +9,12 @@ import {
 import type { GlossaryTerm } from '@/data/fedramp-20x-glossary';
 import type { FRMRRequirement } from '@/data/fedramp-20x-requirements';
 import { slugifyControlId } from '@/lib/slugify';
+import {
+  DOMAIN_ACCENTS,
+  PLAYBOOK_CATEGORY_ACCENTS,
+  STATIC_TOPIC_DEFS,
+  shouldRequireCaseSensitiveAutoRule,
+} from './site-only-index';
 import type {
   AutoTokenRule,
   ControlEntity,
@@ -17,7 +23,6 @@ import type {
   FamilyEntity,
   FRMRProcessEntity,
   FrameworkEntity,
-  GrcDomainKey,
   HighlightSection,
   KSIEntity,
   PlaybookEntity,
@@ -79,49 +84,6 @@ const FAMILY_ACCENTS: Record<string, ExplorerAccent> = {
   SCR: 'teal',
   SVC: 'slate',
 };
-
-const DOMAIN_ACCENTS: Record<GrcDomainKey, ExplorerAccent> = {
-  federal: 'blue',
-  ai: 'violet',
-  owasp: 'rose',
-  privacy: 'teal',
-  international: 'indigo',
-  enterprise: 'slate',
-};
-
-const PLAYBOOK_CATEGORY_ACCENTS: Record<string, ExplorerAccent> = {
-  cloud: 'cyan',
-  identity: 'blue',
-  containerized: 'emerald',
-  'security-tools': 'amber',
-  devsecops: 'teal',
-  ai: 'violet',
-};
-
-const CASE_INSENSITIVE_SHORT_CODES = new Set([
-  'hipaa',
-  'gdpr',
-  'ccpa',
-  'cmmc',
-  'ssdf',
-  'okta',
-  'snyk',
-]);
-
-function shouldRequireCaseSensitiveAutoRule(phrase: string, kind: 'framework' | 'playbook' | 'control'): boolean {
-  const lower = phrase.toLowerCase();
-  if (CASE_INSENSITIVE_SHORT_CODES.has(lower)) return false;
-  if (kind === 'control') {
-    // Allow lowercase typing for unmistakable long dotted/hyphenated IDs like LLM01, GV.OC-01, GOVERN-1.1
-    if (/^[a-z]{3,}\d{2}$/i.test(phrase) || phrase.length >= 7) {
-      return !/[a-z]/.test(phrase) && phrase.length < 6;
-    }
-    return true;
-  }
-  if (phrase.length <= 4) return true;
-  if (!/[a-z]/.test(phrase) && !/\s/.test(phrase)) return true;
-  return false;
-}
 
 const PROCESS_METADATA: Record<
   string,
@@ -270,143 +232,6 @@ const KSI_EXTRA_ALIASES: Record<string, string[]> = {
   'KSI-SVC-VCM': ['validating communications'],
   'KSI-SVC-VRI': ['validating resource integrity'],
 };
-
-const STATIC_TOPIC_DEFS: Array<{
-  key: string;
-  label: string;
-  phrases: string[];
-  category: TopicCategory;
-  highlightSections: HighlightSection[];
-}> = [
-  {
-    key: 'topic-evidence',
-    label: 'Evidence & Automation',
-    phrases: [
-      'evidence',
-      'cli',
-      'queries',
-      'query',
-      'programmatic',
-      'automation',
-      'automated',
-      'validation hint',
-      'dashboard',
-      'dashboards',
-      'hardening',
-      'audit logging',
-      'stig',
-      'sbom',
-    ],
-    category: 'evidence',
-    highlightSections: ['evidence'],
-  },
-  {
-    key: 'topic-platforms',
-    label: 'Cloud & Security Tooling',
-    phrases: [
-      'terraform',
-      'aws',
-      'azure',
-      'gcp',
-      'okta',
-      'github',
-      'kubernetes',
-      'kubectl',
-      'siem',
-      'splunk',
-      'vault',
-      'snyk',
-    ],
-    category: 'evidence',
-    highlightSections: ['evidence'],
-  },
-  {
-    key: 'topic-crosswalk',
-    label: 'Framework Crosswalk',
-    phrases: ['800-53', 'nist 800-53', 'crosswalk', 'rev 5', 'related controls'],
-    category: 'crosswalk',
-    highlightSections: ['metrics'],
-  },
-  {
-    key: 'topic-rfc2119',
-    label: 'RFC 2119 Requirements',
-    phrases: ['MUST NOT', 'SHOULD NOT', 'MUST', 'SHOULD', 'MAY'],
-    category: 'requirement',
-    highlightSections: ['metrics', 'overview'],
-  },
-  {
-    key: 'topic-impact',
-    label: 'Impact Baselines',
-    phrases: ['moderate', 'low impact', 'high impact', 'impact level'],
-    category: 'requirement',
-    highlightSections: ['metrics'],
-  },
-  {
-    key: 'topic-auth',
-    label: 'Authentication & Crypto',
-    phrases: [
-      'passwordless',
-      'phishing-resistant',
-      'fido2',
-      'passkeys',
-      'mfa',
-      'zero trust',
-      'rbac',
-      'sso',
-      'fips',
-      'encryption',
-      'tls',
-      'kms',
-      'cryptographic',
-    ],
-    category: 'architecture',
-    highlightSections: ['overview', 'evidence'],
-  },
-  {
-    key: 'topic-resilience',
-    label: 'Recovery & Backups',
-    phrases: ['backups', 'backup', 'rto', 'rpo', 'failover', 'availability'],
-    category: 'architecture',
-    highlightSections: ['overview', 'evidence'],
-  },
-  {
-    key: 'topic-ai-governance',
-    label: 'AI Governance & Safety',
-    phrases: [
-      'high-risk ai',
-      'prompt injection',
-      'ai governance',
-      'model risk',
-      'guardrails',
-      'foundation model',
-      'training data',
-    ],
-    category: 'ai-governance',
-    highlightSections: ['overview', 'metrics'],
-  },
-  {
-    key: 'topic-privacy',
-    label: 'Privacy & Data Protection',
-    phrases: [
-      'pii',
-      'phi',
-      'ephi',
-      'breach notification',
-      'data subject',
-      'consent',
-      'privacy',
-    ],
-    category: 'privacy',
-    highlightSections: ['overview', 'metrics'],
-  },
-  {
-    key: 'topic-vulnerability',
-    label: 'Vulnerability Management',
-    phrases: ['cve', 'patching', 'vulnerability'],
-    category: 'requirement',
-    highlightSections: ['overview', 'evidence'],
-  },
-];
 
 function buildGlossaryLookup(rawGlossary: RawGlossaryDataset): {
   list: GlossaryTerm[];

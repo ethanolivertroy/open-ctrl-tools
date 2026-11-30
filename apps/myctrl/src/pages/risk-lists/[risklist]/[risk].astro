@@ -93,6 +93,12 @@ const description = control.description.substring(0, 160);
     control={control}
     ksiReferences={getKsiDetailData(control)}
     frameworkId={risklistId}
+    frameworkMeta={{
+      name: config.name,
+      familyLabel: config.familyLabel,
+      basePath: '/risk-lists',
+      isTBD: Boolean(config.tags?.includes('TBD')),
+    }}
     neighbors={neighbors}
     familyName={familyName}
     crosswalkMappings={crosswalkMappings}

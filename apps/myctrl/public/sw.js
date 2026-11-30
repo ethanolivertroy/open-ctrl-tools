@@ -1,19 +1,14 @@
-const CACHE_NAME = 'myctrl-v10';
+const CACHE_NAME = 'myctrl-v11';
 const OFFLINE_URL = '/offline/';
 
-// Pages are listed at their canonical trailing-slash URL: the host redirects
-// `/all` to `/all/`, and a redirected response cannot be replayed for a
-// navigation. Every entry must exist — see service-worker-precache.test.ts.
+// Keep install-time precaching minimal so first-time mobile visits do not
+// download hundreds of kilobytes of unvisited pages in the background.
+// Visited pages are still cached automatically on navigate below.
+// Every entry must exist — see service-worker-precache.test.ts.
 const PRECACHE_URLS = [
   '/',
-  '/all/',
-  '/assess/',
-  '/explore/',
-  '/playbooks/',
   OFFLINE_URL,
   '/manifest.webmanifest',
-  '/data/frameworks/manifest.json',
-  '/data/crosswalk-stats.json',
 ];
 
 async function precache(cache, url) {
@@ -82,24 +77,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first (fallback cache) for unhashed static data JSON so deployments stay fresh
-  if (url.pathname.startsWith('/data/')) {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request)),
-    );
-    return;
-  }
-
-  // Cache-first for immutable hashed assets and fonts
-  if (url.pathname.startsWith('/_astro/') || url.pathname.startsWith('/fonts/')) {
+  // Cache-first for immutable hashed assets, fonts, images, and content-hashed explorer controls
+  if (
+    url.pathname.startsWith('/_astro/') ||
+    url.pathname.startsWith('/fonts/') ||
+    url.pathname.startsWith('/img/') ||
+    url.pathname.startsWith('/data/explorer-controls/')
+  ) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
@@ -112,6 +96,22 @@ self.addEventListener('fetch', (event) => {
             return response;
           }),
       ),
+    );
+    return;
+  }
+
+  // Network-first (fallback cache) for unhashed static data JSON so deployments stay fresh
+  if (url.pathname.startsWith('/data/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request)),
     );
   }
 });

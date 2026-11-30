@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaybookSectionCard from '@/components/playbooks/PlaybookSectionCard.astro';
-import { PageActionBar } from '@/components/docs/PageActionBar';
+import PageActionBar from '@/components/docs/PageActionBar.astro';
 import { TECHNOLOGY_CATEGORIES, getTechnologiesByCategory } from '@/data/technology-guides';
 
 const sections = TECHNOLOGY_CATEGORIES.filter((category) => category.path).map((category) => {
@@ -33,7 +33,6 @@ const sections = TECHNOLOGY_CATEGORIES.filter((category) => category.path).map((
       </h1>
 
       <PageActionBar
-        client:load
         pageTitle="Playbooks"
         markdownUrl="/playbooks.md"
       />

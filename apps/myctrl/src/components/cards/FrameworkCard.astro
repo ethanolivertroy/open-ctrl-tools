@@ -13,7 +13,7 @@ interface Props {
   index?: number;
 }
 
-const { config, stats } = Astro.props;
+const { config, stats, index = 0 } = Astro.props;
 const basePath = getBasePath(config.id);
 const href = `${basePath}/${config.id}`;
 const isLoaded = hasFrameworkData(config.id);
@@ -51,6 +51,7 @@ const primaryTagHref =
 <article
   class:list={[
     'h-full flex flex-col justify-between rounded-lg border border-border/70 bg-card/40 hover:border-foreground/35 hover:bg-card/80 transition-colors p-4 sm:p-5 group relative',
+    index >= 6 && 'framework-card-deferred',
     isTBD && 'opacity-60',
   ]}
 >

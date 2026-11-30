@@ -87,7 +87,11 @@ export function CoverageMatrix() {
   }
 
   if (statsState.status === 'loading') {
-    return <div className="py-12 text-center text-sm text-muted-foreground font-mono">Loading coverage matrix…</div>;
+    return (
+      <div className="min-h-[24rem] py-12 text-center text-sm text-muted-foreground font-mono">
+        Loading coverage matrix…
+      </div>
+    );
   }
 
   const getIntensity = (count: number): number => {

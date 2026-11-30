@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { Button as UiButton } from '@ui-sdk/react/button';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
@@ -29,19 +28,21 @@ const buttonVariants = cva(
   },
 );
 
-export type ButtonProps = Omit<React.ComponentPropsWithoutRef<typeof UiButton>, 'className'> &
+export type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof buttonVariants> & {
     className?: string;
   };
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
-  return (
-    <UiButton
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className, variant, size, ...props }, ref) => (
+    <button
+      ref={ref}
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
     />
-  );
-}
+  ),
+);
+Button.displayName = 'Button';
 
 export { Button, buttonVariants };

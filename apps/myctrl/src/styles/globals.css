@@ -338,6 +338,30 @@
     @apply flex items-center flex-wrap gap-1.5 shrink-0 pl-0 sm:pl-2;
   }
 
+  .ctrl-badge {
+    @apply inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium font-mono leading-relaxed transition-colors;
+  }
+
+  .ctrl-badge-outline {
+    @apply border-border text-foreground;
+  }
+
+  .ctrl-badge-il4-mod {
+    @apply rounded font-sans bg-blue-500/20 text-blue-700 dark:text-blue-400 border-blue-500/30;
+  }
+
+  .ctrl-badge-il4-high {
+    @apply rounded font-sans bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 border-indigo-500/30;
+  }
+
+  .ctrl-badge-il5 {
+    @apply rounded font-sans bg-purple-500/20 text-purple-700 dark:text-purple-400 border-purple-500/30;
+  }
+
+  .ctrl-badge-il6 {
+    @apply rounded font-sans bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30;
+  }
+
   /* Badge variants using Catppuccin colors */
   .badge-low {
     border-color: color-mix(in srgb, var(--ctp-green) 50%, transparent);
@@ -636,6 +660,16 @@
 .family-section-deferred {
   content-visibility: auto;
   contain-intrinsic-size: auto 640px;
+}
+
+.framework-card-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+.playbook-section-deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
 }
 
 @media (min-width: 1024px) {

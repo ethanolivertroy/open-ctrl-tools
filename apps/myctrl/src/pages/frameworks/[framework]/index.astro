@@ -2,7 +2,7 @@
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../components/controls/ControlCard';
 import FavoriteButton from '../../../components/ui/FavoriteButton.astro';
-import { PageActionBar } from '../../../components/docs/PageActionBar';
+import PageActionBar from '../../../components/docs/PageActionBar.astro';
 import FrameworkLicenseNotice from '../../../components/frameworks/FrameworkLicenseNotice.astro';
 import FrameworkFilterBadges from '../../../components/frameworks/FrameworkFilterBadges.astro';
 import { ComplianceHighlightExplorer } from '../../../components/explorer/ComplianceHighlightExplorer';
@@ -75,7 +75,6 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
 
       {!isTBD && (
         <PageActionBar
-          client:load
           pageTitle={`${config.name} v${config.version}`}
           frameworkId={frameworkId}
           markdownUrl={`/frameworks/${frameworkId}.md`}

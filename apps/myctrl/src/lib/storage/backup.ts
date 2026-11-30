@@ -1,3 +1,5 @@
+import { clearLocalStorageCaches } from './local-cache';
+
 export interface BackupTableHandle {
   count(): Promise<number>;
   toArray(): Promise<unknown[]>;
@@ -81,6 +83,7 @@ export async function importBackupPayload(
     } else {
       await applyRestore();
     }
+    clearLocalStorageCaches();
     return 'v2';
   }
   if (candidate.version === 1 && candidate.data) {

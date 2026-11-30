@@ -45,7 +45,7 @@ import {
 } from '@/components/ui/trigger-menu';
 import { Toolbar, ToolbarButton } from '@/components/ui/toolbar';
 import { loadSiteExplorerCatalog } from '@/lib/compliance-explorer/load-site-catalog';
-import { buildComplianceExplorerIndex } from '@/lib/compliance-explorer/fedramp-20x-index';
+import { buildSiteOnlyExplorerIndex } from '@/lib/compliance-explorer/site-only-index';
 import {
   SLASH_COMMANDS,
   autoTokenizeValue,
@@ -125,11 +125,44 @@ function compareFrameworks(ids: string[]) {
   navigateExplorer(frameworkComparisonHash(ids));
 }
 
+type FullIndexBuilder = (siteCatalog?: SiteExplorerCatalog) => FedRamp20xExplorerIndex;
+
+let cachedFullIndexBuilder: FullIndexBuilder | null = null;
+let pendingFullIndexBuilder: Promise<FullIndexBuilder> | null = null;
+
+function loadFullIndexBuilder(): Promise<FullIndexBuilder> {
+  if (cachedFullIndexBuilder) return Promise.resolve(cachedFullIndexBuilder);
+  if (!pendingFullIndexBuilder) {
+    pendingFullIndexBuilder = import('@/lib/compliance-explorer/fedramp-20x-index')
+      .then((mod) => {
+        cachedFullIndexBuilder = mod.buildComplianceExplorerIndex;
+        return mod.buildComplianceExplorerIndex;
+      })
+      .catch((err) => {
+        pendingFullIndexBuilder = null;
+        throw err;
+      });
+  }
+  return pendingFullIndexBuilder;
+}
+
+function readEmbeddedSiteCatalog(scriptId?: string): SiteExplorerCatalog | undefined {
+  if (!scriptId || typeof document === 'undefined') return undefined;
+  const el = document.getElementById(scriptId);
+  if (!el?.textContent) return undefined;
+  try {
+    return JSON.parse(el.textContent) as SiteExplorerCatalog;
+  } catch {
+    return undefined;
+  }
+}
+
 interface ComplianceHighlightExplorerProps {
   variant?: 'full' | 'embedded';
   scope?: 'all' | 'fedramp-20x';
   initialPromptIndex?: number;
   initialSiteCatalog?: SiteExplorerCatalog;
+  coreCatalogScriptId?: string;
   additionalControlsUrl?: string;
 }
 
@@ -306,39 +339,85 @@ export function ComplianceHighlightExplorer({
   scope = 'fedramp-20x',
   initialPromptIndex,
   initialSiteCatalog,
+  coreCatalogScriptId,
   additionalControlsUrl,
 }: ComplianceHighlightExplorerProps) {
-  const [siteCatalog, setSiteCatalog] = React.useState<SiteExplorerCatalog | undefined>(
-    scope === 'all' ? initialSiteCatalog : undefined,
+  const [coreSiteCatalog] = React.useState<SiteExplorerCatalog | undefined>(() =>
+    scope === 'all' ? (initialSiteCatalog ?? readEmbeddedSiteCatalog(coreCatalogScriptId)) : undefined,
   );
+  const [siteCatalog, setSiteCatalog] = React.useState<SiteExplorerCatalog | undefined>(
+    coreSiteCatalog,
+  );
+  const [fullIndexState, setFullIndexState] = React.useState<{ builder: FullIndexBuilder } | null>(
+    () => (cachedFullIndexBuilder ? { builder: cachedFullIndexBuilder } : null),
+  );
+  const fullCatalogRequestedRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
 
   React.useEffect(() => {
-    if (scope !== 'all') {
-      setSiteCatalog(undefined);
-      return;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const ensureFedRampIndexLoaded = React.useCallback((): Promise<FullIndexBuilder | null> => {
+    if (cachedFullIndexBuilder) {
+      const builder = cachedFullIndexBuilder;
+      setFullIndexState((prev) => prev ?? { builder });
+      return Promise.resolve(builder);
     }
-    if (initialSiteCatalog) {
-      setSiteCatalog((prev) => prev ?? initialSiteCatalog);
-    }
-    let cancelled = false;
-    loadSiteExplorerCatalog(initialSiteCatalog, additionalControlsUrl)
+    return loadFullIndexBuilder()
+      .then((builder) => {
+        if (mountedRef.current) {
+          setFullIndexState({ builder });
+        }
+        return builder;
+      })
+      .catch(() => null);
+  }, []);
+
+  const ensureFullCatalogLoaded = React.useCallback(() => {
+    void ensureFedRampIndexLoaded();
+    if (scope !== 'all' || fullCatalogRequestedRef.current) return;
+    fullCatalogRequestedRef.current = true;
+    void loadSiteExplorerCatalog(coreSiteCatalog, additionalControlsUrl)
       .then((catalog) => {
-        if (!cancelled && catalog) {
+        if (mountedRef.current && catalog) {
           setSiteCatalog(catalog);
         }
       })
       .catch(() => {
-        // Core catalog passed via initialSiteCatalog remains available if offline.
+        // Core catalog passed via initialSiteCatalog / inline script remains available if offline.
+        fullCatalogRequestedRef.current = false;
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [initialSiteCatalog, additionalControlsUrl, scope]);
+  }, [coreSiteCatalog, additionalControlsUrl, scope, ensureFedRampIndexLoaded]);
 
-  const index = React.useMemo(
-    () => buildComplianceExplorerIndex(scope === 'all' ? siteCatalog : undefined),
-    [scope, siteCatalog],
-  );
+  React.useEffect(() => {
+    if (scope !== 'all') {
+      setSiteCatalog(undefined);
+      fullCatalogRequestedRef.current = false;
+      void ensureFedRampIndexLoaded();
+      return;
+    }
+    if (coreSiteCatalog) {
+      setSiteCatalog((prev) => prev ?? coreSiteCatalog);
+      // Only fetch the extra 370KB controls payload & FedRAMP 20x data immediately if deep-linked to `#lookup`.
+      if (typeof window !== 'undefined' && explorerRoute().startsWith('#lookup')) {
+        ensureFullCatalogLoaded();
+      }
+      return;
+    }
+    ensureFullCatalogLoaded();
+  }, [coreSiteCatalog, scope, ensureFullCatalogLoaded, ensureFedRampIndexLoaded]);
+
+  const index = React.useMemo(() => {
+    const activeCatalog = scope === 'all' ? siteCatalog : undefined;
+    if (fullIndexState) {
+      return fullIndexState.builder(activeCatalog);
+    }
+    return buildSiteOnlyExplorerIndex(activeCatalog);
+  }, [scope, siteCatalog, fullIndexState]);
 
   const examplePrompts = React.useMemo(
     () => (scope === 'all' ? SITE_EXAMPLE_PROMPTS : EXAMPLE_PROMPTS),
@@ -366,6 +445,15 @@ export function ComplianceHighlightExplorer({
       .filter((fw): fw is FrameworkEntity => fw?.kind === 'framework' && fw.controlCount > 0)
       .slice(0, MAX_COMPARISON_FRAMEWORKS);
   }, [index, route, scope]);
+
+  React.useEffect(() => {
+    if (scope !== 'all') return;
+    const shell = document.getElementById('myctrl-explorer-shell');
+    if (!shell) return;
+    if (browsing) shell.setAttribute('data-explorer-mode', 'mappings');
+    else if (comparison) shell.setAttribute('data-explorer-mode', 'compare');
+    else shell.removeAttribute('data-explorer-mode');
+  }, [browsing, comparison, scope]);
   const draftParsed = React.useMemo(() => parseComposerValue(draft, index), [draft, index]);
   const value = React.useMemo(() => {
     if (!comparison) return draft;
@@ -1278,7 +1366,12 @@ export function ComplianceHighlightExplorer({
 
       {/* Composer Box */}
       <div className="space-y-2.5">
-        <div ref={composerContainerRef} className="relative">
+        <div
+          ref={composerContainerRef}
+          className="relative"
+          onFocusCapture={ensureFullCatalogLoaded}
+          onPointerDownCapture={ensureFullCatalogLoaded}
+        >
           <div
             ref={composerRef}
             className={cn(
@@ -1466,7 +1559,7 @@ export function ComplianceHighlightExplorer({
 
         {/* Empty-state example chips & keyboard tip */}
         {isEmpty && !browsing && !comparison && (
-          <div className="space-y-2.5 pt-1">
+          <div className="explorer-empty-prompts space-y-2.5 pt-1">
             <Toolbar
               aria-label={
                 scope === 'all' ? 'Example GRC queries' : 'Example FedRAMP 20x compliance queries'
@@ -1477,7 +1570,21 @@ export function ComplianceHighlightExplorer({
                 <ToolbarButton
                   key={example.id}
                   type="button"
-                  onClick={() => applyPrompt(example.createValue(index))}
+                  onClick={() => {
+                    ensureFullCatalogLoaded();
+                    const needsFedRamp = scope === 'fedramp-20x' || example.id === 'fedramp-20x-apm';
+                    if (needsFedRamp && !cachedFullIndexBuilder) {
+                      void ensureFedRampIndexLoaded().then((builder) => {
+                        if (!mountedRef.current) return;
+                        const nextIndex = builder
+                          ? builder(scope === 'all' ? siteCatalog : undefined)
+                          : index;
+                        applyPrompt(example.createValue(nextIndex));
+                      });
+                      return;
+                    }
+                    applyPrompt(example.createValue(index));
+                  }}
                 >
                   <span>{example.label}</span>
                 </ToolbarButton>
@@ -1514,7 +1621,7 @@ export function ComplianceHighlightExplorer({
         </div>
       )}
       {comparison && (
-        <React.Suspense fallback={<p role="status">Loading comparison…</p>}>
+        <React.Suspense fallback={<div className="min-h-[24rem]" role="status"><p className="text-sm text-muted-foreground">Loading comparison…</p></div>}>
           <FrameworkComparison frameworks={index.frameworks} selected={comparison} onChange={compareFrameworks} />
           {comparisonBrief && (
             <details className="space-y-2 text-sm">
@@ -1524,7 +1631,11 @@ export function ComplianceHighlightExplorer({
           )}
         </React.Suspense>
       )}
-      {browsing && <React.Suspense fallback={<p role="status">Loading mappings…</p>}><MappingBrowser route={route} /></React.Suspense>}
+      {browsing && (
+        <React.Suspense fallback={<div className="min-h-[24rem]" role="status"><p className="text-sm text-muted-foreground">Loading mappings…</p></div>}>
+          <MappingBrowser route={route} />
+        </React.Suspense>
+      )}
       {!comparison && !browsing && mappingRequest && <MappingResult request={mappingRequest} />}
 
       {/* Token Inspector Popover */}
