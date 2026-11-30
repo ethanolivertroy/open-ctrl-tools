@@ -94,15 +94,6 @@ void main() {
   tone += pinpoint;
   warm = max(warm, pinpoint);
 
-  // A second, finer curve crosses the horizon at orbital altitude.
-  float track = mix(1.05 - .56 * uv.x + .37 * bend * bend,
-                    .51 - .18 * uv.x + .10 * bend * bend, portrait) - .09 * orbit;
-  float along = uv.x - mix(.66, .85, orbit);
-  float distanceToTrack = abs(uv.y - track);
-  float rail = exp(-distanceToTrack * 300.0);
-  tone += orbit * (rail * (.25 + .60 * exp(-along * along * 18.0))
-        + .62 * exp(-length(vec2(along * aspect, distanceToTrack)) * 260.0));
-
   // Leave quiet sky around the text. Portrait layouts have copy below the plume.
   float copyMask = (1.0 - smoothstep(.19, .62, uv.x)) * (1.0 - portrait)
                  + portrait * (1.0 - smoothstep(.0, .21, abs(uv.y - .53)));
