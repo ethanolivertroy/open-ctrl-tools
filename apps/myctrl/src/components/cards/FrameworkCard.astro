@@ -4,7 +4,7 @@
  */
 import type { FrameworkConfig } from '../../data/types';
 import { getBasePath, getStats, hasFrameworkData, isLocalFrameworkData } from '../../data/controls';
-import { FavoriteButton } from '../ui/FavoriteButton';
+import FavoriteButton from '../ui/FavoriteButton.astro';
 import FrameworkFilterBadges from '../frameworks/FrameworkFilterBadges.astro';
 
 interface Props {
@@ -66,7 +66,7 @@ const primaryTagHref =
         </h3>
       </a>
       <div class="shrink-0 -mt-1 -mr-1.5">
-        <FavoriteButton client:visible frameworkId={config.id} showOnHover={false} />
+        <FavoriteButton frameworkId={config.id} />
       </div>
     </div>
 
