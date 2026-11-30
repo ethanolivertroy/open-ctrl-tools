@@ -172,7 +172,9 @@ Records keep a `draft` / `review` / `published` lifecycle, viewer NDAs are simpl
 
 ## Deploying to Cloudflare
 
-Cloudflare's Deploy Button can target this subdirectory directly (`https://deploy.workers.cloudflare.com/?url=https://github.com/ethanolivertroy/open-ctrl-tools/tree/main/apps/trust-me-bro-center`) once the repository is public to clone it standalone and provision D1 and R2 bindings. For Cloudflare Workers Builds (Git integration), set **Root directory** to `apps/trust-me-bro-center` and **Build watch paths** to `apps/trust-me-bro-center/*`.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Ftrust-me-bro-center)
+
+Cloudflare's Deploy Button clones `apps/trust-me-bro-center` standalone and provisions the D1 (`DB`) and R2 (`DOCUMENTS`) bindings. Make sure **R2 is enabled** on the target Cloudflare account before deploying, and set `ADMIN_TOKEN` to a unique high-entropy Worker secret (never a placeholder). When connecting via Cloudflare Workers Builds (Git integration), use `npm run deploy` as the **Deploy command** so D1 migrations apply before `wrangler deploy`; if connecting the monorepo directly, set **Root directory** to `apps/trust-me-bro-center` and **Build watch paths** to `apps/trust-me-bro-center/*`.
 
 Manual deployment:
 
