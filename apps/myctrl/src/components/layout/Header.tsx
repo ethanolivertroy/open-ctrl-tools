@@ -126,7 +126,7 @@ const MOBILE_CATEGORY_LINKS: NavLink[] = [
 
 const MOBILE_TOOL_LINKS: NavLink[] = [
   { href: '/explore', label: 'GRC Explorer', featured: true },
-  { href: '/assess', label: 'Assessment Workbench', featured: true },
+  { href: '/assess', label: 'Gap Analysis Demo' },
   { href: '/compare', label: 'Compare Frameworks' },
   { href: '/compare/controls', label: 'Compare Controls' },
   { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },

@@ -7,7 +7,9 @@ description: Parse self-licensed security frameworks and crosswalks into gitigno
 
 Use this skill when helping a user configure **apps/myctrl** with standards, frameworks, or crosswalk workbooks that they have licensed or obtained directly (for example: PCI DSS, ISO/IEC 27001/27002/27701/42001/23894, SOC 2 TSC, CIS Controls v8, AIUC-1, Adobe CCF, Canada ITSP.10.171, HITRUST CSF, COBIT, CSA CCM, TISAX, or SCF STRM workbooks).
 
-`myctrl` never redistributes commercial, proprietary, non-derivative (`CC BY-ND`), share-alike non-commercial (`CC BY-NC-SA`), or third-party derived crosswalk files. Instead, any JSON placed in the gitignored `src/data/local/` and `src/data/local/crosswalks/` directories is automatically merged into the local catalog, search index, crosswalk viewer, gap assessment workflows, and REST API.
+`myctrl` never redistributes commercial, proprietary, non-derivative (`CC BY-ND`), share-alike non-commercial (`CC BY-NC-SA`), or third-party derived crosswalk files. Instead, any JSON placed in the gitignored `src/data/local/` and `src/data/local/crosswalks/` directories is automatically merged into the local catalog, search index, crosswalk viewer, and REST API.
+
+The same overlay files work unchanged in [`apps/selfgap`](../../../selfgap), the gap-assessment app in this repository: copy them into `apps/selfgap/src/data/local/` to use licensed standards in assessments. myctrl's own `/assess` page is a fixed demo (FedRAMP 20x and NIST CSF 2.0) and does not read the overlay.
 
 ## 1. Local Overlay Locations (Gitignored)
 
@@ -122,7 +124,7 @@ Drop matching `<id>.json` files into `src/data/local/` to populate any of these 
 | `cobit` | COBIT | Proprietary | https://www.isaca.org/resources/cobit |
 | `fair` | FAIR | Open License (external) | https://www.fairinstitute.org/ |
 
-Note on `assessment-frameworks.ts`: placing a valid `src/data/local/aiuc-1.json` automatically enables AIUC-1 in the Assessment Dashboard UI (`getAvailableAssessmentFrameworks()`).
+Note on assessments: gap assessments live in `apps/selfgap`. Placing a valid `aiuc-1.json` in `apps/selfgap/src/data/local/` enables AIUC-1 as an assessment framework there (`getAvailableAssessmentFrameworks()` in `apps/selfgap/src/lib/assessment-frameworks.ts`).
 
 ## 4. Crosswalk Overlay Schemas (`src/data/local/crosswalks/<filename>.json`)
 
@@ -149,7 +151,7 @@ Note on `assessment-frameworks.ts`: placing a valid `src/data/local/aiuc-1.json`
 10. `cjis-fedramp-crosswalk.json`:
    Required properties: `cjis_to_fedramp`, `fedramp_to_cjis` (+ optional `metadata`).
 11. `ccf-crosswalks.json` & `ccf-extended-crosswalks.json`:
-   Required properties: `ccf_to_framework` and `framework_to_ccf`, each shaped as `{ "<framework-id>": { "<id>": ["<mapped-id>", ...] } }`. Enables transitive bridge lookups and assessment auto-fill for SOC 2, PCI DSS, ISO 27001, CIS, etc.
+   Required properties: `ccf_to_framework` and `framework_to_ccf`, each shaped as `{ "<framework-id>": { "<id>": ["<mapped-id>", ...] } }`. Enables transitive bridge lookups here, and assessment auto-fill in `apps/selfgap`, for SOC 2, PCI DSS, ISO 27001, CIS, etc.
 
 ## 5. Local Development & Querying via API
 

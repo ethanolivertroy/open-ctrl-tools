@@ -1,7 +1,7 @@
 {
   "name": "myctrl.tools — Security Control Reference",
   "short_name": "myctrl",
-  "description": "Search and compare security compliance frameworks, crosswalks, playbooks, and local gap assessments.",
+  "description": "Search and compare security compliance frameworks, crosswalks, playbooks, and a gap analysis demo.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

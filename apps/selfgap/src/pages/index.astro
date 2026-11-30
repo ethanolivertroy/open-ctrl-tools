@@ -1,0 +1,79 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Private compliance gap assessments"
+  description="Run browser-local compliance gap assessments and publish a configuration-driven trust center from infrastructure you control."
+  showSidebar={false}
+>
+  <div class="mx-auto max-w-6xl space-y-20 px-4 py-12 sm:py-20">
+    <section class="mx-auto max-w-4xl space-y-8 text-center">
+      <div class="inline-flex rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium uppercase tracking-[0.18em] text-primary">
+        Private by default
+      </div>
+      <div class="space-y-5">
+        <h1 class="text-4xl font-bold tracking-tight sm:text-6xl">
+          Know the gap. Keep the evidence under your control.
+        </h1>
+        <p class="mx-auto max-w-3xl text-lg leading-8 text-muted-foreground">
+          selfgap is a self-hostable compliance workspace for assessing readiness, organizing remediation,
+          transferring complete assessments, and publishing reviewed trust-center content without turning
+          private assessment data into a hosted database.
+        </p>
+      </div>
+      <div class="flex flex-col justify-center gap-3 sm:flex-row">
+        <a href="/assess" class="rounded-lg bg-primary px-6 py-3 font-medium text-primary-foreground transition-opacity hover:opacity-90">
+          Open assessments
+        </a>
+        <a href="/trust-center" class="rounded-lg border border-border bg-card px-6 py-3 font-medium text-foreground transition-colors hover:bg-muted">
+          View trust center
+        </a>
+      </div>
+    </section>
+
+    <section class="grid gap-5 md:grid-cols-3">
+      <article class="rounded-2xl border border-border bg-card p-6">
+        <p class="mb-3 text-sm font-medium text-primary">Assess</p>
+        <h2 class="text-xl font-semibold">Operational gap analysis</h2>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">
+          Track implementation, ownership, notes, evidence references, cryptographic modules, readiness,
+          and remediation across supported frameworks.
+        </p>
+      </article>
+      <article class="rounded-2xl border border-border bg-card p-6">
+        <p class="mb-3 text-sm font-medium text-primary">Transfer</p>
+        <h2 class="text-xl font-semibold">Portable, non-destructive work</h2>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">
+          Move a complete assessment between deployments with related records remapped to a new identity,
+          or back up the full browser workspace without exporting provider keys by default.
+        </p>
+      </article>
+      <article class="rounded-2xl border border-border bg-card p-6">
+        <p class="mb-3 text-sm font-medium text-primary">Publish</p>
+        <h2 class="text-xl font-semibold">An explicit public boundary</h2>
+        <p class="mt-3 text-sm leading-6 text-muted-foreground">
+          Publish only reviewed trust-center configuration. Private assessments, evidence, internal notes,
+          and provider credentials never populate the public page automatically.
+        </p>
+      </article>
+    </section>
+
+    <section class="grid gap-10 rounded-2xl border border-border bg-muted/30 p-8 md:grid-cols-[1.1fr_0.9fr] md:p-12">
+      <div class="space-y-4">
+        <p class="text-sm font-medium uppercase tracking-[0.16em] text-primary">Local data model</p>
+        <h2 class="text-3xl font-semibold tracking-tight">The browser is the private workspace.</h2>
+        <p class="leading-7 text-muted-foreground">
+          Assessment records live in IndexedDB through Dexie. Cloudflare serves the application and may
+          provide Astro session KV, but the application does not use Workers KV as its assessment database.
+        </p>
+      </div>
+      <ul class="space-y-3 text-sm text-muted-foreground">
+        <li class="rounded-lg border border-border bg-background/70 px-4 py-3">Customer-owned deployment</li>
+        <li class="rounded-lg border border-border bg-background/70 px-4 py-3">Browser-local assessment records</li>
+        <li class="rounded-lg border border-border bg-background/70 px-4 py-3">Explicit export and restore controls</li>
+        <li class="rounded-lg border border-border bg-background/70 px-4 py-3">Configuration-only public trust center</li>
+      </ul>
+    </section>
+  </div>
+</BaseLayout>

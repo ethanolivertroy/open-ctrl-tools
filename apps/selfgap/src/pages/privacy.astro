@@ -1,0 +1,91 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getStats, getFrameworkConfig } from '../data/controls';
+import FrameworkCard from '../components/cards/FrameworkCard.astro';
+
+// Privacy frameworks grouped by jurisdiction
+const jurisdictions = {
+  'U.S. Federal': ['hipaa-security', 'us-dpf', 'fipps'],
+  'U.S. State': ['ccpa', 'nv-reg5', 'or-cpa', 'tn-ipa', 'tx-cdpa', 'va-cdpa'],
+  'International': ['gdpr', 'india-dpdpa', 'sa-pdpl', 'apec-privacy', 'oecd-privacy'],
+  'Standards': ['iso-27701', 'iso-29100', 'dpmp'],
+};
+
+// Build content for all jurisdictions
+const jurisdictionContent = Object.entries(jurisdictions).map(([jurisdiction, ids]) => ({
+  jurisdiction,
+  frameworks: ids.map(id => {
+    try {
+      return {
+        config: getFrameworkConfig(id),
+        stats: getStats(id),
+      };
+    } catch {
+      return null;
+    }
+  }).filter(Boolean),
+})).filter(j => j.frameworks.length > 0);
+
+const totalItems = jurisdictionContent.flatMap(j => j.frameworks).reduce((sum, fw) => sum + (fw?.stats?.total || 0), 0);
+const totalFrameworks = jurisdictionContent.flatMap(j => j.frameworks).length;
+---
+
+<BaseLayout title="Privacy Frameworks" showSidebar={false}>
+  <div class="max-w-4xl mx-auto space-y-12 py-12">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-foreground">Privacy</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1.5 text-sm font-mono rounded border bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400">
+          Privacy
+        </span>
+        <h1 class="text-3xl font-bold tracking-tight">
+          Privacy Frameworks
+        </h1>
+      </div>
+
+      <p class="text-muted-foreground max-w-2xl">
+        Data protection and privacy regulations from around the world.
+        {totalItems.toLocaleString()} items across {totalFrameworks} framework{totalFrameworks !== 1 ? 's' : ''}.
+      </p>
+    </header>
+
+    <!-- Info Section -->
+    <section class="p-4 rounded-lg border border-border bg-card/50">
+      <div class="flex gap-3">
+        <svg class="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <div class="text-sm text-muted-foreground">
+          <p>
+            Privacy frameworks establish requirements for protecting personal data, managing consent, and ensuring individuals' rights over their information.
+            These range from comprehensive regulations like GDPR to sector-specific standards like HIPAA.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Frameworks by Jurisdiction -->
+    {jurisdictionContent.map(({ jurisdiction, frameworks }, sectionIndex) => (
+      <section class="space-y-6">
+        <div class="section-number">
+          <span class="section-number-text">{String(sectionIndex + 1).padStart(2, '0')}</span>
+          <span class="section-number-divider">&mdash;</span>
+          <span class="section-number-label">{jurisdiction}</span>
+          <span class="text-sm font-normal text-muted-foreground ml-2">({frameworks.length})</span>
+        </div>
+
+        <div class="grid gap-6">
+          {frameworks.map(({ config, stats }, i) => (
+            config && <FrameworkCard config={config} stats={stats} index={i} />
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</BaseLayout>

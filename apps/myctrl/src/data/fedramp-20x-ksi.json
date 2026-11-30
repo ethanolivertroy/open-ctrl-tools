@@ -2,7 +2,7 @@
   "framework": {
     "id": "fedramp-20x-ksi",
     "name": "FedRAMP 20x KSI",
-    "version": "2026.07.14.01",
+    "version": "2026.11.02.01",
     "description": "Key Security Indicators from the FedRAMP Consolidated Rules for 2026"
   },
   "families": {
@@ -26,19 +26,31 @@
       "impact_low": true,
       "impact_moderate": true,
       "related_controls": [
-        "cp-3",
-        "ir-2",
-        "ps-6",
         "at-2",
         "at-2.2",
         "at-2.3",
+        "at-3",
         "at-3.5",
         "at-4",
+        "cm-11",
+        "cp-3",
+        "cp-3.1",
+        "ir-2",
+        "ir-2.1",
+        "ir-2.2",
         "ir-2.3",
-        "at-3",
+        "ir-9.2",
+        "ir-9.4",
+        "pl-4",
+        "pl-4.1",
+        "ps-6",
         "sr-11.1"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cm-11, cp-3.1, ir-2.1, ir-2.2, ir-9.2, ir-9.4, pl-4, pl-4.1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -98,14 +110,20 @@
       "fka": "KSI-CMT-01",
       "related_controls": [
         "au-2",
+        "ca-7.4",
         "cm-3",
+        "cm-3.1",
         "cm-3.2",
+        "cm-3.6",
         "cm-4.2",
         "cm-6",
-        "cm-8.3",
-        "ma-2"
+        "cm-8.3"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ca-7.4, cm-3.1, cm-3.6; removed ma-2."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -295,9 +313,15 @@
         "cm-3",
         "cm-3.2",
         "cm-4.2",
+        "cm-6.2",
+        "ir-9.4",
         "si-2"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cm-6.2, ir-9.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -356,9 +380,16 @@
       "fka": "KSI-CNA-04",
       "related_controls": [
         "cm-2",
+        "cm-8.4",
+        "cp-10.4",
+        "ir-9.4",
         "si-3"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cm-8.4, cp-10.4, ir-9.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -413,9 +444,23 @@
       "fka": "KSI-CNA-08",
       "related_controls": [
         "ca-2.1",
-        "ca-7.1"
+        "cm-11",
+        "cm-6.2",
+        "cp-10.4",
+        "ir-9.4",
+        "sc-24",
+        "sc-7.18",
+        "si-4.22",
+        "si-7",
+        "si-7.1",
+        "si-7.5",
+        "si-7.7"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cm-11, cm-6.2, cp-10.4, ir-9.4, sc-24, sc-7.18, si-4.22, si-7, si-7.1, si-7.5, si-7.7; removed ca-7.1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -476,9 +521,14 @@
       "related_controls": [
         "ac-17.3",
         "cm-2",
-        "pl-10"
+        "pl-10",
+        "sc-7.18"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added sc-7.18."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -487,8 +537,7 @@
       "terms": [
         "Information Resource",
         "Machine-Based (Information Resources)",
-        "Persistently",
-        "Provider"
+        "Persistently"
       ],
       "assessment_questions": [
         {
@@ -543,17 +592,22 @@
         "ac-18.3",
         "ac-20.1",
         "ca-9",
+        "sc-10",
+        "sc-7.18",
         "sc-7.3",
         "sc-7.4",
         "sc-7.5",
         "sc-7.8",
         "sc-8",
-        "sc-10",
         "si-10",
         "si-11",
         "si-16"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added sc-7.18."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -611,7 +665,15 @@
       "impact_low": true,
       "impact_moderate": true,
       "fka": "KSI-CNA-06",
+      "related_controls": [
+        "cp-2.5",
+        "sc-12.1"
+      ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cp-2.5, sc-12.1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -673,10 +735,22 @@
         "ac-17.3",
         "ca-9",
         "cm-7.1",
+        "sc-7.10",
+        "sc-7.18",
+        "sc-7.20",
+        "sc-7.21",
         "sc-7.5",
+        "si-10",
+        "si-4.11",
+        "si-4.18",
+        "si-4.4",
         "si-8"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added sc-7.10, sc-7.18, sc-7.20, sc-7.21, si-10, si-4.11, si-4.18, si-4.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -735,11 +809,17 @@
       "impact_moderate": true,
       "fka": "KSI-CNA-05",
       "related_controls": [
+        "ir-4.2",
         "sc-5",
+        "sc-7.18",
         "si-8",
         "si-8.2"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-4.2, sc-7.18."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -800,14 +880,22 @@
       "related_controls": [
         "ac-12",
         "ac-17.3",
+        "ac-4.21",
         "ca-9",
+        "cm-11",
+        "sc-10",
         "sc-4",
         "sc-7",
+        "sc-7.20",
+        "sc-7.21",
         "sc-7.7",
-        "sc-8",
-        "sc-10"
+        "sc-8"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-4.21, cm-11, sc-7.20, sc-7.21."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -864,17 +952,22 @@
       "impact_moderate": true,
       "fka": "KSI-IAM-07",
       "related_controls": [
+        "ac-2.13",
         "ac-2.2",
         "ac-2.3",
-        "ac-2.13",
         "ac-6.7",
-        "ia-4.4",
         "ia-12",
         "ia-12.2",
         "ia-12.3",
-        "ia-12.5"
+        "ia-12.5",
+        "ia-4.4",
+        "ia-8.4"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ia-8.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -928,21 +1021,29 @@
       "impact_moderate": true,
       "fka": "KSI-IAM-02",
       "related_controls": [
-        "ac-3",
-        "ia-5.1",
-        "ia-5.2",
-        "ia-5.6",
-        "ia-6",
         "ac-2",
+        "ac-3",
         "ia-2",
         "ia-2.1",
         "ia-2.2",
+        "ia-2.6",
         "ia-2.8",
         "ia-5",
+        "ia-5.1",
+        "ia-5.2",
+        "ia-5.6",
+        "ia-5.8",
+        "ia-6",
         "ia-8",
+        "ia-8.2",
+        "ia-8.4",
         "sc-23"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ia-2.6, ia-5.8, ia-8.2, ia-8.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -996,42 +1097,64 @@
       "impact_moderate": true,
       "fka": "KSI-IAM-05",
       "related_controls": [
-        "ac-2.5",
-        "ac-2.6",
-        "ac-3",
-        "ac-4",
-        "ac-6",
         "ac-12",
         "ac-14",
         "ac-17",
         "ac-17.1",
         "ac-17.2",
         "ac-17.3",
+        "ac-18.4",
+        "ac-2.11",
+        "ac-2.5",
+        "ac-2.6",
+        "ac-2.7",
+        "ac-2.9",
         "ac-20",
         "ac-20.1",
+        "ac-21",
+        "ac-3",
+        "ac-4",
+        "ac-6",
+        "ac-6.3",
+        "ac-6.8",
+        "au-12.3",
+        "au-6.7",
         "cm-2.7",
+        "cm-5.1",
+        "cm-5.5",
+        "cm-7.2",
         "cm-9",
+        "ia-11",
         "ia-2",
         "ia-3",
         "ia-4",
         "ia-4.4",
         "ia-5.2",
         "ia-5.6",
-        "ia-11",
+        "ir-4.6",
+        "ir-9.4",
         "ps-2",
         "ps-3",
         "ps-4",
         "ps-5",
         "ps-6",
-        "sc-4",
+        "ra-5.5",
+        "sc-2",
         "sc-20",
         "sc-21",
         "sc-22",
         "sc-23",
+        "sc-3",
         "sc-39",
-        "si-3"
+        "sc-4",
+        "si-3",
+        "si-4.19"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-18.4, ac-2.11, ac-2.7, ac-2.9, ac-21, ac-6.3, ac-6.8, au-12.3, au-6.7, cm-5.1, cm-5.5, cm-7.2, ir-4.6, ir-9.4, ra-5.5, sc-2, sc-3, si-4.19."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1088,27 +1211,38 @@
       "impact_moderate": true,
       "fka": "KSI-IAM-04",
       "related_controls": [
+        "ac-17",
+        "ac-17.4",
         "ac-2",
         "ac-2.1",
+        "ac-2.11",
         "ac-2.2",
         "ac-2.3",
         "ac-2.4",
         "ac-2.6",
+        "ac-2.7",
+        "ac-20.1",
+        "ac-21",
         "ac-3",
         "ac-4",
         "ac-5",
         "ac-6",
         "ac-6.1",
+        "ac-6.10",
         "ac-6.2",
+        "ac-6.3",
         "ac-6.5",
         "ac-6.7",
+        "ac-6.8",
         "ac-6.9",
-        "ac-6.10",
         "ac-7",
-        "ac-20.1",
-        "ac-17",
+        "au-10",
+        "au-12.3",
         "au-9.4",
+        "ca-3.6",
         "cm-5",
+        "cm-5.1",
+        "cm-5.5",
         "cm-7",
         "cm-7.2",
         "cm-7.5",
@@ -1116,6 +1250,7 @@
         "ia-4",
         "ia-4.4",
         "ia-7",
+        "ir-4.6",
         "ps-2",
         "ps-3",
         "ps-4",
@@ -1125,9 +1260,14 @@
         "ra-5.5",
         "sc-2",
         "sc-23",
+        "sc-3",
         "sc-39"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-17.4, ac-2.11, ac-2.7, ac-21, ac-6.3, ac-6.8, au-10, au-12.3, ca-3.6, cm-5.1, cm-5.5, ir-4.6, sc-3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1186,13 +1326,20 @@
       "related_controls": [
         "ac-2",
         "ac-2.2",
+        "ac-2.9",
         "ac-4",
         "ac-6.5",
+        "au-10",
+        "ia-2.5",
         "ia-3",
         "ia-5.2",
         "ra-5.5"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-2.9, au-10, ia-2.5."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1251,13 +1398,30 @@
       "related_controls": [
         "ac-2",
         "ac-2.1",
-        "ac-2.3",
+        "ac-2.11",
+        "ac-2.12",
         "ac-2.13",
+        "ac-2.3",
         "ac-7",
+        "au-6.5",
+        "cm-5.1",
+        "cm-6.2",
+        "ir-4.2",
+        "ir-4.6",
         "ps-4",
-        "ps-8"
+        "ps-8",
+        "si-4",
+        "si-4.1",
+        "si-4.19",
+        "si-4.20",
+        "si-4.22",
+        "si-4.4"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-2.11, ac-2.12, au-6.5, cm-5.1, cm-6.2, ir-4.2, ir-4.6, si-4, si-4.1, si-4.19, si-4.20, si-4.22, si-4.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1317,9 +1481,15 @@
         "ir-3",
         "ir-4",
         "ir-4.1",
-        "ir-8"
+        "ir-5.1",
+        "ir-8",
+        "ir-9.3"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-5.1, ir-9.3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1379,6 +1549,7 @@
       "related_controls": [
         "ir-4",
         "ir-4.1",
+        "ir-4.11",
         "ir-6",
         "ir-6.1",
         "ir-6.3",
@@ -1386,9 +1557,14 @@
         "ir-7.1",
         "ir-8",
         "ir-8.1",
+        "ir-9.3",
         "si-4.5"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-4.11, ir-9.3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1450,10 +1626,18 @@
         "ir-3",
         "ir-4",
         "ir-4.1",
+        "ir-4.11",
+        "ir-4.4",
         "ir-5",
-        "ir-8"
+        "ir-5.1",
+        "ir-8",
+        "ra-5.8"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-4.11, ir-4.4, ir-5.1, ra-5.8."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1512,9 +1696,15 @@
       "impact_moderate": true,
       "fka": "KSI-MLA-08",
       "related_controls": [
+        "au-12.3",
+        "au-6.7",
         "si-11"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added au-12.3, au-6.7."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1571,12 +1761,19 @@
       "impact_moderate": true,
       "fka": "KSI-MLA-05",
       "related_controls": [
+        "ac-19",
         "ca-7",
         "cm-2",
         "cm-6",
+        "cm-6.1",
+        "ra-3",
         "si-7.7"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-19, cm-6.1, ra-3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1635,18 +1832,28 @@
       "impact_moderate": true,
       "fka": "KSI-MLA-07",
       "related_controls": [
-        "ac-2.4",
-        "ac-6.9",
         "ac-17.1",
+        "ac-2.4",
         "ac-20.1",
-        "au-2",
-        "au-7.1",
+        "ac-6.9",
+        "au-10",
         "au-12",
+        "au-2",
+        "au-7",
+        "au-7.1",
+        "cm-5.1",
+        "ir-9.4",
+        "si-4.19",
+        "si-4.20",
         "si-4.4",
         "si-4.5",
         "si-7.7"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added au-10, au-7, cm-5.1, ir-9.4, si-4.19, si-4.20."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1706,24 +1913,32 @@
       "related_controls": [
         "ac-17.1",
         "ac-20.1",
+        "au-11",
+        "au-12.1",
         "au-2",
         "au-3",
         "au-3.1",
         "au-4",
         "au-5",
+        "au-5.1",
         "au-6.1",
         "au-6.3",
+        "au-6.4",
+        "au-6.5",
         "au-7",
         "au-7.1",
         "au-8",
         "au-9",
-        "au-11",
         "ir-4.1",
+        "si-4.16",
         "si-4.2",
-        "si-4.4",
-        "si-7.7"
+        "si-4.4"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added au-12.1, au-5.1, au-6.4, au-6.5, si-4.16; removed si-7.7."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1785,10 +2000,17 @@
         "au-2",
         "au-6",
         "au-6.1",
+        "au-7",
+        "ra-5.8",
         "si-4",
+        "si-4.19",
         "si-4.4"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added au-7, ra-5.8, si-4.19."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1845,15 +2067,21 @@
       "impact_moderate": true,
       "fka": "KSI-PIY-01",
       "related_controls": [
+        "cm-12",
+        "cm-12.1",
         "cm-2.2",
         "cm-7.5",
         "cm-8",
         "cm-8.1",
-        "cm-12",
-        "cm-12.1",
+        "cm-8.2",
+        "cm-8.4",
         "cp-2.8"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added cm-8.2, cm-8.4."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -1916,8 +2144,7 @@
         }
       ],
       "terms": [
-        "Persistently",
-        "Provider"
+        "Persistently"
       ],
       "assessment_questions": [
         {
@@ -1969,9 +2196,11 @@
       "related_controls": [
         "ac-5",
         "ca-2",
+        "ca-2.2",
         "cp-2.1",
         "cp-4.1",
         "ir-3.2",
+        "ir-4.11",
         "pm-3",
         "sa-2",
         "sa-3",
@@ -1979,13 +2208,16 @@
       ],
       "updated": [
         {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ca-2.2, ir-4.11."
+        },
+        {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
         }
       ],
       "terms": [
-        "Persistently",
-        "Provider"
+        "Persistently"
       ],
       "assessment_questions": [
         {
@@ -2038,17 +2270,23 @@
         "ac-5",
         "au-3.3",
         "cm-3.4",
+        "ia-5.7",
         "pl-8",
         "pm-7",
+        "ra-9",
         "sa-3",
         "sa-8",
-        "sc-4",
         "sc-18",
+        "sc-4",
         "si-10",
         "si-11",
         "si-16"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ia-5.7, ra-9."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2115,7 +2353,6 @@
       ],
       "terms": [
         "Persistently",
-        "Provider",
         "Vulnerability"
       ],
       "assessment_questions": [
@@ -2170,10 +2407,13 @@
         "cp-6",
         "cp-9",
         "cp-10",
-        "cp-10.2",
-        "si-12"
+        "cp-10.2"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: removed si-12."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2316,8 +2556,7 @@
         }
       ],
       "terms": [
-        "Persistently",
-        "Provider"
+        "Persistently"
       ],
       "assessment_questions": [
         {
@@ -2367,6 +2606,7 @@
       "impact_moderate": true,
       "fka": "KSI-RPL-04",
       "related_controls": [
+        "cp-10",
         "cp-2.1",
         "cp-2.3",
         "cp-4",
@@ -2374,11 +2614,16 @@
         "cp-6",
         "cp-6.1",
         "cp-9.1",
-        "cp-10",
         "ir-3",
-        "ir-3.2"
+        "ir-3.2",
+        "ir-9.3",
+        "sc-12.1"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-9.3, sc-12.1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2431,25 +2676,53 @@
       "control_id": "KSI-SCR-MIT",
       "title": "Mitigating Supply Chain Risk",
       "family": "SCR",
-      "description": "Persistently identify, review, and mitigate potential supply chain risks.",
+      "description": "Potential supply chain risks are persistently identified, reviewed, and mitigated.",
       "impact_low": true,
       "impact_moderate": true,
       "fka": "KSI-TPR-03",
       "related_controls": [
+        "ac-19",
         "ac-20",
+        "ca-7.4",
+        "ra-3",
         "ra-3.1",
-        "sa-9",
         "sa-10",
         "sa-11",
+        "sa-11.1",
+        "sa-11.2",
+        "sa-15",
         "sa-15.3",
+        "sa-16",
+        "sa-17",
+        "sa-21",
         "sa-22",
+        "sa-4",
+        "sa-4.1",
+        "sa-4.2",
+        "sa-4.5",
+        "sa-4.9",
+        "sa-9",
+        "sa-9.1",
+        "sa-9.2",
+        "sa-9.5",
+        "sc-18",
         "si-7.1",
+        "si-7.15",
+        "sr-2",
+        "sr-3",
         "sr-5",
-        "sr-6",
-        "ca-7.4",
-        "sc-18"
+        "sr-6"
       ],
       "updated": [
+        {
+          "date": "2026-10-31",
+          "comment": "Changed wording order without any material impact to align with KSI standard language. Was: Persistently identify, review, and mitigate potential supply chain risks.",
+          "issue": "https://github.com/FedRAMP/rules/issues/42"
+        },
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-19, ra-3, sa-11.1, sa-11.2, sa-15, sa-16, sa-17, sa-21, sa-4, sa-4.1, sa-4.2, sa-4.5, sa-4.9, sa-9.1, sa-9.2, sa-9.5, si-7.15, sr-2, sr-3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2506,18 +2779,26 @@
       "impact_moderate": true,
       "fka": "KSI-RSC-MON",
       "related_controls": [
+        "ac-19",
         "ac-20",
+        "ca-2.3",
         "ca-3",
         "ir-6.3",
         "ps-7",
+        "ra-3",
         "ra-5",
         "sa-9",
         "si-5",
+        "sr-3",
         "sr-5",
         "sr-6",
         "sr-8"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-19, ca-2.3, ra-3, sr-3."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2576,18 +2857,26 @@
       "fka": "KSI-SVC-04",
       "related_controls": [
         "ac-2.4",
+        "ac-6.8",
         "cm-2",
         "cm-2.2",
         "cm-2.3",
         "cm-6",
         "cm-7.1",
-        "pl-9",
         "pl-10",
+        "pl-9",
         "sa-5",
+        "sc-45",
+        "sc-45.1",
+        "sc-7.18",
         "si-5",
         "sr-10"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-6.8, sc-45, sc-45.1, sc-7.18."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2651,9 +2940,14 @@
         "ia-5.2",
         "ia-5.6",
         "sc-12",
+        "sc-12.1",
         "sc-17"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added sc-12.1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2711,17 +3005,24 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-01",
       "related_controls": [
-        "cm-7.1",
+        "ca-7.4",
         "cm-12.1",
-        "ma-2",
+        "cm-5.5",
+        "cm-7.1",
+        "ir-9.4",
         "pl-8",
-        "sc-7",
+        "ra-3",
         "sc-39",
+        "sc-7",
         "si-2.2",
         "si-4",
         "sr-10"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ca-7.4, cm-5.5, ir-9.4, ra-3; removed ma-2."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2779,9 +3080,17 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-08",
       "related_controls": [
-        "sc-4"
+        "ac-19",
+        "ir-9.4",
+        "sc-12.1",
+        "sc-4",
+        "sc-7.18"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-19, ir-9.4, sc-12.1, sc-7.18."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2841,17 +3150,23 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-10",
       "related_controls": [
+        "ir-9",
         "si-12.3",
-        "si-18.4"
+        "si-18.4",
+        "si-8",
+        "si-8.2"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ir-9, si-8, si-8.2."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
         }
       ],
       "terms": [
-        "Agency",
         "Federal Customer Data",
         "Promptly"
       ],
@@ -2903,20 +3218,31 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-SNT",
       "related_controls": [
-        "ac-1",
+        "ac-11",
+        "ac-11.1",
         "ac-17.2",
+        "ac-19.5",
+        "ac-21",
         "cp-9.8",
-        "sc-8",
-        "sc-8.1",
+        "ir-9.4",
         "sc-13",
         "sc-20",
         "sc-21",
         "sc-22",
         "sc-23",
         "sc-28",
-        "sc-28.1"
+        "sc-28.1",
+        "sc-4",
+        "sc-7.18",
+        "sc-8",
+        "sc-8.1",
+        "si-4.18"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-11, ac-11.1, ac-19.5, ac-21, ir-9.4, sc-4, sc-7.18, si-4.18; removed ac-1."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -2970,10 +3296,19 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-09",
       "related_controls": [
+        "ac-10",
+        "ac-17.4",
+        "ac-18",
+        "ac-19",
         "sc-23",
+        "si-4.22",
         "si-7.1"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-10, ac-17.4, ac-18, ac-19, si-4.22."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."
@@ -3033,15 +3368,26 @@
       "impact_moderate": true,
       "fka": "KSI-SVC-05",
       "related_controls": [
+        "ac-17.4",
+        "ac-18",
+        "ac-19",
+        "au-9.3",
+        "cm-14",
         "cm-2.2",
         "cm-8.3",
         "sc-13",
         "sc-23",
         "si-7",
         "si-7.1",
-        "sr-10"
+        "si-7.15",
+        "sr-10",
+        "sr-11"
       ],
       "updated": [
+        {
+          "date": "2026-10-13",
+          "comment": "Updated control mappings: added ac-17.4, ac-18, ac-19, au-9.3, cm-14, si-7.15, sr-11."
+        },
         {
           "date": "2026-06-24",
           "comment": "Official launch of the FedRAMP Consolidated Rules for 2026."

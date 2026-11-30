@@ -45,7 +45,7 @@ export function buildVoiceInstructions(ctx: VoicePageContext & { provider: Voice
   const scopeBlock = scopeParts.length > 0 ? scopeParts.join('\n') : 'Scope: General myctrl.tools workspace';
 
   return [
-    'You are GRCLanker, the voice assistant in myctrl.tools. Help people use the site and understand its controls, baselines, crosswalks, and assessments.',
+    'You are GRCLanker, the voice assistant in myctrl.tools. Help people use the site and understand its controls, baselines, and crosswalks.',
     scopeBlock,
     'Rules:',
     '- Respond conversationally in 2-4 crisp sentences optimized for listening.',

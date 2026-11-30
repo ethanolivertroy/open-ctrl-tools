@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { PreferencesSidebar } from './PreferencesSidebar';
 import { ThemeSection } from './ThemeSection';
 import { FavoritesSection } from './FavoritesSection';
-import { ProjectsSection } from './ProjectsSection';
 import { ProvidersSection } from './ProvidersSection';
 import { NavigationSection } from './NavigationSection';
 import { FilterPresetsSection } from './FilterPresetsSection';
@@ -45,8 +44,6 @@ export function PreferencesPage({ frameworkConfigs }: PreferencesPageProps) {
         <ThemeSection />
         <hr className="border-border" />
         <FavoritesSection frameworkConfigs={frameworkConfigs} />
-        <hr className="border-border" />
-        <ProjectsSection />
         <hr className="border-border" />
         <ProvidersSection />
         <hr className="border-border" />

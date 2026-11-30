@@ -1,14 +1,19 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { AssessmentDashboard } from '../components/assessment/AssessmentDashboard';
+import { GapAnalysisDemo } from '../components/assessment/GapAnalysisDemo';
+import { LegacyAssessmentExport } from '../components/assessment/LegacyAssessmentExport';
+import { buildGapDemoCatalog } from '../lib/gap-demo-catalog';
+import { SELFGAP } from '../lib/site-links';
+
+const scopes = buildGapDemoCatalog();
 ---
 
 <BaseLayout
-  title="Gap Analysis"
-  description="Local readiness tracking for FedRAMP, CMMC 2.0, DoD SRG, and AIUC-1."
+  title="Gap Analysis Demo"
+  description="A quick, nothing-saved demo of a gap assessment against FedRAMP 20x Key Security Indicators and NIST CSF 2.0."
   showSidebar={false}
 >
-  <div class="max-w-7xl mx-auto space-y-6">
+  <div class="mx-auto flex max-w-5xl flex-col gap-6 sm:gap-8">
     <header class="space-y-2 pb-4 border-b border-border/50">
       <div class="flex items-center gap-2 text-xs text-muted-foreground">
         <a href="/" class="hover:text-foreground transition-colors">Home</a>
@@ -17,10 +22,35 @@ import { AssessmentDashboard } from '../components/assessment/AssessmentDashboar
       </div>
 
       <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-        Gap Analysis
+        Gap Analysis <span class="text-muted-foreground font-normal">demo</span>
       </h1>
+      <p class="text-sm text-muted-foreground max-w-3xl">
+        See how a gap assessment works: pick a standard, mark where you stand, and watch readiness
+        change. Nothing you select is saved or sent anywhere; it lasts until you close this tab.
+      </p>
     </header>
 
-    <AssessmentDashboard client:load />
+    <GapAnalysisDemo client:load scopes={scopes} />
+
+    <aside class="rounded-xl border border-border bg-card/50 p-4 sm:p-6">
+      <div class="flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between md:gap-8">
+        <div class="max-w-prose space-y-2">
+          <h2 class="text-base font-semibold">Running a real assessment?</h2>
+          <p class="text-sm leading-relaxed text-muted-foreground">
+            This page is only a demo. For system details, owners, notes, evidence, reports, and backups,
+            run <a href={SELFGAP.sourceUrl} class="text-primary hover:underline" rel="noopener">selfgap</a> on your
+            own machine, where your assessment data stays under your control.
+          </p>
+        </div>
+        <a
+          href={SELFGAP.sourceUrl}
+          class="inline-flex min-h-11 shrink-0 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          rel="noopener"
+        >
+          Get selfgap
+        </a>
+      </div>
+      <LegacyAssessmentExport client:idle />
+    </aside>
   </div>
 </BaseLayout>

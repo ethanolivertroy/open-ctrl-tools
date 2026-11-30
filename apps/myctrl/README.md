@@ -1,8 +1,10 @@
 # myctrl (`myctrl.tools`)
 
-Open-source, local-first security & compliance framework reference, crosswalk explorer, and GRC assessment workspace built with Astro, React, and Cloudflare Workers.
+Open-source, local-first security & compliance framework reference and crosswalk explorer, with a gap analysis demo, built with Astro, React, and Cloudflare Workers.
 
 **Live hosted reference:** [myctrl.tools](https://myctrl.tools)
+
+`/assess` is a demo, not a workspace: it shows how a gap assessment works against FedRAMP 20x KSIs and NIST CSF 2.0, takes no system details, and saves nothing beyond the browser tab. Real assessments belong in [`selfgap`](../selfgap), the app in this repository that you run yourself. Assessments saved by the earlier workbench stay in the browser and can be exported from `/assess` in a format selfgap imports.
 
 ## Built-In Open Catalog vs. Bring-Your-Own Local Overlay
 
@@ -11,7 +13,7 @@ To respect copyright and license terms without gatekeeping your local workflow, 
 - **80 built-in public-domain & permissive open-license frameworks** (`67` public-domain + `13` permissive open-license datasets including NIST SP 800-53, NIST CSF 2.0, NIST SP 800-171, FedRAMP Rev 5 & 20x KSI, CMMC 2.0, DoD SRG, EU AI Act, GDPR, NIS2, OWASP Top 10 series, ITSG-33, UK Cyber Essentials, BSI C5, Australia ISM/Essential Eight, OCSF, and MITRE ATT&CK).
 - **7 built-in public-domain / NIST OLIR ID crosswalks** (`csf-nist`, `csf-pci`, `csf-iso`, `cis-csf`, `cci-nist`, `cmmc-nist171`, `eu-ai-act-airmf`).
 - **27 external publisher entries** (`PCI DSS`, `ISO/IEC 27001/27002/27701/42001/23894`, `SOC 2`, `CIS Controls v8`, `AIUC-1`, `Adobe CCF`, `HITRUST CSF`, `COBIT`, `CSA CCM`, `TISAX`, etc.): their control text is **not redistributed** here. Each framework page links directly to the official publisher and supports loading your own licensed copies locally.
-- **Gitignored Local Overlay (`src/data/local/`):** Drop your own licensed framework JSONs (`src/data/local/<id>.json`) or crosswalk maps (`src/data/local/crosswalks/<file>.json`) to unlock full search, control views, crosswalk bridges, and AIUC-1/enterprise assessments locally without ever committing third-party content.
+- **Gitignored Local Overlay (`src/data/local/`):** Drop your own licensed framework JSONs (`src/data/local/<id>.json`) or crosswalk maps (`src/data/local/crosswalks/<file>.json`) to unlock full search, control views, and crosswalk bridges locally without ever committing third-party content. The same files work in `apps/selfgap` for AIUC-1 and enterprise assessments.
 
 ## Agent Skill for AI Coding Agents (Pi, Claude Code, Cursor, Codex, Grok)
 
