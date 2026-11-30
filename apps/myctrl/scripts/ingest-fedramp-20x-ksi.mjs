@@ -108,7 +108,10 @@ for (const fam of Object.values(source.KSI)) {
         const group = src?.assessment_questions?.[0];
         if (group?.questions?.length) merged.push({ category, questions: group.questions });
       }
+      // The four source KSIs exist only in a pre-consolidation dataset. On
+      // every later refresh, keep the questions already merged onto this id.
       if (merged.length) control.assessment_questions = merged;
+      else if (carryFrom?.assessment_questions?.length) control.assessment_questions = carryFrom.assessment_questions;
     } else if (carryFrom?.assessment_questions?.length) {
       control.assessment_questions = carryFrom.assessment_questions;
     }

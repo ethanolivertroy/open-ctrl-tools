@@ -18,7 +18,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { id: 'go-frameworks', keys: 'g f', description: 'Go to All Frameworks', category: 'navigation', scope: 'global' },
   { id: 'go-compare', keys: 'g c', description: 'Compare frameworks in Explore', category: 'navigation', scope: 'global' },
   { id: 'go-crosswalk', keys: 'g x', description: 'Browse mappings in Explore', category: 'navigation', scope: 'global' },
-  { id: 'go-assess', keys: 'g a', description: 'Go to Assessments', category: 'navigation', scope: 'global' },
+  { id: 'go-assess', keys: 'g a', description: 'Go to Gap Analysis Demo', category: 'navigation', scope: 'global' },
   { id: 'go-preferences', keys: 'g s', description: 'Go to Preferences', category: 'navigation', scope: 'global' },
   { id: 'go-playbooks', keys: 'g p', description: 'Go to Playbooks', category: 'navigation', scope: 'global' },
 

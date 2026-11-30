@@ -1,0 +1,342 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { ControlCardCompact } from '../../../components/controls/ControlCard';
+import { ExportButton } from '../../../components/export/ExportButton';
+import { FavoriteButton } from '../../../components/ui/FavoriteButton';
+import { AIViewButton } from '../../../components/ai/AskAISection';
+import FrameworkLicenseNotice from '../../../components/frameworks/FrameworkLicenseNotice.astro';
+import {
+  getAllControls,
+  getAllFamilies,
+  getControlsByFamily,
+  getFamilyName,
+  getStats,
+  getFrameworks,
+  getFrameworkConfig,
+  isValidFramework,
+  hasFrameworkData,
+  isLocalFrameworkData,
+} from '../../../data/controls';
+import { getFrameworkCrosswalkTargets } from '../../../data/crosswalk';
+
+export async function getStaticPaths() {
+  const frameworks = getFrameworks();
+  return frameworks.map((config) => ({
+    params: { framework: config.id },
+    props: { frameworkId: config.id },
+  }));
+}
+
+const { frameworkId } = Astro.props;
+
+if (!isValidFramework(frameworkId)) {
+  return Astro.redirect('/');
+}
+
+const config = getFrameworkConfig(frameworkId);
+const isLoaded = hasFrameworkData(frameworkId);
+const isLocal = isLocalFrameworkData(frameworkId);
+const stats = getStats(frameworkId);
+const families = getAllFamilies(frameworkId);
+const allControls = getAllControls(frameworkId);
+const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
+---
+
+<BaseLayout title={`${config.name} ${config.version}`} showSidebar={true} frameworkId={frameworkId}>
+  <div class="space-y-8">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span>Frameworks</span>
+        <span>/</span>
+        <span class="text-foreground">{config.name}</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <h1 class="text-3xl font-bold tracking-tight">
+            {config.name} <span class="text-primary">v{config.version}</span>
+          </h1>
+          <FavoriteButton client:load frameworkId={frameworkId} />
+        </div>
+        {isLoaded && allControls.length > 0 && (
+          <div class="flex items-center gap-2">
+            <AIViewButton client:load frameworkId={frameworkId} />
+            <ExportButton
+              client:load
+              controls={allControls}
+              config={config}
+            />
+          </div>
+        )}
+      </div>
+
+      <p class="text-muted-foreground">
+        {config.description}
+      </p>
+
+      <FrameworkLicenseNotice config={config} isLoaded={isLoaded} isLocal={isLocal} />
+
+      {/* Quick stats / Filter badges */}
+      {isLoaded && (
+      <div class="flex flex-wrap gap-3 text-sm pt-2">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-primary/20 border-primary text-primary">
+          <span class="font-mono">{stats.total}</span>
+          <span>All</span>
+        </div>
+        {config.hasBaselines && stats.low !== undefined && (
+          <>
+            {stats.li_saas !== undefined && stats.li_saas > 0 && (
+              <a
+                href={`/frameworks/${frameworkId}/baseline/li-saas`}
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-border bg-transparent text-muted-foreground opacity-80 hover:opacity-100 hover:border-foreground/50"
+              >
+                <span class="font-mono">{stats.li_saas}</span>
+                <span>LI-SaaS</span>
+              </a>
+            )}
+            <a
+              href={`/frameworks/${frameworkId}/baseline/low`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-low opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.low}</span>
+              <span>Low</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/baseline/moderate`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-moderate opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.moderate}</span>
+              <span>Moderate</span>
+            </a>
+            {stats.high !== undefined && stats.high > 0 && (
+              <a
+                href={`/frameworks/${frameworkId}/baseline/high`}
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-high opacity-80 hover:opacity-100"
+              >
+                <span class="font-mono">{stats.high}</span>
+                <span>High</span>
+              </a>
+            )}
+            {stats.privacy !== undefined && stats.privacy > 0 && (
+              <a
+                href={`/frameworks/${frameworkId}/baseline/privacy`}
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-privacy opacity-80 hover:opacity-100"
+              >
+                <span class="font-mono">{stats.privacy}</span>
+                <span>Privacy</span>
+              </a>
+            )}
+          </>
+        )}
+        {/* FedRAMP KSI impact levels */}
+        {config.hasImpactLevels && stats.low !== undefined && frameworkId !== 'dod-srg' && (
+          <>
+            <a
+              href={`/frameworks/${frameworkId}/impact/low`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-low opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.low}</span>
+              <span>Low</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/impact/moderate`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-moderate opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.moderate}</span>
+              <span>Moderate</span>
+            </a>
+          </>
+        )}
+        {/* DoD SRG impact levels */}
+        {frameworkId === 'dod-srg' && stats.il4_mod !== undefined && (
+          <>
+            <a
+              href={`/frameworks/${frameworkId}/impact-level/il4-mod`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.il4_mod}</span>
+              <span>IL4 Mod</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/impact-level/il4-high`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.il4_high}</span>
+              <span>IL4 High</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/impact-level/il5`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.il5}</span>
+              <span>IL5</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/impact-level/il6`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.il6}</span>
+              <span>IL6</span>
+            </a>
+          </>
+        )}
+        {config.hasImplementationGroups && stats.ig1 !== undefined && (
+          <>
+            <a
+              href={`/frameworks/${frameworkId}/ig/1`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-low opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.ig1}</span>
+              <span>IG1</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/ig/2`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-moderate opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.ig2}</span>
+              <span>IG2</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/ig/3`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 badge-high opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.ig3}</span>
+              <span>IG3</span>
+            </a>
+          </>
+        )}
+        {/* STIG severity levels */}
+        {config.hasSeverityLevels && stats.cat_i !== undefined && (
+          <>
+            <a
+              href={`/frameworks/${frameworkId}/severity/cat-i`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-red-500/10 border-red-500/20 text-red-700 dark:text-red-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.cat_i}</span>
+              <span>CAT I</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/severity/cat-ii`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-yellow-500/10 border-yellow-500/20 text-yellow-700 dark:text-yellow-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.cat_ii}</span>
+              <span>CAT II</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/severity/cat-iii`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-blue-500/10 border-blue-500/20 text-blue-700 dark:text-blue-400 opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.cat_iii}</span>
+              <span>CAT III</span>
+            </a>
+          </>
+        )}
+        {/* EU AI Act risk tiers */}
+        {config.hasRiskTiers && stats.prohibited !== undefined && (
+          <>
+            <a
+              href={`/frameworks/${frameworkId}/risk-tier/prohibited`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-[var(--ctp-red)]/30 bg-[var(--ctp-red)]/5 text-[var(--ctp-red)] opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.prohibited}</span>
+              <span>Prohibited</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/risk-tier/high-risk`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-[var(--ctp-maroon)]/30 bg-[var(--ctp-maroon)]/5 text-[var(--ctp-maroon)] opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.high_risk}</span>
+              <span>High-Risk</span>
+            </a>
+            <a
+              href={`/frameworks/${frameworkId}/risk-tier/limited-risk`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-[var(--ctp-yellow)]/30 bg-[var(--ctp-yellow)]/5 text-[var(--ctp-yellow)] opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.limited_risk}</span>
+              <span>Limited-Risk</span>
+            </a>
+            {stats.minimal_risk !== undefined && stats.minimal_risk > 0 && (
+              <a
+                href={`/frameworks/${frameworkId}/risk-tier/minimal-risk`}
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-[var(--ctp-green)]/30 bg-[var(--ctp-green)]/5 text-[var(--ctp-green)] opacity-80 hover:opacity-100"
+              >
+                <span class="font-mono">{stats.minimal_risk}</span>
+                <span>Minimal-Risk</span>
+              </a>
+            )}
+            <a
+              href={`/frameworks/${frameworkId}/risk-tier/gpai`}
+              class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 border-[var(--ctp-sapphire)]/30 bg-[var(--ctp-sapphire)]/5 text-[var(--ctp-sapphire)] opacity-80 hover:opacity-100"
+            >
+              <span class="font-mono">{stats.gpai}</span>
+              <span>GPAI</span>
+            </a>
+          </>
+        )}
+      </div>
+      )}
+    </header>
+
+    {!isLoaded && crosswalkTargets.length > 0 && (
+      <section class="p-5 rounded-xl border border-border bg-card/50 space-y-3">
+        <h2 class="text-base font-semibold">Published Public-Domain Crosswalk References</h2>
+        <p class="text-sm text-muted-foreground">
+          While {config.name} control prose is not redistributed, published public-domain ID-to-ID references connect it to:
+        </p>
+        <div class="flex flex-wrap gap-2">
+          {crosswalkTargets.map((targetId) => {
+            const targetConfig = isValidFramework(targetId) ? getFrameworkConfig(targetId) : null;
+            return (
+              <a
+                href={`/frameworks/${targetId}`}
+                class="px-3 py-1.5 text-xs font-mono rounded-md border border-border bg-background hover:border-primary/50 hover:text-primary transition-colors"
+              >
+                {targetConfig ? targetConfig.name : targetId} →
+              </a>
+            );
+          })}
+          {frameworkId === 'pci-dss-v4' && (
+            <a
+              href="/crosswalk/csf-pci"
+              class="px-3 py-1.5 text-xs font-mono rounded-md border border-primary/30 bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+            >
+              Browse CSF 2.0 ↔ PCI IDs →
+            </a>
+          )}
+        </div>
+      </section>
+    )}
+
+    <!-- Control Families / Requirements -->
+    {isLoaded && (
+      <section class="space-y-8">
+        {families.map((family) => {
+          const controls = getControlsByFamily(frameworkId, family);
+          const familyName = getFamilyName(frameworkId, family);
+
+          return (
+            <div class="space-y-4 scroll-reveal" id={family.toLowerCase()}>
+              <h2 class="text-xl font-semibold flex items-center gap-3 sticky top-16 py-2 z-10 bg-background">
+                <span class="font-mono text-primary">{family}</span>
+                <span class="text-muted-foreground">—</span>
+                <span>{familyName}</span>
+                <span class="text-sm text-muted-foreground font-normal">
+                  ({controls.length} {config.itemLabel})
+                </span>
+              </h2>
+
+              <div class="space-y-2">
+                {controls.map((control) => (
+                  <ControlCardCompact control={control} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
+    )}
+  </div>
+</BaseLayout>

@@ -7,7 +7,8 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | Package | Stack | Description |
 | --- | --- | --- |
 | [`goog-sec`](./apps/goog-sec) | Astro / Starlight | Community-maintained security guidance for Google Workspace, Google Cloud, and Chrome. |
-| [`myctrl`](./apps/myctrl) | Astro / React / Cloudflare Workers | Open-source security & compliance control reference (`myctrl.tools`), crosswalk visualizer, GRC assessment workspace, and bring-your-own local standards overlay. |
+| [`myctrl`](./apps/myctrl) | Astro / React / Cloudflare Workers | Open-source security & compliance control reference (`myctrl.tools`), crosswalk visualizer, gap analysis demo, and bring-your-own local standards overlay. |
+| [`selfgap`](./apps/selfgap) | Astro / React / Cloudflare Workers | The gap-assessment app behind myctrl's demo: a private-by-default workspace (FedRAMP Rev 5, FedRAMP 20x KSI, CMMC 2.0, DoD SRG) you download and run yourself, with system details, owners, notes, evidence, reports, portable assessments, workspace backup, and a configuration-driven public trust center. |
 | [`trust-me-bro-center`](./apps/trust-me-bro-center) | TypeScript / Cloudflare Workers | Self-hosted trust center on Workers, D1, R2, and optional Workers AI with an admin UI and MCP server. |
 
 ## Auditors
@@ -63,13 +64,13 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 
 ## Cloudflare Workers
 
-This repository intentionally omits a root `package.json` or workspace file so Cloudflare Workers projects (`apps/myctrl`, `apps/trust-me-bro-center`, and `demos/flue-grc-engineer-demo`) stay self-contained with their own lockfiles and `wrangler.jsonc` configs:
+This repository intentionally omits a root `package.json` or workspace file so Cloudflare Workers projects (`apps/myctrl`, `apps/selfgap`, `apps/trust-me-bro-center`, and `demos/flue-grc-engineer-demo`) stay self-contained with their own lockfiles and `wrangler.jsonc` configs:
 
-- **Deploy Button:** Point to a standalone Worker tree URL, such as `https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Ftrust-me-bro-center`.
-- **Cloudflare Workers Builds:** Set **Root directory** to `apps/myctrl` or `apps/trust-me-bro-center` (or `demos/flue-grc-engineer-demo`) and **Build watch paths** to that directory (e.g. `apps/myctrl/*`) so changes in other packages do not trigger Worker rebuilds. For `apps/myctrl`, set **Build command** to `npm run build` and **Deploy command** to `npx wrangler deploy`.
+- **Deploy Button:** Point to a standalone Worker tree URL, such as `https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Ftrust-me-bro-center` (use `apps%2Fselfgap` for selfgap).
+- **Cloudflare Workers Builds:** Set **Root directory** to `apps/myctrl`, `apps/selfgap`, or `apps/trust-me-bro-center` (or `demos/flue-grc-engineer-demo`) and **Build watch paths** to that directory (e.g. `apps/myctrl/*`) so changes in other packages do not trigger Worker rebuilds. For `apps/myctrl` and `apps/selfgap`, set **Build command** to `npm run build` and **Deploy command** to `npx wrangler deploy`.
 
 `apps/myctrl` is built with Astro, React 19, `@ui-sdk/react` (including `@ui-sdk/react/agent` WebMCP tools), Tailwind CSS, Edge SSR control routes, a dependency-free WebGL2 particle sky on `/`, and GRCLanker Chat + Speech-to-Speech Voice (`/api/voice/session`).
 
 ## License
 
-MIT License. See [`LICENSE`](./LICENSE). Embedded public-domain NIST OSCAL schemas in `oscal-cli` retain their attribution in [`tools/oscal-cli/NOTICE`](./tools/oscal-cli/NOTICE), bundled Drata OpenAPI specifications in `drata-cli` retain Drata's terms in [`tools/drata-cli/NOTICE`](./tools/drata-cli/NOTICE), third-party notices for `grclanker` (including Pi, SIL OFL 1.1 Helix Mono fonts, vendored `picomatch`, and U.S. federal public-domain NIST OSCAL / FedRAMP materials) are in [`tools/grclanker/NOTICE`](./tools/grclanker/NOTICE), and framework/data notices (public-domain, open-license attributions, SIL OFL 1.1 Geist fonts, and non-redistribution details) for `myctrl` are in [`apps/myctrl/NOTICE`](./apps/myctrl/NOTICE).
+MIT License. See [`LICENSE`](./LICENSE). Embedded public-domain NIST OSCAL schemas in `oscal-cli` retain their attribution in [`tools/oscal-cli/NOTICE`](./tools/oscal-cli/NOTICE), bundled Drata OpenAPI specifications in `drata-cli` retain Drata's terms in [`tools/drata-cli/NOTICE`](./tools/drata-cli/NOTICE), third-party notices for `grclanker` (including Pi, SIL OFL 1.1 Helix Mono fonts, vendored `picomatch`, and U.S. federal public-domain NIST OSCAL / FedRAMP materials) are in [`tools/grclanker/NOTICE`](./tools/grclanker/NOTICE), and framework/data notices (public-domain, open-license attributions, SIL OFL 1.1 Geist fonts, and non-redistribution details) for `myctrl` and `selfgap` are in [`apps/myctrl/NOTICE`](./apps/myctrl/NOTICE) and [`apps/selfgap/NOTICE`](./apps/selfgap/NOTICE).

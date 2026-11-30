@@ -44,7 +44,7 @@ export const FRAMEWORK_CONFIGS: Record<string, FrameworkConfig> = {
     license: 'public-domain',
     dataSource: {
       name: 'FedRAMP Consolidated Rules',
-      version: '2026.07.14.01',
+      version: '2026.11.02.01',
       url: 'https://github.com/FedRAMP/rules',
       license: 'Public domain (US government work)',
       licenseUrl: 'https://www.usa.gov/government-copyright',

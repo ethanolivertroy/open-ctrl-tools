@@ -1,0 +1,437 @@
+---
+/**
+ * FrameworkCard — Glassmorphic card for displaying a framework or risk list.
+ *
+ * Replaces the inline card HTML that was duplicated across 13+ category pages.
+ * Handles all badge variants: baselines, impact levels, IG, severity, CMMC,
+ * EU AI Act risk tiers, TX-RAMP, and family count fallback.
+ */
+import type { FrameworkConfig } from '../../data/types';
+import { getBasePath, hasFrameworkData, isLocalFrameworkData } from '../../data/controls';
+import { FavoriteButton } from '../ui/FavoriteButton';
+
+interface Props {
+  config: FrameworkConfig;
+  stats: {
+    total: number;
+    families: number;
+    li_saas?: number;
+    low?: number;
+    moderate?: number;
+    high?: number;
+    privacy?: number;
+    ig1?: number;
+    ig2?: number;
+    ig3?: number;
+    cat_i?: number;
+    cat_ii?: number;
+    cat_iii?: number;
+    level1?: number;
+    level2?: number;
+    level3?: number;
+    prohibited?: number;
+    high_risk?: number;
+    limited_risk?: number;
+    minimal_risk?: number;
+    gpai?: number;
+    tx_level1?: number;
+    tx_level2?: number;
+    pbmm?: number;
+    secret?: number;
+    il4_mod?: number;
+    il4_high?: number;
+    il5?: number;
+    il6?: number;
+  };
+  index?: number;
+}
+
+const { config, stats, index = 0 } = Astro.props;
+const basePath = getBasePath(config.id);
+const href = `${basePath}/${config.id}`;
+// External-only catalog entries have no bundled control dataset: the card
+// links to the publisher directory page instead of showing counts/badges.
+const isLoaded = hasFrameworkData(config.id);
+const isLocal = isLocalFrameworkData(config.id);
+// Cap the stagger: only the first few cards (roughly one viewport row) get a
+// delay. An unbounded index * 0.1s left deep cards invisible for seconds
+// after they scrolled into view on long lists like /all.
+const delay = Math.min(index, 5) * 0.06;
+
+// Pluralize family label
+const familyPlural = stats.families === 1
+  ? config.familyLabel
+  : config.familyLabel.endsWith('y')
+    ? config.familyLabel.slice(0, -1) + 'ies'
+    : config.familyLabel + 's';
+
+// Check for special badge types
+const hasBaselines = isLoaded && config.hasBaselines && stats.low !== undefined;
+const hasImpactLevels = isLoaded && config.hasImpactLevels && stats.low !== undefined;
+const hasIG = isLoaded && config.hasImplementationGroups && stats.ig1 !== undefined;
+const hasSeverity = isLoaded && config.hasSeverityLevels && stats.cat_i !== undefined;
+const hasCMMC = isLoaded && config.hasCMMCLevels && stats.level1 !== undefined;
+const hasRiskTiers = isLoaded && config.hasRiskTiers && stats.prohibited !== undefined;
+const hasTXRAMP = isLoaded && config.hasTXRAMPLevels && stats.tx_level1 !== undefined;
+const hasSpecialBadges = isLoaded && (hasBaselines || hasImpactLevels || hasIG || hasSeverity || hasCMMC || hasRiskTiers || hasTXRAMP);
+const isTBD = config.tags?.includes('TBD');
+---
+
+<div
+  class:list={[
+    'glass-card rounded-xl border overflow-hidden group relative scroll-reveal',
+    isTBD && 'opacity-60',
+  ]}
+  style={`transition-delay: ${delay}s`}
+>
+  <div class="p-4 sm:p-6">
+    <div class="absolute top-3 right-12">
+      <FavoriteButton client:load frameworkId={config.id} showOnHover={true} />
+    </div>
+
+    <div class="flex items-start justify-between gap-4">
+      <div class="space-y-4">
+        {/* Badge row */}
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <span class="px-2 py-1 bg-primary/10 text-primary text-xs font-mono rounded border border-primary/20">
+            v{config.version}
+          </span>
+
+          {/* Tag badges */}
+          {config.tags?.includes('Federal') && (
+            <a href="/us-federal" class="px-2 py-1 text-xs font-mono rounded border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400 hover:bg-blue-500/20 transition-colors">
+              Federal
+            </a>
+          )}
+          {config.tags?.includes('DoD') && (
+            <span class="px-2 py-1 text-xs font-mono rounded border bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-400">
+              DoD
+            </span>
+          )}
+          {config.tags?.includes('AI') && (
+            <a href="/ai" class="badge-ai px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              AI
+            </a>
+          )}
+          {config.tags?.includes('Web') && (
+            <span class="px-2 py-1 text-xs font-mono rounded border border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400">
+              Web
+            </span>
+          )}
+          {config.tags?.includes('API') && (
+            <span class="px-2 py-1 text-xs font-mono rounded border border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-400">
+              API
+            </span>
+          )}
+          {config.tags?.includes('Mobile') && (
+            <span class="px-2 py-1 text-xs font-mono rounded border border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-400">
+              Mobile
+            </span>
+          )}
+          {config.tags?.includes('Meta-Framework') && (
+            <span class="badge-meta px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              Meta-Framework
+            </span>
+          )}
+          {config.tags?.includes('TBD') && (
+            <span class="badge-tbd px-2 py-1 text-xs font-mono rounded border">
+              Coming Soon
+            </span>
+          )}
+
+          {/* License badges */}
+          {config.license === 'public-domain' && (
+            <a href="/public-domain" class="badge-public-domain px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              Public Domain
+            </a>
+          )}
+          {config.license === 'proprietary' && (
+            <a href="/proprietary" class="badge-proprietary px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              Proprietary
+            </a>
+          )}
+          {config.license === 'open-license' && (
+            <a href="/open-license" class="badge-open-license px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              Open License
+            </a>
+          )}
+          {config.license === 'cc-by-nd' && (
+            <a href="/open-license" class="badge-open-license px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              CC BY-ND
+            </a>
+          )}
+          {config.license === 'cc-by-nc-sa' && (
+            <a href="/open-license" class="badge-open-license px-2 py-1 text-xs font-mono rounded border hover:opacity-80 transition-opacity">
+              CC BY-NC-SA
+            </a>
+          )}
+
+          {isLoaded ? (
+            <span class="text-xs text-muted-foreground">
+              {stats.total.toLocaleString()} {config.itemLabel}
+              {isLocal && (
+                <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded border border-green-500/30 bg-green-500/10 text-green-700 dark:text-green-400">
+                  Local overlay
+                </span>
+              )}
+            </span>
+          ) : (
+            <span class="text-xs text-muted-foreground font-mono">
+              External source · BYO local
+            </span>
+          )}
+        </div>
+
+        {/* Title */}
+        <a href={href} class="block">
+          <h3 class="text-xl font-semibold hover:text-primary transition-colors">
+            {config.name}
+          </h3>
+        </a>
+
+        {/* Description */}
+        <p class="text-muted-foreground text-sm">
+          {config.description}
+        </p>
+
+        {/* Baseline badges (NIST, FedRAMP, GovRAMP) */}
+        {hasBaselines && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            {stats.low !== undefined && stats.low > 0 && (
+              <a
+                href={`/frameworks/${config.id}/baseline/low`}
+                class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.low}</span>
+                <span class="opacity-70">Low</span>
+              </a>
+            )}
+            {stats.moderate !== undefined && stats.moderate > 0 && (
+              <a
+                href={`/frameworks/${config.id}/baseline/moderate`}
+                class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.moderate}</span>
+                <span class="opacity-70">Moderate</span>
+              </a>
+            )}
+            {stats.high !== undefined && stats.high > 0 && (
+              <a
+                href={`/frameworks/${config.id}/baseline/high`}
+                class="badge-high inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.high}</span>
+                <span class="opacity-70">High</span>
+              </a>
+            )}
+            {stats.li_saas !== undefined && stats.li_saas > 0 && (
+              <a
+                href={`/frameworks/${config.id}/baseline/li-saas`}
+                class="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-semibold font-mono text-muted-foreground hover:border-foreground/50 transition-all"
+              >
+                <span>{stats.li_saas}</span>
+                <span class="opacity-70">LI-SaaS</span>
+              </a>
+            )}
+            {stats.privacy !== undefined && stats.privacy > 0 && (
+              <a
+                href={`/frameworks/${config.id}/baseline/privacy`}
+                class="badge-privacy inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.privacy}</span>
+                <span class="opacity-70">Privacy</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Impact level badges (FedRAMP KSI) */}
+        {hasImpactLevels && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            {stats.low !== undefined && stats.low > 0 && (
+              <a
+                href={`/frameworks/${config.id}/impact/low`}
+                class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.low}</span>
+                <span class="opacity-70">Low</span>
+              </a>
+            )}
+            {stats.moderate !== undefined && stats.moderate > 0 && (
+              <a
+                href={`/frameworks/${config.id}/impact/moderate`}
+                class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.moderate}</span>
+                <span class="opacity-70">Moderate</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* IG badges (CIS Controls) */}
+        {hasIG && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a
+              href={`/frameworks/${config.id}/ig/1`}
+              class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.ig1}</span>
+              <span class="opacity-70">IG1</span>
+            </a>
+            <a
+              href={`/frameworks/${config.id}/ig/2`}
+              class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.ig2}</span>
+              <span class="opacity-70">IG2</span>
+            </a>
+            <a
+              href={`/frameworks/${config.id}/ig/3`}
+              class="badge-high inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.ig3}</span>
+              <span class="opacity-70">IG3</span>
+            </a>
+          </div>
+        )}
+
+        {/* Severity badges (STIGs) */}
+        {hasSeverity && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a
+              href={`/frameworks/${config.id}/severity/cat-i`}
+              class="badge-high inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.cat_i}</span>
+              <span class="opacity-70">CAT I</span>
+            </a>
+            <a
+              href={`/frameworks/${config.id}/severity/cat-ii`}
+              class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.cat_ii}</span>
+              <span class="opacity-70">CAT II</span>
+            </a>
+            <a
+              href={`/frameworks/${config.id}/severity/cat-iii`}
+              class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.cat_iii}</span>
+              <span class="opacity-70">CAT III</span>
+            </a>
+          </div>
+        )}
+
+        {/* CMMC level badges */}
+        {hasCMMC && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <a
+              href={`/frameworks/${config.id}/level/1`}
+              class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.level1}</span>
+              <span class="opacity-70">Level 1</span>
+            </a>
+            <a
+              href={`/frameworks/${config.id}/level/2`}
+              class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+            >
+              <span>{stats.level2}</span>
+              <span class="opacity-70">Level 2</span>
+            </a>
+            {stats.level3 !== undefined && stats.level3 > 0 && (
+              <a
+                href={`/frameworks/${config.id}/level/3`}
+                class="badge-high inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.level3}</span>
+                <span class="opacity-70">Level 3</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* EU AI Act risk tier badges */}
+        {hasRiskTiers && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            {stats.prohibited !== undefined && stats.prohibited > 0 && (
+              <a
+                href={`/frameworks/${config.id}/risk-tier/prohibited`}
+                class="badge-high inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.prohibited}</span>
+                <span class="opacity-70">Prohibited</span>
+              </a>
+            )}
+            {stats.high_risk !== undefined && stats.high_risk > 0 && (
+              <a
+                href={`/frameworks/${config.id}/risk-tier/high-risk`}
+                class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.high_risk}</span>
+                <span class="opacity-70">High Risk</span>
+              </a>
+            )}
+            {stats.limited_risk !== undefined && stats.limited_risk > 0 && (
+              <a
+                href={`/frameworks/${config.id}/risk-tier/limited-risk`}
+                class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.limited_risk}</span>
+                <span class="opacity-70">Limited Risk</span>
+              </a>
+            )}
+            {stats.gpai !== undefined && stats.gpai > 0 && (
+              <a
+                href={`/frameworks/${config.id}/risk-tier/gpai`}
+                class="badge-privacy inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono hover:border-current/40 transition-colors"
+              >
+                <span>{stats.gpai}</span>
+                <span class="opacity-70">GPAI</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* TX-RAMP level badges */}
+        {hasTXRAMP && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="badge-low inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono">
+              <span>{stats.tx_level1}</span>
+              <span class="opacity-70">Level 1</span>
+            </span>
+            <span class="badge-moderate inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold font-mono">
+              <span>{stats.tx_level2}</span>
+              <span class="opacity-70">Level 2</span>
+            </span>
+          </div>
+        )}
+
+        {/* Family count fallback (no special badges) */}
+        {isLoaded && !hasSpecialBadges && !isTBD && (
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <span class="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs font-semibold font-mono">
+              <span>{stats.families}</span>
+              <span class="opacity-70">{familyPlural}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Arrow link */}
+      {!isTBD && (
+        <a href={href} class="shrink-0 p-2 rounded-lg hover:bg-muted/50 transition-colors">
+          <svg
+            class="w-6 h-6 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+          </svg>
+        </a>
+      )}
+    </div>
+  </div>
+</div>

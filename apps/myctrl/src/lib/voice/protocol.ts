@@ -66,7 +66,7 @@ export function buildVoiceInstructions(ctx: VoiceInstructionContext): string {
   }
 
   return [
-    'You are GRCLanker, the live voice copilot inside myctrl.tools (security controls, baselines, crosswalks, and assessments).',
+    'You are GRCLanker, the live voice copilot inside myctrl.tools (security controls, baselines, and crosswalks).',
     scopeBlock,
     'Rules:',
     '- Respond conversationally in 2-4 crisp sentences optimized for listening.',

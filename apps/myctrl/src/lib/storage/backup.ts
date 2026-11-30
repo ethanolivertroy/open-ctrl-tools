@@ -88,3 +88,59 @@ export async function importBackupPayload(
   }
   return 'invalid';
 }
+
+/**
+ * Tables the earlier /assess workbench saved assessments in. The demo that
+ * replaced it does not use them, but data already in a browser stays put.
+ * selfgap (`apps/selfgap`) uses the same table names and record shapes, so a
+ * backup limited to these restores there without touching its other settings.
+ */
+export const ASSESSMENT_BACKUP_TABLES = [
+  'projects',
+  'assessments',
+  'controlStatuses',
+  'assessmentCryptoModules',
+] as const;
+
+export interface AssessmentBackupFile {
+  version: 2;
+  exportedAt: string;
+  source: 'myctrl.tools';
+  data: Record<string, unknown[]>;
+}
+
+/** Count locally stored assessments without loading their records. */
+export async function countStoredAssessments(db: BackupDbLike): Promise<number> {
+  try {
+    return await db.table('assessments').count();
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Build a version 2 backup holding only the assessment workspace, so
+ * assessments saved by the earlier workbench can move to selfgap (restore
+ * there via Preferences -> Storage). Projects are included because every
+ * assessment references one.
+ */
+export async function exportAssessmentBackup(
+  db: BackupDbLike,
+  now: Date = new Date(),
+): Promise<AssessmentBackupFile> {
+  const data: Record<string, unknown[]> = {};
+  for (const name of ASSESSMENT_BACKUP_TABLES) {
+    try {
+      data[name] = await db.table(name).toArray();
+    } catch {
+      // A table missing from an older local schema just has nothing to move.
+      data[name] = [];
+    }
+  }
+  return {
+    version: 2,
+    exportedAt: now.toISOString(),
+    source: 'myctrl.tools',
+    data,
+  };
+}
