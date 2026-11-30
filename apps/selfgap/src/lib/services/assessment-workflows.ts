@@ -1,4 +1,4 @@
-import { getDb, type Assessment } from '../db';
+import { getDb, type Assessment, type ControlStatus } from '../db';
 import {
   getAssessmentLabel,
   type AssessmentFrameworkId,
@@ -50,16 +50,57 @@ export async function resetAssessmentProgress(
   return await db.assessments.get(assessmentId) as Assessment | undefined;
 }
 
+/**
+ * Decide what clearing auto-fill suggestions does to each suggested record.
+ *
+ * A record stays flagged `autoSuggested` until the user changes its status,
+ * so one can carry an owner, notes, or CMVP links the user added afterwards.
+ * Those are kept and only the suggestion is undone; untouched suggestions are
+ * deleted outright.
+ */
+export function partitionAutoSuggestedStatuses(
+  records: readonly ControlStatus[],
+  now: number,
+): { deleteIds: string[]; preserve: ControlStatus[] } {
+  const deleteIds: string[] = [];
+  const preserve: ControlStatus[] = [];
+  for (const record of records) {
+    const hasManualInput =
+      Boolean(record.notes?.trim())
+      || Boolean(record.owner?.trim())
+      || (record.linkedCmvpModuleIds?.length ?? 0) > 0;
+    if (!hasManualInput) {
+      deleteIds.push(record.id);
+      continue;
+    }
+    preserve.push({
+      ...record,
+      status: 'not-assessed',
+      autoSuggested: false,
+      autoSuggestSource: undefined,
+      confidence: undefined,
+      updatedAt: now,
+    });
+  }
+  return { deleteIds, preserve };
+}
+
 export async function clearAssessmentAutoSuggestions(
   assessmentId: string,
 ): Promise<Assessment | undefined> {
   const db = await getDb();
-  const autoSuggested = await db.controlStatuses
+  const autoSuggested: ControlStatus[] = await db.controlStatuses
     .where('assessmentId').equals(assessmentId)
-    .filter(record => record.autoSuggested === true)
+    .filter((record: ControlStatus) => record.autoSuggested === true)
     .toArray();
 
-  await db.controlStatuses.bulkDelete(autoSuggested.map(record => record.id));
+  const { deleteIds, preserve } = partitionAutoSuggestedStatuses(autoSuggested, Date.now());
+  if (deleteIds.length > 0) {
+    await db.controlStatuses.bulkDelete(deleteIds);
+  }
+  if (preserve.length > 0) {
+    await db.controlStatuses.bulkPut(preserve);
+  }
   await db.assessments.update(assessmentId, {
     crosswalkSources: [],
     updatedAt: Date.now(),
