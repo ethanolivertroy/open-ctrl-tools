@@ -1,4 +1,5 @@
 import { resolveStoredModelId } from './providers';
+import { createPkcePair } from './oauth-pkce';
 import { getProviderConfig, setProviderConfig } from '@/lib/storage/provider-store';
 
 const CALLBACK_PATH = '/api/oauth/openrouter/callback/';
@@ -12,13 +13,8 @@ interface PendingLogin {
   startedAt: number;
 }
 
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 export async function beginOpenRouterLogin(view: OpenRouterReturnView): Promise<void> {
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const { verifier, challenge } = await createPkcePair();
   const returnTo = new URL(location.href);
   returnTo.searchParams.set('myctrl-open', view);
   const pending: PendingLogin = { verifier, returnTo: returnTo.href, startedAt: Date.now() };
@@ -26,7 +22,7 @@ export async function beginOpenRouterLogin(view: OpenRouterReturnView): Promise<
 
   const auth = new URL('https://openrouter.ai/auth');
   auth.searchParams.set('callback_url', new URL(CALLBACK_PATH, location.origin).href);
-  auth.searchParams.set('code_challenge', base64url(new Uint8Array(digest)));
+  auth.searchParams.set('code_challenge', challenge);
   auth.searchParams.set('code_challenge_method', 'S256');
   location.assign(auth.href);
 }

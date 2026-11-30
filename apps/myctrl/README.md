@@ -72,6 +72,8 @@ Built with Astro, React 19, `@ui-sdk/react` (`@ui-sdk/react/agent` WebMCP tools)
 
 On browsers with speech recognition, open **Voice → Connect OpenRouter** and approve access with your OpenRouter account. MyCtrl returns to the original page with Voice open. New connections use `openrouter/free`. Paid models and realtime providers use the caller’s own credentials.
 
+For Grok to return directly to MyCtrl after approval, supply `PUBLIC_XAI_OAUTH_CLIENT_ID` at build time. Use a public xAI client authorized for `openid offline_access api:access` with authorization code, S256 PKCE, and the exact redirect URI `https://myctrl.tools/api/oauth/xai/callback/` (use your own origin when self-hosting). With the variable empty, MyCtrl uses device-code approval. Close the xAI tab after approving to finish connecting in the original tab.
+
 You can verify Worker bundle sizing and Wrangler configuration locally before pushing with `npx wrangler deploy --dry-run`.
 
 ## License & Notices

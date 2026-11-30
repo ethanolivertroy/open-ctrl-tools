@@ -7,6 +7,7 @@
 
 import type { ProviderOAuthTokens } from '@/lib/storage-types';
 import type { XaiDeviceCode } from './xai-oauth-protocol';
+import { savePendingXaiLogin, type PendingXaiLogin } from './xai-pending-login';
 
 export const XAI_OAUTH_LOGIN_LABEL = 'Sign in with SuperGrok or X Premium';
 
@@ -23,7 +24,7 @@ export type XaiDeviceLoginFlowResult =
   | { status: 'failed'; message: string }
   | { status: 'cancelled' };
 
-async function postXaiOAuth<T>(
+export async function postXaiOAuth<T>(
   body: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<T> {
@@ -55,13 +56,14 @@ export async function pollXaiDeviceLogin(
 }
 
 export async function refreshXaiOAuth(
-  refreshToken: string,
+  { refreshToken, client }: ProviderOAuthTokens,
   signal?: AbortSignal,
 ): Promise<ProviderOAuthTokens> {
   const result = await postXaiOAuth<{ tokens: ProviderOAuthTokens }>(
     {
       action: 'refresh',
       refreshToken,
+      client,
     },
     signal,
   );
@@ -72,79 +74,87 @@ export function xaiAccessTokenIsFresh(tokens: ProviderOAuthTokens, skewMs = 60_0
   return Boolean(tokens.accessToken) && tokens.expiresAt > Date.now() + skewMs;
 }
 
-/**
- * Run the full device-code login flow: request a device code, report it via
- * `onDevice` (so the UI can show the user code), then poll until the user
- * approves, denies, or the code expires. `signal` and `isCancelled` let the
- * caller abort in-flight requests and sleeps immediately.
- */
+/** Resume the original grant after a tab reload, including its expiry and polling interval. */
 export async function runXaiDeviceLoginFlow(options: {
   onDevice: (device: XaiDeviceAuthorization) => void;
-  isCancelled?: () => boolean;
-  signal?: AbortSignal;
+  pending?: PendingXaiLogin;
+  model?: string;
+  signal: AbortSignal;
 }): Promise<XaiDeviceLoginFlowResult> {
-  const cancelled = () => Boolean(options.signal?.aborted) || (options.isCancelled?.() ?? false);
-  if (cancelled()) return { status: 'cancelled' };
-
-  let device: XaiDeviceAuthorization;
-  try {
-    device = await startXaiDeviceLogin(options.signal);
-  } catch (err) {
-    if (cancelled() || (err instanceof Error && err.name === 'AbortError')) {
-      return { status: 'cancelled' };
-    }
-    throw err;
+  const { signal } = options;
+  if (signal.aborted) return { status: 'cancelled' };
+  let login = options.pending;
+  if (!login) {
+    const device = await startXaiDeviceLogin(signal);
+    if (signal.aborted) return { status: 'cancelled' };
+    const now = Date.now();
+    const intervalSeconds = Math.max(1, device.intervalSeconds);
+    login = {
+      ...device,
+      intervalSeconds,
+      model: options.model,
+      page: location.pathname + location.search,
+      expiresAt: now + device.expiresInSeconds * 1000,
+      nextPollAt: now + intervalSeconds * 1000,
+    };
+    savePendingXaiLogin(login);
   }
+  options.onDevice(login);
 
-  if (cancelled()) return { status: 'cancelled' };
-  options.onDevice(device);
+  while (Date.now() < login.expiresAt) {
+    await waitUntil(Math.min(login.nextPollAt, login.expiresAt), signal);
+    if (signal.aborted) return { status: 'cancelled' };
+    if (Date.now() >= login.expiresAt) break;
 
-  let intervalMs = Math.max(1, device.intervalSeconds) * 1000;
-  const deadline = Date.now() + device.expiresInSeconds * 1000;
-  await sleep(intervalMs, options.signal);
-
-  while (Date.now() < deadline) {
-    if (cancelled()) return { status: 'cancelled' };
+    // A reload during the request must also respect the provider's rate limit.
+    login.nextPollAt = Date.now() + login.intervalSeconds * 1000;
+    savePendingXaiLogin(login);
     let result: XaiDevicePollResult;
     try {
-      result = await pollXaiDeviceLogin(device.deviceCode, options.signal);
+      result = await pollXaiDeviceLogin(login.deviceCode, signal);
     } catch (err) {
-      if (cancelled() || (err instanceof Error && err.name === 'AbortError')) {
-        return { status: 'cancelled' };
+      if (signal.aborted) return { status: 'cancelled' };
+      // Mobile browsers may drop an in-flight fetch while the app is in the background.
+      if (err instanceof TypeError || (err instanceof Error && err.name === 'AbortError')) {
+        login.intervalSeconds *= 2;
+        login.nextPollAt = Date.now() + login.intervalSeconds * 1000;
+        savePendingXaiLogin(login);
+        continue;
       }
       throw err;
     }
-    if (cancelled()) return { status: 'cancelled' };
+    if (signal.aborted) return { status: 'cancelled' };
 
-    if (result.status === 'complete') {
-      return { status: 'complete', tokens: result.tokens };
-    }
-    if (result.status === 'failed') {
-      return result;
-    }
+    if (result.status === 'complete' || result.status === 'failed') return result;
     if (result.status === 'slow_down') {
-      // RFC 8628 §3.5: use server-specified interval or add 5 seconds.
-      intervalMs = result.intervalSeconds
-        ? Math.max(1, result.intervalSeconds) * 1000
-        : intervalMs + 5_000;
+      login.intervalSeconds = Math.max(login.intervalSeconds + 5, result.intervalSeconds ?? 0);
     }
-    await sleep(intervalMs, options.signal);
+    login.nextPollAt = Date.now() + login.intervalSeconds * 1000;
+    savePendingXaiLogin(login);
   }
 
   return { status: 'failed', message: 'Sign-in timed out. Start again.' };
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.resolve();
+function waitUntil(deadline: number, signal: AbortSignal): Promise<void> {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0 || signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
-    const onAbort = () => {
+    function finish() {
       clearTimeout(timer);
+      window.removeEventListener('pageshow', checkTime);
+      window.removeEventListener('focus', checkTime);
+      document.removeEventListener('visibilitychange', checkTime);
+      signal.removeEventListener('abort', finish);
       resolve();
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
+    }
+    function checkTime() {
+      if (Date.now() >= deadline) finish();
+    }
+    const timer = setTimeout(finish, remaining);
+    window.addEventListener('pageshow', checkTime);
+    window.addEventListener('focus', checkTime);
+    document.addEventListener('visibilitychange', checkTime);
+    signal.addEventListener('abort', finish, { once: true });
   });
 }

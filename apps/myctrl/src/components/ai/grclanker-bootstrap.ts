@@ -11,6 +11,7 @@ import {
   requestToggleAIChat,
   type OpenAIChatDetail,
 } from '@/lib/ai-chat-events';
+import { readPendingXaiLogin } from '@/lib/ai/xai-pending-login';
 
 declare global {
   interface Window {
@@ -119,6 +120,9 @@ export function registerGrcLankerBootstrap() {
     history.replaceState(history.state, '', url);
     if (resume === 'voice') requestOpenAIChat({ tab: 'voice' });
     else requestOpenAISettings();
+  } else if (resume === 'grok' || readPendingXaiLogin()) {
+    // The vault opens Grok setup after a callback or a Safari tab reload.
+    requestOpenAISettings();
   }
 
   if (

@@ -4,6 +4,8 @@ export const XAI_OAUTH_CLIENT_ID = 'b1a00492-073a-47ea-816f-4c329264a828';
 export const XAI_OAUTH_SCOPE = 'openid profile email offline_access grok-cli:access api:access';
 export const XAI_DEVICE_CODE_URL = 'https://auth.x.ai/oauth2/device/code';
 export const XAI_TOKEN_URL = 'https://auth.x.ai/oauth2/token';
+export const XAI_WEB_CALLBACK_PATH = '/api/oauth/xai/callback/';
+export const XAI_WEB_CLIENT_ID = import.meta.env.PUBLIC_XAI_OAUTH_CLIENT_ID?.trim();
 export const XAI_REFRESH_SKEW_MS = 5 * 60 * 1000;
 export const XAI_DEFAULT_TOKEN_LIFETIME_SECONDS = 3600;
 

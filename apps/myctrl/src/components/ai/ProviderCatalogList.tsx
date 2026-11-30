@@ -34,6 +34,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
 
 interface ProviderCatalogListProps {
   autoLoad?: boolean;
+  initialProvider?: ProviderId | null;
   onProvidersChanged?: () => void;
 }
 
@@ -186,9 +187,10 @@ function ProviderGroup({
 
 export function ProviderCatalogList({
   autoLoad = true,
+  initialProvider = null,
   onProvidersChanged,
 }: ProviderCatalogListProps) {
-  const [setupProvider, setSetupProvider] = useState<ProviderId | null>(null);
+  const [setupProvider, setSetupProvider] = useState<ProviderId | null>(initialProvider);
   const {
     enabledProviders,
     defaultProviderId,

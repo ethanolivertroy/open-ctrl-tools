@@ -4,6 +4,7 @@
  * Settings panel listing all supported AI providers.
  */
 
+import { useEffect, useState } from 'react';
 import {
   Sheet,
   SheetContent,
@@ -12,6 +13,7 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import { ProviderCatalogList } from './ProviderCatalogList';
+import { readPendingXaiLogin } from '@/lib/ai/xai-pending-login';
 
 interface ProviderVaultProps {
   isOpen: boolean;
@@ -24,6 +26,17 @@ export function ProviderVault({
   onClose,
   onProvidersChanged,
 }: ProviderVaultProps) {
+  const [returningToGrok] = useState(() => typeof window !== 'undefined' &&
+    (new URLSearchParams(location.search).get('myctrl-open') === 'grok' || !!readPendingXaiLogin()));
+  useEffect(() => {
+    if (!isOpen || !returningToGrok) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get('myctrl-open') === 'grok') {
+      url.searchParams.delete('myctrl-open');
+      history.replaceState(history.state, '', url);
+    }
+  }, [isOpen, returningToGrok]);
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
@@ -37,6 +50,7 @@ export function ProviderVault({
         <div className="mt-6">
           <ProviderCatalogList
             autoLoad={isOpen}
+            initialProvider={returningToGrok ? 'grok' : null}
             onProvidersChanged={onProvidersChanged}
           />
         </div>
