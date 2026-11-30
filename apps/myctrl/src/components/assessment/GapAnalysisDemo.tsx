@@ -75,8 +75,8 @@ export function GapAnalysisDemo({ scopes }: GapAnalysisDemoProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div role="tablist" aria-label="Standard to assess against" className="flex flex-wrap gap-2">
+    <div className="grid gap-4">
+      <div role="tablist" aria-label="Standard to assess against" className="grid gap-2 sm:flex sm:flex-wrap">
         {scopes.map((candidate) => {
           const selected = candidate.id === scope.id;
           return (
@@ -86,14 +86,14 @@ export function GapAnalysisDemo({ scopes }: GapAnalysisDemoProps) {
               role="tab"
               aria-selected={selected}
               onClick={() => selectScope(candidate.id)}
-              className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+              className={`flex min-h-11 items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm font-medium transition-colors ${
                 selected
                   ? 'border-primary bg-primary/10 text-foreground'
                   : 'border-border/70 bg-card/50 text-muted-foreground hover:text-foreground hover:border-foreground/35'
               }`}
             >
-              {candidate.label}{' '}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">
+              {candidate.label}
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">
                 {scopeItems(candidate).length}
               </span>
             </button>
@@ -101,79 +101,87 @@ export function GapAnalysisDemo({ scopes }: GapAnalysisDemoProps) {
         })}
       </div>
 
-      <div role="tabpanel" aria-label={scope.label} className="space-y-6">
-      <section
-        aria-label={`${scope.label} readiness`}
-        className="rounded-xl border border-border bg-card/50 p-5 space-y-4"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Readiness</p>
-            <p className="text-4xl font-bold tracking-tight tabular-nums" data-testid="readiness">
-              {summary.readiness}%
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {summary.assessed} of {summary.total} {scope.noun} assessed
-            </p>
+      <div role="tabpanel" aria-label={scope.label} className="grid gap-4 sm:gap-6">
+        <section
+          aria-label={`${scope.label} readiness`}
+          className="grid gap-4 rounded-xl border border-border bg-card/50 p-4 sm:p-6"
+        >
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Readiness</p>
+              <p className="text-4xl font-bold tracking-tight tabular-nums" data-testid="readiness">
+                {summary.readiness}%
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {summary.assessed} of {summary.total} {scope.noun} assessed
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => replaceStatuses(sampleStatuses(scope))}
+              >
+                Fill with sample answers
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                onClick={() => replaceStatuses({})}
+                disabled={summary.assessed === 0}
+              >
+                Reset
+              </Button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => replaceStatuses(sampleStatuses(scope))}>
-              Fill with sample answers
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => replaceStatuses({})}
-              disabled={summary.assessed === 0}
-            >
-              Reset
-            </Button>
+
+          <StatusBar counts={summary.counts} total={summary.total} />
+
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-5">
+            {DEMO_STATUS_ORDER.map((status) => (
+              <li key={status} className="inline-flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: STATUS_COLORS[status] }}
+                />
+                <span className="tabular-nums text-foreground">{summary.counts[status]}</span>
+                {STATUS_LABELS[status]}
+              </li>
+            ))}
+          </ul>
+
+          <p className="text-xs text-muted-foreground">
+            {scope.sourceNote} Implemented counts in full, partial as half, planned as a quarter;
+            not-applicable items are left out.
+          </p>
+        </section>
+
+        <div className="grid gap-3">
+          <label className="inline-flex min-h-8 w-fit cursor-pointer items-center gap-2 text-sm text-muted-foreground pointer-coarse:min-h-11">
+            <input
+              type="checkbox"
+              checked={gapsOnly}
+              onChange={(event) => setGapsOnly(event.target.checked)}
+              className="size-4 accent-[var(--color-primary)]"
+            />
+            Show gaps only
+          </label>
+
+          <div className="grid gap-6 sm:gap-8">
+            {scope.families.map((family) => (
+              <FamilySection
+                key={family.id}
+                family={family}
+                statuses={statuses}
+                gapsOnly={gapsOnly}
+                onChange={(itemId, status) => replaceStatuses(withStatus(statuses, itemId, status))}
+              />
+            ))}
           </div>
         </div>
-
-        <StatusBar counts={summary.counts} total={summary.total} />
-
-        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
-          {DEMO_STATUS_ORDER.map((status) => (
-            <li key={status} className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: STATUS_COLORS[status] }}
-              />
-              <span className="tabular-nums text-foreground">{summary.counts[status]}</span>
-              {STATUS_LABELS[status]}
-            </li>
-          ))}
-        </ul>
-
-        <p className="text-xs text-muted-foreground">
-          {scope.sourceNote} Implemented counts in full, partial as half, planned as a quarter;
-          not-applicable items are left out.
-        </p>
-      </section>
-
-      <label className="inline-flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
-        <input
-          type="checkbox"
-          checked={gapsOnly}
-          onChange={(event) => setGapsOnly(event.target.checked)}
-          className="accent-[var(--color-primary)]"
-        />
-        Show gaps only
-      </label>
-
-      <div className="space-y-6">
-        {scope.families.map((family) => (
-          <FamilySection
-            key={family.id}
-            family={family}
-            statuses={statuses}
-            gapsOnly={gapsOnly}
-            onChange={(itemId, status) => replaceStatuses(withStatus(statuses, itemId, status))}
-          />
-        ))}
-      </div>
       </div>
     </div>
   );
@@ -217,10 +225,12 @@ function FamilySection({
   const visible = gapsOnly ? family.items.filter((item) => isGap(statuses[item.id])) : family.items;
 
   return (
-    <section aria-label={`${family.id} ${family.name}`} className="space-y-2">
-      <h2 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base font-semibold">
-        <span className="font-mono text-primary">{family.id}</span>
-        <span>{family.name}</span>
+    <section aria-label={`${family.id} ${family.name}`} className="grid gap-3">
+      <h2 className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4">
+        <span className="flex items-baseline gap-2 text-base font-semibold">
+          <span className="font-mono text-primary">{family.id}</span>
+          {family.name}
+        </span>
         <span className="text-xs font-normal text-muted-foreground tabular-nums">
           {summary.readiness}% ready · {summary.assessed}/{summary.total} assessed
         </span>
@@ -257,36 +267,36 @@ function ItemRow({
   onChange: (itemId: string, status: ImplementationStatus) => void;
 }) {
   return (
-    <li>
+    <li className="px-4 py-4 sm:px-6">
       {showGroup && (
-        <p className="px-4 pt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           {item.group}
         </p>
       )}
-      <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
+      <div className="grid gap-2 md:grid-cols-[6rem_minmax(0,1fr)_auto] md:items-center md:gap-4">
         <a
           href={item.href}
-          className="shrink-0 font-mono text-xs text-primary hover:underline sm:w-32 sm:pt-0.5"
+          className="w-fit max-w-full font-mono text-xs text-primary hover:underline"
         >
           {item.id}
         </a>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm text-foreground">{item.title}</p>
+        <div className="min-w-0">
+          <p className="text-sm leading-relaxed text-foreground">{item.title}</p>
           {item.description && (
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{item.description}</p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="relative mt-1 md:mt-0">
           <span
             aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full"
+            className="pointer-events-none absolute top-1/2 left-3 size-2 -translate-y-1/2 rounded-full"
             style={{ backgroundColor: STATUS_COLORS[status] }}
           />
           <select
             aria-label={`Status for ${item.id}`}
             value={status}
             onChange={(event) => onChange(item.id, event.target.value as ImplementationStatus)}
-            className="rounded border border-border bg-background px-2 py-1 text-xs"
+            className="min-h-9 w-full rounded-md border border-border bg-background py-1.5 pr-2 pl-7 text-sm pointer-coarse:min-h-11 pointer-coarse:text-base"
           >
             {DEMO_STATUS_ORDER.map((option) => (
               <option key={option} value={option}>

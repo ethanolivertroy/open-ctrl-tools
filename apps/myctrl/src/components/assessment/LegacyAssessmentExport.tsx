@@ -54,7 +54,7 @@ export function LegacyAssessmentExport() {
         {count === 1 ? 'is' : 'are'} still saved in this browser.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" size="sm" onClick={handleExport}>
+        <Button variant="outline" size="sm" className="pointer-coarse:min-h-11" onClick={handleExport}>
           Export for selfgap
         </Button>
         {message && (
