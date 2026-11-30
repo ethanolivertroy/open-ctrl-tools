@@ -1,19 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flightProgress } from '../renderer';
+import { chapterProgress } from '../renderer';
 import { getSkyMode, isSkyMode, resolveSkyMode, setSkyMode } from '../sky-mode';
 
-describe('flight progress', () => {
+describe('chapter progress', () => {
   it('centres each shot on its content even when the chapters have different heights', () => {
-    expect([0, 200, 400, 800, 1200].map(y => flightProgress(y, 400, 1200)))
+    expect([0, 200, 400, 800, 1200].map(y => chapterProgress(y, 400, 1200)))
       .toEqual([0, .25, .5, .75, 1]);
   });
 
   it('clamps overscroll and handles stops that coincide with the viewport edges', () => {
-    expect(flightProgress(-20, 350, 900)).toBe(0);
-    expect(flightProgress(1000, 350, 900)).toBe(1);
-    expect(flightProgress(0, 0, 0)).toBe(0);
-    expect(flightProgress(50, 0, 100)).toBe(.75);
-    expect(flightProgress(100, 100, 100)).toBe(1);
+    expect(chapterProgress(-20, 350, 900)).toBe(0);
+    expect(chapterProgress(1000, 350, 900)).toBe(1);
+    expect(chapterProgress(0, 0, 0)).toBe(0);
+    expect(chapterProgress(50, 0, 100)).toBe(.75);
+    expect(chapterProgress(100, 100, 100)).toBe(1);
   });
 });
 

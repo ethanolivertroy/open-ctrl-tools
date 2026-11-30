@@ -26,15 +26,15 @@ export function CosmosBackground() {
     const start = (initialProgress = 0) => {
       const initialMode = getSkyMode();
       if (!active || initialMode === 'off') return;
-      const ascent = document.getElementById('compare-frameworks');
-      const orbit = document.getElementById('assess-readiness');
-      if (!ascent || !orbit) return;
+      const compare = document.getElementById('compare-frameworks');
+      const assess = document.getElementById('assess-readiness');
+      if (!compare || !assess) return;
       setPhase('mounting');
       let handle: CosmosHandle | null = null;
       try {
         handle = createCosmos(canvas, {
-          ascent,
-          orbit,
+          compare,
+          assess,
           mode: initialMode,
           initialProgress,
           onFirstFrame: () => {
@@ -80,16 +80,12 @@ export function CosmosBackground() {
 
   return (
     <>
-      <div className="cosmos-fallback pointer-events-none fixed inset-0 -z-10" aria-hidden="true" />
-      <canvas
-        ref={canvasRef}
-        className="pointer-events-none fixed left-0 top-0 -z-10 block w-full [image-rendering:pixelated]"
-        // The large viewport height keeps the canvas a constant size while
-        // mobile browser chrome slides in and out.
-        style={{ height: '100lvh', opacity: phase === 'visible' ? 1 : 0 }}
-        data-cosmos={mode}
-        aria-hidden="true"
-      />
+      <div className="cosmos-fallback pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div className="weave-art">
+          {phase !== 'visible' && <img src="/img/home-weave.webp" width="600" height="600" alt="" />}
+          <canvas ref={canvasRef} data-cosmos={mode} style={{ opacity: phase === 'visible' ? 1 : 0 }} />
+        </div>
+      </div>
       {enabled && phase === 'visible' && (
         <div className="cosmos-playback pointer-events-none sticky z-10 h-0">
           <button

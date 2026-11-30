@@ -280,14 +280,36 @@
     top: calc(var(--header-height) + 0.75rem);
   }
 
-  /* The same low horizon is visible before hydration and without WebGL. */
   .cosmos-fallback {
-    background:
-      radial-gradient(ellipse 88% 32% at 52% 103%,
-        var(--ctp-crust) 96%, var(--ctp-overlay2) 98%, transparent 99%),
-      radial-gradient(ellipse 28% 12% at 72% 73%,
-        color-mix(in srgb, var(--ctp-peach) 55%, var(--ctp-crust)), transparent),
-      linear-gradient(var(--ctp-crust) 38%, var(--ctp-base) 75%, var(--ctp-crust));
+    background: radial-gradient(ellipse at 78% 57%, #1a2a30, #0c171d 80%);
+  }
+  .weave-art {
+    position: absolute;
+    width: min(74vw, 165lvh);
+    aspect-ratio: 1;
+    left: 81%;
+    top: 54%;
+    transform: translate(-50%, -50%);
+  }
+  .weave-art > :is(canvas, img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  :is([data-theme="bw-light"], [data-theme="clean-light"]) .cosmos-fallback {
+    background: radial-gradient(ellipse at 78% 57%, #e0e6e2, #f9f8f2 80%);
+  }
+  :is([data-theme="bw-light"], [data-theme="bw-dark"]) .cosmos-fallback { filter: grayscale(1); }
+  .app-shell:has(.weave-art) footer { background-color: var(--ctp-base); }
+
+  @media (max-width: 47.99rem), (max-width: 65rem) and (max-aspect-ratio: 1/1) {
+    .weave-art {
+      width: min(120vw, 83lvh);
+      left: 69%;
+      top: 90%;
+    }
   }
 
   /* Subtle accent on hover */

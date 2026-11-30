@@ -1,38 +1,59 @@
-// A single triangle covers the viewport. All three scenes share the same sky,
-// film grain and exposure, so scrubbing backwards reproduces the same frame.
-export const FULLSCREEN_VERT = /* glsl */ `#version 300 es
+// Project a folded sheet, then shade the over-under crossings in its local
+// coordinates. The grid is generated from vertex IDs and needs no GPU buffers.
+const COLUMNS = 30;
+const ROWS = 25;
+export const WEAVE_VERTEX_COUNT = COLUMNS * ROWS * 6;
+
+export const WEAVE_VERT = /* glsl */ `#version 300 es
+precision highp float;
+
+uniform float uProgress;
+out vec2 vSheet;
+out float vLight;
+
+const ivec2 CORNERS[6] = ivec2[6](
+  ivec2(0, 0), ivec2(1, 0), ivec2(0, 1),
+  ivec2(1, 0), ivec2(1, 1), ivec2(0, 1)
+);
+
 void main() {
-  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+  int cell = gl_VertexID / 6;
+  ivec2 origin = ivec2(cell % ${COLUMNS}, cell / ${COLUMNS});
+  vSheet = vec2(origin + CORNERS[gl_VertexID % 6]) / vec2(${COLUMNS}, ${ROWS}) * 2.0 - 1.0;
+  float u = vSheet.x, v = vSheet.y;
+  float woven = smoothstep(0.0, .5, uProgress);
+  float gaps = smoothstep(.5, 1.0, uProgress);
+
+  float a = 2.6*u - .85*v + .72*woven + .14*gaps;
+  float b = 2.1*v + u + .3;
+  float c = 2.6*v + 1.8*u;
+  float height = .47*sin(a) + .26*cos(b) + .115*sin(c);
+  vec2 slope = vec2(1.222*cos(a) - .26*sin(b) + .207*cos(c),
+                    -.3995*cos(a) - .546*sin(b) + .299*cos(c));
+  vLight = clamp(dot(normalize(vec3(-slope, 1.0)), vec3(.37, .40, .70)), 0.0, 1.0);
+
+  vec2 projected = vec2(1.02*u + .40*v, .25*u - .71*v + .71*height);
+  gl_Position = vec4(projected / 1.52, -(height + .30*v) * .5, 1.0);
 }
 `;
 
-export const FLIGHT_FRAG = /* glsl */ `#version 300 es
+export const WEAVE_FRAG = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 
-uniform vec2 uSize;
 uniform float uProgress;
-uniform bool uLight;
-uniform bool uMonochrome;
+in vec2 vSheet;
+in float vLight;
 out vec4 fragColor;
 
-float square(float x) { return x * x; }
+const vec3 WARP[5] = vec3[5](
+  vec3(64,130,133), vec3(85,157,153), vec3(99,168,163), vec3(62,125,135), vec3(118,166,159)
+);
+const vec3 WEFT[5] = vec3[5](
+  vec3(178,191,174), vec3(202,202,173), vec3(157,180,172), vec3(214,207,178), vec3(170,193,182)
+);
 
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973));
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-             mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
-}
-
-// Ordered 8×8 Bayer threshold in screen pixels. No time or camera offset.
+// An 8×8 ordered threshold anchored to the pixels, so a held pose never shimmers.
 int bayer2(ivec2 p) {
   int x = p.x & 1, y = p.y & 1;
   return 2 * (x ^ y) + y;
@@ -42,69 +63,38 @@ float threshold(ivec2 p) {
 }
 
 void main() {
-  vec2 uv = gl_FragCoord.xy / uSize;
-  uv.y = 1.0 - uv.y;
-  float aspect = uSize.x / uSize.y;
-  float portrait = 1.0 - smoothstep(.75, 1.35, aspect);
-  float lift = smoothstep(0.0, .5, uProgress);
-  float orbit = smoothstep(.5, 1.0, uProgress);
+  float woven = smoothstep(0.0, .5, uProgress);
+  float gaps = smoothstep(.5, 1.0, uProgress);
+  vec2 cell = (vSheet + 1.0) * vec2(9, 7);
+  ivec2 thread = ivec2(floor(cell));
+  vec2 across = (fract(cell) - .5) / mix(vec2(.32, .34), vec2(.395), woven);
+  float row = float(thread.y);
 
-  // The view tips up during ascent, then down along the planet's limb.
-  float bend = uv.x - .56;
-  float horizon = .746 + .30 * lift - mix(.40, .72, portrait) * orbit
-                + (.34 * bend * bend + .11 * bend) * min(aspect, 2.0);
-  float altitude = horizon - uv.y;
-  float sunX = mix(.72, .66, portrait);
-  float glow = exp(-square((uv.x - sunX) * min(aspect, 2.1) * 3.5));
-  vec2 cloudUV = uv * vec2(aspect * 8.0, 16.0);
-  cloudUV += vec2(lift * .6, orbit * .4);
-  float cloud = .55 * noise(cloudUV) + .31 * noise(cloudUV * 3.1) + .14 * noise(cloudUV * 8.7);
-  float warm = glow * exp(-abs(altitude) * 9.0) * (1.0 - orbit);
-  float rim = exp(-abs(altitude) * 210.0);
-  float tone = .03 + .066 * cloud + .15 * exp(-abs(altitude) * 6.0);
-  if (altitude >= 0.0) {
-    float star = hash(floor(gl_FragCoord.xy));
-    tone += step(.9993, star) * (.22 + .26 * hash(gl_FragCoord.yx)) * smoothstep(.02, .2, altitude);
-    tone += warm * (.58 + .28 * cloud) + rim * (.28 + .46 * glow);
-    tone += (cloud - .5) * .13 * exp(-altitude * 5.0);
-  } else {
-    tone = .025 + .055 * cloud + (.26 + .42 * glow) * exp(altitude * 95.0);
-  }
+  // During Search the loose weft ends have different lengths. They feed into
+  // the warp as the comparison section arrives.
+  float looseEnd = -.37 + .18*sin(row*1.79) + .33*cos(row*.82);
+  bool hasWeft = abs(across.y) < 1.0 && vSheet.x >= mix(looseEnd, -1.13, woven);
+  bool hasWarp = abs(across.x) < 1.0;
+  if (!hasWarp && !hasWeft) discard;
 
-  // Backlit exhaust fans out behind a single point of light. Its folds
-  // widen with distance from the tip, like smoke in a long exposure.
-  float plume = lift * (1.0 - orbit);
-  float sunBend = sunX - .56;
-  float launchY = .746 + (.34 * sunBend * sunBend + .11 * sunBend) * min(aspect, 2.0);
-  vec2 tip = vec2(sunX + mix(.13, .16, portrait) * lift, mix(launchY, mix(.205, .235, portrait), lift));
-  float behind = tip.x - uv.x;
-  float lengthX = mix(.52, .63, portrait);
-  float tail = clamp(behind / lengthX, 0.0, 1.0);
-  float path = tip.y + behind * mix(.48 + .80 * behind, .19 + .24 * behind, portrait);
-  float spread = .002 + .103 * pow(tail, 1.25);
-  float offset = (uv.y - path) / spread + (cloud - .5) * .85;
-  float body = exp(-offset * offset * 1.5);
-  float folds = .5 + .5 * cos(tail * 19.0 + offset * 4.0 + cloud * 2.8);
-  float edge = exp(-square((offset + .72) * 5.0));
-  float envelope = plume * step(0.0, behind) * (1.0 - smoothstep(.62, 1.0, tail));
-  tone += envelope * ((.31 + .52 * cloud + .32 * folds) * body + .26 * edge);
-  warm = max(warm, envelope * body * (1.0 - tail));
-  vec2 head = (uv - tip) * vec2(aspect, 1.0);
-  float pinpoint = plume * exp(-length(head) * 260.0);
-  tone += pinpoint;
-  warm = max(warm, pinpoint);
+  // Open two missing patches for the assessment chapter, through both layers.
+  vec2 patchA = abs((vSheet - vec2(.24, -.09)) / vec2(.22, .19));
+  vec2 patchB = abs((vSheet - vec2(.63, .42)) / vec2(.13, .12));
+  if (min(max(patchA.x, patchA.y), max(patchB.x, patchB.y)) < gaps) discard;
 
-  // Leave quiet sky around the text. Portrait layouts have copy below the plume.
-  float copyMask = (1.0 - smoothstep(.19, .62, uv.x)) * (1.0 - portrait)
-                 + portrait * (1.0 - smoothstep(.0, .21, abs(uv.y - .53)));
-  tone *= 1.0 - .48 * copyMask;
-  float level = floor(clamp(tone, 0.0, 1.0) * 7.0 + threshold(ivec2(gl_FragCoord.xy))) / 7.0;
-  vec3 base = uLight ? vec3(.985, .982, .974) : vec3(.049, .058, .094);
-  vec3 cold = uLight ? vec3(.25, .31, .44) : vec3(.79, .84, .96);
-  vec3 ember = uLight ? vec3(.57, .28, .12) : vec3(1.0, .79, .53);
-  vec3 ink = mix(cold, ember, clamp(warm * 1.65, 0.0, 1.0));
-  vec3 color = mix(base, ink, pow(level, 1.28));
-  if (uMonochrome) color = vec3(dot(color, vec3(.2126, .7152, .0722)));
-  fragColor = vec4(color, 1.0);
+  bool warpOnTop = hasWarp && (!hasWeft || ((thread.x + thread.y) & 1) == 0);
+  float width = warpOnTop ? across.x : across.y;
+  float along = warpOnTop ? cell.y : cell.x;
+  vec3 yarn = warpOnTop ? WARP[thread.x % 5] : WEFT[thread.y % 5];
+  if ((warpOnTop && thread.x == 12) || (!warpOnTop && thread.y == 4)) yarn = vec3(234,159,115);
+
+  float curve = sqrt(max(0.0, 1.0 - width*width));
+  float fiber = .045*sin(19.0*width) + .04*sin(37.0*width + along*.29);
+  float crimp = .5 + .5*cos((along-.5)*3.141593);
+  float light = (.27+.74*vLight) * (.55+.45*curve) * (.92+.08*crimp);
+  light *= hasWarp && hasWeft ? 1.0 : .90;
+  float shade = clamp(floor((light+fiber)*8.0 + threshold(ivec2(gl_FragCoord.xy))) / 8.0, 0.0, 1.12);
+  float edge = smoothstep(0.0, .10, 1.0 - abs(width));
+  fragColor = vec4(mix(vec3(12,23,29), yarn, shade) / 255.0, edge);
 }
 `;

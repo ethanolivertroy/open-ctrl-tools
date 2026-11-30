@@ -13,7 +13,7 @@ export const prerender = true;
   description="Search and compare security frameworks, control baselines, crosswalk matrices, playbooks, and a gap analysis demo."
   showSidebar={false}
 >
-  <div class="home-flight">
+  <div class="home-sections">
     <CosmosBackground client:idle />
 
     <section class="chapter home-hero" aria-labelledby="home-title">
@@ -115,6 +115,21 @@ export const prerender = true;
   }
   .scroll-link:hover { background: var(--ctp-mantle); }
   .chapter a:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
+
+  @media (max-width: 47.99rem), (max-width: 65rem) and (max-aspect-ratio: 1/1) {
+    .home-copy, .chapter-copy { position: relative; isolation: isolate; }
+    /* Carry a soft patch of the page colour with the text as it scrolls over the weave. */
+    .home-sections:has(:global(.weave-art)) :is(.home-copy, .chapter-copy)::before {
+      content: "";
+      position: absolute;
+      inset: -.75rem -.4rem;
+      z-index: -1;
+      pointer-events: none;
+      background: light-dark(#f4f4ed, #111f25);
+      box-shadow: 0 0 0 .45rem light-dark(#f4f4ed, #111f25);
+      filter: blur(.65rem);
+    }
+  }
 
   @media (min-width: 48rem) {
     .home-copy { width: min(68%, 36rem); }

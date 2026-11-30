@@ -1,4 +1,4 @@
-import { FLIGHT_FRAG, FULLSCREEN_VERT } from './shaders';
+import { WEAVE_FRAG, WEAVE_VERT, WEAVE_VERTEX_COUNT } from './shaders';
 import type { SkyMode } from './sky-mode';
 
 type Playback = Exclude<SkyMode, 'off'>;
@@ -10,39 +10,39 @@ export interface CosmosHandle {
 }
 
 interface CosmosOptions {
-  ascent: Element;
-  orbit: Element;
+  compare: Element;
+  assess: Element;
   mode: Playback;
   initialProgress?: number;
   onFirstFrame(): void;
 }
 
 /** The two stops are scroll offsets where the corresponding section is in view. */
-export function flightProgress(scroll: number, ascent: number, orbit: number): number {
+export function chapterProgress(scroll: number, compare: number, assess: number): number {
   if (scroll <= 0) return 0;
-  if (scroll >= orbit) return 1;
-  if (scroll <= ascent) return .5 * scroll / ascent;
-  return .5 + .5 * (scroll - ascent) / (orbit - ascent);
+  if (scroll >= assess) return 1;
+  if (scroll <= compare) return .5 * scroll / compare;
+  return .5 + .5 * (scroll - compare) / (assess - compare);
 }
 
 function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
   const program = gl.createProgram();
-  if (!program) throw new Error('Could not allocate the sky program');
+  if (!program) throw new Error('Could not allocate the weave program');
   try {
-    for (const [type, source] of [[gl.VERTEX_SHADER, FULLSCREEN_VERT], [gl.FRAGMENT_SHADER, FLIGHT_FRAG]] as const) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, WEAVE_VERT], [gl.FRAGMENT_SHADER, WEAVE_FRAG]] as const) {
       const shader = gl.createShader(type);
-      if (!shader) throw new Error('Could not allocate the sky shader');
+      if (!shader) throw new Error('Could not allocate the weave shader');
       try {
         gl.shaderSource(shader, source);
         gl.compileShader(shader);
-        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'Sky shader failed to compile');
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'Weave shader failed to compile');
         gl.attachShader(program, shader);
       } finally {
         gl.deleteShader(shader);
       }
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'Sky program failed to link');
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'Weave program failed to link');
     return program;
   } catch (error) {
     gl.deleteProgram(program);
@@ -51,20 +51,18 @@ function createProgram(gl: WebGL2RenderingContext): WebGLProgram {
 }
 
 export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions): CosmosHandle | null {
-  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, depth: true, stencil: false, powerPreference: 'low-power' });
   if (!gl) return null;
 
   const program = createProgram(gl);
   gl.useProgram(program);
   gl.disable(gl.DITHER); // The fragment shader sets its own ordered thresholds.
-  const sizeUniform = gl.getUniformLocation(program, 'uSize');
+  gl.enable(gl.DEPTH_TEST);
   const progressUniform = gl.getUniformLocation(program, 'uProgress');
-  const lightUniform = gl.getUniformLocation(program, 'uLight');
-  const monochromeUniform = gl.getUniformLocation(program, 'uMonochrome');
 
   let mode = options.mode;
-  let ascentStop = 0;
-  let orbitStop = 0;
+  let compareStop = 0;
+  let assessStop = 0;
   let progress = options.initialProgress ?? 0;
   let drawnProgress = -1;
   let frame = 0;
@@ -74,14 +72,12 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions):
   function draw() {
     frame = 0;
     if (!gl || lost || document.hidden) return;
-    if (mode === 'drift') progress = flightProgress(window.scrollY, ascentStop, orbitStop);
+    if (mode === 'drift') progress = chapterProgress(window.scrollY, compareStop, assessStop);
     if (!dirty && progress === drawnProgress) return;
 
-    const theme = document.documentElement.dataset.theme;
-    gl.uniform1i(lightUniform, Number(theme === 'bw-light' || theme === 'clean-light'));
-    gl.uniform1i(monochromeUniform, Number(theme === 'bw-light' || theme === 'bw-dark'));
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniform1f(progressUniform, progress);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.drawArrays(gl.TRIANGLES, 0, WEAVE_VERTEX_COUNT);
     if (drawnProgress < 0) options.onFirstFrame();
     drawnProgress = progress;
     dirty = false;
@@ -104,7 +100,6 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions):
       canvas.width = width;
       canvas.height = height;
       gl.viewport(0, 0, width, height);
-      gl.uniform2f(sizeUniform, width, height);
       dirty = true;
     }
 
@@ -113,8 +108,8 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions):
       const rect = section.getBoundingClientRect();
       return window.scrollY + rect.top + rect.height / 2 - window.innerHeight * .53;
     };
-    orbitStop = Math.max(0, Math.min(maxScroll, centerStop(options.orbit)));
-    ascentStop = Math.max(0, Math.min(orbitStop, centerStop(options.ascent)));
+    assessStop = Math.max(0, Math.min(maxScroll, centerStop(options.assess)));
+    compareStop = Math.max(0, Math.min(assessStop, centerStop(options.compare)));
     schedule();
   }
 
@@ -131,10 +126,8 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions):
     cancelAnimationFrame(frame);
     frame = 0;
   }
-  const themeObserver = new MutationObserver(invalidate);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const resizeObserver = new ResizeObserver(measure);
-  for (const element of [canvas, document.body, options.ascent, options.orbit]) resizeObserver.observe(element);
+  for (const element of [canvas, document.body, options.compare, options.assess]) resizeObserver.observe(element);
   window.addEventListener('resize', measure);
   window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', invalidate);
@@ -149,7 +142,6 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions):
     },
     destroy() {
       cancelAnimationFrame(frame);
-      themeObserver.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', onScroll);
