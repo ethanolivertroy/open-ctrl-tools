@@ -3,7 +3,6 @@ import { useState, useEffect, useRef } from 'react';
 const SECTIONS = [
   { id: 'theme', label: 'Theme' },
   { id: 'favorites', label: 'Favorites' },
-  { id: 'projects', label: 'Projects' },
   { id: 'api-key', label: 'AI Providers' },
   { id: 'grc-agent', label: 'GRCLanker' },
   { id: 'navigation', label: 'Navigation' },

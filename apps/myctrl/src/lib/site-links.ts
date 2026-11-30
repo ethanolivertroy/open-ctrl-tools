@@ -20,3 +20,13 @@ export const PARENT_PROJECT = {
   name: 'openctrl.tools',
   url: REPO_URL,
 } as const;
+
+/**
+ * selfgap, the sibling app for real gap assessments. /assess here is only a
+ * demo; selfgap is what people download and run on their own machine so the
+ * assessment data stays with them. There is no hosted instance to link to.
+ */
+export const SELFGAP = {
+  name: 'selfgap',
+  sourceUrl: `${REPO_URL}/tree/main/apps/selfgap`,
+} as const;
