@@ -4,6 +4,7 @@ import {
   type Assessment,
   type AssessmentCryptoModule,
   type ControlStatus,
+  type CrosswalkSource,
   type ImplementationStatus,
 } from '../db';
 import type { CmvpCertificateDetail, NormalizedCmvpModule } from '../cmvp';
@@ -77,7 +78,24 @@ export async function duplicateAssessment(sourceId: string, newName: string): Pr
   const source = await db.assessments.get(sourceId);
   if (!source) throw new Error(`Assessment ${sourceId} not found`);
 
-  const newAssessment = await createAssessment(newName, source.targetFrameworks, source.description, source.projectId);
+  // Copy the scope and context too. Without targetBaseline a duplicated
+  // FedRAMP High assessment silently reopens at the framework default.
+  const now = Date.now();
+  const newAssessment: Assessment = {
+    id: crypto.randomUUID(),
+    projectId: source.projectId,
+    name: newName,
+    description: source.description,
+    targetFrameworks: [...source.targetFrameworks],
+    createdAt: now,
+    updatedAt: now,
+    assessorName: source.assessorName,
+    assessorOrg: source.assessorOrg,
+    systemName: source.systemName,
+    targetBaseline: source.targetBaseline,
+    crosswalkSources: source.crosswalkSources?.map((entry: CrosswalkSource) => ({ ...entry })),
+  };
+  await db.assessments.put(newAssessment);
 
   const statuses = await db.controlStatuses.where('assessmentId').equals(sourceId).toArray();
   const clonedStatuses = statuses.map(status => ({
@@ -165,9 +183,11 @@ export async function refreshAssessmentCryptoModuleSnapshot(
   detailSnapshot: CmvpCertificateDetail,
 ): Promise<void> {
   const db = await openDb();
-  const normalized = detailToNormalizedCmvpModule(detailSnapshot);
+  // The normalized module's `id` is the bare certificate number. The stored
+  // record is keyed per assessment, so that id must not overwrite the key.
+  const { id: _certificateId, ...moduleFields } = detailToNormalizedCmvpModule(detailSnapshot);
   await db.assessmentCryptoModules.update(makeAssessmentModuleId(assessmentId, moduleId), {
-    ...normalized,
+    ...moduleFields,
     detailSnapshot,
     snapshottedAt: Date.now(),
     sourceGeneratedAt: detailSnapshot.generatedAt ?? null,
