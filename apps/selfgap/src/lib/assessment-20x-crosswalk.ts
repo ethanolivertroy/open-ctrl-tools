@@ -16,7 +16,8 @@ import type { ImplementationStatus, Assessment } from './storage-types';
 interface KSIControlRaw {
   control_id: string;
   title: string;
-  related_controls: string[];
+  /** Absent when the FedRAMP rules map an indicator to no Rev 5 controls. */
+  related_controls?: string[];
 }
 
 interface Rev5ControlRaw {
@@ -24,7 +25,7 @@ interface Rev5ControlRaw {
   title: string;
 }
 
-const ksiControls = (ksiData as { controls: KSIControlRaw[] }).controls;
+const ksiControls = (ksiData as unknown as { controls: KSIControlRaw[] }).controls;
 const rev5Controls = (fedrampData as { controls: Rev5ControlRaw[] }).controls;
 
 // Build a Rev 5 control ID → title map for display
@@ -64,11 +65,13 @@ let _rev5ToKSI: Map<string, string[]> | null = null;
  */
 export function buildKSItoRev5Map(): Map<string, string[]> {
   if (_ksiToRev5) return _ksiToRev5;
-  _ksiToRev5 = new Map();
+  // Build fully before caching: a throw part-way through used to leave a
+  // truncated map in the cache that every later call returned as complete.
+  const forward = new Map<string, string[]>();
   for (const c of ksiControls) {
-    const normalized = c.related_controls.map(normalizeKSIRelatedControlId);
-    _ksiToRev5.set(c.control_id, normalized);
+    forward.set(c.control_id, (c.related_controls ?? []).map(normalizeKSIRelatedControlId));
   }
+  _ksiToRev5 = forward;
   return _ksiToRev5;
 }
 
@@ -77,15 +80,15 @@ export function buildKSItoRev5Map(): Map<string, string[]> {
  */
 export function buildRev5toKSIMap(): Map<string, string[]> {
   if (_rev5ToKSI) return _rev5ToKSI;
-  _rev5ToKSI = new Map();
-  const forward = buildKSItoRev5Map();
-  for (const [ksiId, rev5Ids] of forward) {
+  const reverse = new Map<string, string[]>();
+  for (const [ksiId, rev5Ids] of buildKSItoRev5Map()) {
     for (const rev5Id of rev5Ids) {
-      const existing = _rev5ToKSI.get(rev5Id) || [];
+      const existing = reverse.get(rev5Id) || [];
       existing.push(ksiId);
-      _rev5ToKSI.set(rev5Id, existing);
+      reverse.set(rev5Id, existing);
     }
   }
+  _rev5ToKSI = reverse;
   return _rev5ToKSI;
 }
 
