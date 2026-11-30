@@ -15,15 +15,34 @@ export const prerender = true;
   <div class="home-sections">
     <div id="home-landscape" aria-hidden="true"></div>
     <script is:inline>
-      // Keep an existing opt-out from earlier versions of the homepage.
       (() => {
         const landscape = document.getElementById('home-landscape');
+        const scenes = ['nebula-veil', 'lunar-relief', 'whirlpool', 'ring-shadow', 'orbital-horizon'];
+        const firstDay = Date.UTC(2026, 10, 30);
+
+        function syncScene() {
+          const now = new Date();
+          // Count local calendar dates as whole days, including across daylight saving changes.
+          const localDate = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+          const days = (localDate - firstDay) / 86_400_000;
+          const scene = scenes[((days % scenes.length) + scenes.length) % scenes.length];
+          landscape.style.setProperty('--scene-desktop', `url('/img/${scene}.webp')`);
+          landscape.style.setProperty('--scene-portrait', `url('/img/${scene}-portrait.webp')`);
+        }
+
         function syncPreference() {
           try {
             landscape.hidden = localStorage.getItem('myctrl-sky-mode') === 'off';
           } catch { /* The static artwork also works with storage disabled. */ }
         }
         syncPreference();
+        syncScene();
+        window.addEventListener('pageshow', event => {
+          if (event.persisted) syncScene();
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) syncScene();
+        });
         window.addEventListener('storage', event => {
           if (event.key === 'myctrl-sky-mode' || event.key === null) syncPreference();
         });
@@ -83,12 +102,11 @@ export const prerender = true;
     position: absolute;
     inset: 0;
     background: var(--color-primary);
-    /* Dot size and the four ink levels are baked into each lossless mask. */
-    mask: url('/img/orbital-horizon.webp') center 72% / cover no-repeat;
+    mask: var(--scene-desktop, url('/img/nebula-veil.webp')) center 72% / cover no-repeat;
     image-rendering: pixelated;
   }
   @media (orientation: portrait) {
-    #home-landscape::before { mask-image: url('/img/orbital-horizon-portrait.webp'); }
+    #home-landscape::before { mask-image: var(--scene-portrait, url('/img/nebula-veil-portrait.webp')); }
   }
   @media (min-width: 48rem) {
     #home-landscape::after {
