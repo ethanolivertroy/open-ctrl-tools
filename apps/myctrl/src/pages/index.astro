@@ -1,6 +1,5 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { CosmosBackground } from '../components/hero/CosmosBackground';
 import { HeroSearch } from '../components/hero/HeroSearch';
 import { FRAMEWORK_COMPARISON_URL } from '../lib/compliance-explorer/framework-comparison';
 import { MAPPING_BROWSER_URL } from '../lib/compliance-explorer/mapping-links';
@@ -14,7 +13,22 @@ export const prerender = true;
   showSidebar={false}
 >
   <div class="home-sections">
-    <CosmosBackground client:idle />
+    <div id="home-landscape" aria-hidden="true"></div>
+    <script is:inline>
+      // Keep an existing opt-out from earlier versions of the homepage.
+      (() => {
+        const landscape = document.getElementById('home-landscape');
+        function syncPreference() {
+          try {
+            landscape.hidden = localStorage.getItem('myctrl-sky-mode') === 'off';
+          } catch { /* The static artwork also works with storage disabled. */ }
+        }
+        syncPreference();
+        window.addEventListener('storage', event => {
+          if (event.key === 'myctrl-sky-mode' || event.key === null) syncPreference();
+        });
+      })();
+    </script>
 
     <section class="chapter home-hero" aria-labelledby="home-title">
       <div class="home-copy">
@@ -56,6 +70,33 @@ export const prerender = true;
 </BaseLayout>
 
 <style>
+  #home-landscape {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--color-background);
+  }
+  #home-landscape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, transparent 3%,
+      color-mix(in srgb, var(--ctp-overlay1) 45%, transparent) 46%, var(--color-primary) 86%);
+    mask: url('/img/home-ridgelines.webp') 66% bottom / cover no-repeat;
+    mask-mode: luminance;
+  }
+  @media (min-width: 48rem) {
+    #home-landscape::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--color-background) 62%, transparent) 18%, transparent 72%);
+    }
+  }
+  :global(.app-shell:has(#home-landscape) footer) { background: var(--color-background); }
+
   .chapter {
     position: relative;
     display: grid;
@@ -117,16 +158,16 @@ export const prerender = true;
   .chapter a:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
 
   @media (max-width: 47.99rem), (max-width: 65rem) and (max-aspect-ratio: 1/1) {
+    #home-landscape::before { inset: auto 0 0; height: min(68svh, 100vw); }
     .home-copy, .chapter-copy { position: relative; isolation: isolate; }
-    /* Carry a soft patch of the page colour with the text as it scrolls over the weave. */
-    .home-sections:has(:global(.weave-art)) :is(.home-copy, .chapter-copy)::before {
+    #home-landscape:not([hidden]) ~ .chapter :is(.home-copy, .chapter-copy)::before {
       content: "";
       position: absolute;
       inset: -.75rem -.4rem;
       z-index: -1;
       pointer-events: none;
-      background: light-dark(#f4f4ed, #111f25);
-      box-shadow: 0 0 0 .45rem light-dark(#f4f4ed, #111f25);
+      background: var(--color-background);
+      box-shadow: 0 0 0 .45rem var(--color-background);
       filter: blur(.65rem);
     }
   }
