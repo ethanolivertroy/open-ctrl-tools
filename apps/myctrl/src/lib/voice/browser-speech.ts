@@ -1,4 +1,5 @@
 import { answerMappingQuestion, frameworkName, isMappingQuestion, loadMappingCatalog, mappingSummary, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
+import { askExplorerToCompare, isComparisonQuestion } from '@/lib/compliance-explorer/framework-comparison';
 import { getDefaultProvider } from '@/lib/storage/provider-store';
 import { generateTextWithProvider } from '@/lib/services/ai-text-generation';
 import type { ConversationTurn } from '@/lib/ai/conversation';
@@ -161,7 +162,12 @@ export async function startBrowserSpeechSession(
       state = { phase: 'generating', generation, abort };
 
       let reply: string;
-      if (options.mode === 'copilot' && isMappingQuestion(trimmed)) {
+      const mapping = options.mode === 'copilot' && isMappingQuestion(trimmed);
+      const comparison = !mapping && options.mode === 'copilot' && isComparisonQuestion(trimmed)
+        ? askExplorerToCompare(trimmed) : undefined;
+      if (comparison) {
+        reply = comparison;
+      } else if (mapping) {
         const answer = answerMappingQuestion(trimmed, await loadMappingCatalog());
         if (!isCurrentTurn()) return;
         showVoiceMapping(trimmed, answer);

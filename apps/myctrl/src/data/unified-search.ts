@@ -15,6 +15,7 @@ import type {
 import { generateAllSearchIndex, getAllFrameworkIds, getFrameworkConfig } from './controls';
 import { getAllTechnologyGuides, getTechnologyPath } from './technology-guides';
 import { CROSSWALK_CATALOG } from './crosswalk';
+import { FRAMEWORK_COMPARISON_URL } from '@/lib/compliance-explorer/framework-comparison';
 
 let _cache: UnifiedSearchEntry[] | null = null;
 
@@ -104,10 +105,10 @@ export function generateUnifiedSearchIndex(): UnifiedSearchEntry[] {
 
   // 5. Static pages
   const pages: PageSearchEntry[] = [
-    { type: 'page', title: 'Compare Frameworks', description: 'Compare security and compliance frameworks side-by-side', href: '/compare', tags: [] },
+    { type: 'page', title: 'Compare frameworks in Explore', description: 'Compare control counts, families, and mappings for up to three frameworks', href: FRAMEWORK_COMPARISON_URL, tags: [] },
     { type: 'page', title: 'Compare Controls', description: 'Compare controls across multiple frameworks side-by-side', href: '/compare/controls', tags: [] },
     { type: 'page', title: 'Preferences', description: 'Manage theme, favorites, projects, AI providers, and stored data', href: '/preferences', tags: [] },
-    { type: 'page', title: 'GRC Explorer', description: 'Ask about controls and cross-framework mappings', href: '/explore', tags: [] },
+    { type: 'page', title: 'GRC Explorer', description: 'Ask about controls, compare frameworks, and find crosswalks', href: '/explore', tags: [] },
     { type: 'page', title: 'Playbooks', description: 'Technology-specific security playbooks, authoritative sources, and verification commands', href: '/playbooks', tags: [] },
     { type: 'page', title: 'All Frameworks', description: 'Browse all security and compliance frameworks', href: '/all', tags: [] },
     { type: 'page', title: 'US Federal Frameworks', description: 'NIST, FedRAMP, CMMC, and other US federal security frameworks', href: '/us-federal', tags: ['Federal'] },

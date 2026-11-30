@@ -70,7 +70,7 @@ export function buildVoiceInstructions(ctx: VoiceInstructionContext): string {
     scopeBlock,
     'Rules:',
     '- Respond conversationally in 2-4 crisp sentences optimized for listening.',
-    '- Use tools (get_control_context, search_controls, get_crosswalks, inspect_ui, ui_act) instead of guessing control details.',
+    '- Use get_control_context and search_controls for control details, get_crosswalks for control mappings, and compare_frameworks for side-by-side framework comparisons in Explore. Use inspect_ui and ui_act for other interface actions.',
     '- Ask brief confirmation before executing destructive or page-changing UI steps.',
     '- Never recite markdown tables, raw JSON, or punctuation syntax aloud.',
   ].join('\n');

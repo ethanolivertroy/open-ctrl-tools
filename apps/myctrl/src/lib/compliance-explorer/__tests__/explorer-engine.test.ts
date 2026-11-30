@@ -23,6 +23,7 @@ import {
   resolveControlRef,
 } from '../brief-builder';
 import { buildSiteExplorerCatalog } from '../site-catalog-builder';
+import { comparisonIdsFromHash, frameworkComparisonIds, frameworkComparisonUrl } from '../framework-comparison';
 
 describe('FedRAMP 20x compliance explorer index', () => {
   const index = getFedRamp20xExplorerIndex();
@@ -200,6 +201,28 @@ describe('site-wide GRC explorer catalog & engine', () => {
   const coreCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: false });
   const fullCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: true });
   const siteIndex = buildComplianceExplorerIndex(fullCatalog);
+
+  it.each<[string, string[] | null]>([
+    ['Compare GDPR and HIPAA', ['gdpr', 'hipaa-security']],
+    ['What are the differences between HIPAA, GDPR and CCPA?', ['hipaa-security', 'gdpr', 'ccpa']],
+    ['GDPR vs. HIPAA vs GDPR', ['gdpr', 'hipaa-security']],
+    ['/compare GDPR and HIPAA', ['gdpr', 'hipaa-security']],
+    ['/compare', []],
+    ['Crosswalk NIST CSF and NIST 800-53', null],
+    ['Compare AC-2 in NIST 800-53 to KSI-IAM-APM', null],
+    ['Compare LLM01 and Bedrock', null],
+  ])('routes the comparison question “%s” to its intended view', (question, expected) => {
+    const { value } = autoTokenizeValue([question], siteIndex, { includeTrailingEnd: true });
+    expect(frameworkComparisonIds(parseComposerValue(value, siteIndex))).toEqual(expected);
+  });
+
+  it('round-trips three ordered framework selections and distinguishes the empty picker from other views', () => {
+    const ids = ['gdpr', 'ccpa', 'hipaa-security'];
+    expect(comparisonIdsFromHash(new URL(frameworkComparisonUrl(ids), 'https://myctrl.tools').hash)).toEqual(ids);
+    expect(comparisonIdsFromHash('#compare/ccpa/ccpa/gdpr')).toEqual(['ccpa', 'gdpr']);
+    expect(comparisonIdsFromHash('#compare')).toEqual([]);
+    expect(comparisonIdsFromHash('#mappings')).toBeNull();
+  });
 
   it('indexes all 80 frameworks, 29 playbooks, and flagship + OWASP controls', () => {
     expect(coreCatalog.frameworks).toHaveLength(80);

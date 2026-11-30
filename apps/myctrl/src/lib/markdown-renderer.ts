@@ -3,6 +3,7 @@
  * Used by llms.txt, llms-full.txt, and per-framework .md endpoints.
  */
 
+import { FRAMEWORK_COMPARISON_URL } from './compliance-explorer/framework-comparison';
 import {
   getAllFrameworkIds,
   getFrameworkConfig,
@@ -389,14 +390,9 @@ export function renderCompareMarkdown(): string {
 
 > Side-by-side comparison of security and compliance frameworks.
 
-Compare interactively: ${SITE_URL}/compare
+Compare up to three frameworks in [Explore](${SITE_URL}${FRAMEWORK_COMPARISON_URL}). Ask “Compare GDPR and HIPAA” or choose frameworks from the picker.
 
-The comparison tool lets you select two or more frameworks and view them side-by-side, comparing:
-
-- **Control counts** and family structures
-- **Scope and applicability** (who must comply)
-- **Baselines and maturity levels** (where applicable)
-- **Tags and categories** (Federal, AI, Privacy, Enterprise, International)
+The comparison includes versions, control counts, family breakdowns, available control mappings, and CSV and JSON exports.
 
 All ${getActiveFrameworks().length} frameworks and ${getActiveRiskLists().length} risk lists are available for comparison.
 `;

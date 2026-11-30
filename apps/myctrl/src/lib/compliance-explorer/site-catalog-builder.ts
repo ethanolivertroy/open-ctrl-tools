@@ -19,7 +19,9 @@ import {
   isValidFramework,
 } from '@/data/controls';
 import {
+  countBridgeDerivedMappings,
   getAIRMFForEUAIAct,
+  getBridgeFrameworkIds,
   getCSFSubcategoriesForNist,
   getEUAIActForAIRMF,
   getFrameworkCrosswalkTargets,
@@ -310,26 +312,25 @@ function truncateText(text: string, maxLen = 240): string {
 }
 
 function resolveCrosswalkTargets(frameworkId: string): Array<{ id: string; name: string; href: string }> {
-  const results: Array<{ id: string; name: string; href: string }> = [];
-  const seen = new Set<string>();
+  const targets = new Set(getFrameworkCrosswalkTargets(frameworkId));
+  for (const targetId of getBridgeFrameworkIds()) {
+    if (targetId !== frameworkId && !targets.has(targetId) && countBridgeDerivedMappings(frameworkId, targetId) > 0) {
+      targets.add(targetId);
+    }
+  }
 
-  for (const targetId of getFrameworkCrosswalkTargets(frameworkId)) {
-    if (seen.has(targetId)) continue;
-    seen.add(targetId);
-
+  return Array.from(targets, (targetId) => {
     let name = targetId;
     if (hasFrameworkData(targetId)) {
       name = FRAMEWORK_CODE_OVERRIDES[targetId]?.code || getFrameworkConfig(targetId).name;
     }
 
-    results.push({
+    return {
       id: targetId,
       name,
       href: mappingPairUrl(frameworkId, targetId),
-    });
-  }
-
-  return results;
+    };
+  });
 }
 
 export interface BuildSiteCatalogOptions {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'myctrl-v9';
+const CACHE_NAME = 'myctrl-v10';
 const OFFLINE_URL = '/offline/';
 
 // Pages are listed at their canonical trailing-slash URL: the host redirects
@@ -9,7 +9,6 @@ const PRECACHE_URLS = [
   '/all/',
   '/assess/',
   '/explore/',
-  '/compare/',
   '/playbooks/',
   OFFLINE_URL,
   '/manifest.webmanifest',

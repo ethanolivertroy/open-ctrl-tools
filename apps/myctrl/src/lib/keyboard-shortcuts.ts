@@ -2,6 +2,7 @@
  * Keyboard shortcuts registry and utilities
  * Linear/Superhuman-style keyboard navigation
  */
+import { FRAMEWORK_COMPARISON_URL } from './compliance-explorer/framework-comparison';
 
 export interface ShortcutDefinition {
   id: string;
@@ -15,7 +16,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   // Navigation (G + key chords)
   { id: 'go-home', keys: 'g h', description: 'Go to Home', category: 'navigation', scope: 'global' },
   { id: 'go-frameworks', keys: 'g f', description: 'Go to All Frameworks', category: 'navigation', scope: 'global' },
-  { id: 'go-compare', keys: 'g c', description: 'Go to Compare Tool', category: 'navigation', scope: 'global' },
+  { id: 'go-compare', keys: 'g c', description: 'Compare frameworks in Explore', category: 'navigation', scope: 'global' },
   { id: 'go-crosswalk', keys: 'g x', description: 'Browse mappings in Explore', category: 'navigation', scope: 'global' },
   { id: 'go-assess', keys: 'g a', description: 'Go to Assessments', category: 'navigation', scope: 'global' },
   { id: 'go-preferences', keys: 'g s', description: 'Go to Preferences', category: 'navigation', scope: 'global' },
@@ -89,7 +90,7 @@ export const NAVIGATION_ROUTES: Record<string, string> = {
   h: '/',
   f: '/all',
   a: '/assess',
-  c: '/compare',
+  c: FRAMEWORK_COMPARISON_URL,
   x: '/explore/#mappings',
   s: '/preferences',
   p: '/playbooks',

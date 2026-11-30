@@ -2,9 +2,19 @@ import { loadFrameworkDataset } from '@/lib/client-framework-data';
 import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
 import { frameworkName, loadMappingCatalog, lookupMappings, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
+import { askExplorerToCompare, FRAMEWORK_COMPARISON_URL, isComparisonQuestion } from '@/lib/compliance-explorer/framework-comparison';
 import type { VoiceToolDescriptor } from './protocol';
 
 export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
+  {
+    name: 'compare_frameworks',
+    description: 'In Explore, show a side-by-side comparison of up to three named frameworks and return their control counts.',
+    parameters: {
+      type: 'object',
+      properties: { question: { type: 'string', description: 'The comparison request with framework names, such as Compare GDPR and HIPAA.' } },
+      required: ['question'],
+    },
+  },
   {
     name: 'search_controls',
     description: 'Search controls and frameworks across myctrl.tools by control ID, title, or security topic.',
@@ -92,6 +102,11 @@ export async function executeVoiceTool(
   args: Record<string, unknown>,
   fallbackContext?: { frameworkId?: string; controlSlug?: string },
 ): Promise<unknown> {
+  if (name === 'compare_frameworks') {
+    const question = String(args.question || '').trim();
+    const summary = question && askExplorerToCompare(isComparisonQuestion(question) ? question : `Compare ${question}`);
+    return summary ? { summary } : { message: 'Open Explore and choose the frameworks to compare.', url: FRAMEWORK_COMPARISON_URL };
+  }
   if (name === 'search_controls') {
     const query = String(args.query || '').trim().toLowerCase();
     const frameworkId = typeof args.frameworkId === 'string' ? args.frameworkId : undefined;

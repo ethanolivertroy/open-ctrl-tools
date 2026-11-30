@@ -2,6 +2,16 @@ import * as React from 'react';
 import { MappingResult, type MappingRequest } from '@/components/crosswalk/MappingResult';
 import { isMappingQuestion, VOICE_MAPPING_EVENT } from '@/lib/compliance-explorer/mapping-query';
 import { MAPPING_BROWSER_URL } from '@/lib/compliance-explorer/mapping-links';
+import {
+  comparisonIdsFromHash,
+  FRAMEWORK_COMPARISON_URL,
+  frameworkComparisonHash,
+  frameworkComparisonIds,
+  isComparisonQuestion,
+  MAX_COMPARISON_FRAMEWORKS,
+  VOICE_FRAMEWORK_COMPARISON_EVENT,
+  type SpokenFrameworkComparison,
+} from '@/lib/compliance-explorer/framework-comparison';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { Button } from '@/components/ui/button';
 import {
@@ -60,6 +70,7 @@ import type {
   ExplorerCommandId,
   ExplorerEntity,
   FedRamp20xExplorerIndex,
+  FrameworkEntity,
   SiteExplorerCatalog,
 } from '@/lib/compliance-explorer/types';
 import { getAccentStyle } from './accent-styles';
@@ -84,8 +95,9 @@ import {
 import { cn } from '@/lib/utils';
 
 const MappingBrowser = React.lazy(() => import('@/components/crosswalk/MappingBrowser').then(m => ({ default: m.MappingBrowser })));
+const FrameworkComparison = React.lazy(() => import('./FrameworkComparison').then(m => ({ default: m.FrameworkComparison })));
 
-function mappingRoute() {
+function explorerRoute() {
   const hash = window.location.hash;
   if (hash === '#explorer') return '#lookup';
   return hash || (new URLSearchParams(window.location.search).get('view') === 'mappings' ? '#mappings' : '');
@@ -100,13 +112,17 @@ function subscribeToRoute(listener: () => void) {
   };
 }
 
-function leaveMappingView() {
-  if (!mappingRoute()) return;
+function navigateExplorer(hash = '') {
   const url = new URL(window.location.href);
-  url.hash = '';
+  url.hash = hash;
   url.searchParams.delete('view');
+  if (url.href === window.location.href) return;
   window.history.pushState(null, '', url);
   window.dispatchEvent(new Event('hashchange'));
+}
+
+function compareFrameworks(ids: string[]) {
+  navigateExplorer(frameworkComparisonHash(ids));
 }
 
 interface ComplianceHighlightExplorerProps {
@@ -328,7 +344,7 @@ export function ComplianceHighlightExplorer({
     [scope],
   );
 
-  const [value, setValue] = React.useState<TokenInputValue>(() => {
+  const [draft, setDraft] = React.useState<TokenInputValue>(() => {
     const prompts = scope === 'all' ? SITE_EXAMPLE_PROMPTS : EXAMPLE_PROMPTS;
     if (
       typeof initialPromptIndex === 'number' &&
@@ -340,8 +356,29 @@ export function ComplianceHighlightExplorer({
   });
   const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
   const [mappingRequest, setMappingRequest] = React.useState<MappingRequest | null>(null);
-  const route = React.useSyncExternalStore(subscribeToRoute, mappingRoute, () => '');
+  const route = React.useSyncExternalStore(subscribeToRoute, explorerRoute, () => '');
   const browsing = scope === 'all' && route.startsWith('#mappings');
+  const comparison = React.useMemo(() => {
+    const ids = scope === 'all' ? comparisonIdsFromHash(route) : null;
+    if (ids === null) return null;
+    return ids.map(id => index.byId.get(`fw:${id}`))
+      .filter((fw): fw is FrameworkEntity => fw?.kind === 'framework' && fw.controlCount > 0)
+      .slice(0, MAX_COMPARISON_FRAMEWORKS);
+  }, [index, route, scope]);
+  const draftParsed = React.useMemo(() => parseComposerValue(draft, index), [draft, index]);
+  const value = React.useMemo(() => {
+    if (!comparison) return draft;
+    const draftIds = frameworkComparisonIds(draftParsed);
+    if (draftIds?.length === comparison.length && draftIds.every((id, i) => id === comparison[i].frameworkId)) {
+      return draft;
+    }
+    const tokens: TokenInputValue = [createCommandToken('compare'), ' '];
+    comparison.forEach((fw, i) => {
+      if (i > 0) tokens.push(' vs ');
+      tokens.push(createEntityToken(fw));
+    });
+    return tokens;
+  }, [comparison, draft, draftParsed]);
   const [comparePairIds, setComparePairIds] = React.useState<[string, string] | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
   const [inlineState, setInlineState] = React.useState<
@@ -374,10 +411,10 @@ export function ComplianceHighlightExplorer({
     const framework = params.get('framework'), id = params.get('control');
     if (framework && id) {
       const question = `Crosswalk ${framework} ${id}`;
-      setValue([question]);
+      setDraft([question]);
       setMappingRequest({ question, hints: [{ frameworkId: framework, controlId: id }] });
     } else {
-      setValue([createCommandToken('crosswalk'), ' ']);
+      setDraft([createCommandToken('crosswalk'), ' ']);
       setMappingRequest(null);
       tokenController.focus({ at: 'end' });
     }
@@ -388,19 +425,43 @@ export function ComplianceHighlightExplorer({
     if (scope !== 'all') return;
     function onVoice(event: Event) {
       const request = (event as CustomEvent<MappingRequest>).detail;
-      leaveMappingView();
-      setValue([request.question]);
+      navigateExplorer();
+      setDraft([request.question]);
       setMappingRequest(request);
       setSubmittedBrief(null);
     }
+    function onVoiceCompare(event: Event) {
+      const { question, respond } = (event as CustomEvent<SpokenFrameworkComparison>).detail;
+      const { value: tokens } = autoTokenizeValue([question], index, { includeTrailingEnd: true });
+      const spoken = parseComposerValue(tokens, index);
+      const ids = frameworkComparisonIds(spoken);
+      if (!ids) return;
+      if (ids.length > MAX_COMPARISON_FRAMEWORKS) {
+        respond('Choose up to three frameworks to compare.');
+        return;
+      }
+      setDraft(tokens);
+      setMappingRequest(null);
+      setSubmittedBrief(null);
+      compareFrameworks(ids);
+      respond(spoken.entities.filter(fw => fw.kind === 'framework').map(fw =>
+        `${fw.title} has ${fw.controlCount} ${fw.itemLabel}.`).join(' ') || 'Choose a framework in Explore to start comparing.');
+    }
     document.addEventListener(VOICE_MAPPING_EVENT, onVoice);
-    return () => document.removeEventListener(VOICE_MAPPING_EVENT, onVoice);
-  }, [scope]);
+    document.addEventListener(VOICE_FRAMEWORK_COMPARISON_EVENT, onVoiceCompare);
+    return () => {
+      document.removeEventListener(VOICE_MAPPING_EVENT, onVoice);
+      document.removeEventListener(VOICE_FRAMEWORK_COMPARISON_EVENT, onVoiceCompare);
+    };
+  }, [scope, index]);
 
   const parsed = React.useMemo(
-    () => parseComposerValue(value, index),
-    [index, value],
+    () => value === draft ? draftParsed : parseComposerValue(value, index),
+    [draft, draftParsed, index, value],
   );
+  const comparisonBrief = React.useMemo(() => comparison?.length === 2
+    ? buildDeterministicBrief({ ...parsed, command: 'compare' }, index)
+    : null, [comparison, parsed, index]);
 
   const excludeEntityIds = React.useMemo(
     () => new Set(parsed.entityIds),
@@ -883,6 +944,14 @@ export function ComplianceHighlightExplorer({
       ) {
         const chosen = active.items[active.highlightIndex] ?? active.items[0];
         if (chosen) {
+          // An exact framework name completes a comparison question. Let Enter
+          // submit it on the first press. Tab still inserts the suggestion.
+          if (event.key === 'Enter' && scope === 'all' && active.highlightIndex === 0
+            && chosen.kind === 'framework' && isComparisonQuestion(parsed.plainText)
+            && findAutoTokenMatches(active.query, index, { includeTrailingEnd: true }).some(match =>
+              match.entityId === chosen.id && match.start === 0 && match.end === active.query.length)) {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
           selectInlineEntity(chosen);
@@ -912,9 +981,10 @@ export function ComplianceHighlightExplorer({
       composerEl.removeEventListener('keydown', handleCaptureKeyDown, true);
       document.removeEventListener('pointerdown', handleDocumentPointerDown);
     };
-  }, [closeInlineAutocomplete, selectInlineEntity, tokenController, triggerMenuController]);
+  }, [closeInlineAutocomplete, index, parsed.plainText, scope, selectInlineEntity, tokenController, triggerMenuController]);
 
   const applyProgrammaticValue = React.useCallback((nextValue: TokenInputValue) => {
+    if (comparison) navigateExplorer();
     setMappingRequest(null);
     pendingAutoTokenRef.current = null;
     setSubmittedBrief(null);
@@ -923,11 +993,12 @@ export function ComplianceHighlightExplorer({
       suppressedRef.current.clear();
       setComparePairIds(null);
     }
-    setValue(nextValue);
-  }, [index]);
+    setDraft(nextValue);
+  }, [comparison, index]);
 
   const handleValueChange = React.useCallback(
     (nextValue: TokenInputValue, details: TokenInputValueChangeDetails) => {
+      if (comparison) navigateExplorer();
       pendingAutoTokenRef.current = null;
       setSubmittedBrief(null);
 
@@ -951,7 +1022,7 @@ export function ComplianceHighlightExplorer({
           suppressed: suppressedRef.current,
           includeTrailingEnd: true,
         });
-        setValue(tokenized.value);
+        setDraft(tokenized.value);
         return;
       }
 
@@ -960,9 +1031,9 @@ export function ComplianceHighlightExplorer({
         pendingAutoTokenRef.current = pending ?? null;
       }
 
-      setValue(nextValue);
+      setDraft(nextValue);
     },
-    [index, popoverController],
+    [comparison, index, popoverController],
   );
 
   const handleSubmit = React.useCallback(
@@ -976,16 +1047,16 @@ export function ComplianceHighlightExplorer({
       const targetValue = tokenized.value;
       if (tokenized.changed) {
         pendingAutoTokenRef.current = null;
-        setValue(targetValue);
+        setDraft(targetValue);
       }
       const targetParsed = parseComposerValue(targetValue, index);
       if (!targetParsed.hasContent) return;
       popoverController.close();
       if (scope === 'all') {
-        leaveMappingView();
         const specificFedRampBrief = targetParsed.entities.some(e => e.kind === 'family' || e.kind === 'frmr-process')
           && !targetParsed.entities.some(e => e.kind === 'control' || e.kind === 'ksi');
         if (!specificFedRampBrief && (targetParsed.command === 'crosswalk' || (!targetParsed.command && isMappingQuestion(targetParsed.plainText)))) {
+          navigateExplorer();
           setSubmittedBrief(null);
           setMappingRequest({
             question: targetParsed.plainText,
@@ -994,6 +1065,13 @@ export function ComplianceHighlightExplorer({
           return;
         }
         setMappingRequest(null);
+        const ids = frameworkComparisonIds(targetParsed);
+        if (ids !== null) {
+          setSubmittedBrief(null);
+          if (ids.length <= MAX_COMPARISON_FRAMEWORKS) compareFrameworks(ids);
+          return;
+        }
+        navigateExplorer();
       }
       const submitPair =
         targetParsed.command === 'compare'
@@ -1020,8 +1098,8 @@ export function ComplianceHighlightExplorer({
       closeInlineAutocomplete(null);
       setComparePairIds(null);
       popoverController.close();
-      setValue(nextValue);
-      if (autoSubmit) {
+      setDraft(nextValue);
+      if (autoSubmit || (scope === 'all' && frameworkComparisonIds(parseComposerValue(nextValue, index)) !== null)) {
         handleSubmit(nextValue);
       } else {
         setMappingRequest(null);
@@ -1029,7 +1107,7 @@ export function ComplianceHighlightExplorer({
       }
       tokenController.focus({ at: 'end' });
     },
-    [closeInlineAutocomplete, handleSubmit, popoverController, tokenController],
+    [closeInlineAutocomplete, handleSubmit, index, popoverController, scope, tokenController],
   );
 
   const insertEntity = React.useCallback(
@@ -1047,6 +1125,7 @@ export function ComplianceHighlightExplorer({
   );
 
   const handleClear = React.useCallback(() => {
+    if (scope === 'all') navigateExplorer();
     setMappingRequest(null);
     suppressedRef.current.clear();
     pendingAutoTokenRef.current = null;
@@ -1055,9 +1134,9 @@ export function ComplianceHighlightExplorer({
     setComparePairIds(null);
     popoverController.close();
     setSubmittedBrief(null);
-    setValue([]);
+    setDraft([]);
     tokenController.focus({ at: 'start' });
-  }, [popoverController, tokenController]);
+  }, [closeInlineAutocomplete, popoverController, scope, tokenController]);
 
   const renderToken = React.useCallback(
     (token: Token) => {
@@ -1172,7 +1251,8 @@ export function ComplianceHighlightExplorer({
   );
 
   const isEmpty = !parsed.hasContent;
-  const showCompareHint = parsed.command === 'compare' && parsed.entities.length < 2;
+  const showCompareHint = !comparison && parsed.command === 'compare' && parsed.entities.length < 2;
+  const overComparisonLimit = scope === 'all' && (frameworkComparisonIds(parsed)?.length ?? 0) > MAX_COMPARISON_FRAMEWORKS;
   const showStage =
     parsed.entities.length > 0 ||
     parsed.glossaryTerms.length > 0 ||
@@ -1248,7 +1328,7 @@ export function ComplianceHighlightExplorer({
                   }
                   placeholder={
                     scope === 'all'
-                      ? 'Ask about a control or how two controls map…'
+                      ? 'Ask about controls, compare frameworks, or find a mapping…'
                       : 'Search KSI-IAM-APM, VDR, or /compare...'
                   }
                   className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-4 text-[15px] leading-6"
@@ -1369,7 +1449,9 @@ export function ComplianceHighlightExplorer({
         </div>
 
         {/* Helpful contextual status or hint */}
-        {showCompareHint ? (
+        {overComparisonLimit ? (
+          <p className="pl-1 text-xs text-muted-foreground" role="status">Choose up to three frameworks to compare.</p>
+        ) : showCompareHint ? (
           <p className="text-xs text-muted-foreground pl-1" role="status">
             {scope === 'all'
               ? parsed.entities.length === 0
@@ -1382,7 +1464,7 @@ export function ComplianceHighlightExplorer({
         ) : null}
 
         {/* Empty-state example chips & keyboard tip */}
-        {isEmpty && !browsing && (
+        {isEmpty && !browsing && !comparison && (
           <div className="space-y-2.5 pt-1">
             <Toolbar
               aria-label={
@@ -1419,13 +1501,30 @@ export function ComplianceHighlightExplorer({
       </div>
 
       {scope === 'all' && (
-        <a href={browsing ? '/explore/#ask' : MAPPING_BROWSER_URL} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
-          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
-          {browsing ? 'Close mappings' : 'Browse mappings'}
-        </a>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          <a href={comparison ? '/explore/#ask' : FRAMEWORK_COMPARISON_URL} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+            <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+            {comparison ? 'Close comparison' : 'Compare frameworks'}
+          </a>
+          <a href={browsing ? '/explore/#ask' : MAPPING_BROWSER_URL} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+            <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+            {browsing ? 'Close mappings' : 'Browse mappings'}
+          </a>
+        </div>
+      )}
+      {comparison && (
+        <React.Suspense fallback={<p role="status">Loading comparison…</p>}>
+          <FrameworkComparison frameworks={index.frameworks} selected={comparison} onChange={compareFrameworks} />
+          {comparisonBrief && (
+            <details className="space-y-2 text-sm">
+              <summary className="w-fit cursor-pointer text-muted-foreground">Comparison brief</summary>
+              <DeterministicBriefCard brief={comparisonBrief} primaryEntity={comparison[0]} />
+            </details>
+          )}
+        </React.Suspense>
       )}
       {browsing && <React.Suspense fallback={<p role="status">Loading mappings…</p>}><MappingBrowser route={route} /></React.Suspense>}
-      {!browsing && mappingRequest && <MappingResult request={mappingRequest} />}
+      {!comparison && !browsing && mappingRequest && <MappingResult request={mappingRequest} />}
 
       {/* Token Inspector Popover */}
       <Popover controller={popoverController}>
@@ -1538,7 +1637,7 @@ export function ComplianceHighlightExplorer({
       </Popover>
 
       {/* Submitted Deterministic Brief (with BYOK/Grok/Ollama/Clipboard handoff) */}
-      {!browsing && !mappingRequest && submittedBrief && (
+      {!comparison && !browsing && !mappingRequest && submittedBrief && (
         <DeterministicBriefCard
           brief={submittedBrief.brief}
           primaryEntity={submittedBrief.primaryEntity}
@@ -1547,7 +1646,7 @@ export function ComplianceHighlightExplorer({
       )}
 
       {/* Live Reactive Bento Preview Stage */}
-      {!browsing && !mappingRequest && showStage && (
+      {!comparison && !overComparisonLimit && !browsing && !mappingRequest && showStage && (
         <EntityPreviewStage
           parsed={parsed}
           index={index}

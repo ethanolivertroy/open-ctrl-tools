@@ -10,6 +10,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { applyTheme, THEMES, type Theme } from '@/lib/theme';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
+import { FRAMEWORK_COMPARISON_URL } from '@/lib/compliance-explorer/framework-comparison';
 import { Mic, Palette, ArrowRight } from 'lucide-react';
 import type { FilterPreset } from '@/lib/db';
 import type { SearchEntry, FrameworkSearchEntry } from '@/data/types';
@@ -595,10 +596,10 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       },
       {
         id: 'nav-compare',
-        label: 'Compare Frameworks',
+        label: 'Compare frameworks in Explore',
         group: 'Navigation',
         kind: 'nav' as const,
-        run: () => handleSelect('/compare'),
+        run: () => handleSelect(FRAMEWORK_COMPARISON_URL),
       },
       {
         id: 'nav-search',

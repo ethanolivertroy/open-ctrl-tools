@@ -539,7 +539,7 @@ myctrl.tools is a fast, searchable resource covering 105+ security and complianc
 - https://myctrl.tools/ — Homepage
 - https://myctrl.tools/frameworks/nist-800-53-r5 — Example framework (NIST 800-53)
 - https://myctrl.tools/guidance — Technology guidance index
-- https://myctrl.tools/compare — Side-by-side framework comparison
+- https://myctrl.tools/explore/#compare — Side-by-side framework comparison in Explore
 - https://myctrl.tools/crosswalk — Cross-framework mapping browser
 - https://myctrl.tools/graph — Interactive framework relationship graph
 
