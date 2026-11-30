@@ -1,3 +1,4 @@
+import { answerMappingQuestion, frameworkName, isMappingQuestion, loadMappingCatalog, mappingSummary, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
 import { getDefaultProvider } from '@/lib/storage/provider-store';
 import { generateTextWithProvider } from '@/lib/services/ai-text-generation';
 import type { ConversationTurn } from '@/lib/ai/conversation';
@@ -156,26 +157,42 @@ export async function startBrowserSpeechSession(
       state.phase !== 'stopped' && 'generation' in state && state.generation === generation;
 
     try {
-      const provider = (await getDefaultProvider()) || 'anthropic';
-      if (!isCurrentTurn()) return;
-
       const abort = new AbortController();
       state = { phase: 'generating', generation, abort };
 
-      const reply = await generateTextWithProvider({
-        provider,
-        prompt: trimmed,
-        systemPrompt,
-        context: options.frameworkId
-          ? {
-              frameworkId: options.frameworkId,
-              controlId: options.controlSlug,
-            }
-          : undefined,
-        conversation: history.slice(-8),
-        maxOutputTokens: 320,
-        signal: abort.signal,
-      });
+      let reply: string;
+      if (options.mode === 'copilot' && isMappingQuestion(trimmed)) {
+        const answer = answerMappingQuestion(trimmed, await loadMappingCatalog());
+        if (!isCurrentTurn()) return;
+        showVoiceMapping(trimmed, answer);
+        reply = mappingSummary(answer);
+        if (answer.kind === 'pair') {
+          reply = `${answer.left.controlId} and ${answer.right.controlId}. ${reply}`;
+          if (answer.source) reply += ` Source: ${answer.source.name}.`;
+        }
+        if (answer.kind === 'control') {
+          reply += answer.groups.slice(0, 3).map(group =>
+            ` ${group.derived ? 'Indirect mappings' : 'Mappings'} in ${frameworkName(group.frameworkId)} include ${group.controls.slice(0, 4).map(c => c.controlId).join(', ')}.`,
+          ).join('');
+        }
+      } else {
+        const provider = (await getDefaultProvider()) || 'anthropic';
+        if (!isCurrentTurn()) return;
+        reply = await generateTextWithProvider({
+          provider,
+          prompt: trimmed,
+          systemPrompt,
+          context: options.frameworkId
+            ? {
+                frameworkId: options.frameworkId,
+                controlId: options.controlSlug,
+              }
+            : undefined,
+          conversation: history.slice(-8),
+          maxOutputTokens: 320,
+          signal: abort.signal,
+        });
+      }
 
       if (!isCurrentTurn()) return;
 

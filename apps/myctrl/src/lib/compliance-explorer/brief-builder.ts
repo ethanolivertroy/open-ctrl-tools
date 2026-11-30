@@ -98,14 +98,11 @@ export const SITE_EXAMPLE_PROMPTS: ExamplePromptDef[] = [
     ],
   },
   {
-    id: 'nist-ac-2',
-    label: 'NIST 800-53 AC-2',
+    id: 'control-mapping',
+    label: 'Does AC-2 map to PR.AA-01?',
     createValue: (index) => [
-      'What does ',
-      tokenOrCode(index, 'ctrl:nist-800-53-r5:AC-2', 'AC-2'),
-      ' in ',
-      tokenOrCode(index, 'fw:nist-800-53-r5', 'NIST 800-53'),
-      ' require for audit logging and RBAC?',
+      'Does NIST ', tokenOrCode(index, 'ctrl:nist-800-53-r5:AC-2', 'AC-2'),
+      ' map to CSF ', tokenOrCode(index, 'ctrl:nist-csf-v2:PR.AA-01', 'PR.AA-01'), '?',
     ],
   },
   {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CompareButton } from '@/components/controls/CompareButton';
-import { getFrameworkConfig } from '@/data/framework-configs';
+import { mappingLookupUrl } from '@/lib/compliance-explorer/mapping-links';
+import { mappingSource } from '@/lib/compliance-explorer/mapping-sources';
 import {
   getCrossFrameworkMappingsFromIndex,
   loadCrosswalkIndex,
@@ -25,7 +26,6 @@ export function CrosswalkMappings({
   initialMappings,
   loadedFrameworkIds,
 }: CrosswalkMappingsProps) {
-  const config = getFrameworkConfig(frameworkId);
   const [showDerived, setShowDerived] = useState(false);
   const [allMappings, setAllMappings] = useState<CrossFrameworkMapping[]>(
     () => initialMappings ?? [],
@@ -90,100 +90,8 @@ export function CrosswalkMappings({
     ? derivedMappings
     : derivedMappings.slice(5);
 
-  // Get source attribution for each crosswalk
-  const getCrosswalkSource = (mappedFrameworkId: string, currentFrameworkId: string) => {
-    // CSF mappings to other frameworks
-    if (currentFrameworkId === 'nist-csf-v2') {
-      if (mappedFrameworkId === 'nist-800-53-r5') {
-        return {
-          name: 'NIST CSF 2.0 Concept Crosswalk',
-          url: 'https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=186',
-        };
-      }
-      if (mappedFrameworkId === 'pci-dss-v4') {
-        return {
-          name: 'NIST OLIR Catalog',
-          url: 'https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=183',
-        };
-      }
-      if (mappedFrameworkId === 'iso-27001-2022') {
-        return {
-          name: 'NIST OLIR Catalog',
-          url: 'https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=154',
-        };
-      }
-    }
-    // SOC 2 TSC mappings
-    if (currentFrameworkId === 'soc2-tsc') {
-      return {
-        name: 'AICPA TSC mapping structure',
-        url: 'https://www.nist.gov/itl/applied-cybersecurity/privacy-engineering/american-institute-certified-public-accountants-aicpa',
-      };
-    }
-    // ISO 27001 to SOC 2
-    if (currentFrameworkId === 'iso-27001-2022' && mappedFrameworkId === 'soc2-tsc') {
-      return {
-        name: 'AICPA TSC mapping structure',
-        url: 'https://www.nist.gov/itl/applied-cybersecurity/privacy-engineering/american-institute-certified-public-accountants-aicpa',
-      };
-    }
-    // Other frameworks mapping back to CSF
-    if (mappedFrameworkId === 'nist-csf-v2') {
-      if (currentFrameworkId === 'nist-800-53-r5') {
-        return {
-          name: 'NIST CSF 2.0 Concept Crosswalk',
-          url: 'https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=186',
-        };
-      }
-      if (currentFrameworkId === 'pci-dss-v4') {
-        return {
-          name: 'NIST OLIR Catalog',
-          url: 'https://csrc.nist.gov/projects/olir/informative-reference-catalog/details?referenceId=183',
-        };
-      }
-    }
-    // STIG mappings to NIST 800-53 via CCI
-    if (mappedFrameworkId === 'nist-800-53-r5' && config.hasSeverityLevels) {
-      return {
-        name: 'DISA CCI List',
-        url: 'https://public.cyber.mil/stigs/cci/',
-      };
-    }
-    // AI RMF crosswalks
-    if (currentFrameworkId === 'nist-ai-rmf') {
-      if (mappedFrameworkId === 'iso-42001') {
-        return {
-          name: 'Microsoft/NIST AI RMF to ISO 42001 Crosswalk',
-          url: 'https://airc.nist.gov/docs/NIST_AI_RMF_to_ISO_IEC_42001_Crosswalk.pdf',
-        };
-      }
-      if (mappedFrameworkId === 'iso-23894') {
-        return {
-          name: 'INCITS/AI AI RMF to ISO 23894 Crosswalk',
-          url: 'https://airc.nist.gov/documents/3/ai-2025-00109_revised_ISO_IEC_23894_Crosswalk_to_the_NIST_AI_RMF.pdf',
-        };
-      }
-    }
-    // Reverse crosswalks (ISO → AI RMF)
-    if (mappedFrameworkId === 'nist-ai-rmf') {
-      if (currentFrameworkId === 'iso-42001') {
-        return {
-          name: 'Microsoft/NIST AI RMF to ISO 42001 Crosswalk',
-          url: 'https://airc.nist.gov/docs/NIST_AI_RMF_to_ISO_IEC_42001_Crosswalk.pdf',
-        };
-      }
-      if (currentFrameworkId === 'iso-23894') {
-        return {
-          name: 'INCITS/AI AI RMF to ISO 23894 Crosswalk',
-          url: 'https://airc.nist.gov/documents/3/ai-2025-00109_revised_ISO_IEC_23894_Crosswalk_to_the_NIST_AI_RMF.pdf',
-        };
-      }
-    }
-    return null;
-  };
-
   const renderMapping = ({ frameworkId: mappedFrameworkId, frameworkName, controlIds, derived }: CrossFrameworkMapping) => {
-          const source = getCrosswalkSource(mappedFrameworkId, frameworkId);
+          const source = mappingSource(frameworkId, mappedFrameworkId, derived);
           return (
             <div key={mappedFrameworkId} className="p-3.5 sm:p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -200,7 +108,7 @@ export function CrosswalkMappings({
                     </span>
                   )}
                 </div>
-                {source && (
+                {source.url && (
                   <span className="text-xs text-muted-foreground">
                     via{' '}
                     <a
@@ -278,6 +186,8 @@ export function CrosswalkMappings({
       <div className="rounded-lg border border-border/60 divide-y divide-border/50 bg-card/30">
         {mappings.map(renderMapping)}
       </div>
+
+      <a href={mappingLookupUrl(frameworkId, control.control_id)} className="text-sm text-primary hover:underline">Explore these mappings</a>
 
       {collapsedDerived.length > 0 && (
         <div className="space-y-3">

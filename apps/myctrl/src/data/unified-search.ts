@@ -107,7 +107,7 @@ export function generateUnifiedSearchIndex(): UnifiedSearchEntry[] {
     { type: 'page', title: 'Compare Frameworks', description: 'Compare security and compliance frameworks side-by-side', href: '/compare', tags: [] },
     { type: 'page', title: 'Compare Controls', description: 'Compare controls across multiple frameworks side-by-side', href: '/compare/controls', tags: [] },
     { type: 'page', title: 'Preferences', description: 'Manage theme, favorites, projects, AI providers, and stored data', href: '/preferences', tags: [] },
-    { type: 'page', title: 'Crosswalk Explorer', description: 'Browse cross-framework control mappings', href: '/crosswalk', tags: [] },
+    { type: 'page', title: 'GRC Explorer', description: 'Ask about controls and cross-framework mappings', href: '/explore', tags: [] },
     { type: 'page', title: 'Playbooks', description: 'Technology-specific security playbooks, authoritative sources, and verification commands', href: '/playbooks', tags: [] },
     { type: 'page', title: 'All Frameworks', description: 'Browse all security and compliance frameworks', href: '/all', tags: [] },
     { type: 'page', title: 'US Federal Frameworks', description: 'NIST, FedRAMP, CMMC, and other US federal security frameworks', href: '/us-federal', tags: ['Federal'] },

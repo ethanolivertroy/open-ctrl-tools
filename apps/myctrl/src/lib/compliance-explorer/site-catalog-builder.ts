@@ -19,7 +19,6 @@ import {
   isValidFramework,
 } from '@/data/controls';
 import {
-  CROSSWALK_CATALOG,
   getAIRMFForEUAIAct,
   getCSFSubcategoriesForNist,
   getEUAIActForAIRMF,
@@ -28,6 +27,7 @@ import {
   getNistControlsForCSF,
 } from '@/data/crosswalk';
 import { getAllTechnologyGuides, getTechnologyPath } from '@/data/technology-guides';
+import { mappingPairUrl } from './mapping-links';
 import { slugifyControlId } from '@/lib/slugify';
 import type {
   ExplorerControlSummary,
@@ -322,16 +322,10 @@ function resolveCrosswalkTargets(frameworkId: string): Array<{ id: string; name:
       name = FRAMEWORK_CODE_OVERRIDES[targetId]?.code || getFrameworkConfig(targetId).name;
     }
 
-    const catalogMatch = CROSSWALK_CATALOG.find(
-      (entry) =>
-        (entry.fromId === frameworkId && entry.toId === targetId) ||
-        (entry.toId === frameworkId && entry.fromId === targetId),
-    );
-
     results.push({
       id: targetId,
       name,
-      href: catalogMatch?.href || `/crosswalk`,
+      href: mappingPairUrl(frameworkId, targetId),
     });
   }
 

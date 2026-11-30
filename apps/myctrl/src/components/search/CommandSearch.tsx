@@ -588,10 +588,10 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       },
       {
         id: 'nav-crosswalk',
-        label: 'Open Crosswalk Workbench',
+        label: 'Browse crosswalk mappings in Explore',
         group: 'Navigation',
         kind: 'nav' as const,
-        run: () => handleSelect('/crosswalk/visualize'),
+        run: () => handleSelect('/explore/#mappings'),
       },
       {
         id: 'nav-compare',

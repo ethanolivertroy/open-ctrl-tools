@@ -28,6 +28,7 @@ function getUniqueNistFamilies(entries: CrosswalkEntry[]): string[] {
 }
 
 export function CrosswalkTable({ entries }: CrosswalkTableProps) {
+  const [limit, setLimit] = React.useState(100);
   const [search, setSearch] = React.useState('');
   const [csfFilter, setCsfFilter] = React.useState('');
   const [nistFilter, setNistFilter] = React.useState('');
@@ -200,7 +201,7 @@ export function CrosswalkTable({ entries }: CrosswalkTableProps) {
               </tr>
             </thead>
             <tbody className="divide-y">
-              {filteredEntries.slice(0, 100).map((entry, idx) => (
+              {filteredEntries.slice(0, limit).map((entry, idx) => (
                 <tr key={`${entry.csf_id}-${entry.nist_id}-${idx}`} className="hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3">
                     <a
@@ -234,9 +235,11 @@ export function CrosswalkTable({ entries }: CrosswalkTableProps) {
           </table>
         </div>
 
-        {filteredEntries.length > 100 && (
+        {filteredEntries.length > limit && (
           <div className="px-4 py-3 border-t bg-muted/30 text-sm text-muted-foreground text-center">
-            Showing first 100 results. Use filters to narrow down.
+            <button type="button" className="text-primary hover:underline" onClick={() => setLimit(n => n + 100)}>
+              Show more mappings
+            </button>
           </div>
         )}
 

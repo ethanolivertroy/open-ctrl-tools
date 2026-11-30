@@ -1,4 +1,8 @@
 import * as React from 'react';
+import { MappingResult, type MappingRequest } from '@/components/crosswalk/MappingResult';
+import { isMappingQuestion, VOICE_MAPPING_EVENT } from '@/lib/compliance-explorer/mapping-query';
+import { MAPPING_BROWSER_URL } from '@/lib/compliance-explorer/mapping-links';
+import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -36,6 +40,7 @@ import {
   SLASH_COMMANDS,
   autoTokenizeValue,
   createEntityToken,
+  createCommandToken,
   findAutoTokenMatches,
   findInlineAutocomplete,
   findTopicMatches,
@@ -68,6 +73,7 @@ import {
   FileText,
   GitBranch,
   Layers,
+  Mic,
   RotateCcw,
   Shield,
   Slash,
@@ -76,6 +82,32 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+const MappingBrowser = React.lazy(() => import('@/components/crosswalk/MappingBrowser').then(m => ({ default: m.MappingBrowser })));
+
+function mappingRoute() {
+  const hash = window.location.hash;
+  if (hash === '#explorer') return '#lookup';
+  return hash || (new URLSearchParams(window.location.search).get('view') === 'mappings' ? '#mappings' : '');
+}
+
+function subscribeToRoute(listener: () => void) {
+  window.addEventListener('hashchange', listener);
+  window.addEventListener('popstate', listener);
+  return () => {
+    window.removeEventListener('hashchange', listener);
+    window.removeEventListener('popstate', listener);
+  };
+}
+
+function leaveMappingView() {
+  if (!mappingRoute()) return;
+  const url = new URL(window.location.href);
+  url.hash = '';
+  url.searchParams.delete('view');
+  window.history.pushState(null, '', url);
+  window.dispatchEvent(new Event('hashchange'));
+}
 
 interface ComplianceHighlightExplorerProps {
   variant?: 'full' | 'embedded';
@@ -307,6 +339,9 @@ export function ComplianceHighlightExplorer({
     return [];
   });
   const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
+  const [mappingRequest, setMappingRequest] = React.useState<MappingRequest | null>(null);
+  const route = React.useSyncExternalStore(subscribeToRoute, mappingRoute, () => '');
+  const browsing = scope === 'all' && route.startsWith('#mappings');
   const [comparePairIds, setComparePairIds] = React.useState<[string, string] | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
   const [inlineState, setInlineState] = React.useState<
@@ -332,6 +367,35 @@ export function ComplianceHighlightExplorer({
     () => createPopoverController<TokenPopoverPayload>(),
     [],
   );
+
+  React.useEffect(() => {
+    if (scope !== 'all' || !route.startsWith('#lookup')) return;
+    const params = new URLSearchParams(route.split('?')[1]);
+    const framework = params.get('framework'), id = params.get('control');
+    if (framework && id) {
+      const question = `Crosswalk ${framework} ${id}`;
+      setValue([question]);
+      setMappingRequest({ question, hints: [{ frameworkId: framework, controlId: id }] });
+    } else {
+      setValue([createCommandToken('crosswalk'), ' ']);
+      setMappingRequest(null);
+      tokenController.focus({ at: 'end' });
+    }
+    setSubmittedBrief(null);
+  }, [scope, route, tokenController]);
+
+  React.useEffect(() => {
+    if (scope !== 'all') return;
+    function onVoice(event: Event) {
+      const request = (event as CustomEvent<MappingRequest>).detail;
+      leaveMappingView();
+      setValue([request.question]);
+      setMappingRequest(request);
+      setSubmittedBrief(null);
+    }
+    document.addEventListener(VOICE_MAPPING_EVENT, onVoice);
+    return () => document.removeEventListener(VOICE_MAPPING_EVENT, onVoice);
+  }, [scope]);
 
   const parsed = React.useMemo(
     () => parseComposerValue(value, index),
@@ -851,6 +915,7 @@ export function ComplianceHighlightExplorer({
   }, [closeInlineAutocomplete, selectInlineEntity, tokenController, triggerMenuController]);
 
   const applyProgrammaticValue = React.useCallback((nextValue: TokenInputValue) => {
+    setMappingRequest(null);
     pendingAutoTokenRef.current = null;
     setSubmittedBrief(null);
     const nextParsed = parseComposerValue(nextValue, index);
@@ -866,6 +931,7 @@ export function ComplianceHighlightExplorer({
       pendingAutoTokenRef.current = null;
       setSubmittedBrief(null);
 
+      setMappingRequest(null);
       const nextParsed = parseComposerValue(nextValue, index);
       if (!nextParsed.hasContent) {
         suppressedRef.current.clear();
@@ -915,6 +981,20 @@ export function ComplianceHighlightExplorer({
       const targetParsed = parseComposerValue(targetValue, index);
       if (!targetParsed.hasContent) return;
       popoverController.close();
+      if (scope === 'all') {
+        leaveMappingView();
+        const specificFedRampBrief = targetParsed.entities.some(e => e.kind === 'family' || e.kind === 'frmr-process')
+          && !targetParsed.entities.some(e => e.kind === 'control' || e.kind === 'ksi');
+        if (!specificFedRampBrief && (targetParsed.command === 'crosswalk' || (!targetParsed.command && isMappingQuestion(targetParsed.plainText)))) {
+          setSubmittedBrief(null);
+          setMappingRequest({
+            question: targetParsed.plainText,
+            hints: targetParsed.entities.filter(e => e.kind === 'control').map(e => ({ frameworkId: e.frameworkId, controlId: e.controlId })),
+          });
+          return;
+        }
+        setMappingRequest(null);
+      }
       const submitPair =
         targetParsed.command === 'compare'
           ? resolveComparePair(targetParsed.entities, comparePairIds)
@@ -929,7 +1009,7 @@ export function ComplianceHighlightExplorer({
         primaryEntity: submitPair ? submitPair[0] : targetParsed.entities[0],
       });
     },
-    [comparePairIds, index, popoverController, value],
+    [closeInlineAutocomplete, comparePairIds, index, popoverController, value, scope],
   );
 
   const applyPrompt = React.useCallback(
@@ -942,17 +1022,14 @@ export function ComplianceHighlightExplorer({
       popoverController.close();
       setValue(nextValue);
       if (autoSubmit) {
-        const targetParsed = parseComposerValue(nextValue, index);
-        setSubmittedBrief({
-          brief: buildDeterministicBrief(targetParsed, index),
-          primaryEntity: targetParsed.entities[0],
-        });
+        handleSubmit(nextValue);
       } else {
+        setMappingRequest(null);
         setSubmittedBrief(null);
       }
       tokenController.focus({ at: 'end' });
     },
-    [index, popoverController, tokenController],
+    [closeInlineAutocomplete, handleSubmit, popoverController, tokenController],
   );
 
   const insertEntity = React.useCallback(
@@ -970,6 +1047,7 @@ export function ComplianceHighlightExplorer({
   );
 
   const handleClear = React.useCallback(() => {
+    setMappingRequest(null);
     suppressedRef.current.clear();
     pendingAutoTokenRef.current = null;
     dismissedInlineKeyRef.current = null;
@@ -1170,7 +1248,7 @@ export function ComplianceHighlightExplorer({
                   }
                   placeholder={
                     scope === 'all'
-                      ? 'Search controls, frameworks, or /compare...'
+                      ? 'Ask about a control or how two controls map…'
                       : 'Search KSI-IAM-APM, VDR, or /compare...'
                   }
                   className="min-h-[56px] max-h-56 overflow-y-auto px-4 py-4 text-[15px] leading-6"
@@ -1196,6 +1274,12 @@ export function ComplianceHighlightExplorer({
             </div>
 
             <div className="relative z-10 flex items-center gap-1.5 pb-3 pr-2.5 shrink-0">
+              {scope === 'all' && (
+                <Button type="button" variant="ghost" size="icon" aria-label="Ask Explore by voice" title="Ask by voice"
+                  onClick={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}>
+                  <Mic className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              )}
               {!isEmpty && (
                 <Button
                   type="button"
@@ -1214,8 +1298,8 @@ export function ComplianceHighlightExplorer({
                 size="icon"
                 disabled={isEmpty}
                 onClick={() => handleSubmit()}
-                aria-label="Summarize query"
-                title="Summarize (Enter)"
+                aria-label="Submit query"
+                title="Submit (Enter)"
                 className="h-8 w-8 rounded-full shrink-0"
               >
                 <ArrowUp className="h-4 w-4" />
@@ -1298,7 +1382,7 @@ export function ComplianceHighlightExplorer({
         ) : null}
 
         {/* Empty-state example chips & keyboard tip */}
-        {isEmpty && (
+        {isEmpty && !browsing && (
           <div className="space-y-2.5 pt-1">
             <Toolbar
               aria-label={
@@ -1333,6 +1417,15 @@ export function ComplianceHighlightExplorer({
           </div>
         )}
       </div>
+
+      {scope === 'all' && (
+        <a href={browsing ? '/explore/#ask' : MAPPING_BROWSER_URL} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
+          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+          {browsing ? 'Close mappings' : 'Browse mappings'}
+        </a>
+      )}
+      {browsing && <React.Suspense fallback={<p role="status">Loading mappings…</p>}><MappingBrowser route={route} /></React.Suspense>}
+      {!browsing && mappingRequest && <MappingResult request={mappingRequest} />}
 
       {/* Token Inspector Popover */}
       <Popover controller={popoverController}>
@@ -1445,7 +1538,7 @@ export function ComplianceHighlightExplorer({
       </Popover>
 
       {/* Submitted Deterministic Brief (with BYOK/Grok/Ollama/Clipboard handoff) */}
-      {submittedBrief && (
+      {!browsing && !mappingRequest && submittedBrief && (
         <DeterministicBriefCard
           brief={submittedBrief.brief}
           primaryEntity={submittedBrief.primaryEntity}
@@ -1454,7 +1547,7 @@ export function ComplianceHighlightExplorer({
       )}
 
       {/* Live Reactive Bento Preview Stage */}
-      {showStage && (
+      {!browsing && !mappingRequest && showStage && (
         <EntityPreviewStage
           parsed={parsed}
           index={index}

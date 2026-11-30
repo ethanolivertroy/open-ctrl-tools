@@ -317,8 +317,7 @@ export function renderCrosswalkMarkdown(): string {
   lines.push('');
   lines.push('> Browse and navigate mappings between security and compliance frameworks.');
   lines.push('');
-  lines.push(`Browse interactively: ${SITE_URL}/crosswalk`);
-  lines.push(`Visualize relationships: ${SITE_URL}/crosswalk/visualize`);
+  lines.push(`Browse mappings in Explore: ${SITE_URL}/explore/#mappings`);
   lines.push('');
   lines.push('## Available Mapping Pairs');
   lines.push('');

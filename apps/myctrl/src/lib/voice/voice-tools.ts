@@ -1,10 +1,7 @@
-import {
-  getCrossFrameworkMappingsFromIndex,
-  loadCrosswalkIndex,
-  loadFrameworkDataset,
-} from '@/lib/client-framework-data';
+import { loadFrameworkDataset } from '@/lib/client-framework-data';
 import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
+import { frameworkName, loadMappingCatalog, lookupMappings, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
 import type { VoiceToolDescriptor } from './protocol';
 
 export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
@@ -34,12 +31,14 @@ export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
   },
   {
     name: 'get_crosswalks',
-    description: 'Look up cross-framework control mappings and equivalent requirements for a control.',
+    description: 'Look up recorded mappings for one control. Supply both target fields to check an exact pair. Include the source and distinguish direct from indirect mappings.',
     parameters: {
       type: 'object',
       properties: {
         frameworkId: { type: 'string' },
         controlId: { type: 'string' },
+        targetFrameworkId: { type: 'string', description: 'Framework to filter by, or the framework of the second control' },
+        targetControlId: { type: 'string', description: 'Second control ID for a pair lookup' },
       },
       required: ['frameworkId', 'controlId'],
     },
@@ -157,17 +156,26 @@ export async function executeVoiceTool(
   if (name === 'get_crosswalks') {
     const frameworkId = String(args.frameworkId || fallbackContext?.frameworkId || '');
     const controlId = String(args.controlId || fallbackContext?.controlSlug || '');
-    if (!frameworkId || !controlId) {
-      return { mappings: [] };
+    const targetFrameworkId = String(args.targetFrameworkId || '');
+    const targetControlId = String(args.targetControlId || '');
+    if (!frameworkId || !controlId || (targetControlId && !targetFrameworkId)) {
+      return { error: 'Include each control ID and its framework.' };
     }
-
-    const index = await loadCrosswalkIndex();
-    const mappings = getCrossFrameworkMappingsFromIndex({
-      index,
-      frameworkId,
-      controlId,
-    });
-    return { mappings: mappings.slice(0, 12) };
+    const to = targetControlId ? { frameworkId: targetFrameworkId, controlId: targetControlId } : undefined;
+    const answer = lookupMappings(await loadMappingCatalog(), { frameworkId, controlId }, to, targetFrameworkId || undefined);
+    const question = [`Crosswalk ${frameworkName(frameworkId)} ${controlId}`,
+      targetFrameworkId && `to ${frameworkName(targetFrameworkId)} ${targetControlId}`].filter(Boolean).join(' ').trim();
+    showVoiceMapping(question, answer);
+    if (answer.kind === 'control') {
+      return {
+        control: answer.control,
+        mappings: answer.groups.map(group => ({
+          frameworkId: group.frameworkId, frameworkName: frameworkName(group.frameworkId),
+          controlIds: group.controls.map(control => control.controlId), derived: group.derived, source: group.source,
+        })),
+      };
+    }
+    return answer;
   }
 
   if (name === 'inspect_ui') {

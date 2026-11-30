@@ -1,3 +1,4 @@
+import { mappingPairUrl } from '@/lib/compliance-explorer/mapping-links';
 import { useState, useMemo, useEffect } from 'react';
 import { FRAMEWORK_CONFIGS } from '../../data/framework-configs';
 import {
@@ -123,9 +124,6 @@ export function ComparisonTool() {
     if (frameworks.length < 2) return null;
 
     const bridgeIds = new Set(crosswalkIndex?.bridge.map(([id]) => id) ?? []);
-    const hasCrosswalk = (id: string, entryTargets: string[]) =>
-      entryTargets.length > 0 || bridgeIds.has(id);
-
     const pairs: Array<{ from: string; to: string; fromId: string; toId: string }> = [];
     for (let i = 0; i < frameworks.length; i++) {
       for (let j = i + 1; j < frameworks.length; j++) {
@@ -137,8 +135,7 @@ export function ComparisonTool() {
         } else if (fw2.crosswalkTargets.includes(fw1.id)) {
           pairs.push({ from: fw2.name, to: fw1.name, fromId: fw2.id, toId: fw1.id });
         } else if (
-          hasCrosswalk(fw1.id, fw1.crosswalkTargets) &&
-          hasCrosswalk(fw2.id, fw2.crosswalkTargets)
+          bridgeIds.has(fw1.id) && bridgeIds.has(fw2.id)
         ) {
           pairs.push({ from: fw1.name, to: fw2.name, fromId: fw1.id, toId: fw2.id });
         }
@@ -368,22 +365,13 @@ export function ComparisonTool() {
                 </svg>
                 Cross-Framework Mappings Available
               </h3>
-              <p className="text-sm text-muted-foreground mb-3">
-                These frameworks have crosswalk mappings. Use the{' '}
-                <a href="/crosswalk/visualize?tab=explorer" className="text-primary hover:underline">
-                  Control Explorer
-                </a>{' '}
-                to see detailed control-level mappings.
-              </p>
-              <a
-                href="/crosswalk/visualize"
-                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm bg-primary/10 text-primary rounded hover:bg-primary/20 transition-colors"
-              >
-                Open Crosswalk Workbench
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                </svg>
-              </a>
+              <div className="flex flex-col items-start gap-2">
+                {crosswalkInfo.map(pair => (
+                  <a key={pair.fromId + '/' + pair.toId} href={mappingPairUrl(pair.fromId, pair.toId)} className="text-sm text-primary hover:underline">
+                    Explore {pair.from} ↔ {pair.to}
+                  </a>
+                ))}
+              </div>
             </div>
           )}
 
