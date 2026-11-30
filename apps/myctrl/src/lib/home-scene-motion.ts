@@ -12,6 +12,7 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const portrait = matchMedia('(orientation: portrait)');
   let paused = false;
+  let playWithReducedMotion = false;
   let source = '';
   let sheet: HTMLImageElement | null = null;
   let loading: HTMLImageElement | null = null;
@@ -66,12 +67,13 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
       currentFrame = -1;
       landscape.classList.remove('motion-ready');
     }
-    const enabled = !landscape.hidden && !reduced.matches && !failed;
+    const enabled = !landscape.hidden && !failed;
+    const showPoster = reduced.matches && !playWithReducedMotion;
     button.hidden = !enabled;
-    button.dataset.paused = String(paused);
-    button.title = paused ? 'Play background animation' : 'Pause background animation';
+    button.dataset.paused = String(paused || showPoster);
+    button.title = (paused || showPoster) ? 'Play background animation' : 'Pause background animation';
     button.setAttribute('aria-label', button.title);
-    if (!enabled) {
+    if (!enabled || showPoster) {
       landscape.classList.remove('motion-ready');
       currentFrame = -1;
       return;
@@ -107,8 +109,14 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
   }
   readPause();
   button.addEventListener('click', () => {
-    paused = !paused;
-    try { localStorage.setItem(pauseKey, String(paused)); } catch { /* Keep this tab's choice. */ }
+    if (reduced.matches) {
+      // Explicit play applies to this page only. New visits still honor the OS preference.
+      playWithReducedMotion = paused || !playWithReducedMotion;
+      paused = false;
+    } else {
+      paused = !paused;
+      try { localStorage.setItem(pauseKey, String(paused)); } catch { /* Keep this tab's choice. */ }
+    }
     sync();
   });
   window.addEventListener('storage', event => {
@@ -120,7 +128,7 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
     if (landscape.classList.contains('motion-ready')) paint(currentFrame);
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   portrait.addEventListener('change', sync);
-  reduced.addEventListener('change', sync);
+  reduced.addEventListener('change', () => { playWithReducedMotion = false; readPause(); sync(); });
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('pageshow', sync);
   window.addEventListener('pagehide', () => clearTimeout(timer));
