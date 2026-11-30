@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Assessment, AssessmentCryptoModule, ControlStatus, Project } from '@/lib/db';
+import type { AgentConversation, Assessment, AssessmentCryptoModule, ControlStatus, Project } from '@/lib/db';
 import type { CmvpCertificateDetail } from '@/lib/cmvp';
 
 type TableMap<T extends { id: string }> = Map<string, T>;
@@ -9,6 +9,7 @@ function createFakeDb() {
   const assessments: TableMap<Assessment> = new Map();
   const controlStatuses: TableMap<ControlStatus> = new Map();
   const assessmentCryptoModules: TableMap<AssessmentCryptoModule> = new Map();
+  const agentConversations: TableMap<AgentConversation> = new Map();
 
   const makeTable = <T extends { id: string }>(store: TableMap<T>) => ({
     get: async (id: string) => {
@@ -22,6 +23,13 @@ function createFakeDb() {
     bulkPut: async (items: T[]) => {
       for (const item of items) store.set(item.id, structuredClone(item));
     },
+    delete: async (id: string) => {
+      store.delete(id);
+    },
+    bulkDelete: async (ids: string[]) => {
+      for (const id of ids) store.delete(id);
+    },
+    toArray: async () => Array.from(store.values()).map((item) => structuredClone(item)),
     // Like IndexedDB, a change to the key path moves the record to the new key.
     update: async (id: string, changes: Partial<T>) => {
       const current = store.get(id);
@@ -37,16 +45,22 @@ function createFakeDb() {
           Array.from(store.values())
             .filter((item) => (item as Record<string, unknown>)[field] === value)
             .map((item) => structuredClone(item)),
+        delete: async () => {
+          for (const [id, item] of store) {
+            if ((item as Record<string, unknown>)[field] === value) store.delete(id);
+          }
+        },
       }),
     }),
   });
 
   return {
-    stores: { projects, assessments, controlStatuses, assessmentCryptoModules },
+    stores: { projects, assessments, controlStatuses, assessmentCryptoModules, agentConversations },
     projects: makeTable(projects),
     assessments: makeTable(assessments),
     controlStatuses: makeTable(controlStatuses),
     assessmentCryptoModules: makeTable(assessmentCryptoModules),
+    agentConversations: makeTable(agentConversations),
   };
 }
 
@@ -58,6 +72,7 @@ vi.mock('@/lib/db', async () => {
 });
 
 import {
+  deleteAssessment,
   duplicateAssessment,
   refreshAssessmentCryptoModuleSnapshot,
 } from '@/lib/storage/assessment-store';
@@ -187,5 +202,49 @@ describe('assessment store', () => {
     });
     // The same certificate in another assessment is left alone.
     expect(modules.get('assess-2:5203')?.moduleName).toBe('Other assessment copy');
+  });
+
+  it('removes an assessment together with its statuses, crypto modules, and conversations', async () => {
+    fakeDb.stores.projects.set('proj-1', { id: 'proj-1', name: 'Alpha', createdAt: 100, updatedAt: 100 });
+    for (const id of ['assess-1', 'assess-2']) {
+      fakeDb.stores.assessments.set(id, {
+        id,
+        projectId: 'proj-1',
+        name: id,
+        targetFrameworks: ['fedramp-rev5'],
+        createdAt: 100,
+        updatedAt: 100,
+      });
+      fakeDb.stores.controlStatuses.set(`${id}:fedramp-rev5:AC-2`, {
+        id: `${id}:fedramp-rev5:AC-2`,
+        assessmentId: id,
+        frameworkId: 'fedramp-rev5',
+        controlId: 'AC-2',
+        status: 'implemented',
+        updatedAt: 100,
+      });
+      fakeDb.stores.assessmentCryptoModules.set(`${id}:5203`, {
+        id: `${id}:5203`,
+        assessmentId: id,
+        moduleId: '5203',
+      } as AssessmentCryptoModule);
+      fakeDb.stores.agentConversations.set(`conv-${id}`, {
+        id: `conv-${id}`,
+        assessmentId: id,
+        controlId: 'AC-2',
+        frameworkId: 'fedramp-rev5',
+        messages: [{ role: 'user', content: 'Notes about the Alpha Platform', timestamp: 100 }],
+        createdAt: 100,
+        updatedAt: 100,
+      } as AgentConversation);
+    }
+
+    await deleteAssessment('assess-1');
+
+    expect([...fakeDb.stores.assessments.keys()]).toEqual(['assess-2']);
+    expect([...fakeDb.stores.controlStatuses.keys()]).toEqual(['assess-2:fedramp-rev5:AC-2']);
+    expect([...fakeDb.stores.assessmentCryptoModules.keys()]).toEqual(['assess-2:5203']);
+    // Conversations can quote system details, so none may outlive their assessment.
+    expect([...fakeDb.stores.agentConversations.keys()]).toEqual(['conv-assess-2']);
   });
 });

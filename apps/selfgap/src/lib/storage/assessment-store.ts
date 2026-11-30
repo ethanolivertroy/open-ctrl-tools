@@ -1,6 +1,7 @@
 import {
   DEFAULT_ASSESSMENT_ID,
   getDb,
+  type AgentConversation,
   type Assessment,
   type AssessmentCryptoModule,
   type ControlStatus,
@@ -67,6 +68,15 @@ export async function deleteAssessment(assessmentId: string): Promise<void> {
   const assessment = await db.assessments.get(assessmentId);
   await db.controlStatuses.where('assessmentId').equals(assessmentId).delete();
   await db.assessmentCryptoModules.where('assessmentId').equals(assessmentId).delete();
+  // Co-pilot conversations quote system details, so they go with the
+  // assessment. They are indexed by [assessmentId+controlId] only, hence the filter.
+  const conversations: AgentConversation[] = await db.agentConversations.toArray();
+  const conversationIds = conversations
+    .filter((conversation) => conversation.assessmentId === assessmentId)
+    .map((conversation) => conversation.id);
+  if (conversationIds.length > 0) {
+    await db.agentConversations.bulkDelete(conversationIds);
+  }
   await db.assessments.delete(assessmentId);
   if (assessment?.projectId) {
     await db.projects.update(assessment.projectId, { updatedAt: Date.now() });

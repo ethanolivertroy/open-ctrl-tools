@@ -10,6 +10,20 @@ interface OpenAssessmentOptions {
   controlId?: string;
 }
 
+/**
+ * The open assessment is a copy held in state. After a reload, swap in the
+ * fresh record so metadata written elsewhere (for example the crosswalk
+ * sources recorded by auto-fill) is not read from, or overwritten with, a
+ * stale copy. An assessment missing from the reload is left as it was.
+ */
+export function syncActiveAssessment(
+  active: Assessment | null,
+  reloaded: readonly Assessment[],
+): Assessment | null {
+  if (!active) return active;
+  return reloaded.find((assessment) => assessment.id === active.id) ?? active;
+}
+
 export function useAssessmentDashboardState() {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [activeAssessment, setActiveAssessment] = useState<Assessment | null>(null);
@@ -22,6 +36,7 @@ export function useAssessmentDashboardState() {
     setLoading(true);
     const all = await getAssessments();
     setAssessments(all);
+    setActiveAssessment((active) => syncActiveAssessment(active, all));
     setLoading(false);
     return all;
   }, []);
