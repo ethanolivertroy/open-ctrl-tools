@@ -1,5 +1,5 @@
 ---
-import { Images } from 'lucide-react';
+import { Images, Pause, Play } from 'lucide-react';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { HeroSearch } from '../components/hero/HeroSearch';
 import { FRAMEWORK_COMPARISON_URL } from '../lib/compliance-explorer/framework-comparison';
@@ -14,7 +14,7 @@ export const prerender = true;
   showSidebar={false}
 >
   <div class="home-sections">
-    <div id="home-landscape" aria-hidden="true"></div>
+    <div id="home-landscape" aria-hidden="true"><canvas id="scene-motion"></canvas></div>
 
     <section class="chapter home-hero" aria-labelledby="home-title">
       <div class="home-copy">
@@ -30,9 +30,16 @@ export const prerender = true;
       <a class="scroll-link" href="#compare-frameworks" aria-label="Scroll to framework comparisons">
         <span aria-hidden="true">↓</span>
       </a>
-      <button id="next-scene" type="button" aria-label="Next background" hidden>
-        <span class="scene-icon"><Images size={15} strokeWidth={1.75} aria-hidden="true" /></span>
-      </button>
+      <div class="scene-controls">
+        <button id="scene-playback" type="button" aria-label="Pause background animation" hidden>
+          <span class="scene-icon" aria-hidden="true">
+            <Pause size={13} className="pause-glyph" /><Play size={13} className="play-glyph" />
+          </span>
+        </button>
+        <button id="next-scene" type="button" aria-label="Next background" hidden>
+          <span class="scene-icon"><Images size={15} strokeWidth={1.75} aria-hidden="true" /></span>
+        </button>
+      </div>
       <span id="scene-status" class="sr-only" role="status"></span>
     </section>
 
@@ -93,26 +100,15 @@ export const prerender = true;
           }
         });
 
-        // Scrub the same CSS keyframes on browsers without a native scroll timeline.
-        if (!CSS.supports('animation-timeline: scroll(root block)')) {
-          const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-          let frame = 0;
-          function updateProgress() {
-            frame = 0;
-            const range = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-            const progress = range > 0 ? Math.max(0, Math.min(1, scrollY / range)) : 0;
-            landscape.style.setProperty('--scene-delay', `${-progress}s`);
-          }
-          function scheduleProgress() {
-            if (motion.matches && !landscape.hidden && !frame) frame = requestAnimationFrame(updateProgress);
-          }
-          window.addEventListener('scroll', scheduleProgress, { passive: true });
-          window.addEventListener('resize', scheduleProgress);
-          window.addEventListener('pageshow', scheduleProgress);
-          motion.addEventListener('change', scheduleProgress);
-          scheduleProgress();
-        }
       })();
+    </script>
+
+    <script>
+      import { initHomeMotion } from '../lib/home-scene-motion';
+      const landscape = document.getElementById('home-landscape');
+      const canvas = document.querySelector<HTMLCanvasElement>('#scene-motion');
+      const playback = document.querySelector<HTMLButtonElement>('#scene-playback');
+      if (landscape && canvas && playback) initHomeMotion(landscape, canvas, playback);
     </script>
 
     <section id="compare-frameworks" class="chapter" aria-labelledby="compare-title">
@@ -155,6 +151,19 @@ export const prerender = true;
     mask: var(--scene-desktop, url('/img/nebula-veil.webp')) center 72% / cover no-repeat;
     image-rendering: pixelated;
   }
+  #scene-motion {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 72%;
+    image-rendering: pixelated;
+    visibility: hidden;
+  }
+  #home-landscape { color: var(--color-primary); }
+  #home-landscape.motion-ready::before { visibility: hidden; }
+  .motion-ready #scene-motion { visibility: visible; }
   #home-landscape[data-scene="nebula-veil"] {
     --scene-end: translate(-5%, -3%) scale(1.18);
   }
@@ -179,16 +188,9 @@ export const prerender = true;
     to { transform: var(--scene-end); }
   }
   @media (prefers-reduced-motion: no-preference) {
-    #home-landscape[data-scene]::before {
+    #scene-motion {
       transform-origin: var(--scene-origin, center);
       animation: scene-travel 1s linear var(--scene-delay, 0s) both paused;
-    }
-    @supports (animation-timeline: scroll(root block)) {
-      #home-landscape[data-scene]::before {
-        animation-duration: auto;
-        animation-play-state: running;
-        animation-timeline: scroll(root block);
-      }
     }
   }
   @media (orientation: portrait) {
@@ -265,16 +267,21 @@ export const prerender = true;
     font-size: 1.25rem;
   }
   .scroll-link:hover { background: var(--ctp-mantle); }
-  #next-scene {
+  .scene-controls {
+    display: flex;
     position: absolute;
     bottom: 1rem;
     right: clamp(0.25rem, 2vw, 1.5rem);
+  }
+  .scene-controls button {
     width: 44px;
     height: 44px;
     border-radius: 50%;
     cursor: pointer;
   }
-  #next-scene:not([hidden]) { display: grid; place-items: center; }
+  #scene-playback:not([data-paused="true"]) :global(.play-glyph),
+  #scene-playback[data-paused="true"] :global(.pause-glyph) { display: none; }
+  .scene-controls button:not([hidden]) { display: grid; place-items: center; }
   .scene-icon {
     display: grid;
     place-items: center;
@@ -285,8 +292,8 @@ export const prerender = true;
     background: var(--ctp-mantle);
     color: var(--ctp-subtext1);
   }
-  #next-scene:is(:hover, :focus-visible) .scene-icon { color: var(--ctp-text); border-color: var(--ctp-overlay1); }
-  .chapter a:focus-visible, #next-scene:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
+  .scene-controls button:is(:hover, :focus-visible) .scene-icon { color: var(--ctp-text); border-color: var(--ctp-overlay1); }
+  .chapter a:focus-visible, .scene-controls button:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
 
   @media (max-width: 47.99rem), (max-width: 65rem) and (max-aspect-ratio: 1/1) {
     .home-copy, .chapter-copy { position: relative; isolation: isolate; }

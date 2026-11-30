@@ -1,0 +1,130 @@
+// Each sheet contains one seamless loop of dithered alpha masks in reading order.
+const columns = 8;
+const rows = 9;
+const frameCount = columns * rows;
+const frameDuration = 1000 / 14;
+const pauseKey = 'myctrl-home-motion-paused';
+
+export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement, button: HTMLButtonElement) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const context = ctx;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const portrait = matchMedia('(orientation: portrait)');
+  let paused = false;
+  let source = '';
+  let sheet: HTMLImageElement | null = null;
+  let loading: HTMLImageElement | null = null;
+  let failed = false;
+  let timer = 0;
+  let lastTick = 0;
+  let elapsed = 0;
+  let progress = 0;
+  let currentFrame = -1;
+  let ink = getComputedStyle(landscape).color;
+
+  function paint(frame: number) {
+    if (!sheet || frame < 0) return;
+    const { width, height } = canvas;
+    const x = (frame % columns) * width;
+    const y = Math.floor(frame / columns) * height;
+    context.globalCompositeOperation = 'copy';
+    context.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+    context.globalCompositeOperation = 'source-in';
+    context.fillStyle = ink;
+    context.fillRect(0, 0, width, height);
+    currentFrame = frame;
+    landscape.classList.add('motion-ready');
+  }
+
+  function tick() {
+    const now = performance.now();
+    elapsed += now - lastTick;
+    lastTick = now;
+    // Scrolling seeks inside the motion itself, including backwards.
+    const frame = Math.floor(elapsed / frameDuration + progress * frameCount * .85) % frameCount;
+    if (frame !== currentFrame) paint(frame);
+    timer = window.setTimeout(tick, frameDuration);
+  }
+
+  function measureScroll() {
+    const range = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+    progress = range > 0 ? Math.max(0, Math.min(1, scrollY / range)) : 0;
+    if (!paused && !reduced.matches) landscape.style.setProperty('--scene-delay', `${-progress}s`);
+  }
+
+  function sync() {
+    clearTimeout(timer);
+    const scene = landscape.dataset.scene;
+    const url = scene && `/img/motion/${scene}${portrait.matches ? '-portrait' : ''}.webp`;
+    if (!url) return;
+    if (url !== source) {
+      source = url;
+      sheet = loading = null;
+      failed = false;
+      elapsed = 0;
+      currentFrame = -1;
+      landscape.classList.remove('motion-ready');
+    }
+    const enabled = !landscape.hidden && !reduced.matches && !failed;
+    button.hidden = !enabled;
+    button.dataset.paused = String(paused);
+    button.title = paused ? 'Play background animation' : 'Pause background animation';
+    button.setAttribute('aria-label', button.title);
+    if (!enabled) {
+      landscape.classList.remove('motion-ready');
+      currentFrame = -1;
+      return;
+    }
+    if (paused || document.hidden) return;
+    measureScroll();
+    if (sheet) {
+      lastTick = performance.now();
+      tick();
+      return;
+    }
+    if (loading) return;
+    const image = new Image();
+    loading = image;
+    image.src = url;
+    image.decode().then(() => {
+      if (loading !== image) return;
+      sheet = image;
+      loading = null;
+      canvas.width = image.naturalWidth / columns;
+      canvas.height = image.naturalHeight / rows;
+      sync();
+    }).catch(() => {
+      if (loading !== image) return;
+      failed = true;
+      loading = null;
+      sync();
+    });
+  }
+
+  function readPause() {
+    try { paused = localStorage.getItem(pauseKey) === 'true'; } catch { /* Storage is optional. */ }
+  }
+  readPause();
+  button.addEventListener('click', () => {
+    paused = !paused;
+    try { localStorage.setItem(pauseKey, String(paused)); } catch { /* Keep this tab's choice. */ }
+    sync();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === pauseKey || event.key === null) { readPause(); sync(); }
+  });
+  new MutationObserver(sync).observe(landscape, { attributes: true, attributeFilter: ['data-scene', 'hidden'] });
+  new MutationObserver(() => {
+    ink = getComputedStyle(landscape).color;
+    if (landscape.classList.contains('motion-ready')) paint(currentFrame);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  portrait.addEventListener('change', sync);
+  reduced.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('pageshow', sync);
+  window.addEventListener('pagehide', () => clearTimeout(timer));
+  window.addEventListener('scroll', measureScroll, { passive: true });
+  window.addEventListener('resize', measureScroll);
+  sync();
+}
