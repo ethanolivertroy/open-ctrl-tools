@@ -54,7 +54,16 @@ function createFakeDb() {
     }),
   });
 
+  // IndexedDB runs read-write transactions on the same store one at a time.
+  let transactionQueue: Promise<unknown> = Promise.resolve();
+  const transaction = <T>(_mode: string, _tables: unknown, fn: () => Promise<T>): Promise<T> => {
+    const run = transactionQueue.then(fn);
+    transactionQueue = run.catch(() => undefined);
+    return run;
+  };
+
   return {
+    transaction,
     stores: { projects, assessments, controlStatuses, assessmentCryptoModules, agentConversations },
     projects: makeTable(projects),
     assessments: makeTable(assessments),
@@ -75,6 +84,9 @@ import {
   deleteAssessment,
   duplicateAssessment,
   refreshAssessmentCryptoModuleSnapshot,
+  setControlNotes,
+  setControlOwner,
+  setControlOwnerAndNotes,
 } from '@/lib/storage/assessment-store';
 
 describe('assessment store', () => {
@@ -246,5 +258,92 @@ describe('assessment store', () => {
     expect([...fakeDb.stores.assessmentCryptoModules.keys()]).toEqual(['assess-2:5203']);
     // Conversations can quote system details, so none may outlive their assessment.
     expect([...fakeDb.stores.agentConversations.keys()]).toEqual(['conv-assess-2']);
+  });
+
+  describe('control owner and notes', () => {
+    const statusId = 'assess-1:fedramp-rev5:AC-2';
+
+    function seedStatus(overrides: Partial<ControlStatus> = {}) {
+      fakeDb.stores.controlStatuses.set(statusId, {
+        id: statusId,
+        assessmentId: 'assess-1',
+        frameworkId: 'fedramp-rev5',
+        controlId: 'AC-2',
+        status: 'partially-implemented',
+        owner: 'Old owner',
+        notes: 'Old notes',
+        updatedAt: 100,
+        autoSuggested: true,
+        autoSuggestSource: 'nist-800-53-r5',
+        confidence: 'high',
+        linkedCmvpModuleIds: ['5203'],
+        ...overrides,
+      });
+    }
+
+    it('keeps both edits when owner and notes are saved at the same time', async () => {
+      seedStatus();
+
+      await Promise.all([
+        setControlOwner('fedramp-rev5', 'AC-2', 'Platform', 'assess-1'),
+        setControlNotes('fedramp-rev5', 'AC-2', 'SSO enforced', 'assess-1'),
+      ]);
+
+      expect(fakeDb.stores.controlStatuses.get(statusId)).toMatchObject({
+        owner: 'Platform',
+        notes: 'SSO enforced',
+      });
+    });
+
+    it('saves owner and notes together in one write, leaving the rest of the record alone', async () => {
+      seedStatus();
+
+      await setControlOwnerAndNotes('fedramp-rev5', 'AC-2', '  Platform  ', '  SSO enforced  ', 'assess-1');
+
+      expect(fakeDb.stores.controlStatuses.get(statusId)).toMatchObject({
+        owner: 'Platform',
+        notes: 'SSO enforced',
+        status: 'partially-implemented',
+        autoSuggested: true,
+        autoSuggestSource: 'nist-800-53-r5',
+        confidence: 'high',
+        linkedCmvpModuleIds: ['5203'],
+      });
+    });
+
+    it('changes only the field a single setter is responsible for', async () => {
+      seedStatus();
+
+      await setControlOwner('fedramp-rev5', 'AC-2', 'Platform', 'assess-1');
+      expect(fakeDb.stores.controlStatuses.get(statusId)).toMatchObject({ owner: 'Platform', notes: 'Old notes' });
+
+      await setControlNotes('fedramp-rev5', 'AC-2', 'New notes', 'assess-1');
+      expect(fakeDb.stores.controlStatuses.get(statusId)).toMatchObject({ owner: 'Platform', notes: 'New notes' });
+    });
+
+    it('clears a field when it is saved empty', async () => {
+      seedStatus();
+
+      await setControlOwnerAndNotes('fedramp-rev5', 'AC-2', '   ', '', 'assess-1');
+
+      const record = fakeDb.stores.controlStatuses.get(statusId);
+      expect(record?.owner).toBeUndefined();
+      expect(record?.notes).toBeUndefined();
+      expect(record?.status).toBe('partially-implemented');
+    });
+
+    it('creates a not-assessed record for a control that has no status yet', async () => {
+      await setControlOwnerAndNotes('fedramp-rev5', 'AC-3', 'Platform', 'Needs review', 'assess-1');
+
+      expect(fakeDb.stores.controlStatuses.get('assess-1:fedramp-rev5:AC-3')).toMatchObject({
+        assessmentId: 'assess-1',
+        frameworkId: 'fedramp-rev5',
+        controlId: 'AC-3',
+        status: 'not-assessed',
+        owner: 'Platform',
+        notes: 'Needs review',
+        autoSuggested: false,
+      });
+    });
   });
 });

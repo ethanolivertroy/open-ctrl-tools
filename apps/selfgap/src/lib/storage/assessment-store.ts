@@ -309,31 +309,55 @@ export async function setControlStatus(
   });
 }
 
+/**
+ * Write the owner and/or notes of a control status as one read-modify-write.
+ *
+ * The record is stored whole, so two setters that each read it and then put
+ * it back can overwrite one another's field. Running inside a read-write
+ * transaction on the table makes concurrent calls take turns. A key present
+ * in `fields` is written (an empty value clears it); an absent key is kept.
+ */
+async function upsertControlStatusFields(
+  frameworkId: string,
+  controlId: string,
+  assessmentId: string,
+  fields: { owner?: string | undefined; notes?: string | undefined },
+): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const db = await openDb();
+  const id = makeAssessmentStatusId(assessmentId, frameworkId, controlId);
+  const applyUpdate = async () => {
+    const existing: ControlStatus | undefined = await db.controlStatuses.get(id);
+    await db.controlStatuses.put({
+      id,
+      assessmentId,
+      frameworkId,
+      controlId,
+      status: existing?.status || 'not-assessed',
+      owner: 'owner' in fields ? fields.owner?.trim() || undefined : existing?.owner,
+      notes: 'notes' in fields ? fields.notes?.trim() || undefined : existing?.notes,
+      updatedAt: Date.now(),
+      autoSuggested: existing?.autoSuggested ?? false,
+      autoSuggestSource: existing?.autoSuggestSource,
+      confidence: existing?.confidence,
+      linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
+    });
+  };
+  // Dexie is imported untyped here (see db-runtime.ts), so `transaction` is
+  // reached the same way assessment-transfer-service.ts reaches it.
+  const transaction = (db as unknown as {
+    transaction: (...args: unknown[]) => Promise<void>;
+  }).transaction.bind(db);
+  await transaction('rw', db.controlStatuses, applyUpdate);
+}
+
 export async function setControlOwner(
   frameworkId: string,
   controlId: string,
   owner: string | undefined,
   assessmentId: string = DEFAULT_ASSESSMENT_ID,
 ): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const db = await openDb();
-  const id = makeAssessmentStatusId(assessmentId, frameworkId, controlId);
-  const existing = await db.controlStatuses.get(id);
-  const normalizedOwner = owner?.trim() || undefined;
-  await db.controlStatuses.put({
-    id,
-    assessmentId,
-    frameworkId,
-    controlId,
-    status: existing?.status || 'not-assessed',
-    owner: normalizedOwner,
-    notes: existing?.notes,
-    updatedAt: Date.now(),
-    autoSuggested: existing?.autoSuggested ?? false,
-    autoSuggestSource: existing?.autoSuggestSource,
-    confidence: existing?.confidence,
-    linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
-  });
+  await upsertControlStatusFields(frameworkId, controlId, assessmentId, { owner });
 }
 
 export async function setControlNotes(
@@ -342,25 +366,18 @@ export async function setControlNotes(
   notes: string | undefined,
   assessmentId: string = DEFAULT_ASSESSMENT_ID,
 ): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const db = await openDb();
-  const id = makeAssessmentStatusId(assessmentId, frameworkId, controlId);
-  const existing = await db.controlStatuses.get(id);
-  const normalizedNotes = notes?.trim() || undefined;
-  await db.controlStatuses.put({
-    id,
-    assessmentId,
-    frameworkId,
-    controlId,
-    status: existing?.status || 'not-assessed',
-    owner: existing?.owner,
-    notes: normalizedNotes,
-    updatedAt: Date.now(),
-    autoSuggested: existing?.autoSuggested ?? false,
-    autoSuggestSource: existing?.autoSuggestSource,
-    confidence: existing?.confidence,
-    linkedCmvpModuleIds: existing?.linkedCmvpModuleIds,
-  });
+  await upsertControlStatusFields(frameworkId, controlId, assessmentId, { notes });
+}
+
+/** Save owner and notes together, in a single write. */
+export async function setControlOwnerAndNotes(
+  frameworkId: string,
+  controlId: string,
+  owner: string | undefined,
+  notes: string | undefined,
+  assessmentId: string = DEFAULT_ASSESSMENT_ID,
+): Promise<void> {
+  await upsertControlStatusFields(frameworkId, controlId, assessmentId, { owner, notes });
 }
 
 export async function bulkSetControlOwner(

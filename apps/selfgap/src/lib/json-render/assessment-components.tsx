@@ -18,7 +18,7 @@ import {
   bulkSetControlStatus,
   bulkSetControlOwner,
   setControlNotes,
-  setControlOwner,
+  setControlOwnerAndNotes,
 } from '@/lib/storage/assessment-store';
 import { getActiveProject } from '@/lib/storage/project-store';
 import { saveView as saveSavedView } from '@/lib/storage/saved-view-store';
@@ -424,10 +424,7 @@ function AssessmentRemediationQueueCard({
     setSaving(true);
     setSaveError(null);
     try {
-      await Promise.all([
-        setControlOwner(frameworkId, item.controlId, ownerDraft, assessmentId),
-        setControlNotes(frameworkId, item.controlId, notesDraft, assessmentId),
-      ]);
+      await setControlOwnerAndNotes(frameworkId, item.controlId, ownerDraft, notesDraft, assessmentId);
       onSaved();
       setEditing(false);
     } catch (error) {
