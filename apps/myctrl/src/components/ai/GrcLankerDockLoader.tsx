@@ -1,5 +1,6 @@
 import * as React from 'react';
 import {
+  clearPendingAIRequests,
   consumePendingAISettingsRequest,
   hasPendingAIChatRequest,
   hasPendingAISettingsRequest,
@@ -19,74 +20,133 @@ interface GrcLankerDockLoaderProps {
   assessmentQuestions?: string[];
 }
 
+type LoaderState =
+  | { phase: 'idle' }
+  | { phase: 'vault-loading' }
+  | { phase: 'vault-open'; Vault: VaultComponent }
+  | { phase: 'dock-loading'; openSettingsOnMount: boolean }
+  | { phase: 'dock-mounted'; Dock: DockComponent; openSettingsOnMount: boolean };
+
 export function GrcLankerDockLoader({
   frameworkId,
   controlSlug,
   controlTitle,
   assessmentQuestions,
 }: GrcLankerDockLoaderProps) {
-  const [Dock, setDock] = React.useState<DockComponent | null>(null);
-  const [Vault, setVault] = React.useState<VaultComponent | null>(null);
-  const [settingsOpen, setSettingsOpen] = React.useState(false);
-  const [initialSettingsOpen, setInitialSettingsOpen] = React.useState(false);
-  const mountedRef = React.useRef(true);
-  const dockRequestedRef = React.useRef(false);
+  const [state, setState] = React.useState<LoaderState>({ phase: 'idle' });
+  const mountedRef = React.useRef(false);
+  const dockPromiseRef = React.useRef<Promise<DockComponent | null> | null>(null);
+  const vaultPromiseRef = React.useRef<Promise<VaultComponent | null> | null>(null);
+  const stateRef = React.useRef<LoaderState>(state);
+  stateRef.current = state;
 
-  React.useEffect(() => () => {
-    mountedRef.current = false;
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
-  const loadDock = React.useCallback(() => {
-    dockRequestedRef.current = true;
-    return import('./GrcLankerDock')
-      .then((module) => {
-        if (mountedRef.current) setDock(() => module.GrcLankerDock);
-        return module.GrcLankerDock;
-      })
-      .catch((error) => {
-        dockRequestedRef.current = false;
-        console.error('GRCLanker dock failed to load:', error);
-        throw error;
-      });
+  const loadDock = React.useCallback((openSettingsOnMount = false) => {
+    setState((prev) => {
+      if (prev.phase === 'dock-mounted') return prev;
+      if (prev.phase === 'dock-loading') {
+        return {
+          phase: 'dock-loading',
+          openSettingsOnMount: prev.openSettingsOnMount || openSettingsOnMount,
+        };
+      }
+      return { phase: 'dock-loading', openSettingsOnMount };
+    });
+
+    if (!dockPromiseRef.current) {
+      dockPromiseRef.current = import('./GrcLankerDock')
+        .then((module) => {
+          if (mountedRef.current) {
+            setState((prev) => ({
+              phase: 'dock-mounted',
+              Dock: module.GrcLankerDock,
+              openSettingsOnMount:
+                prev.phase === 'dock-loading' ? prev.openSettingsOnMount : openSettingsOnMount,
+            }));
+          }
+          return module.GrcLankerDock;
+        })
+        .catch((error) => {
+          dockPromiseRef.current = null;
+          clearPendingAIRequests();
+          console.error('GRCLanker dock failed to load:', error);
+          if (mountedRef.current) {
+            setState({ phase: 'idle' });
+          }
+          return null;
+        });
+    }
+    return dockPromiseRef.current;
   }, []);
 
   const loadVault = React.useCallback(() => {
-    return import('./ProviderVault')
-      .then((module) => {
-        if (mountedRef.current) setVault(() => module.ProviderVault);
-        return module.ProviderVault;
-      })
-      .catch((error) => {
-        console.error('Provider vault failed to load:', error);
-        throw error;
+    setState((prev) => {
+      if (prev.phase === 'dock-loading' || prev.phase === 'dock-mounted' || prev.phase === 'vault-open') {
+        return prev;
+      }
+      return { phase: 'vault-loading' };
+    });
+
+    if (!vaultPromiseRef.current) {
+      vaultPromiseRef.current = import('./ProviderVault')
+        .then((module) => {
+          if (mountedRef.current) {
+            setState((prev) => {
+              if (prev.phase === 'dock-loading' || prev.phase === 'dock-mounted') return prev;
+              return { phase: 'vault-open', Vault: module.ProviderVault };
+            });
+          }
+          return module.ProviderVault;
+        })
+        .catch((error) => {
+          vaultPromiseRef.current = null;
+          console.error('Provider vault failed to load:', error);
+          if (mountedRef.current) {
+            setState((prev) => (prev.phase === 'vault-loading' ? { phase: 'idle' } : prev));
+          }
+          return null;
+        });
+    } else {
+      void vaultPromiseRef.current.then((Vault) => {
+        if (!Vault || !mountedRef.current) return;
+        setState((prev) => {
+          if (prev.phase === 'dock-loading' || prev.phase === 'dock-mounted') return prev;
+          return { phase: 'vault-open', Vault };
+        });
       });
+    }
+    return vaultPromiseRef.current;
   }, []);
 
   React.useEffect(() => {
-    // The pending flags are recorded by requestOpenAIChat/requestOpenAISettings
-    // before dispatch; the dock consumes them once it mounts.
     const openChat = () => {
-      setSettingsOpen(false);
-      void loadDock();
+      void loadDock(false);
     };
 
     const toggleChat = () => {
-      if (!dockRequestedRef.current) {
-        setSettingsOpen(false);
-        void loadDock();
+      const current = stateRef.current.phase;
+      if (current !== 'dock-loading' && current !== 'dock-mounted') {
+        void loadDock(false);
       }
     };
 
     const openSettings = () => {
-      if (dockRequestedRef.current) {
-        setInitialSettingsOpen(true);
-        void loadDock();
+      const current = stateRef.current.phase;
+      if (current === 'dock-mounted') {
+        // Mounted GrcLankerDock listens directly to OPEN_AI_SETTINGS_EVENT.
         return;
       }
-      // The vault handles this request directly, so consume the pending flag
-      // before the dock can double-open settings later.
+      if (current === 'dock-loading') {
+        void loadDock(true);
+        return;
+      }
       consumePendingAISettingsRequest();
-      setSettingsOpen(true);
       void loadVault();
     };
 
@@ -94,8 +154,11 @@ export function GrcLankerDockLoader({
     document.addEventListener(TOGGLE_AI_CHAT_EVENT, toggleChat);
     document.addEventListener(OPEN_AI_SETTINGS_EVENT, openSettings);
 
-    if (hasPendingAIChatRequest() || hasPendingAIToggleRequest()) void loadDock();
-    if (hasPendingAISettingsRequest()) openSettings();
+    if (hasPendingAIChatRequest() || hasPendingAIToggleRequest()) {
+      void loadDock(hasPendingAISettingsRequest());
+    } else if (hasPendingAISettingsRequest()) {
+      openSettings();
+    }
 
     return () => {
       document.removeEventListener(OPEN_AI_CHAT_EVENT, openChat);
@@ -104,20 +167,28 @@ export function GrcLankerDockLoader({
     };
   }, [loadDock, loadVault]);
 
-  return (
-    <>
-      {Dock ? (
-        <Dock
-          frameworkId={frameworkId}
-          controlSlug={controlSlug}
-          controlTitle={controlTitle}
-          assessmentQuestions={assessmentQuestions}
-          initialSettingsOpen={initialSettingsOpen}
-        />
-      ) : null}
-      {Vault ? (
-        <Vault isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      ) : null}
-    </>
-  );
+  if (state.phase === 'dock-mounted') {
+    const { Dock, openSettingsOnMount } = state;
+    return (
+      <Dock
+        frameworkId={frameworkId}
+        controlSlug={controlSlug}
+        controlTitle={controlTitle}
+        assessmentQuestions={assessmentQuestions}
+        initialSettingsOpen={openSettingsOnMount}
+      />
+    );
+  }
+
+  if (state.phase === 'vault-open') {
+    const { Vault } = state;
+    return (
+      <Vault
+        isOpen={true}
+        onClose={() => setState((prev) => (prev.phase === 'vault-open' ? { phase: 'idle' } : prev))}
+      />
+    );
+  }
+
+  return null;
 }

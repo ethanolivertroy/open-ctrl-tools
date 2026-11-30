@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   runXaiDeviceLoginFlow,
   type XaiDeviceAuthorization,
@@ -7,52 +7,82 @@ import type { ProviderOAuthTokens } from '@/lib/storage-types';
 
 export type XaiOAuthUiStatus = 'idle' | 'starting' | 'waiting' | 'connected' | 'error';
 
+type XaiOAuthState =
+  | { status: 'idle'; device: null; error: null }
+  | { status: 'starting'; device: null; error: null }
+  | { status: 'waiting'; device: XaiDeviceAuthorization; error: null }
+  | { status: 'connected'; device: null; error: null }
+  | { status: 'error'; device: null; error: string };
+
 interface UseXaiDeviceOAuthOptions {
   /** Persist the tokens; the hook flips to `connected` only after this resolves. */
   persistTokens: (tokens: ProviderOAuthTokens) => Promise<void>;
 }
 
 /**
- * UI state machine for the xAI device-code sign-in flow. A generation counter
- * abandons in-flight polls whenever the flow is reset, restarted, or the
- * settings dialog closes.
+ * Explicit UI state machine for the xAI device-code sign-in flow.
+ * Uses a generation counter + AbortController (cleaned up on unmount) so closing
+ * the setup sheet or cancelling immediately stops network polling and timers.
  */
 export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
-  const [status, setStatus] = useState<XaiOAuthUiStatus>('idle');
-  const [device, setDevice] = useState<XaiDeviceAuthorization | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<XaiOAuthState>({ status: 'idle', device: null, error: null });
   const generation = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
+
+  const abortActiveFlow = useCallback(() => {
+    generation.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortActiveFlow();
+    };
+  }, [abortActiveFlow]);
 
   /** Abandon any in-flight poll without touching the visible state. */
   const invalidate = useCallback(() => {
-    generation.current += 1;
-  }, []);
+    abortActiveFlow();
+  }, [abortActiveFlow]);
 
   /** Abandon any in-flight poll and reset the visible state. */
-  const reset = useCallback((nextStatus: XaiOAuthUiStatus = 'idle') => {
-    generation.current += 1;
-    setStatus(nextStatus);
-    setDevice(null);
-    setError(null);
-  }, []);
+  const reset = useCallback((nextStatus: 'idle' | 'connected' = 'idle') => {
+    abortActiveFlow();
+    if (!mountedRef.current) return;
+    setState(
+      nextStatus === 'connected'
+        ? { status: 'connected', device: null, error: null }
+        : { status: 'idle', device: null, error: null },
+    );
+  }, [abortActiveFlow]);
 
   /** Reflect an already-persisted session (e.g. loaded from storage). */
   const markConnected = useCallback(() => {
-    setStatus('connected');
-  }, []);
+    abortActiveFlow();
+    if (!mountedRef.current) return;
+    setState({ status: 'connected', device: null, error: null });
+  }, [abortActiveFlow]);
 
   const start = useCallback(async () => {
-    const gen = ++generation.current;
-    setStatus('starting');
-    setDevice(null);
-    setError(null);
+    abortActiveFlow();
+    const gen = generation.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const isLive = () => mountedRef.current && generation.current === gen && !controller.signal.aborted;
+
+    setState({ status: 'starting', device: null, error: null });
 
     try {
       const result = await runXaiDeviceLoginFlow({
-        isCancelled: () => generation.current !== gen,
+        signal: controller.signal,
+        isCancelled: () => !isLive(),
         onDevice: (nextDevice) => {
-          setDevice(nextDevice);
-          setStatus('waiting');
+          if (!isLive()) return;
+          setState({ status: 'waiting', device: nextDevice, error: null });
           window.open(
             nextDevice.verificationUriComplete || nextDevice.verificationUri,
             '_blank',
@@ -61,24 +91,37 @@ export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
         },
       });
 
-      if (generation.current !== gen || result.status === 'cancelled') return;
+      if (!isLive() || result.status === 'cancelled') return;
 
       if (result.status === 'complete') {
         await persistTokens(result.tokens);
-        setStatus('connected');
-        setDevice(null);
-        setError(null);
+        if (!isLive()) return;
+        setState({ status: 'connected', device: null, error: null });
         return;
       }
 
-      setStatus('error');
-      setError(result.message);
+      setState({ status: 'error', device: null, error: result.message });
     } catch (err) {
-      if (generation.current !== gen) return;
-      setStatus('error');
-      setError(err instanceof Error ? err.message : 'Could not start X Premium sign-in.');
+      if (!isLive()) return;
+      setState({
+        status: 'error',
+        device: null,
+        error: err instanceof Error ? err.message : 'Could not start X Premium sign-in.',
+      });
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
     }
-  }, [persistTokens]);
+  }, [abortActiveFlow, persistTokens]);
 
-  return { status, device, error, start, reset, invalidate, markConnected };
+  return {
+    status: state.status as XaiOAuthUiStatus,
+    device: state.device,
+    error: state.error,
+    start,
+    reset,
+    invalidate,
+    markConnected,
+  };
 }

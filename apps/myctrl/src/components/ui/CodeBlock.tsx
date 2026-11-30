@@ -40,6 +40,11 @@ const CODE_BLOCK_STYLE = {
   '--diffs-bg': 'var(--ctp-mantle)',
 } as React.CSSProperties;
 
+type CodeBlockLoaderState =
+  | { status: 'loading' }
+  | { status: 'ready'; component: DiffFileComponent }
+  | { status: 'fallback' };
+
 /**
  * Syntax-highlighted, read-only code block rendered with @pierre/diffs.
  * Defers loading the syntax highlighter bundle until after initial hydration
@@ -53,26 +58,29 @@ export function CodeBlock({
   className = '',
   unsafeCSS,
 }: CodeBlockProps) {
-  const [DiffFile, setDiffFile] = useState<DiffFileComponent | null>(
-    () => getCachedPierreDiffsReact()?.File ?? null,
-  );
+  const [loader, setLoader] = useState<CodeBlockLoaderState>(() => {
+    const cached = getCachedPierreDiffsReact()?.File;
+    return cached ? { status: 'ready', component: cached } : { status: 'loading' };
+  });
 
   useEffect(() => {
-    if (DiffFile) return;
+    if (loader.status !== 'loading') return;
     let cancelled = false;
     void loadPierreDiffsReact()
       .then((mod) => {
         if (!cancelled) {
-          setDiffFile(() => mod.File);
+          setLoader({ status: 'ready', component: mod.File });
         }
       })
       .catch(() => {
-        // Keep accessible plain <pre> fallback on load error.
+        if (!cancelled) {
+          setLoader({ status: 'fallback' });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [DiffFile]);
+  }, [loader.status]);
 
   const siteTheme = useSiteTheme();
 
@@ -98,7 +106,7 @@ export function CodeBlock({
     [siteTheme, lineNumbers, wrap, unsafeCSS],
   );
 
-  if (!DiffFile) {
+  if (loader.status !== 'ready') {
     return (
       <pre
         className={cn(
@@ -111,6 +119,8 @@ export function CodeBlock({
       </pre>
     );
   }
+
+  const DiffFile = loader.component;
 
   return (
     <DiffFile

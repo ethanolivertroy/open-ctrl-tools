@@ -23,11 +23,15 @@ export type XaiDeviceLoginFlowResult =
   | { status: 'failed'; message: string }
   | { status: 'cancelled' };
 
-async function postXaiOAuth<T>(body: Record<string, unknown>): Promise<T> {
+async function postXaiOAuth<T>(
+  body: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch('/api/oauth/xai', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal,
   });
   const payload = await response.json().catch(() => ({})) as {
     error?: string;
@@ -39,19 +43,28 @@ async function postXaiOAuth<T>(body: Record<string, unknown>): Promise<T> {
   return payload as T;
 }
 
-export async function startXaiDeviceLogin(): Promise<XaiDeviceAuthorization> {
-  return postXaiOAuth<XaiDeviceAuthorization>({ action: 'device' });
+export async function startXaiDeviceLogin(signal?: AbortSignal): Promise<XaiDeviceAuthorization> {
+  return postXaiOAuth<XaiDeviceAuthorization>({ action: 'device' }, signal);
 }
 
-export async function pollXaiDeviceLogin(deviceCode: string): Promise<XaiDevicePollResult> {
-  return postXaiOAuth<XaiDevicePollResult>({ action: 'poll', deviceCode });
+export async function pollXaiDeviceLogin(
+  deviceCode: string,
+  signal?: AbortSignal,
+): Promise<XaiDevicePollResult> {
+  return postXaiOAuth<XaiDevicePollResult>({ action: 'poll', deviceCode }, signal);
 }
 
-export async function refreshXaiOAuth(refreshToken: string): Promise<ProviderOAuthTokens> {
-  const result = await postXaiOAuth<{ tokens: ProviderOAuthTokens }>({
-    action: 'refresh',
-    refreshToken,
-  });
+export async function refreshXaiOAuth(
+  refreshToken: string,
+  signal?: AbortSignal,
+): Promise<ProviderOAuthTokens> {
+  const result = await postXaiOAuth<{ tokens: ProviderOAuthTokens }>(
+    {
+      action: 'refresh',
+      refreshToken,
+    },
+    signal,
+  );
   return result.tokens;
 }
 
@@ -62,26 +75,45 @@ export function xaiAccessTokenIsFresh(tokens: ProviderOAuthTokens, skewMs = 60_0
 /**
  * Run the full device-code login flow: request a device code, report it via
  * `onDevice` (so the UI can show the user code), then poll until the user
- * approves, denies, or the code expires. `isCancelled` lets the caller abandon
- * the flow between polls (e.g. the settings dialog closed).
+ * approves, denies, or the code expires. `signal` and `isCancelled` let the
+ * caller abort in-flight requests and sleeps immediately.
  */
 export async function runXaiDeviceLoginFlow(options: {
   onDevice: (device: XaiDeviceAuthorization) => void;
   isCancelled?: () => boolean;
+  signal?: AbortSignal;
 }): Promise<XaiDeviceLoginFlowResult> {
-  const cancelled = () => options.isCancelled?.() ?? false;
+  const cancelled = () => Boolean(options.signal?.aborted) || (options.isCancelled?.() ?? false);
+  if (cancelled()) return { status: 'cancelled' };
 
-  const device = await startXaiDeviceLogin();
+  let device: XaiDeviceAuthorization;
+  try {
+    device = await startXaiDeviceLogin(options.signal);
+  } catch (err) {
+    if (cancelled() || (err instanceof Error && err.name === 'AbortError')) {
+      return { status: 'cancelled' };
+    }
+    throw err;
+  }
+
   if (cancelled()) return { status: 'cancelled' };
   options.onDevice(device);
 
   let intervalMs = Math.max(1, device.intervalSeconds) * 1000;
   const deadline = Date.now() + device.expiresInSeconds * 1000;
-  await sleep(intervalMs);
+  await sleep(intervalMs, options.signal);
 
   while (Date.now() < deadline) {
     if (cancelled()) return { status: 'cancelled' };
-    const result = await pollXaiDeviceLogin(device.deviceCode);
+    let result: XaiDevicePollResult;
+    try {
+      result = await pollXaiDeviceLogin(device.deviceCode, options.signal);
+    } catch (err) {
+      if (cancelled() || (err instanceof Error && err.name === 'AbortError')) {
+        return { status: 'cancelled' };
+      }
+      throw err;
+    }
     if (cancelled()) return { status: 'cancelled' };
 
     if (result.status === 'complete') {
@@ -90,17 +122,29 @@ export async function runXaiDeviceLoginFlow(options: {
     if (result.status === 'failed') {
       return result;
     }
-    if (result.status === 'slow_down' && result.intervalSeconds) {
-      intervalMs = Math.max(1, result.intervalSeconds) * 1000;
+    if (result.status === 'slow_down') {
+      // RFC 8628 §3.5: use server-specified interval or add 5 seconds.
+      intervalMs = result.intervalSeconds
+        ? Math.max(1, result.intervalSeconds) * 1000
+        : intervalMs + 5_000;
     }
-    await sleep(intervalMs);
+    await sleep(intervalMs, options.signal);
   }
 
   return { status: 'failed', message: 'Sign-in timed out. Start again.' };
 }
 
-function sleep(ms: number): Promise<void> {
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.resolve();
   return new Promise((resolve) => {
-    setTimeout(resolve, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }

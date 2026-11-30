@@ -150,8 +150,10 @@ async function generateOllamaText({
   onChunk?: (content: string, chunk?: string) => void;
   onStatusMessage?: (message: string | null) => void;
 }): Promise<string> {
+  throwIfAborted(signal);
   onStatusMessage?.('Waiting for Ollama to respond...');
   const { streamOllamaResponse } = await import('@/lib/ai/ollama-client');
+  throwIfAborted(signal);
 
   return new Promise<string>((resolve, reject) => {
     let fullText = '';
@@ -161,6 +163,7 @@ async function generateOllamaText({
     const cleanup = () => {
       if (timeoutId) {
         clearTimeout(timeoutId);
+        timeoutId = null;
       }
       signal?.removeEventListener('abort', handleAbort);
     };
@@ -174,6 +177,7 @@ async function generateOllamaText({
 
     const controller = streamOllamaResponse(baseUrl, model, systemPrompt, prompt, {
       onToken: (token) => {
+        if (settled) return;
         fullText += token;
         onStatusMessage?.(null);
         onChunk?.(fullText, token);

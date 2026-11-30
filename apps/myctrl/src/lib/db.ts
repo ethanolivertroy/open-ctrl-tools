@@ -20,3 +20,15 @@ export async function getDb(): Promise<MyCtrlDB> {
 
   return dbPromise;
 }
+
+/** Delete and reopen the IndexedDB database safely, clearing cached handles if needed. */
+export async function resetDb(): Promise<void> {
+  const db = await getDb();
+  try {
+    await db.delete();
+    await db.open();
+  } catch (error) {
+    dbPromise = null;
+    throw error;
+  }
+}

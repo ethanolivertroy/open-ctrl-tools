@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { DiffLineAnnotation, FileContents } from '@pierre/diffs';
 import type { FileDiffOptions } from '@pierre/diffs/react';
 import { CodeBlock } from '@/components/ui/CodeBlock';
+import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 import {
   getPreferredHighlighter,
   shikiLanguage,
@@ -88,33 +89,46 @@ export function GoodBadComparison({
     [code, discussion, source, sourceUrl],
   );
 
-  const [DiffViewer, setDiffViewer] = useState<MultiFileDiffComponent | null>(
-    () => getCachedPierreDiffsReact()?.MultiFileDiff ?? null,
-  );
-  const [activeTier, setActiveTier] = useState<'primary' | 'enhanced'>('primary');
+  const [viewerState, setViewerState] = useState<
+    | { status: 'loading'; component: null }
+    | { status: 'ready'; component: MultiFileDiffComponent }
+    | { status: 'fallback'; component: null }
+  >(() => {
+    const cached = getCachedPierreDiffsReact()?.MultiFileDiff;
+    return cached
+      ? { status: 'ready', component: cached }
+      : { status: 'loading', component: null };
+  });
+  const DiffViewer = viewerState.component;
+
+  const [tierSelection, setTierSelection] = useState<{ code: string; tier: 'primary' | 'enhanced' }>({
+    code,
+    tier: 'primary',
+  });
+  const activeTier = tierSelection.code === code ? tierSelection.tier : 'primary';
+  const setActiveTier = (tier: 'primary' | 'enhanced') => setTierSelection({ code, tier });
   const [diffStyle, setDiffStyle] = useState<'unified' | 'split'>('unified');
-  const [copied, setCopied] = useState(false);
+  const copyFeedback = useTransientFeedback<boolean>(1800);
+  const copied = Boolean(copyFeedback.value);
 
   useEffect(() => {
-    if (!comparison || DiffViewer) return;
+    if (!comparison || viewerState.status === 'ready') return;
     let cancelled = false;
     void loadPierreDiffsReact()
       .then((mod) => {
         if (!cancelled) {
-          setDiffViewer(() => mod.MultiFileDiff);
+          setViewerState({ status: 'ready', component: mod.MultiFileDiff });
         }
       })
       .catch(() => {
-        // Keep clean fallback below if dynamic import fails.
+        if (!cancelled) {
+          setViewerState({ status: 'fallback', component: null });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [comparison, DiffViewer]);
-
-  useEffect(() => {
-    setActiveTier('primary');
-  }, [code]);
+  }, [comparison, viewerState.status]);
 
   const siteTheme = useSiteTheme();
 
@@ -174,18 +188,21 @@ export function GoodBadComparison({
 
   const handleCopyFix = async () => {
     const text = activeDiff.copyCode;
+    let ok = false;
     try {
       await navigator.clipboard.writeText(text);
+      ok = true;
     } catch {
       const textArea = document.createElement('textarea');
       textArea.value = text;
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      ok = document.execCommand('copy');
       document.body.removeChild(textArea);
     }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    if (ok) {
+      copyFeedback.trigger(true);
+    }
   };
 
   return (
@@ -258,38 +275,40 @@ export function GoodBadComparison({
           </div>
 
           <div className="flex items-center gap-2">
-            <div
-              className="inline-flex items-center rounded-md border border-border/70 bg-background/70 p-0.5"
-              role="group"
-              aria-label="Diff view layout"
-            >
-              <button
-                type="button"
-                onClick={() => setDiffStyle('unified')}
-                aria-pressed={diffStyle === 'unified'}
-                className={cn(
-                  'px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer',
-                  diffStyle === 'unified'
-                    ? 'bg-muted text-foreground font-medium'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
+            {viewerState.status === 'ready' && (
+              <div
+                className="inline-flex items-center rounded-md border border-border/70 bg-background/70 p-0.5"
+                role="group"
+                aria-label="Diff view layout"
               >
-                Unified
-              </button>
-              <button
-                type="button"
-                onClick={() => setDiffStyle('split')}
-                aria-pressed={diffStyle === 'split'}
-                className={cn(
-                  'px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer',
-                  diffStyle === 'split'
-                    ? 'bg-muted text-foreground font-medium'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                Split
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setDiffStyle('unified')}
+                  aria-pressed={diffStyle === 'unified'}
+                  className={cn(
+                    'px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer',
+                    diffStyle === 'unified'
+                      ? 'bg-muted text-foreground font-medium'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Unified
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDiffStyle('split')}
+                  aria-pressed={diffStyle === 'split'}
+                  className={cn(
+                    'px-2 py-0.5 rounded text-[11px] font-mono transition-colors cursor-pointer',
+                    diffStyle === 'split'
+                      ? 'bg-muted text-foreground font-medium'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Split
+                </button>
+              </div>
+            )}
 
             <button
               type="button"

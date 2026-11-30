@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { OnThisPageToc } from '@/components/docs/OnThisPageToc';
 import { PageActionBar } from '@/components/docs/PageActionBar';
 import { CloudImplementation } from './CloudImplementation';
@@ -61,28 +61,52 @@ export function ControlDetail({
 
   // Swipe navigation — scope is shared with ControlNavFooter
   const [navScope, setNavScope] = useState<'all' | 'family'>('all');
+  const navScopeDirtyRef = useRef(false);
 
   useEffect(() => {
-    getNavigationScope().then(setNavScope);
+    let cancelled = false;
+    getNavigationScope()
+      .then((scope) => {
+        if (!cancelled && !navScopeDirtyRef.current) {
+          setNavScope(scope);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleScopeChange = (newScope: 'all' | 'family') => {
+    navScopeDirtyRef.current = true;
     setNavScope(newScope);
-    setNavigationScope(newScope);
+    void setNavigationScope(newScope);
   };
 
   // FedRAMP parameter override toggle
   const [paramOverride, setParamOverride] = useState(false);
+  const paramOverrideDirtyRef = useRef(false);
+  const isFedRamp = isFedRAMPControl(control);
 
   useEffect(() => {
-    if (isFedRAMPControl(control)) {
-      getParameterOverrideEnabled().then(setParamOverride);
-    }
-  }, [control]);
+    if (!isFedRamp) return;
+    let cancelled = false;
+    getParameterOverrideEnabled()
+      .then((enabled) => {
+        if (!cancelled && !paramOverrideDirtyRef.current) {
+          setParamOverride(enabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isFedRamp]);
 
   const handleParamOverrideChange = (enabled: boolean) => {
+    paramOverrideDirtyRef.current = true;
     setParamOverride(enabled);
-    setParameterOverrideEnabled(enabled);
+    void setParameterOverrideEnabled(enabled);
   };
 
   const prevUrl = neighbors

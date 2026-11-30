@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FavoriteFramework } from '@/lib/db';
 import {
   getFavoriteFrameworks,
@@ -19,39 +19,75 @@ interface FavoritesSectionProps {
   frameworkConfigs: Record<string, FrameworkInfo>;
 }
 
+type EditState =
+  | { status: 'idle' }
+  | { status: 'editing'; frameworkId: string; text: string; saving: boolean };
+
 export function FavoritesSection({ frameworkConfigs }: FavoritesSectionProps) {
   const [favorites, setFavorites] = useState<FavoriteFramework[]>([]);
-  const [editingNotes, setEditingNotes] = useState<string | null>(null);
-  const [noteText, setNoteText] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [editState, setEditState] = useState<EditState>({ status: 'idle' });
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    getFavoriteFrameworks().then(setFavorites);
+    mountedRef.current = true;
+    let cancelled = false;
+    getFavoriteFrameworks()
+      .then((list) => {
+        if (!cancelled) {
+          setFavorites(list);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+    };
   }, []);
 
-  const handleRemove = (frameworkId: string) => {
-    toggleFavorite(frameworkId);
+  const handleRemove = async (frameworkId: string) => {
     setFavorites(prev => prev.filter(f => f.frameworkId !== frameworkId));
+    setEditState(prev =>
+      prev.status === 'editing' && prev.frameworkId === frameworkId ? { status: 'idle' } : prev,
+    );
+    try {
+      await toggleFavorite(frameworkId);
+    } catch {
+      if (mountedRef.current) {
+        getFavoriteFrameworks().then((list) => {
+          if (mountedRef.current) setFavorites(list);
+        }).catch(() => {});
+      }
+    }
   };
 
   const handleEditNotes = (fav: FavoriteFramework) => {
-    setEditingNotes(fav.frameworkId);
-    setNoteText(fav.notes);
+    setEditState({ status: 'editing', frameworkId: fav.frameworkId, text: fav.notes, saving: false });
   };
 
-  const handleSaveNotes = () => {
-    if (editingNotes) {
-      updateFavoriteNotes(editingNotes, noteText);
+  const handleSaveNotes = async () => {
+    if (editState.status !== 'editing' || editState.saving) return;
+    const { frameworkId, text } = editState;
+    setEditState({ status: 'editing', frameworkId, text, saving: true });
+    try {
+      await updateFavoriteNotes(frameworkId, text);
+      if (!mountedRef.current) return;
       setFavorites(prev =>
-        prev.map(f => (f.frameworkId === editingNotes ? { ...f, notes: noteText } : f))
+        prev.map(f => (f.frameworkId === frameworkId ? { ...f, notes: text } : f)),
       );
-      setEditingNotes(null);
-      setNoteText('');
+      setEditState({ status: 'idle' });
+    } catch {
+      if (mountedRef.current) {
+        setEditState({ status: 'editing', frameworkId, text, saving: false });
+      }
     }
   };
 
   const handleCancelEdit = () => {
-    setEditingNotes(null);
-    setNoteText('');
+    setEditState({ status: 'idle' });
   };
 
   return (
@@ -63,7 +99,11 @@ export function FavoritesSection({ frameworkConfigs }: FavoritesSectionProps) {
         Your starred frameworks. Add favorites from any framework page.
       </p>
 
-      {favorites.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-12 rounded-lg border border-border bg-card">
+          <p className="text-muted-foreground text-sm">Loading favorites…</p>
+        </div>
+      ) : favorites.length === 0 ? (
         <div className="text-center py-12 rounded-lg border border-border bg-card">
           <div className="text-4xl text-yellow-500 mb-3">&#9733;</div>
           <p className="text-muted-foreground text-sm">No favorites yet.</p>
@@ -75,14 +115,15 @@ export function FavoritesSection({ frameworkConfigs }: FavoritesSectionProps) {
         <div className="space-y-3">
           {favorites.map(fav => {
             const config = frameworkConfigs[fav.frameworkId];
-            const isEditing = editingNotes === fav.frameworkId;
+            const isEditing =
+              editState.status === 'editing' && editState.frameworkId === fav.frameworkId;
             const basePath = config?.type === 'risk-list' ? '/risk-lists' : '/frameworks';
 
             if (!config) {
               return (
                 <div key={fav.frameworkId} className="p-4 rounded-lg border border-border bg-card opacity-60 flex items-center justify-between">
                   <p className="text-sm text-muted-foreground">Unknown: {fav.frameworkId}</p>
-                  <button type="button" onClick={() => handleRemove(fav.frameworkId)} className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive">
+                  <button type="button" onClick={() => void handleRemove(fav.frameworkId)} className="p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive">
                     <XIcon />
                   </button>
                 </div>
@@ -120,16 +161,28 @@ export function FavoritesSection({ frameworkConfigs }: FavoritesSectionProps) {
                     {isEditing ? (
                       <div className="space-y-2">
                         <textarea
-                          value={noteText}
-                          onChange={e => setNoteText(e.target.value)}
+                          value={editState.text}
+                          onChange={e =>
+                            setEditState({
+                              status: 'editing',
+                              frameworkId: fav.frameworkId,
+                              text: e.target.value,
+                              saving: false,
+                            })
+                          }
                           className="w-full p-3 text-sm rounded-lg border border-border bg-muted/50 resize-none focus:outline-none focus:ring-2 focus:ring-primary/50"
                           rows={3}
                           placeholder="Add notes about this framework..."
                           autoFocus
                         />
                         <div className="flex gap-2">
-                          <button type="button" onClick={handleSaveNotes} className="px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90">
-                            Save
+                          <button
+                            type="button"
+                            disabled={editState.saving}
+                            onClick={() => void handleSaveNotes()}
+                            className="px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                          >
+                            {editState.saving ? 'Saving…' : 'Save'}
                           </button>
                           <button type="button" onClick={handleCancelEdit} className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground">
                             Cancel
@@ -152,7 +205,7 @@ export function FavoritesSection({ frameworkConfigs }: FavoritesSectionProps) {
 
                   <button
                     type="button"
-                    onClick={() => handleRemove(fav.frameworkId)}
+                    onClick={() => void handleRemove(fav.frameworkId)}
                     className="shrink-0 p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
                     title="Remove from favorites"
                   >

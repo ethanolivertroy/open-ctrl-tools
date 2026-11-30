@@ -104,7 +104,10 @@ export function loadFrameworkNav(frameworkId: string): Promise<FrameworkNavPaylo
       headers: { accept: 'application/json' },
     })
       .then(async (response) => {
-        if (response.status === 404) return null;
+        if (response.status === 404) {
+          navPromises.delete(frameworkId);
+          return null;
+        }
         if (!response.ok) {
           throw new Error(`Failed to fetch nav for ${frameworkId} (${response.status})`);
         }

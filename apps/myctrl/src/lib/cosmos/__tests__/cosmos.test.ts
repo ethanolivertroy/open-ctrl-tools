@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildGalaxy,
   buildRing,
@@ -24,7 +24,7 @@ import {
   type Mat4,
   type Rgb,
 } from '../math';
-import { isSkyMode, resolveSkyMode } from '../sky-mode';
+import { getSkyMode, isSkyMode, resolveSkyMode, setSkyMode } from '../sky-mode';
 
 const length3 = (a: Float32Array, i: number) => Math.hypot(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]);
 
@@ -268,9 +268,39 @@ describe('sky mode', () => {
     expect(resolveSkyMode('still', false)).toBe('still');
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('defaults to drift, or still when reduced motion is requested', () => {
     expect(resolveSkyMode(null, false)).toBe('drift');
     expect(resolveSkyMode(undefined, true)).toBe('still');
     expect(resolveSkyMode('garbage', true)).toBe('still');
+  });
+
+  it('falls back to in-memory sky mode when localStorage throws', () => {
+    const dispatched: Event[] = [];
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => {
+          throw new Error('SecurityError');
+        },
+        setItem: () => {
+          throw new Error('SecurityError');
+        },
+      },
+      matchMedia: () => ({ matches: false }),
+      dispatchEvent: (event: Event) => {
+        dispatched.push(event);
+        return true;
+      },
+    });
+
+    setSkyMode('off');
+    expect(getSkyMode()).toBe('off');
+    expect(dispatched).toHaveLength(1);
+
+    setSkyMode('still');
+    expect(getSkyMode()).toBe('still');
   });
 });

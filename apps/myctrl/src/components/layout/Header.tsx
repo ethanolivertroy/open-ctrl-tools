@@ -151,8 +151,8 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
 
   React.useEffect(() => {
     const syncTheme = () => {
-      const domTheme = document.documentElement.getAttribute('data-theme');
-      setCurrentTheme(normalizeTheme(domTheme));
+      const domTheme = normalizeTheme(document.documentElement.getAttribute('data-theme'));
+      setCurrentTheme((prev) => (prev === domTheme ? prev : domTheme));
     };
     syncTheme();
     const observer = new MutationObserver(syncTheme);
@@ -182,7 +182,8 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
       .then((m) => m.getFavorites())
       .then((list) => {
         if (!cancelled) setFavorites(list);
-      });
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

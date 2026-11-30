@@ -4,8 +4,12 @@ declare global {
   }
 }
 
-let mounted = false;
-let mountPromise: Promise<typeof import('./command-search-mount')> | null = null;
+type BootstrapState =
+  | { phase: 'idle' }
+  | { phase: 'loading'; openOnMount: boolean; promise: Promise<typeof import('./command-search-mount') | null> }
+  | { phase: 'mounted' };
+
+let state: BootstrapState = { phase: 'idle' };
 
 function getContextFrameworkId(): string | undefined {
   const root = document.getElementById('myctrl-command-search-root');
@@ -13,23 +17,32 @@ function getContextFrameworkId(): string | undefined {
 }
 
 function loadAndMount(openOnMount: boolean) {
-  if (!mountPromise) {
-    mountPromise = import('./command-search-mount')
-      .then((mod) => {
-        mounted = true;
-        mod.mountCommandSearch({
-          contextFrameworkId: getContextFrameworkId(),
-          open: openOnMount,
-        });
-        return mod;
-      })
-      .catch((error) => {
-        mountPromise = null;
-        console.error('CommandSearch failed to load:', error);
-        throw error;
-      });
+  if (state.phase === 'mounted') return Promise.resolve(null);
+  if (state.phase === 'loading') {
+    if (openOnMount) {
+      state = { ...state, openOnMount: true };
+    }
+    return state.promise;
   }
-  return mountPromise;
+
+  const promise = import('./command-search-mount')
+    .then((mod) => {
+      const shouldOpen = state.phase === 'loading' ? state.openOnMount : openOnMount;
+      mod.mountCommandSearch({
+        contextFrameworkId: getContextFrameworkId(),
+        open: shouldOpen,
+      });
+      state = { phase: 'mounted' };
+      return mod;
+    })
+    .catch((error) => {
+      state = { phase: 'idle' };
+      console.error('CommandSearch failed to load:', error);
+      return null;
+    });
+
+  state = { phase: 'loading', openOnMount, promise };
+  return promise;
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -43,7 +56,7 @@ export function registerCommandSearchBootstrap() {
   window.__myctrlCommandSearchBootstrap = true;
 
   const handleTrigger = () => {
-    if (mounted) return;
+    if (state.phase === 'mounted') return;
     void loadAndMount(true);
   };
 
@@ -51,7 +64,7 @@ export function registerCommandSearchBootstrap() {
   window.addEventListener('open-command-search', handleTrigger);
 
   document.addEventListener('keydown', (e: KeyboardEvent) => {
-    if (mounted) return;
+    if (state.phase === 'mounted') return;
     if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       handleTrigger();

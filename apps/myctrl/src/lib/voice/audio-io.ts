@@ -67,7 +67,10 @@ export function computeRms(input: Float32Array): number {
   return Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * 3.5);
 }
 
+type DuplexPhase = 'idle' | 'acquiring' | 'resuming' | 'capturing' | 'released';
+
 export class PcmAudioDuplex {
+  private phase: DuplexPhase = 'idle';
   private context: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private sourceNode: MediaStreamAudioSourceNode | null = null;
@@ -76,40 +79,55 @@ export class PcmAudioDuplex {
   private nextPlaybackTime = 0;
   private activeSources = new Set<AudioBufferSourceNode>();
   private muted = false;
-  private released = false;
 
   async startCapture(options: {
     targetSampleRate: number;
     onChunk: (pcm: Int16Array, rms: number) => void;
     onOutputActivity?: (active: boolean) => void;
   }): Promise<void> {
+    if (this.phase === 'released') {
+      throw new Error('Microphone capture was cancelled.');
+    }
+    if (this.phase !== 'idle') {
+      throw new Error('Microphone capture is already active.');
+    }
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Microphone capture is not available in this browser context.');
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-        channelCount: 1,
-      },
-    });
+    this.phase = 'acquiring';
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+        },
+      });
+    } catch (err) {
+      if (this.phase === 'acquiring') {
+        this.phase = 'idle';
+      }
+      throw err;
+    }
 
     // stop() can land while the permission prompt is still open. The stream
     // did not exist yet for it to release, so release it here instead.
-    if (this.released) {
+    if (this.phase !== 'acquiring') {
       for (const track of stream.getTracks()) track.stop();
       throw new Error('Microphone capture was cancelled.');
     }
     this.stream = stream;
+    this.phase = 'resuming';
 
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.context = new AudioCtx();
     if (this.context.state === 'suspended') {
       await this.context.resume();
     }
-    if (this.released || !this.context) {
+    if (this.phase !== 'resuming' || !this.context) {
       await this.stop();
       throw new Error('Microphone capture was cancelled.');
     }
@@ -121,7 +139,8 @@ export class PcmAudioDuplex {
     this.silenceGain.gain.value = 0;
 
     this.processorNode.onaudioprocess = (event) => {
-      if (this.muted || !this.context) {
+      if (this.phase !== 'capturing' || !this.context) return;
+      if (this.muted) {
         options.onChunk(new Int16Array(0), 0);
         return;
       }
@@ -135,6 +154,7 @@ export class PcmAudioDuplex {
     this.processorNode.connect(this.silenceGain);
     this.silenceGain.connect(this.context.destination);
     this.nextPlaybackTime = this.context.currentTime;
+    this.phase = 'capturing';
   }
 
   setMuted(muted: boolean) {
@@ -142,7 +162,7 @@ export class PcmAudioDuplex {
   }
 
   enqueuePcm16(pcm: Int16Array, sampleRate = 24000, onLevel?: (level: number) => void): void {
-    if (!this.context || pcm.length === 0) return;
+    if (this.phase !== 'capturing' || !this.context || pcm.length === 0) return;
 
     const float32 = new Float32Array(pcm.length);
     for (let i = 0; i < pcm.length; i += 1) {
@@ -183,13 +203,13 @@ export class PcmAudioDuplex {
       }
     }
     this.activeSources.clear();
-    if (this.context) {
+    if (this.context && this.phase !== 'released') {
       this.nextPlaybackTime = this.context.currentTime;
     }
   }
 
   async stop(): Promise<void> {
-    this.released = true;
+    this.phase = 'released';
     this.stopPlayback();
     if (this.processorNode) {
       this.processorNode.onaudioprocess = null;
@@ -210,9 +230,10 @@ export class PcmAudioDuplex {
       }
       this.stream = null;
     }
-    if (this.context) {
-      await this.context.close().catch(() => {});
-      this.context = null;
+    const ctx = this.context;
+    this.context = null;
+    if (ctx) {
+      await ctx.close().catch(() => {});
     }
   }
 }

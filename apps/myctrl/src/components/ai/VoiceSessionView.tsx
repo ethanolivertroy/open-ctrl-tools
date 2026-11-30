@@ -44,6 +44,83 @@ const PROVIDER_OPTIONS: { id: VoiceProviderId; label: string; badge: string }[] 
   { id: 'browser', label: 'Browser Speech', badge: 'Free' },
 ];
 
+type VoiceSessionMachineState =
+  | { phase: 'idle'; error: null }
+  | { phase: 'connecting'; muted: boolean; error: null }
+  | {
+      phase: 'active';
+      activity: 'listening' | 'thinking' | 'speaking';
+      muted: boolean;
+      activeTool: string | null;
+      inputLevel: number;
+      outputLevel: number;
+      error: null;
+    }
+  | { phase: 'error'; error: string };
+
+type VoiceSessionAction =
+  | { type: 'start' }
+  | { type: 'transport-state'; state: VoiceConnectionState }
+  | { type: 'toggle-mute' }
+  | { type: 'tool-activity'; toolName: string }
+  | { type: 'input-level'; level: number }
+  | { type: 'output-level'; level: number }
+  | { type: 'error'; message: string }
+  | { type: 'stop' };
+
+function voiceSessionReducer(
+  state: VoiceSessionMachineState,
+  action: VoiceSessionAction,
+): VoiceSessionMachineState {
+  switch (action.type) {
+    case 'start':
+      return { phase: 'connecting', muted: false, error: null };
+    case 'stop':
+      return { phase: 'idle', error: null };
+    case 'error':
+      return { phase: 'error', error: action.message };
+    case 'toggle-mute':
+      if (state.phase === 'connecting') {
+        return { ...state, muted: !state.muted };
+      }
+      if (state.phase === 'active') {
+        return { ...state, muted: !state.muted };
+      }
+      return state;
+    case 'transport-state': {
+      if (action.state === 'idle') return { phase: 'idle', error: null };
+      if (action.state === 'connecting') {
+        return { phase: 'connecting', muted: state.phase === 'connecting' || state.phase === 'active' ? state.muted : false, error: null };
+      }
+      if (action.state === 'error') {
+        return { phase: 'error', error: state.phase === 'error' ? state.error : 'Voice session encountered an error.' };
+      }
+      const muted = state.phase === 'connecting' || state.phase === 'active' ? state.muted : false;
+      const inputLevel = state.phase === 'active' ? state.inputLevel : 0;
+      const outputLevel = state.phase === 'active' ? state.outputLevel : 0;
+      const activeTool = action.state === 'thinking' && state.phase === 'active' ? state.activeTool : null;
+      return {
+        phase: 'active',
+        activity: action.state,
+        muted,
+        activeTool,
+        inputLevel,
+        outputLevel,
+        error: null,
+      };
+    }
+    case 'tool-activity':
+      if (state.phase !== 'active') return state;
+      return { ...state, activeTool: action.toolName };
+    case 'input-level':
+      if (state.phase !== 'active') return state;
+      return { ...state, inputLevel: action.level };
+    case 'output-level':
+      if (state.phase !== 'active') return state;
+      return { ...state, outputLevel: action.level };
+  }
+}
+
 export function VoiceSessionView({
   frameworkId,
   controlSlug,
@@ -56,13 +133,8 @@ export function VoiceSessionView({
   const [configuredRealtime, setConfiguredRealtime] = React.useState<Set<VoiceProviderId>>(new Set());
   const [mode, setMode] = React.useState<VoiceMode>(requestedMode || 'copilot');
   const [voice, setVoice] = React.useState<string>('marin');
-  const [connState, setConnState] = React.useState<VoiceConnectionState>('idle');
-  const [muted, setMuted] = React.useState(false);
-  const [inputLevel, setInputLevel] = React.useState(0);
-  const [outputLevel, setOutputLevel] = React.useState(0);
-  const [activeTool, setActiveTool] = React.useState<string | null>(null);
+  const [session, dispatch] = React.useReducer(voiceSessionReducer, { phase: 'idle', error: null });
   const [transcripts, setTranscripts] = React.useState<VoiceTranscriptEntry[]>([]);
-  const [error, setError] = React.useState<string | null>(null);
   const [textTurn, setTextTurn] = React.useState('');
 
   const transportRef = React.useRef<ActiveVoiceTransport | null>(null);
@@ -71,7 +143,21 @@ export function VoiceSessionView({
   // Bumped whenever the current session is ended or replaced; callbacks from
   // an older session compare against it and stay quiet.
   const sessionIdRef = React.useRef(0);
+  const mutedRef = React.useRef(false);
+  const userSelectedProviderRef = React.useRef(false);
   const scrollRef = React.useRef<HTMLDivElement | null>(null);
+
+  const connState: VoiceConnectionState =
+    session.phase === 'active' ? session.activity : session.phase;
+  const muted = session.phase === 'connecting' || session.phase === 'active' ? session.muted : false;
+  const inputLevel = session.phase === 'active' ? session.inputLevel : 0;
+  const outputLevel = session.phase === 'active' ? session.outputLevel : 0;
+  const activeTool = session.phase === 'active' ? session.activeTool : null;
+  const error = session.phase === 'error' ? session.error : null;
+
+  React.useEffect(() => {
+    mutedRef.current = muted;
+  }, [muted]);
 
   React.useEffect(() => {
     if (requestedMode) {
@@ -97,8 +183,10 @@ export function VoiceSessionView({
       }
       if (isBrowserSpeechSupported()) set.add('browser');
       setConfiguredRealtime(set);
-      setProvider(preferred);
-      setVoice(getDefaultVoice(preferred));
+      if (!userSelectedProviderRef.current && !pendingStartRef.current && !transportRef.current) {
+        setProvider(preferred);
+        setVoice(getDefaultVoice(preferred));
+      }
     })();
     return () => {
       alive = false;
@@ -144,19 +232,21 @@ export function VoiceSessionView({
     // Once ended or replaced, a session must not move the UI any more.
     const live = () => sessionIdRef.current === sessionId;
 
-    // A session left behind in an error state still holds its resources.
-    const stale = transportRef.current;
-    transportRef.current = null;
-    void stale?.stop();
-
     const pending = new AbortController();
     pendingStartRef.current = pending;
+    mutedRef.current = false;
+    dispatch({ type: 'start' });
 
-    setError(null);
-    setActiveTool(null);
-    setMuted(false);
-    // Show the active controls straight away so End is available while connecting.
-    setConnState('connecting');
+    // Wait for any stale transport to release its mic/AudioContext before acquiring a new one.
+    const stale = transportRef.current;
+    transportRef.current = null;
+    if (stale) {
+      await stale.stop().catch(() => {});
+      if (!live() || pending.signal.aborted) {
+        if (pendingStartRef.current === pending) pendingStartRef.current = null;
+        return;
+      }
+    }
 
     try {
       const transport = await startVoiceSession({
@@ -169,34 +259,47 @@ export function VoiceSessionView({
         assessmentQuestions,
         signal: pending.signal,
         onStateChange: (state) => {
-          if (live()) setConnState(state);
+          if (live()) dispatch({ type: 'transport-state', state });
         },
         onTranscript: (entry) => {
           if (live()) upsertTranscript(entry);
         },
         onToolActivity: (toolName) => {
-          if (live()) setActiveTool(toolName);
+          if (live()) dispatch({ type: 'tool-activity', toolName });
         },
         onInputLevel: (level) => {
-          if (live()) setInputLevel(level);
+          if (live()) dispatch({ type: 'input-level', level });
         },
         onOutputLevel: (level) => {
-          if (live()) setOutputLevel(level);
+          if (live()) dispatch({ type: 'output-level', level });
         },
         onError: (msg) => {
           if (!live()) return;
-          setError(msg);
-          setConnState('error');
+          // Invalidate this session and tear down any live transport so error state never leaves a zombie mic/socket.
+          sessionIdRef.current += 1;
+          const active = transportRef.current;
+          transportRef.current = null;
+          if (pendingStartRef.current === pending) pendingStartRef.current = null;
+          void active?.stop().catch(() => {});
+          dispatch({ type: 'error', message: msg });
         },
       });
-      // startVoiceSession stops and rejects a transport that connected after
-      // cancellation, so reaching here means this session is still wanted.
+      if (!live()) {
+        await transport.stop().catch(() => {});
+        return;
+      }
       transportRef.current = transport;
+      // Sync mute preference if the user toggled Mute while still connecting.
+      if (mutedRef.current) {
+        transport.setMuted(true);
+      }
     } catch (err) {
       // A cancelled start is not an error: End already reset the view.
       if (!live()) return;
-      setConnState('error');
-      setError(err instanceof Error ? err.message : 'Unable to start voice session.');
+      dispatch({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Unable to start voice session.',
+      });
     } finally {
       if (pendingStartRef.current === pending) pendingStartRef.current = null;
     }
@@ -210,16 +313,14 @@ export function VoiceSessionView({
     const transport = transportRef.current;
     transportRef.current = null;
 
-    setActiveTool(null);
-    setInputLevel(0);
-    setOutputLevel(0);
-    setConnState('idle');
+    dispatch({ type: 'stop' });
     await transport?.stop();
   };
 
   const handleToggleMute = () => {
-    const next = !muted;
-    setMuted(next);
+    const next = !mutedRef.current;
+    mutedRef.current = next;
+    dispatch({ type: 'toggle-mute' });
     transportRef.current?.setMuted(next);
   };
 
@@ -292,7 +393,10 @@ export function VoiceSessionView({
               id="voice-provider-select"
               value={provider}
               disabled={isActive}
-              onChange={(e) => setProvider(e.target.value as VoiceProviderId)}
+              onChange={(e) => {
+                userSelectedProviderRef.current = true;
+                setProvider(e.target.value as VoiceProviderId);
+              }}
               className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
             >
               {PROVIDER_OPTIONS.map((opt) => (

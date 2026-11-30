@@ -8,6 +8,7 @@ import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShort
 import GrcLankerBootstrap from '../components/ai/GrcLankerBootstrap.astro';
 import StructuredData from '../components/seo/StructuredData.astro';
 import { REPO_URL } from '../lib/site-links';
+import { LEGACY_LIGHT_THEMES, LIGHT_THEMES, VALID_THEMES } from '../lib/theme';
 
 interface Props {
   title: string;
@@ -39,6 +40,9 @@ const {
 const scope = controlSlug ? 'control' : frameworkId ? 'framework' : 'global';
 
 const lastUpdated = __BUILD_LAST_UPDATED__;
+const validThemes = Array.from(VALID_THEMES);
+const lightThemes = Array.from(LIGHT_THEMES);
+const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
 ---
 
 <!DOCTYPE html>
@@ -92,21 +96,32 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
     <StructuredData type="webpage" title={title} description={description} />
 
     <!-- Theme detection - runs before page render to prevent flash -->
-    <script is:inline>
+    <script is:inline define:vars={{ validThemes, lightThemes, legacyLightThemes }}>
       (function() {
-        const stored = localStorage.getItem('theme');
-        let theme = stored;
-        var valid = ['mocha', 'bw-light', 'bw-dark', 'clean-light'];
-        var legacyLight = ['latte', 'zinc-light', 'gruvbox-light', 'solarized-light', 'earth-light', 'flexoki-light'];
-        if (!theme || valid.indexOf(theme) === -1) {
+        var stored = null;
+        try {
+          stored = localStorage.getItem('theme');
+        } catch (e) {
+          // Ignore storage access errors (e.g., private browsing / disabled storage)
+        }
+        var theme = stored;
+        if (!theme || validThemes.indexOf(theme) === -1) {
           // Migrate retired themes (including Latte) to crisp Black & White; dark/unset defaults to Mocha
-          theme = legacyLight.indexOf(theme || '') !== -1 ? 'bw-light' : 'mocha';
-          localStorage.setItem('theme', theme);
+          theme = legacyLightThemes.indexOf(theme || '') !== -1 ? 'bw-light' : 'mocha';
+          try {
+            localStorage.setItem('theme', theme);
+          } catch (e) {
+            // Ignore storage write errors
+          }
         }
         document.documentElement.setAttribute('data-theme', theme);
-        document.documentElement.classList.toggle('dark', theme !== 'bw-light' && theme !== 'clean-light');
-        if (localStorage.getItem('myctrl-sidebar-collapsed') === '1') {
-          document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+        document.documentElement.classList.toggle('dark', lightThemes.indexOf(theme) === -1);
+        try {
+          if (localStorage.getItem('myctrl-sidebar-collapsed') === '1') {
+            document.documentElement.setAttribute('data-sidebar-collapsed', 'true');
+          }
+        } catch (e) {
+          // Ignore storage read errors
         }
       })();
     </script>

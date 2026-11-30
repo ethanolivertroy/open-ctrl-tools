@@ -15,6 +15,8 @@ export function useSyncScroll() {
     const right = rightRef.current;
     if (!left || !right) return;
 
+    let rafId: number | null = null;
+
     const handleScroll = (source: HTMLDivElement, target: HTMLDivElement) => {
       if (syncingRef.current) return;
       syncingRef.current = true;
@@ -26,8 +28,12 @@ export function useSyncScroll() {
         target.scrollTop = ratio * targetMax;
       }
 
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
       // Use rAF to release the lock after paint
-      requestAnimationFrame(() => {
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
         syncingRef.current = false;
       });
     };
@@ -39,6 +45,11 @@ export function useSyncScroll() {
     right.addEventListener('scroll', onRightScroll, { passive: true });
 
     return () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      syncingRef.current = false;
       left.removeEventListener('scroll', onLeftScroll);
       right.removeEventListener('scroll', onRightScroll);
     };

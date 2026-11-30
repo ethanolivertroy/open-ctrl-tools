@@ -2,6 +2,7 @@ import {
   OPEN_AI_CHAT_EVENT,
   OPEN_AI_SETTINGS_EVENT,
   TOGGLE_AI_CHAT_EVENT,
+  clearPendingAIRequests,
   hasPendingAIChatRequest,
   hasPendingAISettingsRequest,
   hasPendingAIToggleRequest,
@@ -16,7 +17,12 @@ declare global {
   }
 }
 
-let mountPromise: Promise<typeof import('./grclanker-mount')> | null = null;
+type BootstrapPhase =
+  | { status: 'idle' }
+  | { status: 'loading'; promise: Promise<typeof import('./grclanker-mount')> }
+  | { status: 'mounted'; mod: typeof import('./grclanker-mount') };
+
+let bootstrapState: BootstrapPhase = { status: 'idle' };
 
 function parseQuestionsAttr(raw: string | undefined | null): string[] | undefined {
   if (!raw) return undefined;
@@ -40,20 +46,40 @@ function getChatContext() {
   };
 }
 
-function loadMount() {
-  if (!mountPromise) {
-    mountPromise = import('./grclanker-mount').catch((error) => {
-      mountPromise = null;
-      console.error('GRCLanker failed to load:', error);
-      throw error;
-    });
+function loadMount(): Promise<typeof import('./grclanker-mount') | null> {
+  if (bootstrapState.status === 'mounted') {
+    return Promise.resolve(bootstrapState.mod);
   }
-  return mountPromise;
+  if (bootstrapState.status === 'loading') {
+    return bootstrapState.promise.catch(() => null);
+  }
+
+  const promise = import('./grclanker-mount').catch((error) => {
+    bootstrapState = { status: 'idle' };
+    clearPendingAIRequests();
+    console.error('GRCLanker failed to load:', error);
+    throw error;
+  });
+
+  bootstrapState = { status: 'loading', promise };
+  return promise.catch(() => null);
 }
 
 function mountChat() {
-  void loadMount().then(({ mountGrcLankerDock }) => {
-    mountGrcLankerDock(getChatContext());
+  if (bootstrapState.status === 'mounted') {
+    // Already mounted: live listeners inside GrcLankerDockLoader/GrcLankerDock handle events directly.
+    return;
+  }
+  void loadMount().then((mod) => {
+    if (!mod) return;
+    try {
+      mod.mountGrcLankerDock(getChatContext());
+      bootstrapState = { status: 'mounted', mod };
+    } catch (error) {
+      bootstrapState = { status: 'idle' };
+      clearPendingAIRequests();
+      console.error('GRCLanker failed to mount:', error);
+    }
   });
 }
 
@@ -105,8 +131,8 @@ export function registerGrcLankerBootstrap() {
   if (window.__myctrlAIChatBootstrap) return;
   window.__myctrlAIChatBootstrap = true;
 
-  // Requests record their pending flag before dispatch (see ai-chat-events),
-  // so these listeners only need to make sure the React tree is mounted.
+  // Requests record their pending intent before dispatch (see ai-chat-events),
+  // so these listeners only need to mount the React tree once.
   document.addEventListener(OPEN_AI_SETTINGS_EVENT, mountChat);
   document.addEventListener(OPEN_AI_CHAT_EVENT, mountChat);
   document.addEventListener(TOGGLE_AI_CHAT_EVENT, mountChat);
@@ -145,6 +171,7 @@ export function registerGrcLankerBootstrap() {
     'pointerenter',
     (event) => {
       if (event.pointerType !== 'mouse') return;
+      if (bootstrapState.status !== 'idle') return;
       const target = event.target;
       if (!(target instanceof Element)) return;
       if (!target.closest('[data-ai-chat-trigger],[data-ai-toggle-trigger],[data-ai-settings-trigger]')) return;

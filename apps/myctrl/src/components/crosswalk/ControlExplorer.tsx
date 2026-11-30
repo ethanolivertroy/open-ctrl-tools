@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import {
   getCrossFrameworkMappingsFromIndex,
@@ -22,14 +22,28 @@ const SAMPLE_CONTROLS = [
   { id: 'Art. 5(1)(a)', framework: 'eu-ai-act', label: 'EU AI Act Art. 5(1)(a)' },
 ];
 
+type LookupState =
+  | { status: 'idle' }
+  | { status: 'loading'; controlId: string; frameworkId: string }
+  | { status: 'ready'; controlId: string; frameworkId: string; mappings: Mapping[] }
+  | { status: 'error'; message: string };
+
 export function ControlExplorer() {
   const [controlId, setControlId] = useState('');
   const [frameworkId, setFrameworkId] = useState('nist-800-53-r5');
-  const [mappings, setMappings] = useState<Mapping[]>([]);
-  const [searched, setSearched] = useState(false);
-  const [error, setError] = useState('');
+  const [lookup, setLookup] = useState<LookupState>({ status: 'idle' });
   const [indexData, setIndexData] = useState<CrosswalkIndexPayload | null>(null);
   const [loadedIds, setLoadedIds] = useState<Set<string>>(new Set());
+  const lookupReqRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      lookupReqRef.current += 1;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,24 +81,26 @@ export function ControlExplorer() {
 
   const runLookup = useCallback(
     async (cid: string, fwId: string) => {
-      setError('');
-      setSearched(true);
+      const trimmedId = cid.trim();
+      const reqId = ++lookupReqRef.current;
+      setLookup({ status: 'loading', controlId: trimmedId, frameworkId: fwId });
       try {
         const [idx, manifest] = await Promise.all([
           indexData ? Promise.resolve(indexData) : loadCrosswalkIndex(),
           loadedIds.size > 0 ? Promise.resolve(null) : loadFrameworkManifest(),
         ]);
+        if (!mountedRef.current || lookupReqRef.current !== reqId) return;
         if (!indexData) setIndexData(idx);
         if (manifest) setLoadedIds(new Set(manifest.loadedIds));
         const results = getCrossFrameworkMappingsFromIndex({
           index: idx,
-          controlId: cid.trim(),
+          controlId: trimmedId,
           frameworkId: fwId,
         });
-        setMappings(results);
+        setLookup({ status: 'ready', controlId: trimmedId, frameworkId: fwId, mappings: results });
       } catch {
-        setError('Error loading crosswalk index');
-        setMappings([]);
+        if (!mountedRef.current || lookupReqRef.current !== reqId) return;
+        setLookup({ status: 'error', message: 'Error loading crosswalk index' });
       }
     },
     [indexData, loadedIds.size],
@@ -92,7 +108,7 @@ export function ControlExplorer() {
 
   const handleSearch = useCallback(() => {
     if (!controlId.trim()) {
-      setError('Please enter a control ID');
+      setLookup({ status: 'error', message: 'Please enter a control ID' });
       return;
     }
     void runLookup(controlId, frameworkId);
@@ -107,7 +123,9 @@ export function ControlExplorer() {
     [runLookup],
   );
 
-  const sourceFrameworkName = FRAMEWORK_CONFIGS[frameworkId]?.name || frameworkId;
+  const searchedFrameworkId = lookup.status === 'ready' ? lookup.frameworkId : frameworkId;
+  const searchedControlId = lookup.status === 'ready' ? lookup.controlId : controlId;
+  const sourceFrameworkName = FRAMEWORK_CONFIGS[searchedFrameworkId]?.name || searchedFrameworkId;
 
   return (
     <div className="space-y-6">
@@ -170,23 +188,31 @@ export function ControlExplorer() {
         </div>
       </div>
 
-      {error && <div className="text-center text-destructive text-sm">{error}</div>}
+      {lookup.status === 'error' && (
+        <div className="text-center text-destructive text-sm">{lookup.message}</div>
+      )}
 
-      {searched && !error && (
+      {lookup.status === 'loading' && (
+        <div className="text-center text-muted-foreground py-8 text-sm font-mono">
+          Looking up mappings for {lookup.controlId}...
+        </div>
+      )}
+
+      {lookup.status === 'ready' && (
         <div className="space-y-4">
           <div className="rounded-lg border border-border/70 bg-card/40 px-4 py-3 flex flex-wrap items-baseline justify-between gap-2">
             <div className="flex flex-wrap items-baseline gap-2.5">
-              <span className="font-mono font-semibold text-base">{controlId}</span>
+              <span className="font-mono font-semibold text-base">{searchedControlId}</span>
               <span className="text-xs text-muted-foreground">{sourceFrameworkName}</span>
             </div>
             <span className="text-xs font-mono text-muted-foreground tabular-nums">
-              {mappings.length} mapped {mappings.length === 1 ? 'framework' : 'frameworks'}
+              {lookup.mappings.length} mapped {lookup.mappings.length === 1 ? 'framework' : 'frameworks'}
             </span>
           </div>
 
-          {mappings.length > 0 ? (
+          {lookup.mappings.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {mappings.map((mapping) => {
+              {lookup.mappings.map((mapping) => {
                 const targetLoaded = loadedIds.has(mapping.frameworkId);
                 return (
                   <div
@@ -229,10 +255,10 @@ export function ControlExplorer() {
             </div>
           )}
 
-          {mappings.length > 0 && (
+          {lookup.mappings.length > 0 && (
             <div className="text-center">
               <a
-                href={`/frameworks/${frameworkId}/${slugify(controlId)}`}
+                href={`/frameworks/${searchedFrameworkId}/${slugify(searchedControlId)}`}
                 className="text-sm text-primary hover:underline"
               >
                 View full control details →
@@ -242,7 +268,7 @@ export function ControlExplorer() {
         </div>
       )}
 
-      {!searched && (
+      {lookup.status === 'idle' && (
         <div className="text-center text-muted-foreground py-8">
           <p>Select a framework and enter a control ID to explore its cross-framework mappings.</p>
           <p className="text-sm mt-2">

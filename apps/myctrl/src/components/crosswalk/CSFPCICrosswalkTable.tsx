@@ -31,15 +31,20 @@ function getUniquePCIFamilies(entries: PCICrosswalkEntry[]): string[] {
 }
 
 export function CSFPCICrosswalkTable({ entries }: CSFPCICrosswalkTableProps) {
-  const [pciLoaded, setPciLoaded] = React.useState(false);
+  const [pciOverlayState, setPciOverlayState] = React.useState<'loading' | 'loaded' | 'absent' | 'error'>('loading');
+  const pciLoaded = pciOverlayState === 'loaded';
 
   React.useEffect(() => {
     let cancelled = false;
     loadFrameworkManifest()
       .then((manifest) => {
-        if (!cancelled) setPciLoaded(manifest.loadedIds.includes('pci-dss-v4'));
+        if (!cancelled) {
+          setPciOverlayState(manifest.loadedIds.includes('pci-dss-v4') ? 'loaded' : 'absent');
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setPciOverlayState('error');
+      });
     return () => {
       cancelled = true;
     };

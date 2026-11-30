@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Project } from '@/lib/db';
 import {
   ACTIVE_PROJECT_CHANGED_EVENT,
@@ -28,29 +28,56 @@ export function ActiveProjectSelect({
 }: ActiveProjectSelectProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [activeProjectId, setActiveProjectId] = useState('');
+  const [isSwitching, setIsSwitching] = useState(false);
+  const loadIdRef = useRef(0);
+  const mountedRef = useRef(false);
 
-  async function load() {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadIdRef.current += 1;
+    };
+  }, []);
+
+  const load = useCallback(async () => {
+    const loadId = ++loadIdRef.current;
     const [allProjects, currentProjectId] = await Promise.all([
       getProjects(),
       getActiveProjectId(),
     ]);
+    if (!mountedRef.current || loadIdRef.current !== loadId) return;
     setProjects(allProjects);
     setActiveProjectId(currentProjectId);
-  }
-
-  useEffect(() => {
-    load();
   }, []);
 
-  useWindowEvents([PROJECTS_CHANGED_EVENT, ACTIVE_PROJECT_CHANGED_EVENT], load);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useWindowEvents([PROJECTS_CHANGED_EVENT, ACTIVE_PROJECT_CHANGED_EVENT], () => {
+    void load();
+  });
 
   async function handleChange(nextProjectId: string) {
-    if (nextProjectId === activeProjectId) return;
-    const shouldContinue = await beforeChange?.(nextProjectId);
-    if (shouldContinue === false) return;
-    setActiveProjectId(nextProjectId);
-    await setActiveProject(nextProjectId);
-    await onChange?.(nextProjectId);
+    if (isSwitching || nextProjectId === activeProjectId) return;
+    const previousProjectId = activeProjectId;
+    setIsSwitching(true);
+    try {
+      const shouldContinue = await beforeChange?.(nextProjectId);
+      if (shouldContinue === false) return;
+      setActiveProjectId(nextProjectId);
+      await setActiveProject(nextProjectId);
+      await onChange?.(nextProjectId);
+    } catch {
+      if (mountedRef.current) {
+        setActiveProjectId(previousProjectId);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setIsSwitching(false);
+      }
+    }
   }
 
   return (
@@ -58,8 +85,9 @@ export function ActiveProjectSelect({
       <label className="text-sm text-muted-foreground">{label}</label>
       <select
         value={activeProjectId}
-        onChange={(event) => handleChange(event.target.value)}
-        className="px-3 py-1.5 text-sm rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
+        disabled={isSwitching || projects.length === 0}
+        onChange={(event) => void handleChange(event.target.value)}
+        className="px-3 py-1.5 text-sm rounded-md border border-border bg-background focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:opacity-50"
       >
         {projects.map(project => (
           <option key={project.id} value={project.id}>

@@ -194,6 +194,7 @@ export const POST: APIRoute = async ({ request }) => {
         { role: 'user' as const, content: userMessage },
       ],
       maxOutputTokens: resolvedMaxOutputTokens,
+      abortSignal: request.signal,
       ...(useGrokReasoning
         ? { providerOptions: { xai: { reasoningEffort: reasoningEffort ?? 'low' } } }
         : {}),
@@ -201,26 +202,33 @@ export const POST: APIRoute = async ({ request }) => {
 
     try {
       const iterator = result.textStream[Symbol.asyncIterator]();
-      let first = await iterator.next();
-      let firstChunk = first.done ? '' : String(first.value ?? '');
+      const bufferedChunks: string[] = [];
+      let hasNonWhitespace = false;
 
-      while (!first.done && !firstChunk.trim()) {
-        first = await iterator.next();
-        firstChunk = first.done ? '' : String(first.value ?? '');
+      while (!hasNonWhitespace) {
+        const next = await iterator.next();
+        if (next.done) break;
+        const piece = String(next.value ?? '');
+        if (!piece) continue;
+        bufferedChunks.push(piece);
+        if (piece.trim().length > 0) {
+          hasNonWhitespace = true;
+        }
       }
 
-      if (!firstChunk.trim()) {
+      if (!hasNonWhitespace) {
         return jsonError(
           'Provider returned an empty response. Check the model ID and API key, then test again.',
           502,
         );
       }
 
+      const initialPayload = bufferedChunks.join('');
       const encoder = new TextEncoder();
       const stream = new ReadableStream<Uint8Array>({
         async start(controller) {
           try {
-            controller.enqueue(encoder.encode(firstChunk));
+            controller.enqueue(encoder.encode(initialPayload));
             while (true) {
               const next = await iterator.next();
               if (next.done) break;
