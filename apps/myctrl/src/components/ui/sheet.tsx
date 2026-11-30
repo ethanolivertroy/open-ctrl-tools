@@ -97,7 +97,7 @@ export type SheetContentProps = Omit<
   };
 
 function SheetContent({
-  side = 'right',
+  side,
   className,
   children,
   showCloseButton = true,
@@ -107,7 +107,7 @@ function SheetContent({
   const resolvedSide = side ?? ctx?.side ?? 'right';
 
   useIsomorphicLayoutEffect(() => {
-    if (ctx && side && ctx.side !== side) {
+    if (ctx && side !== undefined && side !== null && ctx.side !== side) {
       ctx.setSide(side);
     }
   }, [ctx, side]);

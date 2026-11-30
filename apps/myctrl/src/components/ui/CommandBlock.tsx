@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { CodeBlock } from '@/components/ui/CodeBlock';
+import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 
 /**
  * Copyable command rendered as a CodeBlock with a hover copy button.
@@ -44,13 +44,13 @@ export function CommandBlock({
   language = 'bash',
   className = '',
 }: CommandBlockProps) {
-  const [copied, setCopied] = useState(false);
+  const copyFeedback = useTransientFeedback<boolean>(2000);
+  const copied = copyFeedback.value === true;
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(command);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      copyFeedback.trigger(true);
     } catch {
       // Clipboard access can be blocked (permissions policy, insecure context).
     }

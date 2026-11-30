@@ -173,6 +173,10 @@ export function GrcLankerDock({
     [clearOutput],
   );
 
+  const initialSettingsConsumedRef = React.useRef(false);
+  const openRef = React.useRef(open);
+  openRef.current = open;
+
   React.useEffect(() => {
     const pendingToggle = consumePendingAIToggleRequest();
     const pendingChat = consumePendingAIChatRequest();
@@ -181,7 +185,8 @@ export function GrcLankerDock({
     } else if (pendingChat !== undefined) {
       applyChatDetail(pendingChat === true ? undefined : pendingChat);
     }
-    if (consumePendingAISettingsRequest() || initialSettingsOpen) {
+    if (consumePendingAISettingsRequest() || (initialSettingsOpen && !initialSettingsConsumedRef.current)) {
+      initialSettingsConsumedRef.current = true;
       setIsVaultOpen(true);
     }
   }, [applyChatDetail, initialSettingsOpen, setIsVaultOpen]);
@@ -196,13 +201,11 @@ export function GrcLankerDock({
       const detail = (event as CustomEvent<OpenAIChatDetail | undefined>).detail;
       consumePendingAIToggleRequest();
       consumePendingAIChatRequest();
-      setOpen((prev) => {
-        if (prev) return false;
-        if (detail) {
-          setCtxOverride(detail);
-        }
-        return true;
-      });
+      if (openRef.current) {
+        setOpen(false);
+      } else {
+        applyChatDetail(detail);
+      }
     };
     const onSettings = () => {
       consumePendingAISettingsRequest();
@@ -219,32 +222,42 @@ export function GrcLankerDock({
   }, [applyChatDetail, setIsVaultOpen]);
 
   const send = React.useCallback(
-    async (prompt: string) => {
-      if (!prompt.trim() || streamStatus === 'streaming') return;
+    async (prompt: string, options?: { clearDraftOnSend?: boolean }) => {
+      const trimmed = prompt.trim();
+      if (!trimmed || streamStatus === 'streaming') return;
+      if (hasProvider === null) {
+        // Still hydrating provider state from IndexedDB; queue prompt until hydration resolves.
+        setPendingPrompt(trimmed);
+        return;
+      }
       if (!hasProvider) {
         setIsVaultOpen(true);
         return;
       }
 
+      if (options?.clearDraftOnSend) {
+        setDraft('');
+      }
       const conversation = clipConversationHistory(messages);
-      const full = await requestText(prompt, { conversation });
+      const full = await requestText(trimmed, { conversation });
       if (!full) return;
       setMessages((current) => [
         ...current,
-        { role: 'user', content: prompt },
+        { role: 'user', content: trimmed },
         { role: 'assistant', content: full },
       ]);
-      setDraft('');
     },
     [hasProvider, messages, requestText, setIsVaultOpen, streamStatus],
   );
 
   React.useEffect(() => {
     if (!pendingPrompt) return;
+    // Wait for IndexedDB provider hydration and any active stream before dispatching.
+    if (hasProvider === null || streamStatus === 'streaming') return;
     const next = pendingPrompt;
     setPendingPrompt(null);
     void send(next);
-  }, [pendingPrompt, send]);
+  }, [hasProvider, pendingPrompt, send, streamStatus]);
 
   const subtitle = effectiveControlTitle
     ? `${effectiveControlSlug ? `${effectiveControlSlug.toUpperCase()} · ` : ''}${effectiveControlTitle}`
@@ -273,7 +286,7 @@ export function GrcLankerDock({
 
       <TabsContent value="chat" className="mt-0 flex-1 flex flex-col min-h-0">
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scrollbar-thin">
-          {!hasProvider && (
+          {hasProvider === false && (
             <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground flex items-center justify-between gap-2">
               <span>Connect an AI provider to start chatting.</span>
               <Button type="button" size="sm" variant="outline" onClick={() => setIsVaultOpen(true)}>
@@ -363,7 +376,7 @@ export function GrcLankerDock({
           }`}
           onSubmit={(event) => {
             event.preventDefault();
-            void send(draft);
+            void send(draft, { clearDraftOnSend: true });
           }}
         >
           <textarea
@@ -376,7 +389,7 @@ export function GrcLankerDock({
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
-                void send(draft);
+                void send(draft, { clearDraftOnSend: true });
               }
             }}
           />

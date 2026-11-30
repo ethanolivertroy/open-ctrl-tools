@@ -6,7 +6,7 @@ interface MountOptions {
   open?: boolean;
 }
 
-let root: Root | null = null;
+let mounted: { root: Root; container: HTMLElement } | null = null;
 
 function getOrCreateContainer(): HTMLElement {
   let container = document.getElementById('myctrl-command-search-root');
@@ -20,10 +20,26 @@ function getOrCreateContainer(): HTMLElement {
 
 export function mountCommandSearch({ contextFrameworkId, open = false }: MountOptions = {}) {
   const container = getOrCreateContainer();
-  if (!root) {
-    root = createRoot(container);
+  const alreadyMounted = Boolean(
+    mounted && mounted.container === container && mounted.container.isConnected,
+  );
+
+  if (!alreadyMounted) {
+    if (mounted) {
+      try {
+        mounted.root.unmount();
+      } catch {
+        // Ignore stale unmount errors
+      }
+    }
+    mounted = { root: createRoot(container), container };
   }
-  root.render(
+
+  mounted!.root.render(
     <CommandSearch contextFrameworkId={contextFrameworkId} defaultOpen={open} />,
   );
+
+  if (alreadyMounted && open) {
+    document.dispatchEvent(new CustomEvent('open-search'));
+  }
 }

@@ -9,9 +9,9 @@ interface MountOptions {
   assessmentQuestions?: string[];
 }
 
-let root: Root | null = null;
+let mounted: { root: Root; container: HTMLElement } | null = null;
 
-function getOrCreateContainer() {
+function getOrCreateContainer(): HTMLElement {
   let container = document.getElementById('myctrl-grclanker-root');
   if (!container) {
     container = document.createElement('div');
@@ -28,10 +28,17 @@ export function mountGrcLankerDock({
   assessmentQuestions,
 }: MountOptions = {}) {
   const container = getOrCreateContainer();
-  if (!root) {
-    root = createRoot(container);
+  if (!mounted || mounted.container !== container || !mounted.container.isConnected) {
+    if (mounted) {
+      try {
+        mounted.root.unmount();
+      } catch {
+        // Ignore stale unmount errors
+      }
+    }
+    mounted = { root: createRoot(container), container };
   }
-  root.render(
+  mounted.root.render(
     <GrcLankerDockLoader
       frameworkId={frameworkId}
       controlSlug={controlSlug}

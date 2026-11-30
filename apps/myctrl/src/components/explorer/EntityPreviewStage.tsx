@@ -823,6 +823,39 @@ interface RemoteFrameworkPayload {
 }
 
 const frameworkControlsCache = new Map<string, RemoteFrameworkPayload>();
+const frameworkControlsInFlight = new Map<string, Promise<RemoteFrameworkPayload>>();
+
+function loadRemoteFrameworkControls(frameworkId: string): Promise<RemoteFrameworkPayload> {
+  const cached = frameworkControlsCache.get(frameworkId);
+  if (cached) return Promise.resolve(cached);
+
+  const existing = frameworkControlsInFlight.get(frameworkId);
+  if (existing) return existing;
+
+  const promise = fetch(`/data/frameworks/${encodeURIComponent(frameworkId)}.json`)
+    .then(async (res) => {
+      if (!res.ok) {
+        throw new Error(`Failed to load controls (${res.status})`);
+      }
+      const payload = (await res.json()) as RemoteFrameworkPayload;
+      if (!payload || !Array.isArray(payload.controls)) {
+        throw new Error('Invalid framework control payload.');
+      }
+      frameworkControlsCache.set(frameworkId, payload);
+      return payload;
+    })
+    .finally(() => {
+      frameworkControlsInFlight.delete(frameworkId);
+    });
+
+  frameworkControlsInFlight.set(frameworkId, promise);
+  return promise;
+}
+
+type RemoteControlsState =
+  | { status: 'loading'; controls: null; error: null }
+  | { status: 'ready'; controls: RemoteFrameworkControl[]; error: null }
+  | { status: 'error'; controls: null; error: string };
 
 function FrameworkDetailCards({
   entity,
@@ -839,10 +872,12 @@ function FrameworkDetailCards({
   const [familyFilter, setFamilyFilter] = React.useState<string>('ALL');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [showAllControls, setShowAllControls] = React.useState(false);
-  const [remoteControls, setRemoteControls] = React.useState<RemoteFrameworkControl[] | null>(
-    () => frameworkControlsCache.get(entity.frameworkId)?.controls ?? null,
-  );
-  const [loadingControls, setLoadingControls] = React.useState(false);
+  const [remoteState, setRemoteState] = React.useState<RemoteControlsState>(() => {
+    const cached = frameworkControlsCache.get(entity.frameworkId);
+    return cached
+      ? { status: 'ready', controls: cached.controls, error: null }
+      : { status: 'loading', controls: null, error: null };
+  });
 
   React.useEffect(() => {
     setFamilyFilter('ALL');
@@ -851,33 +886,36 @@ function FrameworkDetailCards({
 
     const cached = frameworkControlsCache.get(entity.frameworkId);
     if (cached) {
-      setRemoteControls(cached.controls);
-      setLoadingControls(false);
+      setRemoteState({ status: 'ready', controls: cached.controls, error: null });
       return;
     }
 
     let cancelled = false;
-    setRemoteControls(null);
-    setLoadingControls(true);
+    setRemoteState({ status: 'loading', controls: null, error: null });
 
-    void fetch(`/data/frameworks/${encodeURIComponent(entity.frameworkId)}.json`)
-      .then((res) => (res.ok ? (res.json() as Promise<RemoteFrameworkPayload>) : null))
+    void loadRemoteFrameworkControls(entity.frameworkId)
       .then((payload) => {
-        if (cancelled) return;
-        if (payload && Array.isArray(payload.controls)) {
-          frameworkControlsCache.set(entity.frameworkId, payload);
-          setRemoteControls(payload.controls);
+        if (!cancelled) {
+          setRemoteState({ status: 'ready', controls: payload.controls, error: null });
         }
-        setLoadingControls(false);
       })
-      .catch(() => {
-        if (!cancelled) setLoadingControls(false);
+      .catch((err) => {
+        if (!cancelled) {
+          setRemoteState({
+            status: 'error',
+            controls: null,
+            error: err instanceof Error ? err.message : 'Unable to load full control catalog.',
+          });
+        }
       });
 
     return () => {
       cancelled = true;
     };
   }, [entity.frameworkId]);
+
+  const remoteControls = remoteState.controls;
+  const loadingControls = remoteState.status === 'loading';
 
   const topFamilies = React.useMemo(() => {
     const sorted = [...entity.families].sort((a, b) => b.count - a.count).slice(0, 6);
@@ -1134,7 +1172,9 @@ function FrameworkDetailCards({
             <p className="text-xs text-muted-foreground py-2">
               {loadingControls
                 ? `Loading ${entity.code} controls...`
-                : 'No matching controls.'}
+                : remoteState.status === 'error'
+                  ? `${remoteState.error} Showing indexed controls only.`
+                  : 'No matching controls.'}
             </p>
           )}
 
@@ -1453,6 +1493,7 @@ function EntityDetailSwitch({
     case 'ksi':
       return (
         <KSIDetailCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1462,6 +1503,7 @@ function EntityDetailSwitch({
     case 'frmr-process':
       return (
         <FRMRProcessCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1471,6 +1513,7 @@ function EntityDetailSwitch({
     case 'family':
       return (
         <FamilyDetailCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1480,6 +1523,7 @@ function EntityDetailSwitch({
     case 'framework':
       return (
         <FrameworkDetailCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1489,6 +1533,7 @@ function EntityDetailSwitch({
     case 'playbook':
       return (
         <PlaybookDetailCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1498,6 +1543,7 @@ function EntityDetailSwitch({
     case 'control':
       return (
         <ControlDetailCards
+          key={entity.id}
           entity={entity}
           parsed={parsed}
           index={index}
@@ -1518,10 +1564,11 @@ function CompareView({
   comparePairIds?: [string, string] | null;
   onComparePairChange?: (pair: [string, string]) => void;
 }) {
+  const isControlled = comparePairIds !== undefined;
   const [localPair, setLocalPair] = React.useState<[string, string] | null>(null);
   const activePair = React.useMemo(
-    () => resolveComparePair(entities, comparePairIds ?? localPair),
-    [comparePairIds, entities, localPair],
+    () => resolveComparePair(entities, isControlled ? comparePairIds : localPair),
+    [comparePairIds, entities, isControlled, localPair],
   );
   if (!activePair) return null;
 
@@ -1530,7 +1577,9 @@ function CompareView({
 
   const updatePair = (nextLeftId: string, nextRightId: string) => {
     const nextPair: [string, string] = [nextLeftId, nextRightId];
-    setLocalPair(nextPair);
+    if (!isControlled) {
+      setLocalPair(nextPair);
+    }
     onComparePairChange?.(nextPair);
   };
 
@@ -1702,30 +1751,33 @@ export function EntityPreviewStage({
   const { entities, glossaryTerms } = parsed;
   const canCompare = entities.length >= 2;
   const isCompareMode = parsed.command === 'compare' && canCompare;
-  const [activeTab, setActiveTab] = React.useState<string>(() =>
-    isCompareMode ? COMPARE_TAB : entities[0]?.id ?? '',
-  );
-  const prevCompareModeRef = React.useRef(isCompareMode);
+  const [userTab, setUserTab] = React.useState<{ value: string; forCompareCommand: boolean } | null>(null);
 
-  React.useEffect(() => {
-    const enteredCompareMode = isCompareMode && !prevCompareModeRef.current;
-    prevCompareModeRef.current = isCompareMode;
-
-    if (enteredCompareMode) {
-      setActiveTab(COMPARE_TAB);
-      return;
+  // Derive the valid active tab synchronously during render (eliminates 1-frame blank tabs
+  // and StrictMode ref-mutation races).
+  const activeTab = React.useMemo(() => {
+    if (isCompareMode) {
+      if (userTab?.forCompareCommand) {
+        if (userTab.value === COMPARE_TAB) return COMPARE_TAB;
+        if (entities.some((e) => e.id === userTab.value)) return userTab.value;
+      }
+      return COMPARE_TAB;
     }
 
-    setActiveTab((prev) => {
-      if (prev === COMPARE_TAB) {
-        return canCompare ? COMPARE_TAB : entities[0]?.id ?? '';
-      }
-      if (prev && entities.some((e) => e.id === prev)) {
-        return prev;
-      }
-      return isCompareMode ? COMPARE_TAB : entities[0]?.id ?? '';
-    });
-  }, [canCompare, entities, isCompareMode]);
+    if (userTab && !userTab.forCompareCommand) {
+      if (userTab.value === COMPARE_TAB && canCompare) return COMPARE_TAB;
+      if (entities.some((e) => e.id === userTab.value)) return userTab.value;
+    }
+
+    return entities[0]?.id ?? '';
+  }, [canCompare, entities, isCompareMode, userTab]);
+
+  const handleTabChange = React.useCallback(
+    (nextTab: string) => {
+      setUserTab({ value: nextTab, forCompareCommand: isCompareMode });
+    },
+    [isCompareMode],
+  );
 
   const followUps = React.useMemo(
     () => buildFollowUpSuggestions(parsed, index),
@@ -1741,7 +1793,7 @@ export function EntityPreviewStage({
       {entities.length > 0 && (
         <div className="space-y-4">
           {entities.length > 1 ? (
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-3">
+            <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <TabsList className="h-auto flex-wrap justify-start gap-1 bg-muted/60 p-1">
                   {entities.map((entity) => {

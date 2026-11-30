@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { applyTheme, type Theme } from '@/lib/theme';
-import { getDb } from '@/lib/db';
+import { getDb, resetDb } from '@/lib/db';
+import { LEGACY_KEYS, MIGRATED_KEY } from '@/lib/client-storage-init';
 import {
   BACKUP_TABLE_LABELS,
   exportBackupTables,
@@ -45,7 +46,13 @@ const SNAP_BACK_MS = 200;
  * button while held (2s); releasing early snaps it back. Firing on completed
  * hold prevents the reflexive second click a two-step confirm invites.
  */
-function HoldToClearButton({ onConfirm }: { onConfirm: () => void }) {
+function HoldToClearButton({
+  onConfirm,
+  disabled = false,
+}: {
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
   const [holding, setHolding] = useState(false);
   const timeoutRef = useRef<number | null>(null);
 
@@ -58,7 +65,7 @@ function HoldToClearButton({ onConfirm }: { onConfirm: () => void }) {
   };
 
   const startHold = () => {
-    if (timeoutRef.current !== null) return;
+    if (disabled || timeoutRef.current !== null) return;
     setHolding(true);
     timeoutRef.current = window.setTimeout(() => {
       timeoutRef.current = null;
@@ -67,19 +74,27 @@ function HoldToClearButton({ onConfirm }: { onConfirm: () => void }) {
     }, HOLD_MS);
   };
 
+  useEffect(() => {
+    if (disabled) cancelHold();
+  }, [disabled]);
+
   useEffect(() => cancelHold, []);
 
   return (
     <button
       type="button"
+      disabled={disabled}
       onPointerDown={(event) => {
+        if (disabled) return;
         event.preventDefault();
         startHold();
       }}
       onPointerUp={cancelHold}
       onPointerLeave={cancelHold}
       onPointerCancel={cancelHold}
+      onBlur={cancelHold}
       onKeyDown={(event) => {
+        if (disabled) return;
         if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) {
           event.preventDefault();
           startHold();
@@ -89,7 +104,7 @@ function HoldToClearButton({ onConfirm }: { onConfirm: () => void }) {
         if (event.key === 'Enter' || event.key === ' ') cancelHold();
       }}
       onContextMenu={(event) => event.preventDefault()}
-      className="relative overflow-hidden select-none touch-none px-4 py-2 text-sm rounded-md text-destructive border border-destructive/30 hover:bg-destructive/10 transition-[color,background-color,transform] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]"
+      className="relative overflow-hidden select-none touch-none px-4 py-2 text-sm rounded-md text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed transition-[color,background-color,transform] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]"
       title="Press and hold to clear all data"
     >
       <span
@@ -102,16 +117,30 @@ function HoldToClearButton({ onConfirm }: { onConfirm: () => void }) {
             : `clip-path ${SNAP_BACK_MS}ms cubic-bezier(0.23, 1, 0.32, 1)`,
         }}
       />
-      <span className="relative">{holding ? 'Keep holding…' : 'Hold to Clear All Data'}</span>
+      <span className="relative">
+        {disabled ? 'Clearing…' : holding ? 'Keep holding…' : 'Hold to Clear All Data'}
+      </span>
     </button>
   );
 }
+
+type StorageBusyAction = 'idle' | 'exporting' | 'importing' | 'clearing';
 
 export function StorageSection() {
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [storageUsage, setStorageUsage] = useState<number>(0);
   const [storageQuota, setStorageQuota] = useState<number>(0);
   const [includeApiKey, setIncludeApiKey] = useState(false);
+  const [busyAction, setBusyAction] = useState<StorageBusyAction>('idle');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const refresh = async () => {
     const db = await getDb();
@@ -125,46 +154,71 @@ export function StorageSection() {
         infos.push({ name, label: TABLE_LABELS[name], count: 0 });
       }
     }
+    if (!mountedRef.current) return;
     setTables(infos);
 
     if (navigator.storage?.estimate) {
-      const est = await navigator.storage.estimate();
-      setStorageUsage(est.usage ?? 0);
-      setStorageQuota(est.quota ?? 0);
+      try {
+        const est = await navigator.storage.estimate();
+        if (!mountedRef.current) return;
+        setStorageUsage(est.usage ?? 0);
+        setStorageQuota(est.quota ?? 0);
+      } catch {
+        // Ignore quota estimation errors
+      }
     }
   };
 
   useEffect(() => {
-    refresh();
+    void refresh().catch(() => {});
   }, []);
 
   const totalRecords = tables.reduce((a, b) => a + b.count, 0);
+  const isBusy = busyAction !== 'idle';
 
   const handleExport = async () => {
-    const db = await getDb();
-    const data = await exportBackupTables(db, { includeApiKey });
+    if (isBusy) return;
+    setBusyAction('exporting');
+    setActionError(null);
+    try {
+      const db = await getDb();
+      const data = await exportBackupTables(db, { includeApiKey });
 
-    const exportData: PreferencesExport & { theme?: string | null } = {
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      data,
-    };
+      const exportData: PreferencesExport & { theme?: string | null } = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        data,
+      };
 
-    const theme = localStorage.getItem('theme');
-    if (theme) {
-      exportData.theme = theme;
+      try {
+        const theme = localStorage.getItem('theme');
+        if (theme) {
+          exportData.theme = theme;
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+
+      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `myctrl-preferences-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to export preferences.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction('idle');
+      }
     }
-
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `myctrl-preferences-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const handleImport = () => {
+    if (isBusy) return;
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.json';
@@ -172,17 +226,19 @@ export function StorageSection() {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
 
+      setBusyAction('importing');
+      setActionError(null);
       try {
         const text = await file.text();
         const parsed = JSON.parse(text);
         const db = await getDb();
         const status = await importBackupPayload(db, parsed);
         if (status === 'v1') {
-          alert('Legacy v1 export detected. Please use the migration feature instead.');
+          setActionError('Legacy v1 export detected. Please use a v2 backup file.');
           return;
         }
         if (status === 'invalid') {
-          alert('Invalid preferences file format.');
+          setActionError('Invalid preferences file format.');
           return;
         }
 
@@ -190,38 +246,72 @@ export function StorageSection() {
         const settings = parsed.data?.settings as Array<{ key: string; value: string }> | undefined;
         const themeSetting = settings?.find((s: { key: string }) => s.key === 'theme');
         if (themeSetting) {
-          localStorage.setItem('theme', themeSetting.value);
+          try {
+            localStorage.setItem('theme', themeSetting.value);
+          } catch {
+            // Ignore storage write errors
+          }
           applyTheme(themeSetting.value as Theme);
         }
 
         await refresh();
         window.location.reload();
-      } catch {
-        alert('Failed to import preferences. Check the file format.');
+      } catch (err) {
+        if (mountedRef.current) {
+          setActionError(
+            err instanceof Error
+              ? `Failed to import preferences: ${err.message}`
+              : 'Failed to import preferences. Check the file format.',
+          );
+        }
+      } finally {
+        if (mountedRef.current) {
+          setBusyAction('idle');
+        }
       }
     };
     input.click();
   };
 
   const handleClearAll = async () => {
-    const db = await getDb();
-    await db.delete();
-    await db.open();
+    if (isBusy) return;
+    setBusyAction('clearing');
+    setActionError(null);
+    try {
+      await resetDb();
 
-    // Reapply default theme
-    const defaultTheme: Theme = 'mocha';
-    localStorage.setItem('theme', defaultTheme);
-    applyTheme(defaultTheme);
+      // Reapply default theme
+      const defaultTheme: Theme = 'mocha';
+      try {
+        localStorage.setItem('theme', defaultTheme);
+      } catch {
+        // Ignore storage write errors
+      }
+      applyTheme(defaultTheme);
 
-    // Clear migration flag so re-migration doesn't happen from empty localStorage
-    localStorage.removeItem('myctrl-dexie-migrated');
+      // Remove all legacy localStorage keys and keep migration sentinel set so reload never resurrects old keys
+      const extraLegacyAliases = [
+        'myctrl-favorites',
+        'myctrl-api-key',
+        'myctrl-ai-data-pref',
+      ];
+      try {
+        for (const key of [...LEGACY_KEYS, ...extraLegacyAliases]) {
+          localStorage.removeItem(key);
+        }
+        localStorage.setItem(MIGRATED_KEY, '1');
+      } catch {
+        // Ignore storage write errors
+      }
 
-    // Remove old localStorage keys to prevent re-migration
-    const keysToRemove = ['myctrl-favorites', 'myctrl-control-notes', 'myctrl-recently-viewed', 'myctrl-saved-views', 'myctrl-filter-presets', 'myctrl-api-key', 'myctrl-nav-scope', 'myctrl-ai-data-pref'];
-    keysToRemove.forEach(k => localStorage.removeItem(k));
-
-    await refresh();
-    window.location.reload();
+      await refresh();
+      window.location.reload();
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to clear local data.');
+        setBusyAction('idle');
+      }
+    }
   };
 
   const visibleTables = tables.filter((t) => !LEGACY_TABLES.has(t.name) || t.count > 0);
@@ -282,20 +372,28 @@ export function StorageSection() {
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={handleExport}
-          className="px-4 py-2 text-sm rounded-md border border-border hover:bg-muted transition-colors"
+          onClick={() => void handleExport()}
+          disabled={isBusy}
+          className="px-4 py-2 text-sm rounded-md border border-border hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          Export JSON
+          {busyAction === 'exporting' ? 'Exporting…' : 'Export JSON'}
         </button>
         <button
           type="button"
           onClick={handleImport}
-          className="px-4 py-2 text-sm rounded-md border border-border hover:bg-muted transition-colors"
+          disabled={isBusy}
+          className="px-4 py-2 text-sm rounded-md border border-border hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          Import JSON
+          {busyAction === 'importing' ? 'Importing…' : 'Import JSON'}
         </button>
-        <HoldToClearButton onConfirm={() => void handleClearAll()} />
+        <HoldToClearButton onConfirm={() => void handleClearAll()} disabled={isBusy} />
       </div>
+
+      {actionError && (
+        <p className="text-xs text-destructive" role="alert">
+          {actionError}
+        </p>
+      )}
 
       {/* Export options */}
       <label className="flex items-center gap-2 text-xs text-muted-foreground">

@@ -561,21 +561,40 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
 </BaseLayout>
 
 <script>
+  const copyTimers = new WeakMap<Element, number>();
+  const originalIcons = new WeakMap<Element, string>();
+
   document.querySelectorAll('.copy-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const text = btn.getAttribute('data-copy');
       if (!text) return;
 
-      await navigator.clipboard.writeText(text);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        return;
+      }
 
       const svg = btn.querySelector('svg');
       if (!svg) return;
 
-      const original = svg.innerHTML;
+      if (!originalIcons.has(svg)) {
+        originalIcons.set(svg, svg.innerHTML);
+      }
+      const prevTimer = copyTimers.get(btn);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
+
       svg.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />';
-      setTimeout(() => {
-        svg.innerHTML = original;
+      const timer = window.setTimeout(() => {
+        copyTimers.delete(btn);
+        const original = originalIcons.get(svg);
+        if (original !== undefined) {
+          svg.innerHTML = original;
+        }
       }, 1500);
+      copyTimers.set(btn, timer);
     });
   });
 </script>

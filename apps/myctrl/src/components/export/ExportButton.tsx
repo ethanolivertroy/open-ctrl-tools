@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import type { Control, FrameworkConfig } from '../../data/types';
 import { loadFrameworkDataset } from '../../lib/client-framework-data';
 import {
@@ -19,6 +19,11 @@ interface ExportButtonProps {
   className?: string;
 }
 
+type ExportState =
+  | { status: 'idle' }
+  | { status: 'exporting'; format: 'csv' | 'json' }
+  | { status: 'error'; message: string };
+
 export function ExportButton({
   controls,
   controlCount,
@@ -29,21 +34,44 @@ export function ExportButton({
   className,
 }: ExportButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportState, setExportState] = useState<ExportState>({ status: 'idle' });
   const [alignRight, setAlignRight] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const mountedRef = useRef(false);
 
-  // Close dropdown on outside click or Escape key
+  const isExporting = exportState.status === 'exporting';
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const syncAlignment = useCallback(() => {
+    if (typeof window === 'undefined' || !triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setAlignRight(rect.left + 260 > window.innerWidth - 16 && rect.right >= 260);
+  }, []);
+
+  // Close dropdown on Escape key and keep alignment synced on resize while open
   useEffect(() => {
     if (!isOpen) return;
+    syncAlignment();
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setIsOpen(false);
+      if (e.key === 'Escape' && !isExporting) {
+        setIsOpen(false);
+      }
     }
 
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+    window.addEventListener('resize', syncAlignment);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', syncAlignment);
+    };
+  }, [isExporting, isOpen, syncAlignment]);
 
   // Check if framework requires redirect to official source
   const officialUrl = getOfficialDownloadUrl(config.id, config);
@@ -73,27 +101,39 @@ export function ExportButton({
     );
   }
 
-  const handleToggleOpen = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!isOpen && typeof window !== 'undefined') {
-      const rect = e.currentTarget.getBoundingClientRect();
-      setAlignRight(rect.left + 260 > window.innerWidth - 16 && rect.right >= 260);
+  const handleToggleOpen = () => {
+    if (isExporting) return;
+    if (!isOpen) {
+      syncAlignment();
+      if (exportState.status === 'error') {
+        setExportState({ status: 'idle' });
+      }
     }
     setIsOpen((prev) => !prev);
   };
 
   const handleExport = async (format: 'csv' | 'json') => {
     if (isExporting) return;
+    setExportState({ status: 'exporting', format });
     try {
       let resolvedControls = controls;
       if (!resolvedControls) {
-        setIsExporting(true);
         const dataset = await loadFrameworkDataset(config.id);
+        if (!mountedRef.current) return;
         resolvedControls = filterControlsForExport(dataset.controls, config, filters);
       }
       exportControls(resolvedControls, config, format, filters);
-      setIsOpen(false);
-    } finally {
-      setIsExporting(false);
+      if (mountedRef.current) {
+        setExportState({ status: 'idle' });
+        setIsOpen(false);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setExportState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Export failed. Please try again.',
+        });
+      }
     }
   };
 
@@ -103,8 +143,9 @@ export function ExportButton({
   const displayCount = controls?.length ?? controlCount;
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={handleToggleOpen}
         disabled={isExporting}
@@ -132,7 +173,9 @@ export function ExportButton({
           {/* Backdrop to close dropdown */}
           <div
             className="fixed inset-0 z-40"
-            onClick={() => setIsOpen(false)}
+            onClick={() => {
+              if (!isExporting) setIsOpen(false);
+            }}
           />
 
           {/* Dropdown menu */}
@@ -153,6 +196,9 @@ export function ExportButton({
               <p className="text-xs text-muted-foreground mt-0.5">
                 Import into Drata, Vanta, ServiceNow, or any spreadsheet
               </p>
+              {exportState.status === 'error' && (
+                <p className="text-xs text-destructive mt-1">{exportState.message}</p>
+              )}
             </div>
             <div className="py-1">
               <button
@@ -165,7 +211,9 @@ export function ExportButton({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 <div>
-                  <span className="font-medium">CSV</span>
+                  <span className="font-medium">
+                    {exportState.status === 'exporting' && exportState.format === 'csv' ? 'Exporting CSV…' : 'CSV'}
+                  </span>
                   <span className="text-xs text-muted-foreground ml-2">Excel, Google Sheets</span>
                 </div>
               </button>
@@ -179,7 +227,9 @@ export function ExportButton({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
                 </svg>
                 <div>
-                  <span className="font-medium">JSON</span>
+                  <span className="font-medium">
+                    {exportState.status === 'exporting' && exportState.format === 'json' ? 'Exporting JSON…' : 'JSON'}
+                  </span>
                   <span className="text-xs text-muted-foreground ml-2">API, GRC platforms</span>
                 </div>
               </button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { PROVIDERS, resolveStoredModelId, type ProviderId } from '@/lib/ai/providers';
 import { resolveStoredGrokCredential } from '@/lib/services/xai-oauth-session';
 import { streamServerProviderResponse } from '@/lib/services/server-provider-client';
@@ -11,7 +11,14 @@ import type { ProviderOAuthTokens } from '@/lib/storage-types';
 import { useXaiDeviceOAuth } from './useXaiDeviceOAuth';
 
 export type ProviderSetupTestStatus = 'idle' | 'testing' | 'success' | 'error';
+export type ProviderSetupBusyAction = 'idle' | 'saving' | 'deleting' | 'disconnecting';
 export type { XaiOAuthUiStatus } from './useXaiDeviceOAuth';
+
+type TestState =
+  | { status: 'idle'; error: null }
+  | { status: 'testing'; error: null }
+  | { status: 'success'; error: null }
+  | { status: 'error'; error: string };
 
 interface UseProviderSetupStateOptions {
   providerId: ProviderId;
@@ -54,30 +61,56 @@ export function useProviderSetupState({
   const [apiKey, setApiKey] = useState('');
   const [maskedKey, setMaskedKey] = useState(false);
   const [showKey, setShowKey] = useState(false);
-  const [selectedModel, setSelectedModel] = useState(provider.defaultModel);
-  const [baseUrl, setBaseUrl] = useState('');
-  const [testStatus, setTestStatus] = useState<ProviderSetupTestStatus>('idle');
-  const [testError, setTestError] = useState<string | null>(null);
+  const [selectedModel, setSelectedModelState] = useState(provider.defaultModel);
+  const [baseUrl, setBaseUrlState] = useState('');
+  const [testState, setTestState] = useState<TestState>({ status: 'idle', error: null });
+  const [busyAction, setBusyAction] = useState<ProviderSetupBusyAction>('idle');
   const [hasExisting, setHasExisting] = useState(false);
   const [ollamaModels, setOllamaModels] = useState<ProviderModelOption[]>([]);
   const [hasOAuth, setHasOAuth] = useState(false);
 
+  const testGenRef = useRef(0);
+  const testAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(false);
+  const formRef = useRef({ apiKey, maskedKey, selectedModel, baseUrl });
+  formRef.current = { apiKey, maskedKey, selectedModel, baseUrl };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      testGenRef.current += 1;
+      testAbortRef.current?.abort();
+      testAbortRef.current = null;
+    };
+  }, []);
+
+  const resetTestStatus = useCallback(() => {
+    testGenRef.current += 1;
+    testAbortRef.current?.abort();
+    testAbortRef.current = null;
+    setTestState({ status: 'idle', error: null });
+  }, []);
+
   const persistGrokOAuth = useCallback(async (tokens: ProviderOAuthTokens) => {
     const existing = await getProviderConfig(providerId);
-    const typedKey = maskedKey ? existing?.apiKey : (apiKey || undefined);
+    const { apiKey: currentKey, maskedKey: isMasked, selectedModel: model, baseUrl: url } = formRef.current;
+    const typedKey = isMasked ? existing?.apiKey : (currentKey || undefined);
     await setProviderConfig({
       providerId,
       apiKey: typedKey || existing?.apiKey,
       authType: 'oauth',
       oauth: tokens,
-      model: selectedModel,
-      baseUrl: baseUrl || existing?.baseUrl,
-      isDefault: existing?.isDefault || !hasExisting,
+      model,
+      baseUrl: url || existing?.baseUrl,
+      isDefault: existing ? existing.isDefault : true,
     });
-    setHasOAuth(true);
-    setHasExisting(true);
+    if (mountedRef.current) {
+      setHasOAuth(true);
+      setHasExisting(true);
+    }
     onConfigured?.();
-  }, [apiKey, baseUrl, hasExisting, maskedKey, onConfigured, providerId, selectedModel]);
+  }, [onConfigured, providerId]);
 
   const {
     status: oauthStatus,
@@ -89,25 +122,43 @@ export function useProviderSetupState({
     markConnected: markOauthConnected,
   } = useXaiDeviceOAuth({ persistTokens: persistGrokOAuth });
 
-  const resetTestStatus = useCallback(() => {
-    setTestStatus('idle');
-    setTestError(null);
-  }, []);
-
   const clearMaskedApiKey = useCallback(() => {
     setApiKey('');
     setMaskedKey(false);
-  }, []);
+    setShowKey(false);
+    resetTestStatus();
+  }, [resetTestStatus]);
+
+  const setSelectedModel = useCallback((model: string) => {
+    setSelectedModelState(model);
+    resetTestStatus();
+  }, [resetTestStatus]);
+
+  const setBaseUrl = useCallback((url: string) => {
+    setBaseUrlState(url);
+    resetTestStatus();
+  }, [resetTestStatus]);
 
   useEffect(() => {
     if (!isOpen) {
       invalidateOauthFlow();
+      resetTestStatus();
       return;
     }
 
+    // Reset synchronously on providerId/open change so previous provider's fields never flash.
     resetTestStatus();
     setShowKey(false);
+    setBusyAction('idle');
+    setHasExisting(false);
+    setHasOAuth(false);
+    setMaskedKey(false);
+    setApiKey('');
+    setSelectedModelState(provider.defaultModel);
+    setBaseUrlState('');
+    setOllamaModels([]);
     resetOauthFlow();
+
     let cancelled = false;
 
     void (async () => {
@@ -120,8 +171,8 @@ export function useProviderSetupState({
 
       if (config) {
         setHasExisting(true);
-        setSelectedModel(resolveStoredModelId(providerId, config.model));
-        setBaseUrl(config.baseUrl || '');
+        setSelectedModelState(resolveStoredModelId(providerId, config.model));
+        setBaseUrlState(config.baseUrl || '');
         if (config.apiKey) {
           setMaskedKey(true);
           setApiKey('••••••••••••••••••••••••••••••••');
@@ -129,12 +180,6 @@ export function useProviderSetupState({
           setMaskedKey(false);
           setApiKey('');
         }
-      } else {
-        setHasExisting(false);
-        setMaskedKey(false);
-        setApiKey('');
-        setSelectedModel(provider.defaultModel);
-        setBaseUrl('');
       }
 
       if (providerId === 'ollama') {
@@ -167,43 +212,53 @@ export function useProviderSetupState({
 
   const handleInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
-    if (value && !value.includes('•')) {
-      setApiKey(value);
+    if (maskedKey) {
+      // Any edit against the masked placeholder clears it cleanly (or keeps newly typed non-bullet chars).
+      const cleaned = value.replace(/•/g, '');
+      setApiKey(cleaned);
       setMaskedKey(false);
       resetTestStatus();
       return;
     }
 
-    if (value === '') {
-      setApiKey('');
-      setMaskedKey(false);
-      resetTestStatus();
-    }
-  }, [resetTestStatus]);
+    setApiKey(value);
+    resetTestStatus();
+  }, [maskedKey, resetTestStatus]);
 
   const handleTest = useCallback(async () => {
-    setTestStatus('testing');
-    setTestError(null);
+    const gen = ++testGenRef.current;
+    testAbortRef.current?.abort();
+    const controller = new AbortController();
+    testAbortRef.current = controller;
+    const isCurrent = () => mountedRef.current && testGenRef.current === gen && !controller.signal.aborted;
+
+    setTestState({ status: 'testing', error: null });
 
     try {
       if (providerId === 'ollama') {
         const url = baseUrl || 'http://localhost:11434';
         const models = await loadOllamaModelOptions(url);
+        if (!isCurrent()) return;
         if (models.length === 0) {
-          setTestStatus('error');
-          setTestError('Ollama is running but no models found. Run: ollama pull llama3.2:3b');
+          setTestState({
+            status: 'error',
+            error: 'Ollama is running but no models found. Run: ollama pull llama3.2:3b',
+          });
           return;
         }
 
         setOllamaModels(models);
-        setTestStatus('success');
+        setTestState({ status: 'success', error: null });
         return;
       }
 
       const testKey = await getStoredProviderKey(providerId, apiKey, maskedKey);
+      if (!isCurrent()) return;
       if (!testKey) {
-        setTestStatus('error');
-        setTestError('Add an API key before testing this provider.');
+        setTestState({
+          status: 'error',
+          error: 'Add an API key before testing this provider.',
+        });
         return;
       }
 
@@ -214,88 +269,123 @@ export function useProviderSetupState({
         model: selectedModel,
         baseUrl: baseUrl || undefined,
         maxOutputTokens: 64,
+        signal: controller.signal,
         systemPromptOverride: 'You are a connection test. Reply with exactly: API key validated',
       });
 
-      setTestStatus('success');
+      if (!isCurrent()) return;
+      setTestState({ status: 'success', error: null });
     } catch (error) {
-      setTestStatus('error');
-      setTestError(error instanceof Error ? error.message : 'Connection failed');
+      if (!isCurrent()) return;
+      setTestState({
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Connection failed',
+      });
+    } finally {
+      if (testAbortRef.current === controller) {
+        testAbortRef.current = null;
+      }
     }
   }, [apiKey, baseUrl, maskedKey, providerId, selectedModel]);
 
   const handleXaiOAuthStart = useCallback(async () => {
-    if (providerId !== 'grok') return;
+    if (providerId !== 'grok' || busyAction !== 'idle') return;
     await startOauthFlow();
-  }, [providerId, startOauthFlow]);
+  }, [busyAction, providerId, startOauthFlow]);
 
   const handleXaiOAuthCancel = useCallback(() => {
     resetOauthFlow(hasOAuth ? 'connected' : 'idle');
   }, [hasOAuth, resetOauthFlow]);
 
   const handleXaiOAuthDisconnect = useCallback(async () => {
+    if (busyAction !== 'idle') return;
+    setBusyAction('disconnecting');
     invalidateOauthFlow();
-    const existing = await getProviderConfig(providerId);
-    if (!existing) {
-      setHasOAuth(false);
-      resetOauthFlow();
-      return;
-    }
+    resetTestStatus();
 
-    if (existing.apiKey || maskedKey || apiKey) {
-      await setProviderConfig({
-        providerId,
-        apiKey: maskedKey ? existing.apiKey : (apiKey || existing.apiKey),
-        authType: 'api-key',
-        model: selectedModel,
-        baseUrl: baseUrl || existing.baseUrl,
-        isDefault: existing.isDefault,
-      });
-      setHasOAuth(false);
-      resetOauthFlow();
+    try {
+      const existing = await getProviderConfig(providerId);
+      if (!existing) {
+        if (mountedRef.current) {
+          setHasOAuth(false);
+          resetOauthFlow();
+        }
+        return;
+      }
+
+      if (existing.apiKey || maskedKey || apiKey) {
+        await setProviderConfig({
+          providerId,
+          apiKey: maskedKey ? existing.apiKey : (apiKey || existing.apiKey),
+          authType: 'api-key',
+          model: selectedModel,
+          baseUrl: baseUrl || existing.baseUrl,
+          isDefault: existing.isDefault,
+        });
+        if (mountedRef.current) {
+          setHasOAuth(false);
+          resetOauthFlow();
+        }
+        onConfigured?.();
+        return;
+      }
+
+      await deleteProviderConfig(providerId);
+      if (mountedRef.current) {
+        setHasExisting(false);
+        setHasOAuth(false);
+        resetOauthFlow();
+      }
       onConfigured?.();
-      return;
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction('idle');
+      }
     }
-
-    await deleteProviderConfig(providerId);
-    setHasExisting(false);
-    setHasOAuth(false);
-    resetOauthFlow();
-    onConfigured?.();
   }, [
     apiKey,
     baseUrl,
+    busyAction,
     invalidateOauthFlow,
     maskedKey,
     onConfigured,
     providerId,
     resetOauthFlow,
+    resetTestStatus,
     selectedModel,
   ]);
 
   const handleSave = useCallback(async () => {
-    const existing = await getProviderConfig(providerId);
-    const typedKey = maskedKey ? (existing?.apiKey || '') : apiKey;
-    const oauth = existing?.oauth;
-    const oauthConnected = !!oauth?.refreshToken;
-    if (!typedKey && !oauthConnected && !provider.isLocal && !provider.keyOptional) return;
+    if (busyAction !== 'idle') return;
+    setBusyAction('saving');
+    try {
+      const existing = await getProviderConfig(providerId);
+      const typedKey = maskedKey ? (existing?.apiKey || '') : apiKey;
+      const oauth = existing?.oauth;
+      const oauthConnected = !!oauth?.refreshToken;
+      if (!typedKey && !oauthConnected && !provider.isLocal && !provider.keyOptional) return;
 
-    await setProviderConfig({
-      providerId,
-      apiKey: typedKey || undefined,
-      authType: oauthConnected ? 'oauth' : typedKey ? 'api-key' : existing?.authType,
-      oauth: oauthConnected ? oauth : undefined,
-      model: selectedModel,
-      baseUrl: baseUrl || undefined,
-      isDefault: existing?.isDefault || !hasExisting,
-    });
+      await setProviderConfig({
+        providerId,
+        apiKey: typedKey || undefined,
+        authType: oauthConnected ? 'oauth' : typedKey ? 'api-key' : existing?.authType,
+        oauth: oauthConnected ? oauth : undefined,
+        model: selectedModel,
+        baseUrl: baseUrl || undefined,
+        isDefault: existing ? existing.isDefault : true,
+      });
 
-    onConfigured?.();
-    onClose();
+      onConfigured?.();
+      onClose();
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction('idle');
+      }
+    }
   }, [
     apiKey,
     baseUrl,
-    hasExisting,
+    busyAction,
     maskedKey,
     onClose,
     onConfigured,
@@ -306,16 +396,28 @@ export function useProviderSetupState({
   ]);
 
   const handleDelete = useCallback(async () => {
+    if (busyAction !== 'idle') return;
+    setBusyAction('deleting');
     resetOauthFlow();
-    await deleteProviderConfig(providerId);
-    setHasExisting(false);
-    setHasOAuth(false);
-    setSelectedModel(provider.defaultModel);
-    setBaseUrl('');
-    clearMaskedApiKey();
     resetTestStatus();
-    onConfigured?.();
+
+    try {
+      await deleteProviderConfig(providerId);
+      if (mountedRef.current) {
+        setHasExisting(false);
+        setHasOAuth(false);
+        setSelectedModelState(provider.defaultModel);
+        setBaseUrlState('');
+        clearMaskedApiKey();
+      }
+      onConfigured?.();
+    } finally {
+      if (mountedRef.current) {
+        setBusyAction('idle');
+      }
+    }
   }, [
+    busyAction,
     clearMaskedApiKey,
     onConfigured,
     provider.defaultModel,
@@ -324,8 +426,12 @@ export function useProviderSetupState({
     resetTestStatus,
   ]);
 
-  const canSave = provider.isLocal || provider.keyOptional || maskedKey || apiKey.length > 0 || hasOAuth;
-  const canTest = provider.isLocal || provider.keyOptional || maskedKey || apiKey.length > 0 || hasOAuth;
+  const canSave =
+    busyAction === 'idle' &&
+    (provider.isLocal || provider.keyOptional || maskedKey || apiKey.length > 0 || hasOAuth);
+  const canTest =
+    busyAction === 'idle' &&
+    (provider.isLocal || provider.keyOptional || maskedKey || apiKey.length > 0 || hasOAuth);
 
   return {
     provider,
@@ -334,8 +440,9 @@ export function useProviderSetupState({
     showKey,
     selectedModel,
     baseUrl,
-    testStatus,
-    testError,
+    testStatus: testState.status as ProviderSetupTestStatus,
+    testError: testState.error,
+    busyAction,
     hasExisting,
     ollamaModels,
     hasOAuth,

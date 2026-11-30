@@ -11,18 +11,37 @@ const SECTIONS = [
 ];
 
 export function PreferencesSidebar() {
-  const [activeId, setActiveId] = useState('theme');
+  const [activeId, setActiveId] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const hashId = window.location.hash.replace(/^#/, '');
+      if (SECTIONS.some((s) => s.id === hashId)) {
+        return hashId;
+      }
+    }
+    return 'theme';
+  });
   const observerRef = useRef<IntersectionObserver | null>(null);
+  const visibleIdsRef = useRef<Set<string>>(new Set());
+  const scrollLockTimerRef = useRef<number | null>(null);
+  const scrollLockedRef = useRef(false);
 
   useEffect(() => {
-    const callback: IntersectionObserverCallback = (entries) => {
-      // Find the topmost visible section
-      const visible = entries
-        .filter(e => e.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+    visibleIdsRef.current.clear();
 
-      if (visible.length > 0) {
-        setActiveId(visible[0].target.id);
+    const callback: IntersectionObserverCallback = (entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          visibleIdsRef.current.add(entry.target.id);
+        } else {
+          visibleIdsRef.current.delete(entry.target.id);
+        }
+      }
+
+      if (scrollLockedRef.current) return;
+
+      const topmostVisible = SECTIONS.find((s) => visibleIdsRef.current.has(s.id));
+      if (topmostVisible) {
+        setActiveId(topmostVisible.id);
       }
     };
 
@@ -36,12 +55,27 @@ export function PreferencesSidebar() {
       if (el) observerRef.current.observe(el);
     }
 
-    return () => observerRef.current?.disconnect();
+    return () => {
+      observerRef.current?.disconnect();
+      if (scrollLockTimerRef.current !== null) {
+        window.clearTimeout(scrollLockTimerRef.current);
+        scrollLockTimerRef.current = null;
+      }
+    };
   }, []);
 
   const handleClick = (id: string) => {
     const el = document.getElementById(id);
     if (el) {
+      setActiveId(id);
+      scrollLockedRef.current = true;
+      if (scrollLockTimerRef.current !== null) {
+        window.clearTimeout(scrollLockTimerRef.current);
+      }
+      scrollLockTimerRef.current = window.setTimeout(() => {
+        scrollLockedRef.current = false;
+        scrollLockTimerRef.current = null;
+      }, 650);
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       history.replaceState(null, '', `#${id}`);
     }

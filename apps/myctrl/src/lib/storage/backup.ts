@@ -6,6 +6,11 @@ export interface BackupTableHandle {
 
 export interface BackupDbLike {
   table(name: string): BackupTableHandle;
+  transaction?: (
+    mode: 'rw',
+    tables: any[],
+    scope: () => Promise<unknown>,
+  ) => Promise<unknown>;
 }
 
 export const BACKUP_TABLE_LABELS: Record<string, string> = {
@@ -60,11 +65,21 @@ export async function importBackupPayload(
   }
   const candidate = parsed as { version?: unknown; data?: unknown };
   if (candidate.version === 2 && candidate.data && typeof candidate.data === 'object' && !Array.isArray(candidate.data)) {
-    for (const [tableName, records] of Object.entries(candidate.data as Record<string, unknown>)) {
-      if (!Object.hasOwn(BACKUP_TABLE_LABELS, tableName)) continue;
-      if (Array.isArray(records)) {
+    const entries = Object.entries(candidate.data as Record<string, unknown>).filter(
+      (entry): entry is [string, unknown[]] =>
+        Object.hasOwn(BACKUP_TABLE_LABELS, entry[0]) && Array.isArray(entry[1]),
+    );
+    const applyRestore = async () => {
+      for (const [tableName, records] of entries) {
         await db.table(tableName).bulkPut(records);
       }
+    };
+
+    if (entries.length > 0 && typeof db.transaction === 'function') {
+      const tables = entries.map(([tableName]) => db.table(tableName));
+      await db.transaction('rw', tables, applyRestore);
+    } else {
+      await applyRestore();
     }
     return 'v2';
   }

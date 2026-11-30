@@ -5,17 +5,33 @@ export function ThemeSection() {
   const [current, setCurrent] = useState<Theme>('mocha');
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem('theme');
-      if (stored) {
-        setCurrent(normalizeTheme(stored));
+    const syncTheme = () => {
+      const dom = document.documentElement.getAttribute('data-theme');
+      if (dom) {
+        const normalized = normalizeTheme(dom);
+        setCurrent((prev) => (prev === normalized ? prev : normalized));
         return;
       }
-    } catch {
-      // Ignore storage errors
-    }
-    const dom = document.documentElement.getAttribute('data-theme');
-    setCurrent(normalizeTheme(dom));
+      try {
+        const stored = localStorage.getItem('theme');
+        if (stored) {
+          const normalized = normalizeTheme(stored);
+          setCurrent((prev) => (prev === normalized ? prev : normalized));
+          return;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      setCurrent('mocha');
+    };
+
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
   }, []);
 
   const handleSelect = (theme: Theme) => {

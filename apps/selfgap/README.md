@@ -101,7 +101,7 @@ npx wrangler deploy --dry-run
 
 selfgap deploys as an Astro Cloudflare Worker with Workers Static Assets and a provisionable `SESSION` KV namespace.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ethanolivertroy/open-ctrl-tools/tree/main/apps/selfgap)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Fselfgap)
 
 Or from a checkout:
 

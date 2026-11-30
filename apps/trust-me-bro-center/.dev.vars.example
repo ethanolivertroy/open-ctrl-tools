@@ -1,6 +1,7 @@
 # Copy to .dev.vars for local development only.
+# Generate a high-entropy token (e.g. `openssl rand -hex 32`).
 # In production, use: npx wrangler secret put ADMIN_TOKEN
-ADMIN_TOKEN=replace-with-a-long-random-admin-token
+ADMIN_TOKEN=
 
 # Optional: verify Cloudflare Access identities on /api/admin/* requests.
 # Set both values to the Access application configuration. When present,

@@ -1,17 +1,42 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { FilterPreset } from '@/lib/db';
 import { getPresets, deletePreset } from '@/lib/storage/filter-preset-store';
 
 export function FilterPresetsSection() {
   const [presets, setPresets] = useState<FilterPreset[]>([]);
+  const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    getPresets().then(setPresets);
+    mountedRef.current = true;
+    let cancelled = false;
+    getPresets()
+      .then((list) => {
+        if (!cancelled) {
+          setPresets(list);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+    };
   }, []);
 
-  const handleDelete = (id: string) => {
-    deletePreset(id);
+  const handleDelete = async (id: string) => {
     setPresets(prev => prev.filter(p => p.id !== id));
+    try {
+      await deletePreset(id);
+    } catch {
+      if (mountedRef.current) {
+        getPresets().then((list) => {
+          if (mountedRef.current) setPresets(list);
+        }).catch(() => {});
+      }
+    }
   };
 
   return (
@@ -23,7 +48,11 @@ export function FilterPresetsSection() {
         Saved filter combinations from the framework browser.
       </p>
 
-      {presets.length === 0 ? (
+      {loading ? (
+        <div className="text-center py-12 rounded-lg border border-border bg-card">
+          <p className="text-muted-foreground text-sm">Loading presets…</p>
+        </div>
+      ) : presets.length === 0 ? (
         <div className="text-center py-12 rounded-lg border border-border bg-card">
           <p className="text-muted-foreground text-sm">No saved presets.</p>
           <p className="text-muted-foreground text-xs mt-1">Save filter combinations from the All Frameworks page.</p>
@@ -49,7 +78,7 @@ export function FilterPresetsSection() {
               </div>
               <button
                 type="button"
-                onClick={() => handleDelete(preset.id)}
+                onClick={() => void handleDelete(preset.id)}
                 className="shrink-0 p-1.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 title="Delete preset"
               >

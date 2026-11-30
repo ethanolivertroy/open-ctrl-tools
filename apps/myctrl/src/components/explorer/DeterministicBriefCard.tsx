@@ -33,11 +33,25 @@ export function DeterministicBriefCard({
 }: DeterministicBriefCardProps) {
   const { hasProvider, activeProvider } = useAIProviderState({ initialHasProvider: null });
   const [copiedPrompt, setCopiedPrompt] = React.useState(false);
+  const copyTimerRef = React.useRef<number | null>(null);
   const [showCommands, setShowCommands] = React.useState(!primaryEntity);
+
+  const clearCopyTimer = React.useCallback(() => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    return clearCopyTimer;
+  }, [clearCopyTimer]);
 
   React.useEffect(() => {
     setShowCommands(!primaryEntity);
-  }, [primaryEntity, brief.title]);
+    clearCopyTimer();
+    setCopiedPrompt(false);
+  }, [primaryEntity?.id, brief.title, clearCopyTimer]);
 
   const providerLabel = PROVIDERS[activeProvider]?.name || activeProvider;
   const hasEntitiesBelow = Boolean(primaryEntity);
@@ -47,8 +61,12 @@ export function DeterministicBriefCard({
   const handleCopyPrompt = async () => {
     try {
       await navigator.clipboard.writeText(brief.groundedPrompt);
+      clearCopyTimer();
       setCopiedPrompt(true);
-      setTimeout(() => setCopiedPrompt(false), 2000);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedPrompt(false);
+      }, 2000);
     } catch {
       // Clipboard may be unavailable in non-secure contexts.
     }
@@ -216,11 +234,11 @@ export function DeterministicBriefCard({
         )}
 
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border/60">
-          {hasProvider ? (
+          {hasProvider === true ? (
             <Button type="button" size="sm" onClick={handleAskConfiguredAgent}>
               Ask {providerLabel}
             </Button>
-          ) : (
+          ) : hasProvider === false ? (
             <Button
               type="button"
               size="sm"
@@ -230,6 +248,10 @@ export function DeterministicBriefCard({
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span>Connect AI</span>
+            </Button>
+          ) : (
+            <Button type="button" size="sm" variant="outline" disabled className="gap-1.5">
+              <span>Checking AI...</span>
             </Button>
           )}
 

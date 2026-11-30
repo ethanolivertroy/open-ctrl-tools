@@ -67,18 +67,25 @@ export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
   },
 ];
 
-let cachedSearchPayload: ControlSearchPayload | null = null;
+let searchPayloadPromise: Promise<ControlSearchPayload> | null = null;
 
 async function fetchControlSearchIndex(): Promise<ControlSearchPayload> {
-  if (cachedSearchPayload) return cachedSearchPayload;
-  const resp = await fetch('/api/search/control-index.json', {
-    headers: { accept: 'application/json' },
-  });
-  if (!resp.ok) {
-    throw new Error(`Failed to fetch control search index (${resp.status})`);
+  if (!searchPayloadPromise) {
+    searchPayloadPromise = fetch('/api/search/control-index.json', {
+      headers: { accept: 'application/json' },
+    })
+      .then(async (resp) => {
+        if (!resp.ok) {
+          throw new Error(`Failed to fetch control search index (${resp.status})`);
+        }
+        return (await resp.json()) as ControlSearchPayload;
+      })
+      .catch((err) => {
+        searchPayloadPromise = null;
+        throw err;
+      });
   }
-  cachedSearchPayload = (await resp.json()) as ControlSearchPayload;
-  return cachedSearchPayload;
+  return searchPayloadPromise;
 }
 
 export async function executeVoiceTool(

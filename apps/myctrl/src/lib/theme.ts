@@ -18,7 +18,7 @@ export const VALID_THEMES: ReadonlySet<Theme> = new Set([
 
 export const LIGHT_THEMES: ReadonlySet<Theme> = new Set(['bw-light', 'clean-light']);
 
-const LEGACY_LIGHT_THEMES = new Set([
+export const LEGACY_LIGHT_THEMES: ReadonlySet<string> = new Set([
   'latte',
   'zinc-light',
   'gruvbox-light',

@@ -263,7 +263,13 @@ export function ComplianceHighlightExplorer({
   );
 
   React.useEffect(() => {
-    if (scope !== 'all') return;
+    if (scope !== 'all') {
+      setSiteCatalog(undefined);
+      return;
+    }
+    if (initialSiteCatalog) {
+      setSiteCatalog((prev) => prev ?? initialSiteCatalog);
+    }
     let cancelled = false;
     fetch('/data/explorer-catalog.json')
       .then((res) => (res.ok ? (res.json() as Promise<SiteExplorerCatalog>) : null))
@@ -278,7 +284,7 @@ export function ComplianceHighlightExplorer({
     return () => {
       cancelled = true;
     };
-  }, [scope]);
+  }, [initialSiteCatalog, scope]);
 
   const index = React.useMemo(
     () => buildComplianceExplorerIndex(scope === 'all' ? siteCatalog : undefined),
@@ -303,21 +309,22 @@ export function ComplianceHighlightExplorer({
   const [submittedBrief, setSubmittedBrief] = React.useState<SubmittedBriefState | null>(null);
   const [comparePairIds, setComparePairIds] = React.useState<[string, string] | null>(null);
   const [underlineBoxes, setUnderlineBoxes] = React.useState<TopicRectBox[]>([]);
-  const [inlineAutocomplete, setInlineAutocomplete] =
-    React.useState<InlineAutocompleteResult | null>(null);
-  const [inlineHighlightIndex, setInlineHighlightIndex] = React.useState(0);
+  const [inlineState, setInlineState] = React.useState<
+    (InlineAutocompleteResult & { highlightIndex: number }) | null
+  >(null);
 
   const composerContainerRef = React.useRef<HTMLDivElement | null>(null);
   const composerRef = React.useRef<HTMLDivElement | null>(null);
   const overlayRef = React.useRef<HTMLDivElement | null>(null);
   const suppressedRef = React.useRef<Set<string>>(new Set());
   const pendingAutoTokenRef = React.useRef<PendingAutoToken | null>(null);
-  const inlineAutocompleteRef = React.useRef<InlineAutocompleteResult | null>(null);
-  const inlineHighlightRef = React.useRef<number>(0);
+  const inlineStateRef = React.useRef<(InlineAutocompleteResult & { highlightIndex: number }) | null>(null);
   const dismissedInlineKeyRef = React.useRef<string | null>(null);
+  const underlineRetryRafRef = React.useRef<number | null>(null);
 
-  inlineAutocompleteRef.current = inlineAutocomplete;
-  inlineHighlightRef.current = inlineHighlightIndex;
+  inlineStateRef.current = inlineState;
+  const inlineAutocomplete = inlineState;
+  const inlineHighlightIndex = inlineState?.highlightIndex ?? 0;
 
   const tokenController = React.useMemo(() => createTokenInputController(), []);
   const triggerMenuController = React.useMemo(() => createTriggerMenuController(), []);
@@ -501,6 +508,12 @@ export function ComplianceHighlightExplorer({
     const tokenHosts = editorEl.querySelectorAll('[data-slot="token-input-host"], [data-token-id]');
     for (let i = 0; i < tokenHosts.length; i++) {
       if (tokenHosts[i].getBoundingClientRect().width === 0) {
+        if (underlineRetryRafRef.current === null) {
+          underlineRetryRafRef.current = window.requestAnimationFrame(() => {
+            underlineRetryRafRef.current = null;
+            measureUnderlines();
+          });
+        }
         return;
       }
     }
@@ -662,20 +675,28 @@ export function ComplianceHighlightExplorer({
     };
   }, [measureUnderlines]);
 
+  const closeInlineAutocomplete = React.useCallback((dismissKey?: string | null) => {
+    if (dismissKey !== undefined) {
+      dismissedInlineKeyRef.current = dismissKey;
+    }
+    inlineStateRef.current = null;
+    setInlineState(null);
+  }, []);
+
   const recomputeInlineAutocomplete = React.useCallback(() => {
     const editor = tokenController.editor;
     if (triggerMenuController.isOpen() || editor.composing()) {
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete();
       return;
     }
     const sel = editor.selection();
     if (!sel || sel.start !== sel.end) {
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete();
       return;
     }
     const before = editor.textBefore(60);
     if (!before) {
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete();
       return;
     }
 
@@ -684,40 +705,40 @@ export function ComplianceHighlightExplorer({
       excludeIds: excludeEntityIds,
     });
     if (!match) {
-      dismissedInlineKeyRef.current = null;
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete(null);
       return;
     }
 
     const matchKey = `${match.start}:${match.query}`;
     if (dismissedInlineKeyRef.current === matchKey) {
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete();
       return;
     }
 
     dismissedInlineKeyRef.current = null;
-    setInlineAutocomplete((prev) => {
-      if (
+    setInlineState((prev) => {
+      const shouldReset =
         !prev ||
         prev.query !== match.query ||
-        prev.items[0]?.id !== match.items[0]?.id
-      ) {
-        setInlineHighlightIndex(0);
-      }
-      return match;
+        prev.items[0]?.id !== match.items[0]?.id;
+      const clampedIndex = shouldReset
+        ? 0
+        : Math.min(prev.highlightIndex, Math.max(0, match.items.length - 1));
+      const next = { ...match, highlightIndex: clampedIndex };
+      inlineStateRef.current = next;
+      return next;
     });
-  }, [excludeEntityIds, index, tokenController, triggerMenuController]);
+  }, [closeInlineAutocomplete, excludeEntityIds, index, tokenController, triggerMenuController]);
 
   const selectInlineEntity = React.useCallback(
     (entity: ExplorerEntity) => {
-      const active = inlineAutocompleteRef.current;
+      const active = inlineStateRef.current;
       if (!active) return;
 
       suppressedRef.current.delete(entity.code.toLowerCase());
       suppressedRef.current.delete(entity.id.toLowerCase());
       pendingAutoTokenRef.current = null;
-      dismissedInlineKeyRef.current = null;
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete(null);
 
       tokenController.insert([createEntityToken(entity), ' '], {
         at: { start: active.start, end: active.end },
@@ -725,7 +746,7 @@ export function ComplianceHighlightExplorer({
       });
       tokenController.editor.element?.focus();
     },
-    [tokenController],
+    [closeInlineAutocomplete, tokenController],
   );
 
   React.useEffect(() => {
@@ -743,28 +764,48 @@ export function ComplianceHighlightExplorer({
   }, [recomputeInlineAutocomplete]);
 
   React.useEffect(() => {
+    return () => {
+      if (underlineRetryRafRef.current !== null) {
+        window.cancelAnimationFrame(underlineRetryRafRef.current);
+        underlineRetryRafRef.current = null;
+      }
+    };
+  }, []);
+
+  React.useEffect(() => {
     const composerEl = composerRef.current;
     if (!composerEl) return;
 
     const handleCaptureKeyDown = (event: KeyboardEvent) => {
-      const active = inlineAutocompleteRef.current;
-      if (!active || triggerMenuController.isOpen() || tokenController.editor.composing()) {
+      const active = inlineStateRef.current;
+      if (!active || active.items.length === 0 || triggerMenuController.isOpen() || tokenController.editor.composing()) {
         return;
       }
 
       if (event.key === 'ArrowDown') {
         event.preventDefault();
         event.stopPropagation();
-        setInlineHighlightIndex((prev) => (prev + 1) % active.items.length);
+        setInlineState((prev) => {
+          if (!prev || prev.items.length === 0) return prev;
+          const next = { ...prev, highlightIndex: (prev.highlightIndex + 1) % prev.items.length };
+          inlineStateRef.current = next;
+          return next;
+        });
         return;
       }
 
       if (event.key === 'ArrowUp') {
         event.preventDefault();
         event.stopPropagation();
-        setInlineHighlightIndex(
-          (prev) => (prev - 1 + active.items.length) % active.items.length,
-        );
+        setInlineState((prev) => {
+          if (!prev || prev.items.length === 0) return prev;
+          const next = {
+            ...prev,
+            highlightIndex: (prev.highlightIndex - 1 + prev.items.length) % prev.items.length,
+          };
+          inlineStateRef.current = next;
+          return next;
+        });
         return;
       }
 
@@ -776,7 +817,7 @@ export function ComplianceHighlightExplorer({
           !event.ctrlKey &&
           !event.altKey)
       ) {
-        const chosen = active.items[inlineHighlightRef.current] ?? active.items[0];
+        const chosen = active.items[active.highlightIndex] ?? active.items[0];
         if (chosen) {
           event.preventDefault();
           event.stopPropagation();
@@ -788,8 +829,7 @@ export function ComplianceHighlightExplorer({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        dismissedInlineKeyRef.current = `${active.start}:${active.query}`;
-        setInlineAutocomplete(null);
+        closeInlineAutocomplete(`${active.start}:${active.query}`);
       }
     };
 
@@ -797,7 +837,8 @@ export function ComplianceHighlightExplorer({
       const target = event.target as Node | null;
       if (!target) return;
       if (composerContainerRef.current && !composerContainerRef.current.contains(target)) {
-        setInlineAutocomplete(null);
+        const active = inlineStateRef.current;
+        closeInlineAutocomplete(active ? `${active.start}:${active.query}` : undefined);
       }
     };
 
@@ -807,14 +848,28 @@ export function ComplianceHighlightExplorer({
       composerEl.removeEventListener('keydown', handleCaptureKeyDown, true);
       document.removeEventListener('pointerdown', handleDocumentPointerDown);
     };
-  }, [selectInlineEntity, tokenController, triggerMenuController]);
+  }, [closeInlineAutocomplete, selectInlineEntity, tokenController, triggerMenuController]);
+
+  const applyProgrammaticValue = React.useCallback((nextValue: TokenInputValue) => {
+    pendingAutoTokenRef.current = null;
+    setSubmittedBrief(null);
+    const nextParsed = parseComposerValue(nextValue, index);
+    if (!nextParsed.hasContent) {
+      suppressedRef.current.clear();
+      setComparePairIds(null);
+    }
+    setValue(nextValue);
+  }, [index]);
 
   const handleValueChange = React.useCallback(
     (nextValue: TokenInputValue, details: TokenInputValueChangeDetails) => {
-      if (nextValue.length === 0) {
+      pendingAutoTokenRef.current = null;
+      setSubmittedBrief(null);
+
+      const nextParsed = parseComposerValue(nextValue, index);
+      if (!nextParsed.hasContent) {
         suppressedRef.current.clear();
         setComparePairIds(null);
-        setSubmittedBrief(null);
       }
 
       if (details.removed.length > 0) {
@@ -822,6 +877,7 @@ export function ComplianceHighlightExplorer({
           suppressedRef.current.add(removed.label.toLowerCase());
           suppressedRef.current.add(removed.value.toLowerCase());
         }
+        popoverController.close();
       }
 
       if (details.reason === 'paste') {
@@ -835,20 +891,17 @@ export function ComplianceHighlightExplorer({
 
       if (details.reason === 'input-change') {
         const pending = findFirstAutoMatchInValue(nextValue, index, suppressedRef.current);
-        if (pending) {
-          pendingAutoTokenRef.current = pending;
-        }
+        pendingAutoTokenRef.current = pending ?? null;
       }
 
       setValue(nextValue);
     },
-    [index],
+    [index, popoverController],
   );
 
   const handleSubmit = React.useCallback(
     (submitValue?: TokenInputValue) => {
-      dismissedInlineKeyRef.current = null;
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete(null);
       const rawValue = submitValue ?? value;
       const tokenized = autoTokenizeValue(rawValue, index, {
         suppressed: suppressedRef.current,
@@ -884,7 +937,7 @@ export function ComplianceHighlightExplorer({
       suppressedRef.current.clear();
       pendingAutoTokenRef.current = null;
       dismissedInlineKeyRef.current = null;
-      setInlineAutocomplete(null);
+      closeInlineAutocomplete(null);
       setComparePairIds(null);
       popoverController.close();
       setValue(nextValue);
@@ -920,7 +973,7 @@ export function ComplianceHighlightExplorer({
     suppressedRef.current.clear();
     pendingAutoTokenRef.current = null;
     dismissedInlineKeyRef.current = null;
-    setInlineAutocomplete(null);
+    closeInlineAutocomplete(null);
     setComparePairIds(null);
     popoverController.close();
     setSubmittedBrief(null);
@@ -1127,7 +1180,7 @@ export function ComplianceHighlightExplorer({
                   controller={triggerMenuController}
                   autoHighlight
                   onOpenChange={(open) => {
-                    if (open) setInlineAutocomplete(null);
+                    if (open) closeInlineAutocomplete();
                   }}
                 >
                   <TriggerMenuContent sideOffset={8}>
@@ -1196,7 +1249,14 @@ export function ComplianceHighlightExplorer({
                         event.preventDefault();
                         selectInlineEntity(entity);
                       }}
-                      onMouseEnter={() => setInlineHighlightIndex(idx)}
+                      onMouseEnter={() =>
+                        setInlineState((prev) => {
+                          if (!prev) return prev;
+                          const next = { ...prev, highlightIndex: idx };
+                          inlineStateRef.current = next;
+                          return next;
+                        })
+                      }
                       className={cn(
                         'flex w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm outline-none transition-colors',
                         isHighlighted ? 'bg-muted text-foreground' : 'hover:bg-muted/70',
@@ -1329,7 +1389,7 @@ export function ComplianceHighlightExplorer({
                                 ? createEntityToken(alt)
                                 : seg,
                             );
-                            setValue(nextVal);
+                            applyProgrammaticValue(nextVal);
                             popoverController.close();
                           }}
                           className="cursor-pointer rounded border border-border/70 bg-background px-2 py-0.5 font-mono text-[11px] text-foreground hover:border-primary/50 hover:text-primary transition-colors"
@@ -1358,7 +1418,7 @@ export function ComplianceHighlightExplorer({
                       const nextVal = value.map((seg) =>
                         typeof seg !== 'string' && seg.id === tokenId ? entity.code : seg,
                       );
-                      setValue(nextVal);
+                      applyProgrammaticValue(nextVal);
                       popoverController.close();
                     }}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background px-2 py-1 text-xs text-muted-foreground hover:text-foreground transition-colors"

@@ -44,11 +44,13 @@ export function ProviderSetup({
   const {
     provider,
     apiKey,
+    maskedKey,
     showKey,
     selectedModel,
     baseUrl,
     testStatus,
     testError,
+    busyAction,
     hasExisting,
     ollamaModels,
     hasOAuth,
@@ -75,6 +77,8 @@ export function ProviderSetup({
     onConfigured,
   });
 
+  const isBusy = busyAction !== 'idle';
+
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
@@ -95,7 +99,7 @@ export function ProviderSetup({
                 </p>
               </div>
 
-              {hasOAuth && oauthStatus !== 'waiting' && oauthStatus !== 'starting' ? (
+              {oauthStatus === 'connected' && hasOAuth ? (
                 <div className="flex items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-1.5 text-sm text-green-500">
                     <CheckCircle className="h-4 w-4" />
@@ -103,10 +107,11 @@ export function ProviderSetup({
                   </span>
                   <button
                     type="button"
+                    disabled={isBusy}
                     onClick={() => void handleXaiOAuthDisconnect()}
-                    className="text-xs text-muted-foreground hover:text-destructive"
+                    className="text-xs text-muted-foreground hover:text-destructive disabled:opacity-50"
                   >
-                    Disconnect
+                    {busyAction === 'disconnecting' ? 'Disconnecting...' : 'Disconnect'}
                   </button>
                 </div>
               ) : oauthStatus === 'waiting' && oauthDevice ? (
@@ -138,7 +143,7 @@ export function ProviderSetup({
                 <button
                   type="button"
                   onClick={() => void handleXaiOAuthStart()}
-                  disabled={oauthStatus === 'starting'}
+                  disabled={oauthStatus === 'starting' || isBusy}
                   className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {oauthStatus === 'starting' ? 'Starting sign-in...' : XAI_OAUTH_LOGIN_LABEL}
@@ -161,7 +166,7 @@ export function ProviderSetup({
               <div className="relative">
                 <input
                   id="provider-key"
-                  type={showKey ? 'text' : 'password'}
+                  type={showKey && !maskedKey ? 'text' : 'password'}
                   value={apiKey}
                   onChange={handleInputChange}
                   onFocus={(event) => {
@@ -172,13 +177,15 @@ export function ProviderSetup({
                   placeholder={provider.keyPlaceholder || 'Enter API key...'}
                   className="w-full p-3 pr-10 rounded-lg border border-border bg-background text-sm font-mono placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowKey(!showKey)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+                {!maskedKey && (
+                  <button
+                    type="button"
+                    onClick={() => setShowKey(!showKey)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 Get your key from{' '}
@@ -382,20 +389,21 @@ export function ProviderSetup({
             </button>
             <button
               onClick={handleSave}
-              disabled={!canSave}
+              disabled={!canSave || isBusy}
               className="flex-1 px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm font-medium"
             >
-              Save
+              {busyAction === 'saving' ? 'Saving...' : 'Save'}
             </button>
           </div>
 
           {hasExisting && (
             <button
               onClick={handleDelete}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors text-sm"
+              disabled={isBusy}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
             >
               <Trash2 className="w-4 h-4" />
-              Remove Provider
+              {busyAction === 'deleting' ? 'Removing...' : 'Remove Provider'}
             </button>
           )}
 

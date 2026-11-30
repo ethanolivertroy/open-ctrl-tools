@@ -45,6 +45,19 @@ describe('trust center API', () => {
     expect((await handler(new Request('https://trust.example/api/admin/state'))).status).toBe(401);
   });
 
+  it('rejects placeholder ADMIN_TOKEN values even when configured', async () => {
+    const handler = createHandler({
+      repository: new MemoryRepository(),
+      adminToken: 'replace-with-a-long-random-admin-token'
+    });
+    const response = await handler(
+      new Request('https://trust.example/api/admin/state', {
+        headers: { authorization: 'Bearer replace-with-a-long-random-admin-token' }
+      })
+    );
+    expect(response.status).toBe(401);
+  });
+
   it('attributes admin mutations to the verified Access identity when present', async () => {
     const repository = new MemoryRepository();
     const handler = createHandler({
