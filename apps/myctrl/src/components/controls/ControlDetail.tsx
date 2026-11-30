@@ -192,7 +192,6 @@ export function ControlDetail({
             controlTitle={control.title}
             markdown={controlMarkdown}
             markdownUrl={!isTBD ? `${basePath}/${frameworkId}/${slugify(control.control_id)}.md` : undefined}
-            copyId={control.control_id}
             showCopyPermalink={true}
             showVoice
           />

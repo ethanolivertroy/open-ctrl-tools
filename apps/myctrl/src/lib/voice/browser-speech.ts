@@ -1,3 +1,5 @@
+import { answerMappingQuestion, findMappingControl, frameworkName, isMappingQuestion, loadMappingCatalog, mappingSummary, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
+import { askExplorerToCompare, isComparisonQuestion } from '@/lib/compliance-explorer/framework-comparison';
 import { generateTextWithProvider } from '@/lib/services/ai-text-generation';
 import type { ConversationTurn } from '@/lib/ai/conversation';
 import { throwIfAborted } from './cancellation';
@@ -245,11 +247,37 @@ export async function startBrowserSpeechSession(
     const abort = new AbortController();
     generation = abort;
     try {
-      const reply = await generateTextWithProvider({
-        provider: replyProvider, requireUserCredential: true, prompt: text, systemPrompt,
-        context: options.frameworkId ? { frameworkId: options.frameworkId, controlId: options.controlSlug } : undefined,
-        conversation: history.slice(-8), maxOutputTokens: 320, signal: abort.signal,
-      });
+      let reply: string;
+      const mapping = isMappingQuestion(text);
+      const comparison = !mapping && isComparisonQuestion(text)
+        ? askExplorerToCompare(text) : undefined;
+      if (comparison) {
+        reply = comparison;
+      } else if (mapping) {
+        const catalog = await loadMappingCatalog();
+        const scope = options.frameworkId && options.controlSlug
+          ? findMappingControl(catalog, { frameworkId: options.frameworkId, controlId: options.controlSlug })
+          : undefined;
+        const answer = answerMappingQuestion(text, catalog, scope ? [scope] : []);
+        if (turn !== current) return;
+        showVoiceMapping(text, answer);
+        reply = mappingSummary(answer);
+        if (answer.kind === 'pair') {
+          reply = `${answer.left.controlId} and ${answer.right.controlId}. ${reply}`;
+          if (answer.source) reply += ` Source: ${answer.source.name}.`;
+        }
+        if (answer.kind === 'control') {
+          reply += answer.groups.slice(0, 3).map(group =>
+            ` ${group.derived ? 'Indirect mappings' : 'Mappings'} in ${frameworkName(group.frameworkId)} include ${group.controls.slice(0, 4).map(c => c.controlId).join(', ')}.`,
+          ).join('');
+        }
+      } else {
+        reply = await generateTextWithProvider({
+          provider: replyProvider, requireUserCredential: true, prompt: text, systemPrompt,
+          context: options.frameworkId ? { frameworkId: options.frameworkId, controlId: options.controlSlug } : undefined,
+          conversation: history.slice(-8), maxOutputTokens: 320, signal: abort.signal,
+        });
+      }
       if (turn !== current) return;
       history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
       options.onTranscript({ id: 'reply-' + current, role: 'assistant', text: reply, final: true, timestamp: Date.now() });

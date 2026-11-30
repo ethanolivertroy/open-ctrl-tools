@@ -1,15 +1,21 @@
-import {
-  getCrossFrameworkMappingsFromIndex,
-  loadCrosswalkIndex,
-  loadFrameworkDataset,
-  type FrameworkDatasetPayload,
-} from '@/lib/client-framework-data';
+import { getCrossFrameworkMappingsFromIndex, loadFrameworkDataset, type FrameworkDatasetPayload } from '@/lib/client-framework-data';
 import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
 import { slugifyControlId } from '@/lib/slugify';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
+import { frameworkName, loadMappingCatalog, lookupMappings, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
+import { askExplorerToCompare, FRAMEWORK_COMPARISON_URL, isComparisonQuestion } from '@/lib/compliance-explorer/framework-comparison';
 import type { VoiceToolDescriptor } from './protocol';
 
 export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
+  {
+    name: 'compare_frameworks',
+    description: 'In Explore, show a side-by-side comparison of up to three named frameworks and return their control counts.',
+    parameters: {
+      type: 'object',
+      properties: { question: { type: 'string', description: 'The comparison request with framework names, such as Compare GDPR and HIPAA.' } },
+      required: ['question'],
+    },
+  },
   {
     name: 'search_controls',
     description: 'Search controls and frameworks across myctrl.tools by control ID, title, or security topic.',
@@ -36,12 +42,14 @@ export const VOICE_TOOL_DESCRIPTORS: VoiceToolDescriptor[] = [
   },
   {
     name: 'get_crosswalks',
-    description: 'Look up cross-framework control mappings and equivalent requirements for a control.',
+    description: 'Look up recorded mappings for one control. Supply both target fields to check an exact pair. Include the source and distinguish direct from indirect mappings.',
     parameters: {
       type: 'object',
       properties: {
         frameworkId: { type: 'string' },
         controlId: { type: 'string' },
+        targetFrameworkId: { type: 'string', description: 'Framework to filter by, or the framework of the second control' },
+        targetControlId: { type: 'string', description: 'Second control ID for a pair lookup' },
       },
       required: ['frameworkId', 'controlId'],
     },
@@ -104,6 +112,11 @@ export async function executeVoiceTool(
   args: Record<string, unknown>,
   fallbackContext?: { frameworkId?: string; controlSlug?: string },
 ): Promise<unknown> {
+  if (name === 'compare_frameworks') {
+    const question = String(args.question || '').trim();
+    const summary = question && askExplorerToCompare(isComparisonQuestion(question) ? question : `Compare ${question}`);
+    return summary ? { summary } : { message: 'Open Explore and choose the frameworks to compare.', url: FRAMEWORK_COMPARISON_URL };
+  }
   if (name === 'search_controls') {
     const query = String(args.query || '').trim().toLowerCase();
     const frameworkId = typeof args.frameworkId === 'string' ? args.frameworkId : undefined;
@@ -164,23 +177,41 @@ export async function executeVoiceTool(
   if (name === 'get_crosswalks') {
     const frameworkId = String(args.frameworkId || fallbackContext?.frameworkId || '');
     const controlId = String(args.controlId || fallbackContext?.controlSlug || '');
-    if (!frameworkId || !controlId) {
-      return { mappings: [] };
+    const targetFrameworkId = String(args.targetFrameworkId || '');
+    const targetControlId = String(args.targetControlId || '');
+    if (!frameworkId || !controlId || (targetControlId && !targetFrameworkId)) {
+      return { error: 'Include each control ID and its framework.' };
     }
-
-    const index = await loadCrosswalkIndex();
-    const direct = getCrossFrameworkMappingsFromIndex({ index, frameworkId, controlId });
-    if (direct.length) return { mappings: direct.slice(0, 12) };
-
-    // Page links use slugs, while the mapping index uses the original control IDs.
-    const dataset = await loadFrameworkDataset(frameworkId);
-    const control = findControl(dataset, controlId);
-    if (!control) return { mappings: [] };
-    const mappings = getCrossFrameworkMappingsFromIndex({
-      index, frameworkId, controlId: control.control_id,
-      stigNistMappings: dataset.stigNistMappings?.[control.control_id],
-    });
-    return { mappings: mappings.slice(0, 12) };
+    const to = targetControlId ? { frameworkId: targetFrameworkId, controlId: targetControlId } : undefined;
+    const catalog = await loadMappingCatalog();
+    let answer = lookupMappings(catalog, { frameworkId, controlId }, to, targetFrameworkId || undefined);
+    if (answer.kind === 'notice' && !to) {
+      const dataset = await loadFrameworkDataset(frameworkId);
+      const control = findControl(dataset, controlId);
+      if (control) answer = lookupMappings(catalog, { frameworkId, controlId: control.control_id }, to, targetFrameworkId || undefined);
+    }
+    if (answer.kind === 'control' && !answer.groups.length && !targetFrameworkId) {
+      const dataset = await loadFrameworkDataset(frameworkId);
+      const originalId = answer.control.controlId;
+      const stigNistMappings = dataset.stigNistMappings?.[originalId];
+      if (stigNistMappings?.length) {
+        const mappings = getCrossFrameworkMappingsFromIndex({ index: catalog.index, frameworkId, controlId: originalId, stigNistMappings });
+        return { control: answer.control, mappings: mappings.slice(0, 12) };
+      }
+    }
+    const question = [`Crosswalk ${frameworkName(frameworkId)} ${controlId}`,
+      targetFrameworkId && `to ${frameworkName(targetFrameworkId)} ${targetControlId}`].filter(Boolean).join(' ').trim();
+    showVoiceMapping(question, answer);
+    if (answer.kind === 'control') {
+      return {
+        control: answer.control,
+        mappings: answer.groups.map(group => ({
+          frameworkId: group.frameworkId, frameworkName: frameworkName(group.frameworkId),
+          controlIds: group.controls.map(control => control.controlId), derived: group.derived, source: group.source,
+        })),
+      };
+    }
+    return answer;
   }
 
   if (name === 'inspect_ui') {

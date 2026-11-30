@@ -5,6 +5,7 @@ import type {
   FrameworkManifestEntry,
   FrameworkManifestPayload,
 } from '@/lib/api-static-data';
+import { normalizeControlId } from '@/lib/search/control-id';
 import { slugifyControlId } from '@/lib/slugify';
 import type { Control } from '@/data/types';
 
@@ -89,8 +90,8 @@ export interface FrameworkNavPayload {
   controls: Array<{ control_id: string; title: string; family: string }>;
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { headers: { accept: 'application/json' } });
+async function fetchJson<T>(url: string, cache?: RequestCache): Promise<T> {
+  const response = await fetch(url, { cache, headers: { accept: 'application/json' } });
   if (!response.ok) {
     throw new Error(`Failed to fetch ${url} (${response.status})`);
   }
@@ -148,7 +149,7 @@ export function loadFrameworkDataset(frameworkId: string): Promise<FrameworkData
 
 export function loadCrosswalkIndex(): Promise<CrosswalkIndexPayload> {
   crosswalkIndexPromise ??= fetchJson<CrosswalkIndexPayload>(
-    '/api/search/crosswalk-index.json',
+    '/api/search/crosswalk-index.json', 'no-cache',
   ).catch((err) => {
     crosswalkIndexPromise = null;
     throw err;
@@ -157,7 +158,7 @@ export function loadCrosswalkIndex(): Promise<CrosswalkIndexPayload> {
 }
 
 export function loadCrosswalkStats(): Promise<CrosswalkStats> {
-  crosswalkStatsPromise ??= fetchJson<CrosswalkStats>('/data/crosswalk-stats.json').catch(
+  crosswalkStatsPromise ??= fetchJson<CrosswalkStats>('/data/crosswalk-stats.json', 'no-cache').catch(
     (err) => {
       crosswalkStatsPromise = null;
       throw err;
@@ -196,6 +197,24 @@ export function computeControlNeighbors(controls: Control[], controlId: string):
   return { prev, next, prevFamily, nextFamily };
 }
 
+function mappedIds(map: Record<string, string[]>, controlId: string): string[] {
+  if (Object.hasOwn(map, controlId)) return map[controlId];
+  const normalized = normalizeControlId(controlId);
+  const key = Object.keys(map).find((id) => normalizeControlId(id) === normalized);
+  return key ? map[key] : [];
+}
+
+function bridgeTargetIds(bridgeIds: string[], fromBridge: Record<string, string[]>): string[] {
+  return [...new Set(bridgeIds.flatMap(id => fromBridge[id] ?? []))];
+}
+
+export function getBridgeTargetsForControl(index: CrosswalkIndexPayload, frameworkId: string, controlId: string, targetId: string): string[] {
+  if (frameworkId === targetId) return [];
+  const source = index.bridge.find(([id]) => id === frameworkId);
+  const target = index.bridge.find(([id]) => id === targetId);
+  return source && target ? bridgeTargetIds(mappedIds(source[1], controlId), target[2]) : [];
+}
+
 export function getCrossFrameworkMappingsFromIndex({
   index,
   controlId,
@@ -213,7 +232,7 @@ export function getCrossFrameworkMappingsFromIndex({
   for (const [a, b, aToB, bToA] of index.pairs) {
     if (a === frameworkId) {
       inRegistry = true;
-      const ids = aToB[controlId];
+      const ids = mappedIds(aToB, controlId);
       if (ids && ids.length > 0) {
         mappings.push({
           frameworkId: b,
@@ -223,7 +242,7 @@ export function getCrossFrameworkMappingsFromIndex({
       }
     } else if (b === frameworkId) {
       inRegistry = true;
-      const ids = bToA[controlId];
+      const ids = mappedIds(bToA, controlId);
       if (ids && ids.length > 0) {
         mappings.push({
           frameworkId: a,
@@ -243,7 +262,7 @@ export function getCrossFrameworkMappingsFromIndex({
   }
 
   const sourceBridge = index.bridge.find(([fwId]) => fwId === frameworkId);
-  const bridgeIds = sourceBridge?.[1]?.[controlId];
+  const bridgeIds = sourceBridge && mappedIds(sourceBridge[1], controlId);
   if (bridgeIds && bridgeIds.length > 0) {
     const covered = new Set(mappings.map((m) => m.frameworkId));
     const derived: CrossFrameworkMapping[] = [];
@@ -251,17 +270,12 @@ export function getCrossFrameworkMappingsFromIndex({
     for (const [targetId, , targetFromBridge] of index.bridge) {
       if (targetId === frameworkId || covered.has(targetId)) continue;
       if (!(targetId in FRAMEWORK_CONFIGS)) continue;
-      const collected = new Set<string>();
-      for (const bid of bridgeIds) {
-        for (const tid of targetFromBridge[bid] ?? []) {
-          collected.add(tid);
-        }
-      }
-      if (collected.size > 0) {
+      const collected = bridgeTargetIds(bridgeIds, targetFromBridge);
+      if (collected.length > 0) {
         derived.push({
           frameworkId: targetId,
           frameworkName: displayName(targetId),
-          controlIds: Array.from(collected),
+          controlIds: collected,
           derived: true,
         });
       }

@@ -19,8 +19,9 @@ import {
   isValidFramework,
 } from '@/data/controls';
 import {
-  CROSSWALK_CATALOG,
+  countBridgeDerivedMappings,
   getAIRMFForEUAIAct,
+  getBridgeFrameworkIds,
   getCSFSubcategoriesForNist,
   getEUAIActForAIRMF,
   getFrameworkCrosswalkTargets,
@@ -28,6 +29,7 @@ import {
   getNistControlsForCSF,
 } from '@/data/crosswalk';
 import { getAllTechnologyGuides, getTechnologyPath } from '@/data/technology-guides';
+import { mappingPairUrl } from './mapping-links';
 import { slugifyControlId } from '@/lib/slugify';
 import type {
   ExplorerControlSummary,
@@ -310,32 +312,25 @@ function truncateText(text: string, maxLen = 240): string {
 }
 
 function resolveCrosswalkTargets(frameworkId: string): Array<{ id: string; name: string; href: string }> {
-  const results: Array<{ id: string; name: string; href: string }> = [];
-  const seen = new Set<string>();
+  const targets = new Set(getFrameworkCrosswalkTargets(frameworkId));
+  for (const targetId of getBridgeFrameworkIds()) {
+    if (targetId !== frameworkId && !targets.has(targetId) && countBridgeDerivedMappings(frameworkId, targetId) > 0) {
+      targets.add(targetId);
+    }
+  }
 
-  for (const targetId of getFrameworkCrosswalkTargets(frameworkId)) {
-    if (seen.has(targetId)) continue;
-    seen.add(targetId);
-
+  return Array.from(targets, (targetId) => {
     let name = targetId;
     if (hasFrameworkData(targetId)) {
       name = FRAMEWORK_CODE_OVERRIDES[targetId]?.code || getFrameworkConfig(targetId).name;
     }
 
-    const catalogMatch = CROSSWALK_CATALOG.find(
-      (entry) =>
-        (entry.fromId === frameworkId && entry.toId === targetId) ||
-        (entry.toId === frameworkId && entry.fromId === targetId),
-    );
-
-    results.push({
+    return {
       id: targetId,
       name,
-      href: catalogMatch?.href || `/crosswalk`,
-    });
-  }
-
-  return results;
+      href: mappingPairUrl(frameworkId, targetId),
+    };
+  });
 }
 
 export interface BuildSiteCatalogOptions {

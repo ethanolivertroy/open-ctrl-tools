@@ -75,7 +75,7 @@ const TIER2_TABS: Tier2Tab[] = [
   {
     href: '/explore',
     label: 'Explore',
-    isActive: (p) => p.startsWith('/explore'),
+    isActive: (p) => p.startsWith('/explore') || p.startsWith('/compare/controls'),
   },
   {
     href: '/playbooks',
@@ -83,19 +83,9 @@ const TIER2_TABS: Tier2Tab[] = [
     isActive: (p) => p.startsWith('/playbooks'),
   },
   {
-    href: '/crosswalk',
-    label: 'Crosswalk',
-    isActive: (p) => p.startsWith('/crosswalk'),
-  },
-  {
     href: '/assess',
     label: 'Assess',
     isActive: (p) => p.startsWith('/assess'),
-  },
-  {
-    href: '/compare',
-    label: 'Compare',
-    isActive: (p) => p.startsWith('/compare'),
   },
   {
     href: '/agent-api',
@@ -127,10 +117,7 @@ const MOBILE_CATEGORY_LINKS: NavLink[] = [
 const MOBILE_TOOL_LINKS: NavLink[] = [
   { href: '/explore', label: 'GRC Explorer', featured: true },
   { href: '/assess', label: 'Gap Analysis Demo' },
-  { href: '/compare', label: 'Compare Frameworks' },
   { href: '/compare/controls', label: 'Compare Controls' },
-  { href: '/crosswalk/visualize', label: 'Crosswalk Workbench' },
-  { href: '/crosswalk', label: 'Crosswalk Index' },
   { href: '/search', label: 'Full Search' },
 ];
 

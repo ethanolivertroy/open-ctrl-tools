@@ -1,42 +1,6 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { CrosswalkTable } from '../../components/crosswalk/CrosswalkTable';
-import { getAllCrosswalkEntries, getCrosswalkMetadata } from '../../data/crosswalk';
+import { mappingPairUrl } from '@/lib/compliance-explorer/mapping-links';
 
-const entries = getAllCrosswalkEntries();
-const metadata = getCrosswalkMetadata();
+export const prerender = false;
+return Astro.redirect(mappingPairUrl('nist-csf-v2', 'nist-800-53-r5'), 301);
 ---
-
-<BaseLayout
-  title="CSF 2.0 ↔ NIST 800-53 Crosswalk"
-  description="Official NIST mapping between Cybersecurity Framework 2.0 subcategories and NIST SP 800-53 Rev 5 security controls."
-  showSidebar={false}
->
-  <div class="max-w-5xl mx-auto space-y-8">
-    <header class="space-y-2 pb-4 border-b border-border/50">
-      <nav class="flex items-center gap-2 text-xs text-muted-foreground">
-        <a href="/" class="hover:text-foreground transition-colors">Home</a>
-        <span>/</span>
-        <a href="/crosswalk" class="hover:text-foreground transition-colors">Crosswalks</a>
-        <span>/</span>
-        <span class="text-foreground">CSF &harr; NIST 800-53</span>
-      </nav>
-
-      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
-        CSF 2.0 &harr; NIST 800-53 Crosswalk
-      </h1>
-    </header>
-
-    <!-- Crosswalk Table -->
-    <section>
-      <CrosswalkTable entries={entries} client:load />
-    </section>
-
-    <!-- Source Attribution -->
-    <footer class="pt-8 border-t border-border">
-      <p class="text-sm text-muted-foreground">
-        Source: {metadata.source}
-      </p>
-    </footer>
-  </div>
-</BaseLayout>

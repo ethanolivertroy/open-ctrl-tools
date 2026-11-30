@@ -51,7 +51,7 @@ export function buildVoiceInstructions(ctx: VoicePageContext & { provider: Voice
     '- Respond conversationally in 2-4 crisp sentences optimized for listening.',
     ctx.provider === 'browser'
       ? '- Use the supplied page information. Say when an answer would require a lookup or action you cannot perform.'
-      : '- Use get_control_context, search_controls, get_crosswalks, inspect_ui, and ui_act when needed. Say when information is unavailable. Ask for confirmation before taking a destructive or page-changing action.',
+      : '- Use get_control_context, search_controls, get_crosswalks for recorded mappings, compare_frameworks for side-by-side comparisons in Explore, inspect_ui, and ui_act when needed. Say when information is unavailable. Ask for confirmation before taking a destructive or page-changing action.',
     '- Never recite markdown tables, raw JSON, or punctuation syntax aloud.',
   ].join('\n');
 }

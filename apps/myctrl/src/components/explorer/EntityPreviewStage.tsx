@@ -6,6 +6,7 @@ import { CommandBlock } from '@/components/ui/CommandBlock';
 import { TermPopover } from '@/components/ui/term-popover';
 import { Toolbar, ToolbarButton } from '@/components/ui/toolbar';
 import { slugifyControlId } from '@/lib/slugify';
+import { frameworkComparisonUrl, MAX_COMPARISON_FRAMEWORKS } from '@/lib/compliance-explorer/framework-comparison';
 import {
   buildFollowUpSuggestions,
   compareEntities,
@@ -1749,7 +1750,11 @@ export function EntityPreviewStage({
   onInsertEntity,
 }: EntityPreviewStageProps) {
   const { entities, glossaryTerms } = parsed;
-  const canCompare = entities.length >= 2;
+  const frameworkSelection = entities.filter(entity => entity.kind === 'framework');
+  const frameworkHref = frameworkSelection.length === entities.length && entities.length >= 2 && entities.length <= MAX_COMPARISON_FRAMEWORKS
+    ? frameworkComparisonUrl(frameworkSelection.map(fw => fw.frameworkId))
+    : null;
+  const canCompare = entities.length >= 2 && !frameworkHref;
   const isCompareMode = parsed.command === 'compare' && canCompare;
   const [userTab, setUserTab] = React.useState<{ value: string; forCompareCommand: boolean } | null>(null);
 
@@ -1816,6 +1821,11 @@ export function EntityPreviewStage({
                     </TabsTrigger>
                   )}
                 </TabsList>
+                {frameworkHref && (
+                  <a href={frameworkHref} className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline">
+                    <ArrowLeftRight className="h-3.5 w-3.5" />Compare selected frameworks
+                  </a>
+                )}
               </div>
 
               {entities.map((entity) => (

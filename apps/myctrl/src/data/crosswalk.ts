@@ -8,6 +8,8 @@
  * automatically discovered via import.meta.glob.
  */
 
+import { mappingSource } from '@/lib/compliance-explorer/mapping-sources';
+import { mappingPairUrl, MAPPING_BROWSER_URL } from '@/lib/compliance-explorer/mapping-links';
 import type { CrosswalkData, CrosswalkEntry, PCICrosswalkData, PCICrosswalkEntry, ISOCrosswalkData } from './types';
 import { isSTIGControl } from './types';
 import crosswalkData from './csf-nist-crosswalk.json';
@@ -18,7 +20,7 @@ import cciCrosswalkData from './cci-nist-crosswalk.json';
 import euAiActAirmfCrosswalkData from './eu-ai-act-airmf-crosswalk.json';
 import cmmcNist171CrosswalkData from './cmmc-nist171-crosswalk.json';
 import { getFrameworkData, hasFrameworkData } from './frameworks';
-import { getControlBySlug, slugify, getControlById, getFrameworkConfig } from './controls';
+import { getAllControls, getControlBySlug, slugify, getControlById, getFrameworkConfig } from './controls';
 
 /** Forward or reverse crosswalk lookup: control id -> mapped control ids */
 export type CrosswalkIdMap = Record<string, string[]>;
@@ -266,7 +268,25 @@ export function countMappings(map: CrosswalkIdMap): number {
   return Object.values(map).reduce((sum, ids) => sum + ids.length, 0);
 }
 
+// Keep published KSI references and STIG references through DISA CCI available
+// in both directions, including the framework matrix and the static lookup API.
+function nistReferences(frameworkId: string): CrosswalkPairDef {
+  const aToB: CrosswalkIdMap = {};
+  const bToA: CrosswalkIdMap = {};
+  for (const control of getAllControls(frameworkId)) {
+    const ids = isSTIGControl(control)
+      ? getNISTForCCIs(control.cci_refs)
+      : (control.related_controls ?? []).map((id) => id.toUpperCase().replace(/^(\w+-\d+)\.(\d+)$/, '$1($2)'));
+    if (!ids.length) continue;
+    aToB[control.control_id] = [...new Set(ids)];
+    for (const id of aToB[control.control_id]) (bToA[id] ??= []).push(control.control_id);
+  }
+  return { a: frameworkId, aName: getFrameworkConfig(frameworkId).name, b: 'nist-800-53-r5', bName: 'NIST SP 800-53', aToB, bToA };
+}
+
 const ALL_CROSSWALK_PAIRS: readonly CrosswalkPairDef[] = [
+  nistReferences('fedramp-20x-ksi'),
+  nistReferences('kubernetes-stig-v2r4'),
   { a: 'nist-csf-v2', aName: 'NIST CSF 2.0', b: 'nist-800-53-r5', bName: 'NIST SP 800-53 r5', aToB: data.csf_to_nist, bToA: data.nist_to_csf },
   { a: 'nist-csf-v2', aName: 'NIST CSF 2.0', b: 'pci-dss-v4', bName: 'PCI DSS v4.0.1', aToB: pciData.csf_to_pci, bToA: pciData.pci_to_csf },
   { a: 'nist-csf-v2', aName: 'NIST CSF 2.0', b: 'iso-27001-2022', bName: 'ISO 27001:2022', aToB: isoData.csf_to_iso, bToA: isoData.iso_to_csf },
@@ -644,21 +664,19 @@ export interface CrosswalkCatalogEntry {
   mappingCount: number;
 }
 
-const RAW_CROSSWALK_CATALOG: readonly CrosswalkCatalogEntry[] = [
-  { fromId: 'nist-csf-v2', toId: 'nist-800-53-r5', title: 'CSF 2.0 to NIST 800-53', description: 'NIST Cybersecurity Framework to NIST SP 800-53 control mappings', href: '/crosswalk/csf-nist', tags: ['Federal'], mappingCount: countMappings(data.csf_to_nist) },
-  { fromId: 'nist-csf-v2', toId: 'pci-dss-v4', title: 'CSF 2.0 to PCI-DSS v4', description: 'NIST CSF to PCI-DSS v4.0.1 requirement ID mappings (NIST OLIR)', href: '/crosswalk/csf-pci', tags: ['Enterprise'], mappingCount: countMappings(pciData.csf_to_pci) },
-  { fromId: 'nist-csf-v2', toId: 'iso-27001-2022', title: 'CSF 2.0 to ISO 27001', description: 'NIST CSF to ISO/IEC 27001:2022 control ID mappings (NIST OLIR)', href: '/crosswalk/visualize#explorer', tags: ['International'], mappingCount: countMappings(isoData.csf_to_iso) },
-  { fromId: 'nist-csf-v2', toId: 'cis-controls-v8', title: 'CSF 2.0 to CIS Controls v8', description: 'NIST CSF to CIS Controls v8 safeguard ID mappings', href: '/crosswalk/visualize#explorer', tags: ['Enterprise'], mappingCount: countMappings(cisData.csf_to_cis) },
-  { fromId: 'soc2-tsc', toId: 'nist-csf-v2', title: 'SOC 2 TSC to CSF, ISO, NIST', description: 'SOC 2 Trust Services Criteria cross-framework mappings', href: '/crosswalk/visualize#explorer', tags: ['Enterprise'], mappingCount: countMappings(soc2Data.tsc_to_csf) + countMappings(soc2Data.tsc_to_iso) + countMappings(soc2Data.tsc_to_nist) },
-  { fromId: 'kubernetes-stig-v2r4', toId: 'nist-800-53-r5', title: 'CCI to NIST 800-53', description: 'Control Correlation Identifier to NIST 800-53 mappings for STIGs', href: '/crosswalk/visualize#explorer', tags: ['Federal'], mappingCount: countMappings(cciData.cci_to_nist) },
-  { fromId: 'nist-ai-rmf', toId: 'iso-42001', title: 'AI RMF to ISO 42001', description: 'NIST AI Risk Management Framework to ISO/IEC 42001 mappings', href: '/crosswalk/visualize#explorer', tags: ['AI'], mappingCount: countMappings(aiRmfIso42001Data.ai_rmf_to_iso42001) },
-  { fromId: 'nist-ai-rmf', toId: 'iso-23894', title: 'AI RMF to ISO 23894', description: 'NIST AI RMF to ISO/IEC 23894 risk management mappings', href: '/crosswalk/visualize#explorer', tags: ['AI'], mappingCount: countMappings(aiRmfIso23894Data.ai_rmf_to_iso23894) },
-  { fromId: 'eu-ai-act', toId: 'nist-ai-rmf', title: 'EU AI Act to AI RMF', description: 'EU AI Act article to NIST AI RMF control mappings', href: '/crosswalk/visualize#explorer', tags: ['AI'], mappingCount: countMappings(euAiActAirmfData.eu_ai_act_to_ai_rmf) },
-  { fromId: 'cmmc-v2', toId: 'nist-800-171-r2', title: 'CMMC v2 to NIST 800-171', description: 'CMMC v2.0 practice to NIST SP 800-171 requirement mappings', href: '/crosswalk/visualize#explorer', tags: ['Federal'], mappingCount: cmmcNist171Data.mappings.length },
-  { fromId: '', toId: '', title: 'Cross-Framework Control Mappings', description: 'Browse published public-domain crosswalks and optional local bridge overlays', href: '/crosswalk', tags: ['Enterprise'], mappingCount: Object.values(ccfData.ccf_to_framework ?? {}).reduce((sum, map) => sum + countMappings(map), 0) || 1 },
-  { fromId: '', toId: '', title: 'Crosswalk Workbench', description: 'Framework coverage matrix and per-control mapping lookup', href: '/crosswalk/visualize', tags: [], mappingCount: 1 },
+export const CROSSWALK_CATALOG: readonly CrosswalkCatalogEntry[] = [
+  ...CROSSWALK_REGISTRY.map(pair => ({
+    fromId: pair.a,
+    toId: pair.b,
+    title: `${pair.aName} to ${pair.bName}`,
+    description: mappingSource(pair.a, pair.b).name,
+    href: mappingPairUrl(pair.a, pair.b),
+    tags: [...new Set([...(getFrameworkConfig(pair.a).tags ?? []), ...(getFrameworkConfig(pair.b).tags ?? [])])],
+    mappingCount: Math.max(countMappings(pair.aToB), countMappings(pair.bToA)),
+  })),
+  {
+    fromId: '', toId: '', title: 'Browse crosswalk mappings',
+    description: 'Explore control mappings by framework pair.',
+    href: MAPPING_BROWSER_URL, tags: [], mappingCount: CROSSWALK_REGISTRY.length,
+  },
 ];
-
-export const CROSSWALK_CATALOG: readonly CrosswalkCatalogEntry[] = RAW_CROSSWALK_CATALOG.filter(
-  (entry) => entry.mappingCount > 0 || !entry.fromId,
-);

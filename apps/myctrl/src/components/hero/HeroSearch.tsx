@@ -1,38 +1,29 @@
-import * as React from 'react';
 import { Mic, Search } from 'lucide-react';
 
 export function HeroSearch() {
-  const openSearchPalette = () => {
-    document.dispatchEvent(new CustomEvent('open-search'));
-  };
-
   return (
-    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full max-w-2xl">
+    <div className="hero-search flex min-w-0 items-center rounded-xl bg-card px-1.5 py-1">
       <button
         type="button"
-        onClick={openSearchPalette}
-        className="flex-1 flex items-center justify-between gap-3 px-4 py-3 rounded-lg bg-card border border-border/70 hover:border-foreground/35 text-left transition-colors group cursor-pointer"
+        aria-haspopup="dialog"
+        className="hero-action flex min-w-0 flex-1 items-center gap-3 px-3 text-left"
+        onClick={() => document.dispatchEvent(new CustomEvent('open-search'))}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden="true" />
-          <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors truncate">
-            Search controls...
-          </span>
-        </div>
-        <kbd className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono bg-muted/70 text-muted-foreground rounded border border-border/70 shrink-0">
-          <span>⌘K</span>
-        </kbd>
+        <Search className="size-[1.125rem] shrink-0 text-muted-foreground" aria-hidden="true" />
+        <span className="text-[0.9375rem] font-medium">Search controls</span>
+        <kbd aria-hidden="true" className="ml-auto hidden rounded border border-border/60 px-1.5 font-mono text-xs text-muted-foreground md:block">/</kbd>
       </button>
-
+      <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border/70" />
       <button
         type="button"
+        aria-label="Ask by voice"
+        title="Ask by voice"
+        className="hero-action inline-flex shrink-0 items-center justify-center gap-2 px-3 text-sm text-muted-foreground"
         data-ai-chat-trigger=""
         data-ai-tab="voice"
-        className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border/70 bg-card hover:bg-muted text-foreground text-sm font-medium transition-colors cursor-pointer shrink-0"
-        title="Talk to GRCLanker"
       >
-        <Mic className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-        <span>Voice</span>
+        <Mic className="size-[1.125rem]" aria-hidden="true" />
+        <span className="hidden sm:inline">Voice</span>
       </button>
     </div>
   );

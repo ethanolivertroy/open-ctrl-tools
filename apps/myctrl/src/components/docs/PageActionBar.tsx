@@ -52,7 +52,6 @@ export interface PageActionBarProps {
   isExternalOnly?: boolean;
   officialUrl?: string;
   showVoice?: boolean;
-  copyId?: string;
   showCopyPermalink?: boolean;
   exportConfig?: PageActionBarExportConfig;
   className?: string;
@@ -88,11 +87,15 @@ function resolveAbsoluteUrl(pathOrUrl: string): string {
   return pathOrUrl.startsWith('http') ? pathOrUrl : `${SITE_ORIGIN}${pathOrUrl}`;
 }
 
-const SPLIT_PILL_CLASS =
-  'inline-flex items-center rounded-md border border-border/70 bg-card/40 overflow-hidden divide-x divide-border/70';
+const AI_DESTINATIONS = [
+  { name: 'Grok', url: 'https://grok.com/?q=' },
+  { name: 'Claude', url: 'https://claude.ai/new?q=' },
+  { name: 'ChatGPT', url: 'https://chatgpt.com/?q=' },
+  { name: 'Perplexity', url: 'https://www.perplexity.ai/search?q=' },
+];
 
-const SPLIT_SEGMENT_CLASS =
-  'inline-flex h-9 sm:h-8 items-center gap-1.5 px-2.5 text-xs font-medium text-foreground/90 hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap';
+const ACTION_BUTTON_CLASS =
+  'inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border/70 bg-card/40 px-2.5 text-xs font-medium text-foreground/90 hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap';
 
 /** Stripe/Vercel-inspired utility strip placed beneath documentation page titles. */
 export function PageActionBar({
@@ -105,7 +108,6 @@ export function PageActionBar({
   isExternalOnly = false,
   officialUrl,
   showVoice = false,
-  copyId,
   showCopyPermalink = false,
   exportConfig,
   className,
@@ -115,14 +117,14 @@ export function PageActionBar({
     | { status: 'exporting'; format: 'csv' | 'json' }
     | { status: 'error'; message: string };
 
-  const llmCopyFeedback = useTransientFeedback<boolean>(1800);
+  const markdownCopyFeedback = useTransientFeedback<boolean>(1800);
   const promptCopyFeedback = useTransientFeedback<boolean>(1800);
-  const quickCopyFeedback = useTransientFeedback<'id' | 'link'>(1800);
+  const linkCopyFeedback = useTransientFeedback<boolean>(1800);
   const agentCopyFeedback = useTransientFeedback<string>(1800);
   const [exportState, setExportState] = React.useState<ExportState>({ status: 'idle' });
   const [agentOpen, setAgentOpen] = React.useState(false);
 
-  const copyingLlmRef = React.useRef(false);
+  const copyingMarkdownRef = React.useRef(false);
   const mountedRef = React.useRef(true);
   React.useEffect(() => {
     mountedRef.current = true;
@@ -131,9 +133,9 @@ export function PageActionBar({
     };
   }, []);
 
-  const llmCopied = llmCopyFeedback.value === true;
+  const markdownCopied = markdownCopyFeedback.value === true;
   const promptCopied = promptCopyFeedback.value === true;
-  const copiedQuick = quickCopyFeedback.value;
+  const linkCopied = linkCopyFeedback.value;
   const copiedAgentKey = agentCopyFeedback.value;
   const isExporting = exportState.status === 'exporting';
 
@@ -211,11 +213,11 @@ export function PageActionBar({
     },
   ];
 
-  const handleCopyForLlm = async () => {
-    if (copyingLlmRef.current) return;
-    copyingLlmRef.current = true;
+  const handleCopyMarkdown = async () => {
+    if (copyingMarkdownRef.current) return;
+    copyingMarkdownRef.current = true;
     try {
-      let text = isExternalOnly ? externalPrompt : markdown;
+      let text = markdown;
       if (!text && markdownUrl) {
         try {
           const res = await fetch(markdownUrl);
@@ -233,10 +235,10 @@ export function PageActionBar({
       }
 
       if ((await copyText(text)) && mountedRef.current) {
-        llmCopyFeedback.trigger(true);
+        markdownCopyFeedback.trigger(true);
       }
     } finally {
-      copyingLlmRef.current = false;
+      copyingMarkdownRef.current = false;
     }
   };
 
@@ -246,15 +248,9 @@ export function PageActionBar({
     }
   };
 
-  const handleQuickCopy = async (kind: 'id' | 'link') => {
-    const value =
-      kind === 'id'
-        ? copyId ?? pageTitle
-        : typeof window !== 'undefined'
-          ? window.location.href
-          : resolvedMarkdownAbsoluteUrl?.replace(/\.md$/, '') ?? SITE_ORIGIN;
-    if ((await copyText(value)) && mountedRef.current) {
-      quickCopyFeedback.trigger(kind);
+  const handleCopyPermalink = async () => {
+    if ((await copyText(window.location.href)) && mountedRef.current) {
+      linkCopyFeedback.trigger(true);
     }
   };
 
@@ -295,214 +291,153 @@ export function PageActionBar({
   };
 
   const encodedPrompt = encodeURIComponent(externalPrompt);
-  const showPageSection = Boolean(markdownUrl || !isExternalOnly || copyId || showCopyPermalink);
   const showAgentApiLink = markdownUrl !== '/agent-api.md';
 
   return (
     <>
       <div className={cn('flex flex-wrap items-center gap-2 pt-0.5 text-xs', className)}>
-        <div className={SPLIT_PILL_CLASS}>
-          {(markdown || markdownUrl || isExternalOnly) && (
-            <button type="button" className={SPLIT_SEGMENT_CLASS} onClick={handleCopyForLlm}>
-              {llmCopied ? (
-                <Check className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              )}
-              <span>{llmCopied ? 'Copied' : isExternalOnly ? 'Copy prompt' : 'Copy page'}</span>
-            </button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label="More page, export, and AI actions"
-              title="Markdown, export, AI apps, and MCP setup"
-              className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
-            >
-              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-60">
-              {showPageSection && (
-                <>
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                    Page &amp; Markdown
-                  </DropdownMenuLabel>
-                  {markdownUrl && (
-                    <DropdownMenuItem
-                      className="py-2 text-xs"
-                      render={<a href={markdownUrl} />}
-                    >
-                      <FileCode2 className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-                      <span>View as Markdown</span>
-                    </DropdownMenuItem>
-                  )}
-                  {!isExternalOnly && (
-                    <DropdownMenuItem
-                      className="py-2 text-xs"
-                      onSelect={() => void handleCopyPrompt()}
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-                      <span>{promptCopied ? 'Prompt copied' : 'Copy AI prompt'}</span>
-                    </DropdownMenuItem>
-                  )}
-                  {copyId && (
-                    <DropdownMenuItem
-                      className="py-2 text-xs"
-                      onSelect={() => void handleQuickCopy('id')}
-                    >
-                      {copiedQuick === 'id' ? (
-                        <Check className="h-3.5 w-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-                      )}
-                      <span>{copiedQuick === 'id' ? 'Copied ID' : `Copy ${copyId}`}</span>
-                    </DropdownMenuItem>
-                  )}
-                  {showCopyPermalink && (
-                    <DropdownMenuItem
-                      className="py-2 text-xs"
-                      onSelect={() => void handleQuickCopy('link')}
-                    >
-                      {copiedQuick === 'link' ? (
-                        <Check className="h-3.5 w-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
-                      ) : (
-                        <LinkIcon className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-                      )}
-                      <span>{copiedQuick === 'link' ? 'Copied permalink' : 'Copy permalink'}</span>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuSeparator />
-                </>
-              )}
+        <DropdownMenu>
+          <DropdownMenuTrigger className={ACTION_BUTTON_CLASS}>
+            <span>{controlSlug ? 'Control actions' : 'Page actions'}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+              Page &amp; Markdown
+            </DropdownMenuLabel>
+            {markdownUrl && (
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                render={<a href={markdownUrl} />}
+              >
+                <FileCode2 className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                <span>View as Markdown</span>
+              </DropdownMenuItem>
+            )}
+            {!isExternalOnly && (markdown || markdownUrl) && (
+              <DropdownMenuItem className="py-2 text-xs" onSelect={() => void handleCopyMarkdown()}>
+                <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                <span>{markdownCopied ? 'Markdown copied' : 'Copy Markdown'}</span>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem className="py-2 text-xs" onSelect={() => void handleCopyPrompt()}>
+              <Copy className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+              <span>{promptCopied ? 'Prompt copied' : 'Copy AI prompt'}</span>
+            </DropdownMenuItem>
+            {showCopyPermalink && (
+              <DropdownMenuItem
+                className="py-2 text-xs"
+                onSelect={() => void handleCopyPermalink()}
+              >
+                {linkCopied ? (
+                  <Check className="h-3.5 w-3.5 mr-2 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <LinkIcon className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span>{linkCopied ? 'Copied permalink' : 'Copy permalink'}</span>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
 
-              {exportConfig && (
-                <>
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                    Export Controls
-                    {exportConfig.controlCount !== undefined && (
-                      <span className="ml-1 font-mono font-normal">
-                        ({exportConfig.controlCount}
-                        {exportFilterLabel ? ` · ${exportFilterLabel}` : ''})
-                      </span>
-                    )}
-                  </DropdownMenuLabel>
-                  {exportOfficialUrl ? (
-                    <DropdownMenuItem
-                      className="py-2 text-xs"
-                      render={
-                        <a
-                          href={exportOfficialUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        />
-                      }
-                    >
-                      <Download className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
-                      <span>{getOfficialDownloadLabel(exportConfig.config.id, exportConfig.config)}</span>
-                      <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-                    </DropdownMenuItem>
-                  ) : (
-                    <>
-                      <DropdownMenuItem
-                        className="py-2 text-xs"
-                        disabled={isExporting}
-                        onSelect={() => void handleExport('csv')}
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <span>
-                          {exportState.status === 'exporting' && exportState.format === 'csv'
-                            ? 'Exporting CSV…'
-                            : 'Export CSV'}
-                        </span>
-                        <span className="ml-auto text-[11px] text-muted-foreground">Sheets</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        className="py-2 text-xs"
-                        disabled={isExporting}
-                        onSelect={() => void handleExport('json')}
-                      >
-                        <FileJson className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                        <span>
-                          {exportState.status === 'exporting' && exportState.format === 'json'
-                            ? 'Exporting JSON…'
-                            : 'Export JSON'}
-                        </span>
-                        <span className="ml-auto text-[11px] text-muted-foreground">API / GRC</span>
-                      </DropdownMenuItem>
-                      {exportState.status === 'error' && (
-                        <div className="px-2 py-1.5 text-[11px] text-destructive" role="alert">
-                          {exportState.message}
-                        </div>
-                      )}
-                    </>
+            {exportConfig && (
+              <>
+                <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                  Export Controls
+                  {exportConfig.controlCount !== undefined && (
+                    <span className="ml-1 font-mono font-normal">
+                      ({exportConfig.controlCount}
+                      {exportFilterLabel ? ` · ${exportFilterLabel}` : ''})
+                    </span>
                   )}
-                  <DropdownMenuSeparator />
+                </DropdownMenuLabel>
+                {exportOfficialUrl ? (
+                  <DropdownMenuItem
+                    className="py-2 text-xs"
+                    render={
+                      <a
+                        href={exportOfficialUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      />
+                    }
+                  >
+                    <Download className="h-3.5 w-3.5 mr-2 text-muted-foreground" aria-hidden="true" />
+                    <span>{getOfficialDownloadLabel(exportConfig.config.id, exportConfig.config)}</span>
+                    <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
+                  </DropdownMenuItem>
+                ) : (
+                  <>
+                    <DropdownMenuItem
+                    className="py-2 text-xs"
+                    disabled={isExporting}
+                    onSelect={() => void handleExport('csv')}
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>
+                      {exportState.status === 'exporting' && exportState.format === 'csv'
+                        ? 'Exporting CSV…'
+                        : 'Export CSV'}
+                    </span>
+                    <span className="ml-auto text-[11px] text-muted-foreground">Sheets</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="py-2 text-xs"
+                    disabled={isExporting}
+                    onSelect={() => void handleExport('json')}
+                  >
+                    <FileJson className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                    <span>
+                      {exportState.status === 'exporting' && exportState.format === 'json'
+                        ? 'Exporting JSON…'
+                        : 'Export JSON'}
+                    </span>
+                    <span className="ml-auto text-[11px] text-muted-foreground">API / GRC</span>
+                  </DropdownMenuItem>
+                  {exportState.status === 'error' && (
+                    <div className="px-2 py-1.5 text-[11px] text-destructive" role="alert">
+                      {exportState.message}
+                    </div>
+                  )}
                 </>
-              )}
+                )}
+                <DropdownMenuSeparator />
+              </>
+            )}
 
-              <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
-                Open in AI
-              </DropdownMenuLabel>
+            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+              Open in AI
+            </DropdownMenuLabel>
+            {AI_DESTINATIONS.map(({ name, url }) => (
               <DropdownMenuItem
+                key={name}
                 className="py-2 text-xs"
-                render={
-                  <a
-                    href={`https://claude.ai/new?q=${encodedPrompt}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
+                render={<a href={url + encodedPrompt} target="_blank" rel="noopener noreferrer" />}
               >
-                <span>Open in Claude</span>
+                <span>Open in {name}</span>
                 <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
               </DropdownMenuItem>
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="py-2 text-xs" onSelect={() => setAgentOpen(true)}>
+              <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
+              <span>Connect agent / MCP…</span>
+            </DropdownMenuItem>
+            {showAgentApiLink && (
               <DropdownMenuItem
                 className="py-2 text-xs"
-                render={
-                  <a
-                    href={`https://chatgpt.com/?q=${encodedPrompt}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
+                render={<a href="/agent-api" />}
               >
-                <span>Open in ChatGPT</span>
+                <span>Agent API &amp; SKILL.md</span>
                 <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="py-2 text-xs"
-                render={
-                  <a
-                    href={`https://www.perplexity.ai/search?q=${encodedPrompt}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
-              >
-                <span>Open in Perplexity</span>
-                <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="py-2 text-xs" onSelect={() => setAgentOpen(true)}>
-                <Bot className="h-3.5 w-3.5 mr-2 text-primary" aria-hidden="true" />
-                <span>Connect agent / MCP…</span>
-              </DropdownMenuItem>
-              {showAgentApiLink && (
-                <DropdownMenuItem
-                  className="py-2 text-xs"
-                  render={<a href="/agent-api" />}
-                >
-                  <span>Agent API &amp; SKILL.md</span>
-                  <ExternalLink className="h-3 w-3 ml-auto text-muted-foreground" aria-hidden="true" />
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {showVoice && (
           <button
             type="button"
-            className={cn(SPLIT_SEGMENT_CLASS, 'h-11 rounded-md border border-border/70 bg-card/40')}
+            className={ACTION_BUTTON_CLASS}
             data-ai-chat-trigger=""
             data-ai-tab="voice"
             data-ai-framework-id={frameworkId}

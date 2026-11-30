@@ -5,6 +5,8 @@ import {
   type CrosswalkStats,
 } from '@/lib/client-framework-data';
 
+import { mappingPairUrl } from '@/lib/compliance-explorer/mapping-links';
+
 interface CellData {
   source: string;
   target: string;
@@ -126,7 +128,7 @@ export function CoverageMatrix() {
         </div>
         <span className="text-sm text-muted-foreground">More mappings</span>
       </div>
-      <p className="text-xs text-muted-foreground text-center">Diagonal cells = self-mapping (100% coverage)</p>
+      <p className="text-xs text-muted-foreground text-center">Select a populated cell to see its control mappings.</p>
 
       {/* Matrix */}
       <div className="overflow-x-auto">
@@ -185,13 +187,16 @@ export function CoverageMatrix() {
                         }}
                         onMouseLeave={() => setHoveredCell(null)}
                       >
-                        <div
-                          className={`w-8 h-8 ${isSame || count > 0 ? 'cursor-pointer hover:ring-2 hover:ring-primary' : ''}`}
-                          style={{
-                            backgroundColor: isSame ? getCellColor(maxCount) : getCellColor(count),
-                            opacity: isSame ? 0.85 : 1,
-                          }}
-                        />
+                        {!isSame && count > 0 ? (
+                          <a
+                            href={mappingPairUrl(rowNode.id, colNode.id)}
+                            aria-label={`${rowNode.name} to ${colNode.name}, ${count} mappings`}
+                            className="block h-8 w-8 hover:ring-2 focus-visible:ring-2 ring-inset ring-primary"
+                            style={{ backgroundColor: getCellColor(count) }}
+                          />
+                        ) : (
+                          <div className="h-8 w-8" style={{ backgroundColor: isSame ? getCellColor(maxCount) : undefined, opacity: 0.85 }} />
+                        )}
                       </td>
                     );
                   })}
@@ -218,7 +223,7 @@ export function CoverageMatrix() {
           </div>
           <div className="text-muted-foreground text-sm">
             {hoveredCell.source === hoveredCell.target
-              ? 'Self — 100% coverage'
+              ? 'Same framework'
               : hoveredCell.count > 0
                 ? <>{hoveredCell.count.toLocaleString()} mappings</>
                 : 'No direct crosswalk'}
@@ -228,7 +233,7 @@ export function CoverageMatrix() {
 
       {/* Summary */}
       <p className="text-center text-sm text-muted-foreground">
-        Showing crosswalk density between {nodes.length} frameworks. Hover over cells for details.
+        Showing crosswalk density between {nodes.length} frameworks.
       </p>
     </div>
   );

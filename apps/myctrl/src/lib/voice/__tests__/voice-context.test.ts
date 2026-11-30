@@ -8,7 +8,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('uses the page slug to retrieve the control and its crosswalks', async () => {
   const page = { frameworkId: 'nist-800-53-r5', controlSlug: 'ac-2-6' };
+  vi.stubGlobal('document', new EventTarget());
   vi.stubGlobal('fetch', async (url: string) => {
+    if (url === '/data/mapping-controls.json') return Response.json({ 'nist-800-53-r5': ['AC-2(6)'] });
     if (url === '/api/search/crosswalk-index.json') return Response.json({
       pairs: [['nist-800-53-r5', 'example', { 'AC-2(6)': ['TEST-1'] }, {}]],
       bridge: [],

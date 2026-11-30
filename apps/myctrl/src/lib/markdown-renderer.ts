@@ -3,6 +3,7 @@
  * Used by llms.txt, llms-full.txt, and per-framework .md endpoints.
  */
 
+import { FRAMEWORK_COMPARISON_URL } from './compliance-explorer/framework-comparison';
 import {
   getAllFrameworkIds,
   getFrameworkConfig,
@@ -317,8 +318,7 @@ export function renderCrosswalkMarkdown(): string {
   lines.push('');
   lines.push('> Browse and navigate mappings between security and compliance frameworks.');
   lines.push('');
-  lines.push(`Browse interactively: ${SITE_URL}/crosswalk`);
-  lines.push(`Visualize relationships: ${SITE_URL}/crosswalk/visualize`);
+  lines.push(`Browse mappings in Explore: ${SITE_URL}/explore/#mappings`);
   lines.push('');
   lines.push('## Available Mapping Pairs');
   lines.push('');
@@ -390,14 +390,9 @@ export function renderCompareMarkdown(): string {
 
 > Side-by-side comparison of security and compliance frameworks.
 
-Compare interactively: ${SITE_URL}/compare
+Compare up to three frameworks in [Explore](${SITE_URL}${FRAMEWORK_COMPARISON_URL}). Ask “Compare GDPR and HIPAA” or choose frameworks from the picker.
 
-The comparison tool lets you select two or more frameworks and view them side-by-side, comparing:
-
-- **Control counts** and family structures
-- **Scope and applicability** (who must comply)
-- **Baselines and maturity levels** (where applicable)
-- **Tags and categories** (Federal, AI, Privacy, Enterprise, International)
+The comparison includes versions, control counts, family breakdowns, available control mappings, and CSV and JSON exports.
 
 All ${getActiveFrameworks().length} frameworks and ${getActiveRiskLists().length} risk lists are available for comparison.
 `;

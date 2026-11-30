@@ -41,7 +41,7 @@ curl -s https://myctrl.tools/.well-known/agent-skills/index.json
 
 ## Markdown endpoints
 
-Every page exposes a sibling \`.md\` URL (\`Content-Type: text/markdown; charset=utf-8\`); control pages also honor \`Accept: text/markdown\`, \`Link\` alternate headers, and **Copy page**.
+Every page exposes a sibling \`.md\` URL (\`Content-Type: text/markdown; charset=utf-8\`); control pages also honor \`Accept: text/markdown\`, \`Link\` alternate headers, and a **Copy Markdown** option under **Control actions**.
 
 | Resource | URL Pattern | Example |
 | --- | --- | --- |

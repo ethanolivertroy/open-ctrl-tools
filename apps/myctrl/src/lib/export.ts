@@ -78,7 +78,7 @@ function getCSVHeaders(controls: Control[], frameworkId: string): string[] {
 }
 
 // Escape CSV value (handle quotes and commas)
-function escapeCSV(value: unknown): string {
+export function escapeCSV(value: unknown): string {
   if (value === null || value === undefined) return '';
   const str = String(value);
   if (str.includes(',') || str.includes('"') || str.includes('\n')) {

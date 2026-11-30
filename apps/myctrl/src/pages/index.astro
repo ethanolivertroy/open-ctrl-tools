@@ -1,18 +1,11 @@
 ---
+import { Images, Pause, Play } from 'lucide-react';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { CosmosBackground } from '../components/hero/CosmosBackground';
 import { HeroSearch } from '../components/hero/HeroSearch';
+import { FRAMEWORK_COMPARISON_URL } from '../lib/compliance-explorer/framework-comparison';
+import { MAPPING_BROWSER_URL } from '../lib/compliance-explorer/mapping-links';
 
 export const prerender = true;
-
-const domains = [
-  { title: 'US Federal & GovCloud', href: '/us-federal' },
-  { title: 'AI Governance & Safety', href: '/ai' },
-  { title: 'OWASP & AppSec', href: '/owasp' },
-  { title: 'Privacy & Risk', href: '/privacy' },
-  { title: 'International & ISO', href: '/international' },
-  { title: 'Playbooks', href: '/playbooks' },
-];
 ---
 
 <BaseLayout
@@ -20,48 +13,281 @@ const domains = [
   description="Search and compare security frameworks, control baselines, crosswalk matrices, playbooks, and a gap analysis demo."
   showSidebar={false}
 >
-  {/* Deep-space backdrop: fixed behind the whole page, composed around the hero */}
-  <CosmosBackground client:idle slot="background" />
+  <div class="home-sections">
+    <div id="home-landscape" aria-hidden="true"><canvas id="scene-motion"></canvas></div>
 
-  {/* Hero; the planet rises beside the copy */}
-  <section
-    data-cosmos-anchor
-    class="relative min-h-[22rem] sm:min-h-[26rem] lg:min-h-[28rem] flex items-center"
-  >
-    <div class="relative z-10 container mx-auto px-4 pt-12 pb-10 sm:py-16 max-w-6xl">
-      <div data-cosmos-copy class="max-w-3xl space-y-6">
-        <h1 class="cosmos-legible max-w-2xl text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.06] text-foreground">
-          Security controls, without the PDFs.
-        </h1>
-
+    <section class="chapter home-hero" aria-labelledby="home-title">
+      <div class="home-copy">
+        <hgroup>
+          <h1 id="home-title">
+            <span>my control tools</span>
+            <span>are now yours</span>
+          </h1>
+          <p>An open-source reference for security controls.</p>
+        </hgroup>
         <HeroSearch client:load />
       </div>
-    </div>
-  </section>
-
-  {/* Domain index */}
-  <section class="container mx-auto px-4 pt-4 pb-16 max-w-6xl space-y-5">
-    <div class="flex items-end justify-between gap-4 border-b border-border/50 pb-4">
-      <h2 class="text-2xl font-semibold tracking-tight">Domains</h2>
-      <a href="/all" class="text-xs font-mono text-muted-foreground hover:text-primary transition-colors">
-        Browse all &rarr;
+      <a class="scroll-link" href="#compare-frameworks" aria-label="Scroll to framework comparisons">
+        <span aria-hidden="true">↓</span>
       </a>
-    </div>
+      <div class="scene-controls">
+        <button id="scene-playback" type="button" aria-label="Pause background animation" hidden>
+          <span class="scene-icon" aria-hidden="true">
+            <Pause size={13} className="pause-glyph" /><Play size={13} className="play-glyph" />
+          </span>
+        </button>
+        <button id="next-scene" type="button" aria-label="Next background" hidden>
+          <span class="scene-icon"><Images size={15} strokeWidth={1.75} aria-hidden="true" /></span>
+        </button>
+      </div>
+      <span id="scene-status" class="sr-only" role="status"></span>
+    </section>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      {domains.map((d) => (
-        <a
-          href={d.href}
-          class="group flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/90 px-4 py-3.5 hover:border-foreground/35 hover:bg-card transition-colors"
-        >
-          <span class="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
-            {d.title}
-          </span>
-          <span class="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors" aria-hidden="true">
-            &rarr;
-          </span>
-        </a>
-      ))}
-    </div>
-  </section>
+    <script is:inline>
+      (() => {
+        const landscape = document.getElementById('home-landscape');
+        const next = document.getElementById('next-scene');
+        const status = document.getElementById('scene-status');
+        const scenes = ['nebula-veil', 'whirlpool', 'ring-shadow', 'orbital-horizon'];
+        const choiceKey = 'myctrl-home-scene';
+        const firstDay = Date.UTC(2026, 10, 30);
+        let choice;
+
+        function readPreferences() {
+          try {
+            landscape.hidden = localStorage.getItem('myctrl-sky-mode') === 'off';
+            choice = JSON.parse(localStorage.getItem(choiceKey));
+          } catch { /* The control also works in memory when storage is unavailable. */ }
+          next.hidden = landscape.hidden;
+        }
+
+        function updateScene(advance = false) {
+          const now = new Date();
+          // Count local calendar dates as whole days across daylight saving changes.
+          const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+          const days = (day - firstDay) / 86_400_000;
+          const dailyIndex = ((days % scenes.length) + scenes.length) % scenes.length;
+          const savedIndex = choice?.day === day ? scenes.indexOf(choice.scene) : -1;
+          let index = savedIndex < 0 ? dailyIndex : savedIndex;
+          if (advance) {
+            index = (index + 1) % scenes.length;
+            choice = { day, scene: scenes[index] };
+            try { localStorage.setItem(choiceKey, JSON.stringify(choice)); } catch { /* In-memory choice is enough. */ }
+          }
+
+          const scene = scenes[index];
+          const name = scene.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' ');
+          landscape.dataset.scene = scene;
+          landscape.style.setProperty('--scene-desktop', `url('/img/${scene}.webp')`);
+          landscape.style.setProperty('--scene-portrait', `url('/img/${scene}-portrait.webp')`);
+          next.title = `Next background · Current: ${name}`;
+          if (advance) status.textContent = `${name} background`;
+        }
+
+        readPreferences();
+        updateScene();
+        next.addEventListener('click', () => updateScene(true));
+        window.addEventListener('pageshow', event => {
+          if (event.persisted) { readPreferences(); updateScene(); }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) updateScene();
+        });
+        window.addEventListener('storage', event => {
+          if (event.key === choiceKey || event.key === 'myctrl-sky-mode' || event.key === null) {
+            readPreferences();
+            updateScene();
+          }
+        });
+
+      })();
+    </script>
+
+    <script>
+      import { initHomeMotion } from '../lib/home-scene-motion';
+      const landscape = document.getElementById('home-landscape');
+      const canvas = document.querySelector<HTMLCanvasElement>('#scene-motion');
+      const playback = document.querySelector<HTMLButtonElement>('#scene-playback');
+      if (landscape && canvas && playback) initHomeMotion(landscape, canvas, playback);
+    </script>
+
+    <section id="compare-frameworks" class="chapter" aria-labelledby="compare-title">
+      <div class="chapter-copy">
+        <h2 id="compare-title">See where frameworks overlap.</h2>
+        <p>Compare control families side by side, or trace a control from one standard to another.</p>
+        <div class="chapter-links">
+          <a href={FRAMEWORK_COMPARISON_URL}>Compare frameworks <span aria-hidden="true">→</span></a>
+          <a href={MAPPING_BROWSER_URL}>Browse crosswalks <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="assess-readiness" class="chapter" aria-labelledby="assess-title">
+      <div class="chapter-copy">
+        <h2 id="assess-title">Find the gaps.</h2>
+        <p>Try a sample assessment against FedRAMP 20x or NIST CSF. Mark the requirements you meet and see where work remains.</p>
+        <div class="chapter-links">
+          <a href="/assess">Try the assessment demo <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+  </div>
 </BaseLayout>
+
+<style>
+  #home-landscape {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--color-background);
+  }
+  #home-landscape::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-primary);
+    mask: var(--scene-desktop, url('/img/nebula-veil.webp')) center 72% / cover no-repeat;
+    image-rendering: pixelated;
+  }
+  #scene-motion {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 72%;
+    image-rendering: pixelated;
+    visibility: hidden;
+  }
+  #home-landscape { color: var(--color-primary); }
+  #home-landscape.motion-ready::before { visibility: hidden; }
+  .motion-ready #scene-motion { visibility: visible; }
+  @keyframes veil-drift {
+    from { transform: none; }
+    to { transform: translate(-5%, -3%) scale(1.18); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #home-landscape[data-scene="nebula-veil"] #scene-motion {
+      animation: veil-drift 1s linear var(--scene-delay, 0s) both paused;
+    }
+  }
+  @media (orientation: portrait) {
+    #home-landscape::before { mask-image: var(--scene-portrait, url('/img/nebula-veil-portrait.webp')); }
+  }
+  @media (min-width: 48rem) {
+    #home-landscape::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--color-background) 62%, transparent) 18%, transparent 72%);
+    }
+  }
+  :global(.app-shell:has(#home-landscape) footer) { background: var(--color-background); }
+
+  .chapter {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: max(28rem, 84svh);
+    padding: 5rem clamp(0.25rem, 2vw, 1.5rem);
+    scroll-margin-top: var(--header-height);
+  }
+  .home-hero {
+    min-height: max(23rem, calc(90svh - var(--header-height)));
+    padding-bottom: max(6.5rem, 16svh);
+  }
+  .home-copy, .chapter-copy {
+    display: grid;
+    width: min(100%, 36rem);
+    min-width: 0;
+    gap: clamp(1.5rem, 3.5vw, 2.25rem);
+  }
+  h1, h2 {
+    font-weight: 600;
+    letter-spacing: -0.06em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+  h1 { font-size: clamp(2.5rem, 7.5vw, 4.75rem); }
+  h1 span { display: block; }
+  h1 span + span { color: color-mix(in srgb, var(--ctp-text) 72%, var(--ctp-mauve)); }
+  hgroup p { margin-top: 1rem; color: var(--ctp-subtext1); text-wrap: pretty; }
+  h2 { font-size: clamp(2.3rem, 5vw, 4rem); }
+  .chapter-copy { max-width: 31rem; gap: 1.25rem; }
+  .chapter-copy p { max-width: 40ch; color: var(--ctp-subtext1); line-height: 1.6; }
+  .chapter-links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  .chapter-links a, .scroll-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: .45em;
+    color: var(--ctp-text);
+  }
+  .chapter-links a {
+    font-weight: 550;
+    font-size: .9375rem;
+    text-decoration: underline;
+    text-decoration-color: var(--ctp-overlay0);
+    text-underline-offset: .32em;
+  }
+  .chapter-links a:hover { text-decoration-color: currentColor; }
+  .scroll-link {
+    position: absolute;
+    bottom: 1rem;
+    left: clamp(0.25rem, 2vw, 1.5rem);
+    width: 44px;
+    justify-content: center;
+    border: 1px solid var(--ctp-surface2);
+    border-radius: 50%;
+    font-size: 1.25rem;
+  }
+  .scroll-link:hover { background: var(--ctp-mantle); }
+  .scene-controls {
+    display: flex;
+    position: absolute;
+    bottom: 1rem;
+    right: clamp(0.25rem, 2vw, 1.5rem);
+  }
+  .scene-controls button {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  #scene-playback:not([data-paused="true"]) :global(.play-glyph),
+  #scene-playback[data-paused="true"] :global(.pause-glyph) { display: none; }
+  .scene-controls button:not([hidden]) { display: grid; place-items: center; }
+  .scene-icon {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--ctp-surface2);
+    border-radius: 50%;
+    background: var(--ctp-mantle);
+    color: var(--ctp-subtext1);
+  }
+  .scene-controls button:is(:hover, :focus-visible) .scene-icon { color: var(--ctp-text); border-color: var(--ctp-overlay1); }
+  .chapter a:focus-visible, .scene-controls button:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
+
+  @media (max-width: 47.99rem), (max-width: 65rem) and (max-aspect-ratio: 1/1) {
+    .home-copy, .chapter-copy { position: relative; isolation: isolate; }
+    #home-landscape:not([hidden]) ~ .chapter :is(.home-copy, .chapter-copy)::before {
+      content: "";
+      position: absolute;
+      inset: -.75rem -.4rem;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--color-background);
+      box-shadow: 0 0 0 .45rem var(--color-background);
+      filter: blur(.65rem);
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .home-copy { width: min(68%, 36rem); }
+    .chapter-copy { width: min(52%, 31rem); }
+  }
+</style>
