@@ -12,6 +12,17 @@ async function openDb(): Promise<MyCtrlDB> {
   return getDb();
 }
 
+async function runInTransaction<T>(
+  db: MyCtrlDB,
+  tables: any,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (typeof db.transaction === 'function') {
+    return db.transaction('rw', tables, fn);
+  }
+  return fn();
+}
+
 function makeAssessmentStatusId(assessmentId: string, frameworkId: string, controlId: string): string {
   return `${assessmentId}:${frameworkId}:${controlId}`;
 }
@@ -27,17 +38,20 @@ export async function createAssessment(
   if (typeof window === 'undefined') throw new Error('Not in browser');
   const db = await openDb();
   const resolvedProjectId = projectId ?? await getActiveProjectId();
+  const now = Date.now();
   const assessment: Assessment = {
     id: crypto.randomUUID(),
     projectId: resolvedProjectId,
     name,
     description,
     targetFrameworks,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
+    createdAt: now,
+    updatedAt: now,
   };
-  await db.assessments.put(assessment);
-  await db.projects.update(resolvedProjectId, { updatedAt: Date.now() });
+  await runInTransaction(db, [db.assessments, db.projects], async () => {
+    await db.assessments.put(assessment);
+    await db.projects.update(resolvedProjectId, { updatedAt: now });
+  });
   return assessment;
 }
 
@@ -56,49 +70,66 @@ export async function getAssessments(projectId?: string): Promise<Assessment[]> 
 export async function deleteAssessment(assessmentId: string): Promise<void> {
   if (typeof window === 'undefined') return;
   const db = await openDb();
-  const assessment = await db.assessments.get(assessmentId);
-  await db.controlStatuses.where('assessmentId').equals(assessmentId).delete();
-  await db.assessmentCryptoModules.where('assessmentId').equals(assessmentId).delete();
-  await db.assessments.delete(assessmentId);
-  if (assessment?.projectId) {
-    await db.projects.update(assessment.projectId, { updatedAt: Date.now() });
-  }
+  await runInTransaction(
+    db,
+    [db.assessments, db.controlStatuses, db.assessmentCryptoModules, db.agentConversations, db.projects],
+    async () => {
+      const assessment = await db.assessments.get(assessmentId);
+      await db.controlStatuses.where('assessmentId').equals(assessmentId).delete();
+      await db.assessmentCryptoModules.where('assessmentId').equals(assessmentId).delete();
+      if (db.agentConversations) {
+        const conversations = await db.agentConversations.toArray();
+        const ids = conversations
+          .filter((c) => c.assessmentId === assessmentId)
+          .map((c) => c.id);
+        if (ids.length > 0) {
+          await db.agentConversations.bulkDelete(ids);
+        }
+      }
+      await db.assessments.delete(assessmentId);
+      if (assessment?.projectId) {
+        await db.projects.update(assessment.projectId, { updatedAt: Date.now() });
+      }
+    },
+  );
 }
 
 export async function duplicateAssessment(sourceId: string, newName: string): Promise<Assessment> {
   if (typeof window === 'undefined') throw new Error('Not in browser');
   const db = await openDb();
-  const source = await db.assessments.get(sourceId);
-  if (!source) throw new Error(`Assessment ${sourceId} not found`);
+  return runInTransaction(db, [db.assessments, db.controlStatuses, db.projects], async () => {
+    const source = await db.assessments.get(sourceId);
+    if (!source) throw new Error(`Assessment ${sourceId} not found`);
 
-  const now = Date.now();
-  const newAssessment: Assessment = {
-    id: crypto.randomUUID(),
-    projectId: source.projectId,
-    name: newName,
-    description: source.description,
-    targetFrameworks: [...source.targetFrameworks],
-    createdAt: now,
-    updatedAt: now,
-    assessorName: source.assessorName,
-    assessorOrg: source.assessorOrg,
-    systemName: source.systemName,
-    targetBaseline: source.targetBaseline,
-    crosswalkSources: source.crosswalkSources?.map((entry) => ({ ...entry })),
-  };
-  await db.assessments.put(newAssessment);
+    const now = Date.now();
+    const newAssessment: Assessment = {
+      id: crypto.randomUUID(),
+      projectId: source.projectId,
+      name: newName,
+      description: source.description,
+      targetFrameworks: [...source.targetFrameworks],
+      createdAt: now,
+      updatedAt: now,
+      assessorName: source.assessorName,
+      assessorOrg: source.assessorOrg,
+      systemName: source.systemName,
+      targetBaseline: source.targetBaseline,
+      crosswalkSources: source.crosswalkSources?.map((entry) => ({ ...entry })),
+    };
+    await db.assessments.put(newAssessment);
 
-  const statuses = await db.controlStatuses.where('assessmentId').equals(sourceId).toArray();
-  const clonedStatuses = statuses.map(status => ({
-    ...status,
-    id: makeAssessmentStatusId(newAssessment.id, status.frameworkId, status.controlId),
-    assessmentId: newAssessment.id,
-    updatedAt: now,
-  }));
-  await db.controlStatuses.bulkPut(clonedStatuses);
-  await db.projects.update(source.projectId, { updatedAt: now });
+    const statuses = await db.controlStatuses.where('assessmentId').equals(sourceId).toArray();
+    const clonedStatuses = statuses.map(status => ({
+      ...status,
+      id: makeAssessmentStatusId(newAssessment.id, status.frameworkId, status.controlId),
+      assessmentId: newAssessment.id,
+      updatedAt: now,
+    }));
+    await db.controlStatuses.bulkPut(clonedStatuses);
+    await db.projects.update(source.projectId, { updatedAt: now });
 
-  return newAssessment;
+    return newAssessment;
+  });
 }
 
 // === Control Status (assessment-aware) ===
@@ -128,19 +159,21 @@ export async function setControlStatus(
   if (typeof window === 'undefined') return;
   const db = await openDb();
   const id = makeAssessmentStatusId(assessmentId, frameworkId, controlId);
-  const existing = await db.controlStatuses.get(id);
-  await db.controlStatuses.put({
-    id,
-    assessmentId,
-    frameworkId,
-    controlId,
-    status,
-    owner: owner ?? existing?.owner,
-    notes: existing?.notes,
-    updatedAt: Date.now(),
-    autoSuggested: false,
-    autoSuggestSource: existing?.autoSuggestSource,
-    confidence: existing?.confidence,
+  await runInTransaction(db, db.controlStatuses, async () => {
+    const existing = await db.controlStatuses.get(id);
+    await db.controlStatuses.put({
+      id,
+      assessmentId,
+      frameworkId,
+      controlId,
+      status,
+      owner: owner ?? existing?.owner,
+      notes: existing?.notes,
+      updatedAt: Date.now(),
+      autoSuggested: false,
+      autoSuggestSource: existing?.autoSuggestSource,
+      confidence: existing?.confidence,
+    });
   });
 }
 

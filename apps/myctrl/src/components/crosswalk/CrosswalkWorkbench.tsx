@@ -6,17 +6,27 @@ import { LayoutGrid, Compass } from 'lucide-react';
 
 type WorkbenchTab = 'matrix' | 'explorer';
 
+function readTabFromLocation(): WorkbenchTab {
+  if (typeof window === 'undefined') return 'matrix';
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('tab');
+  if (requested === 'explorer' || requested === 'matrix') {
+    return requested;
+  }
+  return window.location.hash === '#explorer' ? 'explorer' : 'matrix';
+}
+
 export function CrosswalkWorkbench() {
-  const [activeTab, setActiveTab] = React.useState<WorkbenchTab>('matrix');
+  const [activeTab, setActiveTab] = React.useState<WorkbenchTab>(readTabFromLocation);
 
   React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requested = params.get('tab');
-    if (requested === 'explorer' || requested === 'matrix') {
-      setActiveTab(requested);
-    } else if (window.location.hash === '#explorer') {
-      setActiveTab('explorer');
-    }
+    const syncFromUrl = () => setActiveTab(readTabFromLocation());
+    window.addEventListener('popstate', syncFromUrl);
+    window.addEventListener('hashchange', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+      window.removeEventListener('hashchange', syncFromUrl);
+    };
   }, []);
 
   const handleTabChange = (next: string) => {
@@ -25,6 +35,9 @@ export function CrosswalkWorkbench() {
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', value);
+      if (value === 'matrix' && url.hash === '#explorer') {
+        url.hash = '';
+      }
       window.history.replaceState({}, '', url.toString());
     } catch {
       // Ignore history errors in restricted contexts

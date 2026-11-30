@@ -5,7 +5,11 @@ import {
   trackSearchQueryExecuted,
   trackSearchSurfaceReady,
 } from '@/lib/search/analytics';
-import { loadUnifiedSearchResources } from '@/lib/search/precomputed-search';
+import {
+  hasUnifiedSearchCache,
+  loadUnifiedSearchResources,
+  type UnifiedSearchResources,
+} from '@/lib/search/precomputed-search';
 import { SearchFilters } from './SearchFilters';
 import { SearchResultCard } from './SearchResultCard';
 
@@ -58,25 +62,37 @@ function setUrlParams(params: {
 }
 
 export function FullPageSearch() {
-  const initial = getUrlParams();
+  const initial = React.useMemo(() => getUrlParams(), []);
   const [query, setQuery] = React.useState(initial.q);
   const [typeFilter, setTypeFilter] = React.useState<SearchEntryType | null>(initial.type);
   const [categoryFilters, setCategoryFilters] = React.useState<string[]>(initial.category);
   const [frameworkFilter, setFrameworkFilter] = React.useState(initial.framework);
   const [displayPage, setDisplayPage] = React.useState(initial.page);
   const debounceRef = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [debouncedQuery, setDebouncedQuery] = React.useState(query);
-  const [searchResources, setSearchResources] = React.useState<Awaited<ReturnType<typeof loadUnifiedSearchResources>> | null>(null);
-  const [loadError, setLoadError] = React.useState<string | null>(null);
+  const prevQueryRef = React.useRef(initial.q);
+  const [debouncedQuery, setDebouncedQuery] = React.useState(initial.q);
+  const [indexState, setIndexState] = React.useState<
+    | { status: 'loading' }
+    | { status: 'ready'; resources: UnifiedSearchResources }
+    | { status: 'error'; message: string }
+  >({ status: 'loading' });
+  const [reloadToken, setReloadToken] = React.useState(0);
   const startedAtRef = React.useRef(now());
+  const initialCacheStatusRef = React.useRef<'warm' | 'cold'>(
+    hasUnifiedSearchCache() ? 'warm' : 'cold',
+  );
   const hasTrackedSurfaceReadyRef = React.useRef(false);
   const hasTrackedFirstQueryRef = React.useRef(false);
 
-  // Debounce query input
+  const searchResources = indexState.status === 'ready' ? indexState.resources : null;
+
+  // Debounce query input — only reset displayPage when query actually changes (preserves deep-linked ?page=N)
   React.useEffect(() => {
+    if (query === prevQueryRef.current) return;
     debounceRef.current = setTimeout(() => {
+      prevQueryRef.current = query;
       setDebouncedQuery(query);
-      setDisplayPage(1); // Reset to page 1 on new query
+      setDisplayPage(1);
     }, 200);
     return () => clearTimeout(debounceRef.current);
   }, [query]);
@@ -94,23 +110,24 @@ export function FullPageSearch() {
 
   React.useEffect(() => {
     let cancelled = false;
+    setIndexState({ status: 'loading' });
 
     void loadUnifiedSearchResources()
       .then((resources) => {
         if (!cancelled) {
-          setSearchResources(resources);
+          setIndexState({ status: 'ready', resources });
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setLoadError('Search index failed to load.');
+          setIndexState({ status: 'error', message: 'Search index failed to load.' });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   React.useEffect(() => {
     if (hasTrackedSurfaceReadyRef.current || !searchResources) {
@@ -121,7 +138,7 @@ export function FullPageSearch() {
     trackSearchSurfaceReady({
       surface: 'full-page',
       durationMs: now() - startedAtRef.current,
-      cacheStatus: 'cold',
+      cacheStatus: initialCacheStatusRef.current,
     });
   }, [searchResources]);
 
@@ -246,7 +263,13 @@ export function FullPageSearch() {
       {/* Filters */}
       <SearchFilters
         typeFilter={typeFilter}
-        onTypeChange={(t) => { setTypeFilter(t); setDisplayPage(1); }}
+        onTypeChange={(t) => {
+          setTypeFilter(t);
+          if (t !== null && t !== 'control') {
+            setFrameworkFilter('');
+          }
+          setDisplayPage(1);
+        }}
         categoryFilters={categoryFilters}
         onCategoryChange={(c) => { setCategoryFilters(c); setDisplayPage(1); }}
         frameworkFilter={frameworkFilter}
@@ -279,7 +302,14 @@ export function FullPageSearch() {
           />
           {query && (
             <button
-              onClick={() => { setQuery(''); setDebouncedQuery(''); }}
+              type="button"
+              onClick={() => {
+                clearTimeout(debounceRef.current);
+                prevQueryRef.current = '';
+                setQuery('');
+                setDebouncedQuery('');
+                setDisplayPage(1);
+              }}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -291,7 +321,13 @@ export function FullPageSearch() {
 
         {/* Result stats */}
         <div className="flex items-center gap-3 mb-4 text-xs text-muted-foreground">
-          <span>{searchResources ? `${results.length.toLocaleString()} result${results.length !== 1 ? 's' : ''}` : 'Loading search index...'}</span>
+          <span>
+            {indexState.status === 'ready'
+              ? `${results.length.toLocaleString()} result${results.length !== 1 ? 's' : ''}`
+              : indexState.status === 'error'
+                ? 'Search unavailable'
+                : 'Loading search index...'}
+          </span>
           {searchTimeMs !== null && debouncedQuery.length > 0 && (
             <span className="text-primary font-mono">
               in {searchTimeMs < 1 ? '<1' : Math.round(searchTimeMs)}ms
@@ -300,11 +336,20 @@ export function FullPageSearch() {
         </div>
 
         {/* Results list */}
-        {!searchResources ? (
+        {indexState.status === 'loading' ? (
           <div className="text-center py-12">
-            <p className="text-muted-foreground">
-              {loadError || 'Preparing search index...'}
-            </p>
+            <p className="text-muted-foreground">Preparing search index...</p>
+          </div>
+        ) : indexState.status === 'error' ? (
+          <div className="text-center py-12 space-y-3">
+            <p className="text-muted-foreground">{indexState.message}</p>
+            <button
+              type="button"
+              onClick={() => setReloadToken((n) => n + 1)}
+              className="px-3 py-1.5 text-xs rounded-md border border-border hover:bg-muted text-foreground"
+            >
+              Retry
+            </button>
           </div>
         ) : displayedResults.length === 0 ? (
           <div className="text-center py-12">

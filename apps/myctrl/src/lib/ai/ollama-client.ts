@@ -54,26 +54,39 @@ export function streamOllamaResponse(
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let fullText = '';
+      let lineBuffer = '';
+
+      const processLine = (rawLine: string) => {
+        const line = rawLine.trim();
+        if (!line) return;
+        try {
+          const data = JSON.parse(line);
+          if (data.message?.content) {
+            fullText += data.message.content;
+            callbacks.onToken(data.message.content);
+          }
+        } catch {
+          // Ignore malformed NDJSON line
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
 
-        const chunk = decoder.decode(value, { stream: true });
-        // Ollama streams JSON objects, one per line
-        const lines = chunk.split('\n').filter(Boolean);
+        lineBuffer += decoder.decode(value, { stream: true });
+        const lines = lineBuffer.split('\n');
+        // Keep the trailing incomplete segment for the next chunk.
+        lineBuffer = lines.pop() ?? '';
 
         for (const line of lines) {
-          try {
-            const data = JSON.parse(line);
-            if (data.message?.content) {
-              fullText += data.message.content;
-              callbacks.onToken(data.message.content);
-            }
-          } catch {
-            // Partial line — will be completed in next chunk
-          }
+          processLine(line);
         }
+      }
+
+      lineBuffer += decoder.decode();
+      if (lineBuffer.trim()) {
+        processLine(lineBuffer);
       }
 
       callbacks.onComplete(fullText);

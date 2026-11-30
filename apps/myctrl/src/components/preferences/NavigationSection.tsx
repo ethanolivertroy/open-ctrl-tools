@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getNavigationScope, setNavigationScope, type NavigationScope } from '@/lib/storage/settings-store';
 
 const OPTIONS: { value: NavigationScope; label: string; description: string }[] = [
@@ -8,14 +8,26 @@ const OPTIONS: { value: NavigationScope; label: string; description: string }[] 
 
 export function NavigationSection() {
   const [scope, setScope] = useState<NavigationScope>('all');
+  const userChangedRef = useRef(false);
 
   useEffect(() => {
-    getNavigationScope().then(setScope);
+    let cancelled = false;
+    getNavigationScope()
+      .then((loaded) => {
+        if (!cancelled && !userChangedRef.current) {
+          setScope(loaded);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleChange = (value: NavigationScope) => {
+    userChangedRef.current = true;
     setScope(value);
-    setNavigationScope(value);
+    void setNavigationScope(value).catch(() => {});
   };
 
   return (

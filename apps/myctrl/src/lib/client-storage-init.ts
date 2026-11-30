@@ -1,6 +1,6 @@
-const MIGRATED_KEY = 'myctrl-dexie-migrated';
+export const MIGRATED_KEY = 'myctrl-dexie-migrated';
 
-const LEGACY_KEYS = [
+export const LEGACY_KEYS = [
   'myctrl-favorite-frameworks',
   'myctrl-control-notes',
   'myctrl-recently-viewed',
@@ -43,6 +43,7 @@ export function initClientStorage(): Promise<void> {
         const { migrateFromLocalStorage } = await import('./storage/local-storage-migration');
         await migrateFromLocalStorage();
       } catch (error) {
+        initPromise = null;
         console.error('Client storage initialization failed:', error);
       }
     })();

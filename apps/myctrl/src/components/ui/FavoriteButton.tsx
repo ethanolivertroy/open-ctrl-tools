@@ -1,5 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { isFavorite, toggleFavorite } from '@/lib/storage/favorites-store';
+
+const FAVORITES_CHANGED_EVENT = 'myctrl:favorites-changed';
+const handledKeyboardToggleEvents = new WeakSet<Event>();
 
 interface FavoriteButtonProps {
   frameworkId: string;
@@ -10,19 +13,75 @@ interface FavoriteButtonProps {
 
 export function FavoriteButton({ frameworkId, className = '', showOnHover = false }: FavoriteButtonProps) {
   const [favorited, setFavorited] = useState(false);
+  const togglingRef = useRef(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    isFavorite(frameworkId).then(setFavorited);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    isFavorite(frameworkId)
+      .then((state) => {
+        if (!cancelled) setFavorited(state);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [frameworkId]);
 
-  // Handle keyboard shortcut (F key)
+  const performToggle = useCallback(async () => {
+    if (togglingRef.current) return;
+    togglingRef.current = true;
+    try {
+      const newState = await toggleFavorite(frameworkId);
+      if (mountedRef.current) {
+        setFavorited(newState);
+      }
+      document.dispatchEvent(
+        new CustomEvent(FAVORITES_CHANGED_EVENT, {
+          detail: { frameworkId, favorited: newState },
+        }),
+      );
+    } catch {
+      // Preserve existing state on storage error
+    } finally {
+      togglingRef.current = false;
+    }
+  }, [frameworkId]);
+
+  // Sync across multiple FavoriteButton instances for the same framework
+  useEffect(() => {
+    const handleFavoritesChanged = (
+      e: CustomEvent<{ frameworkId: string; favorited: boolean }>,
+    ) => {
+      if (e.detail.frameworkId === frameworkId) {
+        setFavorited(e.detail.favorited);
+      }
+    };
+    document.addEventListener(FAVORITES_CHANGED_EVENT, handleFavoritesChanged as EventListener);
+    return () => {
+      document.removeEventListener(
+        FAVORITES_CHANGED_EVENT,
+        handleFavoritesChanged as EventListener,
+      );
+    };
+  }, [frameworkId]);
+
+  // Handle keyboard shortcut (F key) — claim the event so duplicate mounted buttons don't double-toggle
   const handleKeyboardToggle = useCallback(
     (e: CustomEvent<{ frameworkId: string }>) => {
-      if (e.detail.frameworkId === frameworkId) {
-        toggleFavorite(frameworkId).then(newState => setFavorited(newState));
-      }
+      if (e.detail.frameworkId !== frameworkId) return;
+      if (handledKeyboardToggleEvents.has(e)) return;
+      handledKeyboardToggleEvents.add(e);
+      void performToggle();
     },
-    [frameworkId]
+    [frameworkId, performToggle]
   );
 
   useEffect(() => {
@@ -35,7 +94,7 @@ export function FavoriteButton({ frameworkId, className = '', showOnHover = fals
   const handleToggle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    toggleFavorite(frameworkId).then(newState => setFavorited(newState));
+    void performToggle();
   };
 
   const visibilityClass = showOnHover

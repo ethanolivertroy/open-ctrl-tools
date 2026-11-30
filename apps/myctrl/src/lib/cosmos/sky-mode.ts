@@ -11,6 +11,9 @@ export const SKY_STORAGE_KEY = 'myctrl-sky-mode';
 const SKY_EVENT = 'myctrl:sky-mode';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
+// In-memory fallback so setSkyMode() still takes effect when localStorage throws (e.g. strict privacy mode).
+let memoryMode: SkyMode | null = null;
+
 export function isSkyMode(value: unknown): value is SkyMode {
   return value === 'drift' || value === 'still' || value === 'off';
 }
@@ -29,12 +32,14 @@ export function getSkyMode(): SkyMode {
   try {
     stored = window.localStorage.getItem(SKY_STORAGE_KEY);
   } catch {
-    // Storage can be unavailable (privacy mode); fall through to the default.
+    // Storage can be unavailable (privacy mode); fall back to in-memory selection.
   }
-  return resolveSkyMode(stored, window.matchMedia(REDUCED_MOTION_QUERY).matches);
+  const effective = isSkyMode(stored) ? stored : memoryMode;
+  return resolveSkyMode(effective, window.matchMedia(REDUCED_MOTION_QUERY).matches);
 }
 
 export function setSkyMode(mode: SkyMode): void {
+  memoryMode = mode;
   try {
     window.localStorage.setItem(SKY_STORAGE_KEY, mode);
   } catch {
@@ -46,7 +51,10 @@ export function setSkyMode(mode: SkyMode): void {
 export function subscribeSkyMode(listener: () => void): () => void {
   const motion = window.matchMedia(REDUCED_MOTION_QUERY);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === SKY_STORAGE_KEY) listener();
+    if (event.key === null || event.key === SKY_STORAGE_KEY) {
+      memoryMode = isSkyMode(event.newValue) ? event.newValue : null;
+      listener();
+    }
   };
   window.addEventListener(SKY_EVENT, listener);
   window.addEventListener('storage', onStorage);

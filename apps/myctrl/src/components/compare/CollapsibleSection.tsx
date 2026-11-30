@@ -1,5 +1,26 @@
-import { useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
+
+export interface CollapsibleExpandCommand {
+  expanded: boolean;
+  version: number;
+}
+
+const CollapsibleGroupContext = createContext<CollapsibleExpandCommand | null>(null);
+
+export function CollapsibleGroupProvider({
+  command,
+  children,
+}: {
+  command: CollapsibleExpandCommand | null;
+  children: ReactNode;
+}) {
+  return (
+    <CollapsibleGroupContext.Provider value={command}>
+      {children}
+    </CollapsibleGroupContext.Provider>
+  );
+}
 
 interface CollapsibleSectionProps {
   title: string;
@@ -14,18 +35,28 @@ export function CollapsibleSection({
   forceOpen,
   children,
 }: CollapsibleSectionProps) {
+  const groupCommand = useContext(CollapsibleGroupContext);
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
-  const isOpen = forceOpen !== undefined ? forceOpen : internalOpen;
+
+  useEffect(() => {
+    if (groupCommand !== null) {
+      setInternalOpen(groupCommand.expanded);
+    }
+  }, [groupCommand?.version, groupCommand?.expanded]);
+
+  const isControlled = forceOpen !== undefined;
+  const isOpen = isControlled ? forceOpen : internalOpen;
 
   return (
     <div className="border-t border-border/50">
       <button
         type="button"
+        disabled={isControlled}
         onClick={() => {
-          if (forceOpen === undefined) setInternalOpen(!internalOpen);
+          if (!isControlled) setInternalOpen((prev) => !prev);
         }}
         aria-expanded={isOpen}
-        className="flex items-center gap-2 w-full py-2 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors"
+        className="flex items-center gap-2 w-full py-2 px-4 text-xs font-medium text-muted-foreground uppercase tracking-wide hover:text-foreground transition-colors disabled:cursor-default"
       >
         <ChevronRightIcon
           className={`w-3.5 h-3.5 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`}

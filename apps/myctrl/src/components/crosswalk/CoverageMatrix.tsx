@@ -13,25 +13,38 @@ interface CellData {
   count: number;
 }
 
+type StatsState =
+  | { status: 'loading' }
+  | { status: 'ready'; stats: CrosswalkStats }
+  | { status: 'error'; message: string };
+
 export function CoverageMatrix() {
   const [hoveredCell, setHoveredCell] = useState<CellData | null>(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [stats, setStats] = useState<CrosswalkStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [statsState, setStatsState] = useState<StatsState>({ status: 'loading' });
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setStatsState({ status: 'loading' });
     loadCrosswalkStats()
       .then((data) => {
-        if (!cancelled) setStats(data);
+        if (!cancelled) setStatsState({ status: 'ready', stats: data });
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Unable to load crosswalk matrix');
+        if (!cancelled) {
+          setStatsState({
+            status: 'error',
+            message: err instanceof Error ? err.message : 'Unable to load crosswalk matrix',
+          });
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
+
+  const stats = statsState.status === 'ready' ? statsState.stats : null;
 
   const { nodes, matrix, maxCount } = useMemo(() => {
     if (!stats) return { nodes: [], matrix: {}, maxCount: 0 };
@@ -56,11 +69,22 @@ export function CoverageMatrix() {
     return { nodes: sortedNodes, matrix: stats.matrix, maxCount: max };
   }, [stats]);
 
-  if (error) {
-    return <div className="py-8 text-center text-sm text-destructive">{error}</div>;
+  if (statsState.status === 'error') {
+    return (
+      <div className="py-8 text-center space-y-2">
+        <div className="text-sm text-destructive">{statsState.message}</div>
+        <button
+          type="button"
+          onClick={() => setReloadToken((n) => n + 1)}
+          className="px-3 py-1.5 text-xs rounded border border-border hover:bg-muted text-foreground"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
 
-  if (!stats) {
+  if (statsState.status === 'loading') {
     return <div className="py-12 text-center text-sm text-muted-foreground font-mono">Loading coverage matrix…</div>;
   }
 
@@ -77,6 +101,7 @@ export function CoverageMatrix() {
   };
 
   const handleMouseMove = (e: React.MouseEvent) => {
+    if (!hoveredCell) return;
     setMousePos({ x: e.clientX, y: e.clientY });
   };
 
@@ -148,15 +173,16 @@ export function CoverageMatrix() {
                       <td
                         key={colNode.id}
                         className="p-0"
-                        onMouseEnter={() =>
+                        onMouseEnter={(e) => {
+                          setMousePos({ x: e.clientX, y: e.clientY });
                           setHoveredCell({
                             source: rowNode.id,
                             target: colNode.id,
                             sourceName: rowNode.name,
                             targetName: colNode.name,
                             count: isSame ? -1 : count,
-                          })
-                        }
+                          });
+                        }}
                         onMouseLeave={() => setHoveredCell(null)}
                       >
                         <div

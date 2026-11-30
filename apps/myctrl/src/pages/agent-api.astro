@@ -61,15 +61,27 @@ const tocItems: TocItem[] = rendered.headings.map((heading) => ({
 </BaseLayout>
 
 <script>
+  const copyTimers = new WeakMap<HTMLButtonElement, number>();
+
   document.querySelectorAll<HTMLButtonElement>('.markdoc-codeblock-copy').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const text = btn.getAttribute('data-copy');
       if (!text) return;
-      await navigator.clipboard.writeText(text);
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        return;
+      }
+      const prevTimer = copyTimers.get(btn);
+      if (prevTimer !== undefined) {
+        window.clearTimeout(prevTimer);
+      }
       btn.textContent = 'Copied';
-      setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        copyTimers.delete(btn);
         btn.textContent = 'Copy';
       }, 1500);
+      copyTimers.set(btn, timer);
     });
   });
 </script>

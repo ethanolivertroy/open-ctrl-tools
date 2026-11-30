@@ -79,8 +79,29 @@ export function OnThisPageToc({
 
   const items = staticItems ?? discoveredItems;
   const [activeId, setActiveId] = React.useState<string>(() => items[0]?.id ?? '');
+  const visibleIdsRef = React.useRef<Set<string>>(new Set());
+  const clickLockUntilRef = React.useRef<number>(0);
+
+  const selectHeading = React.useCallback((id: string) => {
+    clickLockUntilRef.current = Date.now() + 700;
+    setActiveId(id);
+  }, []);
 
   React.useEffect(() => {
+    setMobileOpen(false);
+  }, [resetKey]);
+
+  React.useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
+  React.useEffect(() => {
+    visibleIdsRef.current.clear();
     if (items.length === 0) {
       setActiveId('');
       return;
@@ -98,11 +119,22 @@ export function OnThisPageToc({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveId(visible[0].target.id);
+        for (const entry of entries) {
+          const id = entry.target.id;
+          if (!id) continue;
+          if (entry.isIntersecting) {
+            visibleIdsRef.current.add(id);
+          } else {
+            visibleIdsRef.current.delete(id);
+          }
+        }
+
+        if (Date.now() < clickLockUntilRef.current) return;
+
+        // Pick the topmost currently intersecting heading in document order.
+        const firstVisible = items.find((item) => visibleIdsRef.current.has(item.id));
+        if (firstVisible) {
+          setActiveId(firstVisible.id);
         }
       },
       {
@@ -159,7 +191,7 @@ export function OnThisPageToc({
                     <a
                       href={`#${item.id}`}
                       onClick={() => {
-                        setActiveId(item.id);
+                        selectHeading(item.id);
                         setMobileOpen(false);
                       }}
                       className={cn(
@@ -200,7 +232,7 @@ export function OnThisPageToc({
                 <li key={item.id}>
                   <a
                     href={`#${item.id}`}
-                    onClick={() => setActiveId(item.id)}
+                    onClick={() => selectHeading(item.id)}
                     className={cn(
                       'block -ml-px border-l-2 py-1 leading-snug transition-colors',
                       item.level === 3 ? 'pl-5 text-[11px]' : 'pl-3',

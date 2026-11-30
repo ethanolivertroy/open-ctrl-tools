@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_PROJECT_ID } from '@/lib/db';
 import {
   ACTIVE_PROJECT_CHANGED_EVENT,
@@ -12,51 +12,104 @@ import {
 } from '@/lib/storage/project-store';
 import { useWindowEvents } from '@/hooks/useProjectChange';
 
+type ProjectBusyAction =
+  | { type: 'idle' }
+  | { type: 'creating' }
+  | { type: 'activating'; projectId: string }
+  | { type: 'deleting'; projectId: string };
+
 export function ProjectsSection() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [activeProjectId, setActiveProjectId] = useState(DEFAULT_PROJECT_ID);
   const [projectName, setProjectName] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-
-  async function load() {
-    const [summaries, currentProjectId] = await Promise.all([
-      getProjectSummaries(),
-      getActiveProjectId(),
-    ]);
-    setProjects(summaries);
-    setActiveProjectId(currentProjectId);
-  }
+  const [busyAction, setBusyAction] = useState<ProjectBusyAction>({ type: 'idle' });
+  const [actionError, setActionError] = useState<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    load();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
+
+  const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    try {
+      const [summaries, currentProjectId] = await Promise.all([
+        getProjectSummaries(),
+        getActiveProjectId(),
+      ]);
+      if (!mountedRef.current || seq !== loadSeqRef.current) return;
+      setProjects(summaries);
+      setActiveProjectId(currentProjectId);
+    } catch {
+      // Preserve current view on transient read errors
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useWindowEvents([PROJECTS_CHANGED_EVENT, ACTIVE_PROJECT_CHANGED_EVENT], load);
 
+  const isBusy = busyAction.type !== 'idle';
+
   async function handleCreate() {
-    if (!projectName.trim()) return;
-    setIsCreating(true);
+    if (!projectName.trim() || isBusy) return;
+    setBusyAction({ type: 'creating' });
+    setActionError(null);
     try {
       const project = await createProject(projectName.trim(), projectDescription.trim() || undefined);
       await setActiveProject(project.id);
-      setProjectName('');
-      setProjectDescription('');
+      if (mountedRef.current) {
+        setProjectName('');
+        setProjectDescription('');
+      }
       await load();
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to create project.');
+      }
     } finally {
-      setIsCreating(false);
+      if (mountedRef.current) setBusyAction({ type: 'idle' });
     }
   }
 
   async function handleActivate(projectId: string) {
-    await setActiveProject(projectId);
-    setActiveProjectId(projectId);
+    if (isBusy) return;
+    setBusyAction({ type: 'activating', projectId });
+    setActionError(null);
+    try {
+      await setActiveProject(projectId);
+      if (mountedRef.current) setActiveProjectId(projectId);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to switch active project.');
+      }
+    } finally {
+      if (mountedRef.current) setBusyAction({ type: 'idle' });
+    }
   }
 
   async function handleDelete(projectId: string, projectNameToDelete: string) {
+    if (isBusy) return;
     if (!confirm(`Delete project "${projectNameToDelete}" and all of its assessments?`)) return;
-    await deleteProject(projectId);
-    await load();
+    setBusyAction({ type: 'deleting', projectId });
+    setActionError(null);
+    try {
+      await deleteProject(projectId);
+      await load();
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to delete project.');
+      }
+    } finally {
+      if (mountedRef.current) setBusyAction({ type: 'idle' });
+    }
   }
 
   return (
@@ -106,19 +159,25 @@ export function ProjectsSection() {
                   {!isActive && (
                     <button
                       type="button"
-                      onClick={() => handleActivate(project.id)}
-                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+                      disabled={isBusy}
+                      onClick={() => void handleActivate(project.id)}
+                      className="px-3 py-1.5 text-xs font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
-                      Make Active
+                      {busyAction.type === 'activating' && busyAction.projectId === project.id
+                        ? 'Switching...'
+                        : 'Make Active'}
                     </button>
                   )}
                   {!isDefault && (
                     <button
                       type="button"
-                      onClick={() => handleDelete(project.id, project.name)}
-                      className="px-3 py-1.5 text-xs rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      disabled={isBusy}
+                      onClick={() => void handleDelete(project.id, project.name)}
+                      className="px-3 py-1.5 text-xs rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
                     >
-                      Delete
+                      {busyAction.type === 'deleting' && busyAction.projectId === project.id
+                        ? 'Deleting...'
+                        : 'Delete'}
                     </button>
                   )}
                 </div>
@@ -127,6 +186,12 @@ export function ProjectsSection() {
           );
         })}
       </div>
+
+      {actionError && (
+        <p className="text-xs text-destructive" role="alert">
+          {actionError}
+        </p>
+      )}
 
       <div className="p-4 rounded-lg border border-border bg-card space-y-3">
         <div>
@@ -151,11 +216,11 @@ export function ProjectsSection() {
         />
         <button
           type="button"
-          onClick={handleCreate}
-          disabled={!projectName.trim() || isCreating}
+          onClick={() => void handleCreate()}
+          disabled={!projectName.trim() || isBusy}
           className="px-4 py-2 text-sm font-medium rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
-          {isCreating ? 'Creating...' : 'Create Project'}
+          {busyAction.type === 'creating' ? 'Creating...' : 'Create Project'}
         </button>
       </div>
     </section>
