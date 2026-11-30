@@ -4,15 +4,6 @@ import { CosmosBackground } from '../components/hero/CosmosBackground';
 import { HeroSearch } from '../components/hero/HeroSearch';
 
 export const prerender = true;
-
-const domains = [
-  { title: 'US Federal & GovCloud', href: '/us-federal' },
-  { title: 'AI Governance & Safety', href: '/ai' },
-  { title: 'OWASP & AppSec', href: '/owasp' },
-  { title: 'Privacy & Risk', href: '/privacy' },
-  { title: 'International & ISO', href: '/international' },
-  { title: 'Playbooks', href: '/playbooks' },
-];
 ---
 
 <BaseLayout
@@ -40,29 +31,4 @@ const domains = [
     </div>
   </section>
 
-  {/* Domain index */}
-  <section class="container mx-auto px-4 pt-4 pb-16 max-w-6xl space-y-5">
-    <div class="flex items-end justify-between gap-4 border-b border-border/50 pb-4">
-      <h2 class="text-2xl font-semibold tracking-tight">Domains</h2>
-      <a href="/all" class="text-xs font-mono text-muted-foreground hover:text-primary transition-colors">
-        Browse all &rarr;
-      </a>
-    </div>
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      {domains.map((d) => (
-        <a
-          href={d.href}
-          class="group flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-card/90 px-4 py-3.5 hover:border-foreground/35 hover:bg-card transition-colors"
-        >
-          <span class="text-sm font-medium text-foreground group-hover:text-primary transition-colors">
-            {d.title}
-          </span>
-          <span class="text-xs font-mono text-muted-foreground group-hover:text-foreground transition-colors" aria-hidden="true">
-            &rarr;
-          </span>
-        </a>
-      ))}
-    </div>
-  </section>
 </BaseLayout>
