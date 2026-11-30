@@ -66,46 +66,6 @@ def nebula(x, y, portrait):
     return frame
 
 
-def moon(x, y, portrait):
-    height = x.shape[0]
-    x, y = coords(x, y, (1.03, 1.445) if portrait else (.994, 1.07),
-                  height * (.75 if portrait else .91))
-    radius = np.hypot(x, y)
-    z = np.sqrt(np.maximum(0, 1 - radius ** 2))
-    lon = np.arctan2(x, np.maximum(.001, z))
-    lat = np.arcsin(np.clip(y, -.9999, .9999))
-    # Bake crater topography once. Libration changes which longitude is visible,
-    # while grazing light moves across the relief independently of the limb.
-    size = 800
-    row, col = np.mgrid[:size, :size]
-    u, v = col * 4 / size - 2, row * 2 / size - 1.65
-    ground = .012 * clouds(15 * u, 15 * v, 4) + .006 * noise(55 * u, 55 * v, 7)
-    albedo = .47 + .29 * clouds(3 * u, 3 * v, 27)
-    craters = [(-.53, -.74, .17), (-.15, -.48, .255), (.45, -.74, .13)]
-    rng = np.random.default_rng(231)
-    for r, count in [(.095, 44), (.046, 160), (.018, 340)]:
-        craters.extend(zip(rng.uniform(-2, 2, count), rng.uniform(-1.65, .35, count), r * rng.uniform(.5, 1.2, count)))
-    for a, b, r in craters:
-        horizontal = max(.25, np.cos(b))
-        left, right = np.clip(((np.array([a - 1.6*r/horizontal, a + 1.6*r/horizontal]) + 2) * size / 4).astype(int), 0, size)
-        top, bottom = np.clip(((np.array([b - 1.6*r, b + 1.6*r]) + 1.65) * size / 2).astype(int), 0, size)
-        patch = np.s_[top:bottom, left:right]
-        xx, yy = (u[patch] - a) * horizontal / r, (v[patch] - b) / r
-        angle = np.arctan2(yy, xx)
-        d = np.hypot(xx, yy) * (1 + .027 * np.sin(7 * angle + a * 11))
-        ground[patch] += r * (.20 * np.exp(-((d - 1) / .15) ** 2) - .27 * np.exp(-(d / .80) ** 4))
-    dy, dx = np.gradient(ground, 2 / size, 4 / size)
-    rows = np.clip(((lat + 1.65) * size / 2).astype(int), 0, size - 1)
-
-    def frame(t):
-        columns = np.clip(((lon + .205 * np.sin(t) + 2) * size / 4).astype(int), 0, size - 1)
-        sun = -.95 + .62 * np.sin(t - .45)
-        light = np.maximum(0, x * np.sin(sun) - .58 * y + z * (.20 + .45 * np.cos(t)))
-        relief = -.29 * dx[rows, columns] * np.sin(sun) + (.18 + .14 * np.cos(t)) * dy[rows, columns]
-        return (radius <= 1) * ((albedo[rows, columns] + relief) * (.08 + .93 * light))
-    return frame
-
-
 def galaxy(x, y, portrait):
     height, width = x.shape
     center = (.61, .785) if portrait else (.775, .546)
@@ -118,46 +78,19 @@ def galaxy(x, y, portrait):
     envelope = np.minimum(1, radius * 4) * np.exp(-((radius - .51) / .56) ** 2)
 
     def frame(t):
+        # Bright knots drift through the arms. The inner lanes wind up ahead of the
+        # outer dust, while a darker leading edge keeps each filament legible.
+        shear = np.exp(-(radius / .63) ** 2)
+        lane = 2 * (angle - twist) - .55 * np.sin(t - 3 * radius) - .60 * shear * np.sin(2*t - radius)
         du, dv = rotate(u, v, t)
-        gas = clouds(5 * du, 5 * dv, 4)
-        lane = 2 * (angle - twist) - t + 1.65 * (gas - .5)
-        arms = (.5 + .5 * np.cos(lane)) ** 4.2
-        knots = .40 + .40 * gas + .21 * noise(26 * du, 26 * dv, 11)
-        return core + disk + envelope * (arms * knots + .10 * (.5 + .5 * np.cos(2 * lane - .6)) ** 7)
-    return frame
-
-
-def rings(x, y, portrait):
-    height, width = x.shape
-    center = (.65, .815) if portrait else (.782, .537)
-    x, y = coords(x, y, center, width * .208 if portrait else height * .203)
-    u, v = rotate(x, y, -.31)
-    radius = np.hypot(x, y)
-    planet = radius <= 1
-    z = np.sqrt(np.maximum(0, 1 - radius ** 2))
-    longitude = np.arctan2(u, np.maximum(.001, z))
-    ring = np.hypot(u, v / .286)
-    visible = (ring > 1.18) & (ring < 2.24) & (~planet | (v > 0))
-    density = np.interp(ring, [1.18, 1.37, 1.55, 1.85, 1.89, 1.94, 2.1, 2.24],
-                        [.05, .20, .64, .85, .06, .1, .67, .05])
-    density += .07 * np.cos(157 * ring) + .035 * np.sin(245 * ring)
-    diffuse = np.clip(-.70 * x - .55 * y + .43 * z, 0, 1)
-    ring_shadow = (np.hypot(u - .09, (v - .108) / .30) > 1.18) & (ring < 2.09) & (v > .04)
-
-    def frame(t):
-        wind = .13 * np.sin(2 * longitude - t + 4 * v) + .045 * np.sin(5 * longitude + 2 * t)
-        latitude = -.13 * u + .86 * v + .19 * z + wind
-        belts = .12 * np.sin(29 * latitude) + .05 * np.sin(66 * latitude)
-        globe = (.16 + .57 * diffuse ** .7 + belts * (.4 + .8 * diffuse)) * np.where(ring_shadow, .56, 1)
-        # A moon transits in front and is occulted by the globe on the far side.
-        orbit = t + .76
-        mx, my = 1.86 * np.cos(orbit), .43 * np.sin(orbit)
-        if np.sin(orbit) > 0:
-            globe *= 1 - .86 * np.exp(-((u - mx - .09) ** 2 + (v - my - .06) ** 2) / .014)
-        result = np.where(visible, density, np.where(planet, globe, 0))
-        sx, sy = (u - mx) / .117, (v - my) / .117
-        moon_disk = (sx * sx + sy * sy < 1) & (~planet | (np.sin(orbit) > 0))
-        return np.where(moon_disk, .38 + .49 * np.clip(-.6 * sx - .4 * sy + .48, 0, 1), result)
+        gas = clouds(6 * du + .45 * np.cos(t), 6 * dv, 4)
+        lane += .85 * (gas - .5)
+        ridge = (.5 + .5 * np.cos(lane)) ** 4
+        dust = (.5 + .5 * np.cos(lane + .58)) ** 13
+        beads = (.5 + .5 * np.cos(8 * angle - 16 * radius - 2*t + 3*gas)) ** 5
+        inward = (.5 + .5 * np.cos(22 * radius + t + .7*np.sin(angle))) ** 3
+        knots = ridge * (.36 + .36 * gas + .32 * beads + .22 * inward * shear)
+        return core + disk * (1 - .54*dust) + envelope * (knots + .065 * np.cos(lane - .2) ** 8)
     return frame
 
 
@@ -170,19 +103,29 @@ def horizon(x, y, portrait):
     cloud = clouds(9 * u, 16 * v, 18)
 
     def frame(t):
-        sunrise = (.67 if portrait else .72) + .22 * np.sin(t)
-        glow = np.exp(-((u - sunrise) * (3.2 if portrait else 5.6)) ** 2)
-        air = np.exp(-abs(altitude) * 11) * (.14 + .64 * glow)
-        height = .067 + .039 * np.sin(10 * u - t) + .022 * np.cos(19 * u - 2 * t + cloud)
-        curtain = np.exp(-((altitude - height) / .041) ** 2)
-        rays = (.5 + .5 * np.cos(44 * u - 2 * t + 8 * cloud)) ** 3
-        aurora = curtain * (.14 + .39 * rays) * np.exp(-((u - .65) / .43) ** 2)
-        return np.where(altitude > 0, air + aurora + .02 * cloud, .35 * np.exp(-abs(altitude) * 75)) + rim * (.26 + .35 * glow)
+        # A small sun rises behind the fixed limb and lights the air above it.
+        # The limb clips the disk itself while the moving high-altitude curtain
+        # stays visible when the lower atmosphere falls into shadow.
+        sun_x = (.68 if portrait else .74) + .105 * np.sin(t)
+        sun_alt = .010 + .038 * np.cos(t)
+        sun_bend = sun_x - .56
+        sun_y = .746 + (.34 * sun_bend ** 2 + .11 * sun_bend) * width / height - sun_alt
+        distance = np.hypot((u - sun_x) * width / height, v - sun_y)
+        daylight = np.clip((sun_alt + .026) / .067, 0, 1)
+        disk = .86 * np.clip((.022 - distance) * height / 1.25, 0, 1)
+        bloom = .34 * np.exp(-distance * 16) * (.2 + .8 * daylight)
+        glow = np.exp(-((u - sun_x) * (3.1 if portrait else 5.3)) ** 2)
+        air = np.exp(-abs(altitude) * 13) * (.09 + (.19 + .42*daylight) * glow)
+        fold = .075 + .032 * np.sin(9 * u - t) + .024 * np.cos(18 * u - 2*t + cloud)
+        curtain = np.exp(-((altitude - fold) / .035) ** 2)
+        rays = (.5 + .5 * np.cos(52 * u - 2*t + 8*cloud)) ** 4
+        aurora = curtain * (.13 + .52*rays) * np.exp(-((u - .64) / .44) ** 2)
+        sky = air + bloom + disk + aurora * (1 - .45*daylight) + .018*cloud
+        return np.where(altitude > 0, sky, .20 * np.exp(-abs(altitude) * 74)) + rim * (.23 + .38*glow)
     return frame
 
 
-SCENES = {"nebula-veil": nebula, "lunar-relief": moon, "whirlpool": galaxy,
-          "ring-shadow": rings, "orbital-horizon": horizon}
+SCENES = {"nebula-veil": nebula, "whirlpool": galaxy, "orbital-horizon": horizon}
 
 
 def render(task):
@@ -198,11 +141,6 @@ def render(task):
     threshold = (bayer[y % 8, x % 8] + .5) / 64
     if scene == "nebula-veil":
         threshold = .60 * rng.random(x.shape) + .40 * threshold
-    if scene == "lunar-relief":
-        yy, xx = np.mgrid[:6, :6]
-        dot = np.cos((xx + .2) * TAU / 6) + np.cos((yy + .3) * TAU / 6)
-        screen = np.argsort(np.argsort(dot.ravel())).reshape(6, 6)
-        threshold = (screen[(y + x // 6) % 6, x % 6] + .5) / 36
     sheet = Image.new("L", (width * COLUMNS, height * ROWS))
     for index in range(COLUMNS * ROWS):
         tone = np.clip(np.maximum(draw(TAU * index / (COLUMNS * ROWS)), stars), 0, 1) * 3
@@ -212,6 +150,9 @@ def render(task):
     image.putalpha(sheet)
     name = scene + ("-portrait" if portrait else "") + ".webp"
     image.save(OUTPUT / name, lossless=True, method=4)
+    if scene in ("whirlpool", "orbital-horizon"):
+        poster = image.crop((0, 0, width, height))
+        poster.resize((3 * width, 3 * height), Image.Resampling.NEAREST).save(OUTPUT.parent / name, lossless=True)
     print(name, (OUTPUT / name).stat().st_size, flush=True)
 
 

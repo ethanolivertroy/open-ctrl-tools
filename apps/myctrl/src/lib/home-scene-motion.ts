@@ -1,4 +1,6 @@
-// Each sheet contains one seamless loop of dithered alpha masks in reading order.
+import { createRingShadow } from './home-ring-shadow';
+
+// The nebula, galaxy and horizon use seamless sheets of dithered alpha masks.
 const columns = 8;
 const rows = 9;
 const frameCount = columns * rows;
@@ -15,6 +17,7 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
   let playWithReducedMotion = false;
   let source = '';
   let sheet: HTMLImageElement | null = null;
+  let ring: { image: ImageData; render: ReturnType<typeof createRingShadow> } | null = null;
   let loading: HTMLImageElement | null = null;
   let failed = false;
   let timer = 0;
@@ -25,12 +28,18 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
   let ink = getComputedStyle(landscape).color;
 
   function paint(frame: number) {
-    if (!sheet || frame < 0) return;
+    if (frame < 0) return;
     const { width, height } = canvas;
-    const x = (frame % columns) * width;
-    const y = Math.floor(frame / columns) * height;
-    context.globalCompositeOperation = 'copy';
-    context.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+    if (ring) {
+      context.putImageData(ring.image, 0, 0);
+    } else if (sheet) {
+      const x = (frame % columns) * width;
+      const y = Math.floor(frame / columns) * height;
+      context.globalCompositeOperation = 'copy';
+      context.drawImage(sheet, x, y, width, height, 0, 0, width, height);
+    } else {
+      return;
+    }
     context.globalCompositeOperation = 'source-in';
     context.fillStyle = ink;
     context.fillRect(0, 0, width, height);
@@ -42,10 +51,14 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
     const now = performance.now();
     elapsed += now - lastTick;
     lastTick = now;
-    // Scrolling seeks inside the motion itself, including backwards.
-    const frame = Math.floor(elapsed / frameDuration + progress * frameCount * .85) % frameCount;
-    if (frame !== currentFrame) paint(frame);
-    timer = window.setTimeout(tick, frameDuration);
+    if (ring) {
+      ring.render(elapsed / 1000, progress);
+      paint(0);
+    } else {
+      const frame = Math.floor(elapsed / frameDuration + progress * frameCount * .85) % frameCount;
+      if (frame !== currentFrame) paint(frame);
+    }
+    timer = window.setTimeout(tick, ring ? 1000 / 28 : frameDuration);
   }
 
   function measureScroll() {
@@ -57,11 +70,12 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
   function sync() {
     clearTimeout(timer);
     const scene = landscape.dataset.scene;
-    const url = scene && `/img/motion/${scene}${portrait.matches ? '-portrait' : ''}.webp`;
-    if (!url) return;
-    if (url !== source) {
-      source = url;
+    if (!scene) return;
+    const view = scene + (portrait.matches ? '-portrait' : '');
+    if (view !== source) {
+      source = view;
       sheet = loading = null;
+      ring = null;
       failed = false;
       elapsed = 0;
       currentFrame = -1;
@@ -80,7 +94,13 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
     }
     if (paused || document.hidden) return;
     measureScroll();
-    if (sheet) {
+    if (scene === 'ring-shadow' && !ring) {
+      canvas.width = portrait.matches ? 180 : 440;
+      canvas.height = portrait.matches ? 390 : 275;
+      const image = context.createImageData(canvas.width, canvas.height);
+      ring = { image, render: createRingShadow(image.data, canvas.width, canvas.height, portrait.matches) };
+    }
+    if (sheet || ring) {
       lastTick = performance.now();
       tick();
       return;
@@ -88,7 +108,7 @@ export function initHomeMotion(landscape: HTMLElement, canvas: HTMLCanvasElement
     if (loading) return;
     const image = new Image();
     loading = image;
-    image.src = url;
+    image.src = `/img/motion/${view}.webp`;
     image.decode().then(() => {
       if (loading !== image) return;
       sheet = image;
