@@ -1,11 +1,11 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { ComplianceHighlightExplorer } from '../components/explorer/ComplianceHighlightExplorer';
-import { buildSiteExplorerCatalog } from '../lib/compliance-explorer/site-catalog-builder';
+import { buildExplorerPageCatalog } from '../lib/compliance-explorer/site-catalog-builder';
 
 export const prerender = true;
 
-const coreCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: false });
+const { coreCatalog, version } = buildExplorerPageCatalog();
 ---
 
 <BaseLayout
@@ -31,6 +31,7 @@ const coreCatalog = buildSiteExplorerCatalog({ includeFlagshipControls: false })
       variant="full"
       scope="all"
       initialSiteCatalog={coreCatalog}
+      additionalControlsUrl={`/data/explorer-controls/${version}.json`}
     />
   </div>
 </BaseLayout>

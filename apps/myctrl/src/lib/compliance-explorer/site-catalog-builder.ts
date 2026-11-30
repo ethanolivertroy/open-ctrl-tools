@@ -3,10 +3,11 @@
  * `/data/explorer-catalog.json`.
  *
  * IMPORTANT: Never import this file from client React modules — it reads the
- * server/build-time `@/data/*` catalogs. Client components receive pre-built
- * `SiteExplorerCatalog` JSON props or fetch `/data/explorer-catalog.json`.
+ * server/build-time `@/data/*` catalogs. The Explorer starts with an embedded
+ * core catalog and fetches the remaining controls by content hash.
  */
 
+import { createHash } from 'node:crypto';
 import {
   getAllControls,
   getAllFamilies,
@@ -337,10 +338,7 @@ export interface BuildSiteCatalogOptions {
   includeFlagshipControls?: boolean;
 }
 
-export function buildSiteExplorerCatalog(
-  options: BuildSiteCatalogOptions = {},
-): SiteExplorerCatalog {
-  const includeFlagshipControls = options.includeFlagshipControls ?? true;
+function collectSiteExplorerCatalog(includeFlagshipControls: boolean) {
   const loadedIds = getLoadedFrameworkIds();
   const guides = getAllTechnologyGuides();
 
@@ -529,6 +527,7 @@ export function buildSiteExplorerCatalog(
     if (match) pushControl(starter.frameworkId, match);
   }
 
+  const starterCount = controls.length;
   if (includeFlagshipControls) {
     for (const fwId of FLAGSHIP_CONTROL_FRAMEWORKS) {
       if (!hasFrameworkData(fwId)) continue;
@@ -541,9 +540,21 @@ export function buildSiteExplorerCatalog(
     }
   }
 
+  return { catalog: { frameworks, playbooks, controls }, starterCount };
+}
+
+export function buildSiteExplorerCatalog(options: BuildSiteCatalogOptions = {}): SiteExplorerCatalog {
+  return collectSiteExplorerCatalog(options.includeFlagshipControls ?? true).catalog;
+}
+
+export function buildExplorerPageCatalog() {
+  const { catalog, starterCount } = collectSiteExplorerCatalog(true);
+  const additionalControlsJson = JSON.stringify(catalog.controls.slice(starterCount));
+  // A cached page must only append the controls that were built for its starter catalog.
+  const version = createHash('sha256').update(additionalControlsJson).digest('hex').slice(0, 20);
   return {
-    frameworks,
-    playbooks,
-    controls,
+    coreCatalog: { ...catalog, controls: catalog.controls.slice(0, starterCount) },
+    additionalControlsJson,
+    version,
   };
 }

@@ -44,6 +44,7 @@ import {
   type TriggerMenuDataItem,
 } from '@/components/ui/trigger-menu';
 import { Toolbar, ToolbarButton } from '@/components/ui/toolbar';
+import { loadSiteExplorerCatalog } from '@/lib/compliance-explorer/load-site-catalog';
 import { buildComplianceExplorerIndex } from '@/lib/compliance-explorer/fedramp-20x-index';
 import {
   SLASH_COMMANDS,
@@ -129,6 +130,7 @@ interface ComplianceHighlightExplorerProps {
   scope?: 'all' | 'fedramp-20x';
   initialPromptIndex?: number;
   initialSiteCatalog?: SiteExplorerCatalog;
+  additionalControlsUrl?: string;
 }
 
 interface TopicRectBox {
@@ -304,6 +306,7 @@ export function ComplianceHighlightExplorer({
   scope = 'fedramp-20x',
   initialPromptIndex,
   initialSiteCatalog,
+  additionalControlsUrl,
 }: ComplianceHighlightExplorerProps) {
   const [siteCatalog, setSiteCatalog] = React.useState<SiteExplorerCatalog | undefined>(
     scope === 'all' ? initialSiteCatalog : undefined,
@@ -318,8 +321,7 @@ export function ComplianceHighlightExplorer({
       setSiteCatalog((prev) => prev ?? initialSiteCatalog);
     }
     let cancelled = false;
-    fetch('/data/explorer-catalog.json')
-      .then((res) => (res.ok ? (res.json() as Promise<SiteExplorerCatalog>) : null))
+    loadSiteExplorerCatalog(initialSiteCatalog, additionalControlsUrl)
       .then((catalog) => {
         if (!cancelled && catalog) {
           setSiteCatalog(catalog);
@@ -331,7 +333,7 @@ export function ComplianceHighlightExplorer({
     return () => {
       cancelled = true;
     };
-  }, [initialSiteCatalog, scope]);
+  }, [initialSiteCatalog, additionalControlsUrl, scope]);
 
   const index = React.useMemo(
     () => buildComplianceExplorerIndex(scope === 'all' ? siteCatalog : undefined),
