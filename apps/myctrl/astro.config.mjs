@@ -6,6 +6,7 @@ import sitemap from '@astrojs/sitemap';
 import cloudflare from '@astrojs/cloudflare';
 
 import react from '@astrojs/react';
+import { FRAMEWORK_CONFIGS } from './src/data/framework-configs.ts';
 
 function getLastUpdated() {
     try {
@@ -50,6 +51,10 @@ export default defineConfig({
         plugins: [tailwindcss()],
         define: {
             __BUILD_LAST_UPDATED__: JSON.stringify(getLastUpdated()),
+            // Navigation only needs display names, including when favorites are opened offline.
+            __FRAMEWORK_NAMES__: JSON.stringify(Object.fromEntries(
+                Object.values(FRAMEWORK_CONFIGS).map(({ id, name }) => [id, name]),
+            )),
         },
         optimizeDeps: {
             exclude: ['dexie'],

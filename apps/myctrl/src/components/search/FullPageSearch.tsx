@@ -1,5 +1,6 @@
 import * as React from 'react';
-import type { UnifiedSearchEntry, SearchEntryType } from '@/data/types';
+import { useSearchCandidates } from './useSearchCandidates';
+import type { SearchEntryType } from '@/data/types';
 import { CATEGORY_PREFIX_MAP } from '@/lib/search-constants';
 import {
   trackSearchQueryExecuted,
@@ -153,30 +154,8 @@ export function FullPageSearch() {
     return ids;
   }, [categoryFilters]);
 
-  // Compute results
-  const { results, typeCounts, totalFiltered, searchTimeMs } = React.useMemo(() => {
-    if (!searchResources) {
-      return {
-        results: [] as UnifiedSearchEntry[],
-        typeCounts: {} as Record<string, number>,
-        totalFiltered: 0,
-        searchTimeMs: null as number | null,
-      };
-    }
-
-    let candidates: UnifiedSearchEntry[];
-    let measuredSearchTime: number | null = null;
-
-    if (debouncedQuery.trim()) {
-      const t0 = performance.now();
-      const fuseResults = searchResources.fuse.search(debouncedQuery);
-      const t1 = performance.now();
-      measuredSearchTime = t1 - t0;
-      candidates = fuseResults.map(r => r.item);
-    } else {
-      candidates = searchResources.entries;
-    }
-
+  const { candidates, searchTimeMs } = useSearchCandidates(searchResources, debouncedQuery);
+  const { results, typeCounts, totalFiltered } = React.useMemo(() => {
     // Apply post-search filters
     let filtered = candidates;
 
@@ -220,9 +199,8 @@ export function FullPageSearch() {
       results: filtered,
       typeCounts: counts,
       totalFiltered: total,
-      searchTimeMs: measuredSearchTime,
     };
-  }, [debouncedQuery, typeFilter, categoryFilters, categoryFrameworkIds, frameworkFilter, searchResources]);
+  }, [candidates, typeFilter, categoryFilters, categoryFrameworkIds, frameworkFilter]);
 
   const displayedResults = results.slice(0, displayPage * PAGE_SIZE);
   const hasMore = displayedResults.length < results.length;

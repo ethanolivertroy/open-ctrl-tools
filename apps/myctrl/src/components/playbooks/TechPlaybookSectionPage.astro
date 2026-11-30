@@ -140,9 +140,13 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
           <section id="sources" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Authoritative Sources</h2>
             <div class="grid gap-3 min-w-0">
-              {content.sources.map((source) => (
-                <AuthoritativeSourceCard source={source} client:load />
-              ))}
+              {content.sources.map((source) =>
+                source.configExamples?.length ? (
+                  <AuthoritativeSourceCard source={source} client:load />
+                ) : (
+                  <AuthoritativeSourceCard source={source} />
+                )
+              )}
             </div>
           </section>
         )}
@@ -152,7 +156,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
             <h2 class="text-lg font-semibold tracking-tight">Open Source Tools</h2>
             <div class="grid gap-3 sm:grid-cols-2">
               {githubRepoData.map((repo) => (
-                <GitHubRepoCard {...repo} client:load />
+                <GitHubRepoCard {...repo} />
               ))}
             </div>
           </section>

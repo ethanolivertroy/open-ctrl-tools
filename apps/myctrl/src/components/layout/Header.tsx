@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
+import { frameworkLabel } from '@/lib/framework-label';
 import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
 import {
   applyTheme,
@@ -42,10 +42,6 @@ const POPULAR_FRAMEWORKS = [
   { id: 'owasp-llm-top10', label: 'OWASP LLM' },
   { id: 'eu-ai-act', label: 'EU AI Act' },
 ];
-
-function frameworkLabel(id: string): string {
-  return FRAMEWORK_CONFIGS[id]?.name ?? id;
-}
 
 interface Tier2Tab {
   href: string;
@@ -349,7 +345,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
         <div className="hidden sm:flex flex-1 justify-center max-w-md px-2">
           <button
             type="button"
-            onClick={openCommandPalette}
+            data-command-search-trigger=""
             className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-card/50 px-3 text-xs text-muted-foreground hover:border-border hover:bg-card/80 hover:text-foreground transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2 truncate">
@@ -369,7 +365,7 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
             variant="ghost"
             size="icon"
             className="sm:hidden h-10 w-10 sm:h-8 sm:w-8 text-muted-foreground hover:text-foreground"
-            onClick={openCommandPalette}
+            data-command-search-trigger=""
             aria-label="Search controls"
           >
             <Search className="h-4 w-4" aria-hidden="true" />

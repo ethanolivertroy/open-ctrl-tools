@@ -45,7 +45,7 @@ const technologies = getTechnologiesByCategory(categoryId);
       {technologies.length > 0 ? (
         <div class="grid gap-3.5 sm:grid-cols-2">
           {technologies.map((tech) => (
-            <TechnologyCard technology={tech} client:load />
+            <TechnologyCard technology={tech} />
           ))}
         </div>
       ) : (

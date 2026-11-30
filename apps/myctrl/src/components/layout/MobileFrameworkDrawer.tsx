@@ -8,7 +8,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import type { SidebarInitialData } from './Sidebar';
-import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
+import { frameworkLabel } from '@/lib/framework-label';
 
 const LazySidebar = React.lazy(() => import('./Sidebar'));
 
@@ -21,7 +21,7 @@ interface MobileFrameworkDrawerProps {
 export function MobileFrameworkDrawer({ frameworkId, initialData }: MobileFrameworkDrawerProps) {
   const [open, setOpen] = React.useState(false);
   const [hasOpened, setHasOpened] = React.useState(false);
-  const label = initialData?.name ?? FRAMEWORK_CONFIGS[frameworkId]?.name ?? frameworkId;
+  const label = initialData?.name ?? frameworkLabel(frameworkId);
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);

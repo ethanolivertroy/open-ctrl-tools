@@ -60,6 +60,12 @@ export function registerCommandSearchBootstrap() {
     void loadAndMount(true);
   };
 
+  // Server-rendered buttons can open the palette as soon as this bootstrap is ready.
+  document.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('[data-command-search-trigger]')) {
+      document.dispatchEvent(new CustomEvent('open-search'));
+    }
+  });
   document.addEventListener('open-search', handleTrigger);
   window.addEventListener('open-command-search', handleTrigger);
 

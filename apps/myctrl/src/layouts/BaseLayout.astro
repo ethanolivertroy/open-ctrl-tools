@@ -54,7 +54,9 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="preload" href="/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- On the homepage the first monospace text is the desktop search shortcut. -->
+    <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin
+      media={Astro.url.pathname === '/' ? '(min-width: 40rem)' : undefined} />
     <link rel="canonical" href={Astro.url} />
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 

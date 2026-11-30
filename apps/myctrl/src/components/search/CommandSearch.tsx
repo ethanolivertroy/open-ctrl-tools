@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchCandidates } from './useSearchCandidates';
 import {
   CommandDialog,
   CommandEmpty,
@@ -341,22 +342,14 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
     return entries;
   };
 
-  // Parse query for prefix (for UI indicator)
-  const { frameworkId: activePrefixFramework, frameworkIds: activeCategoryFrameworks, categoryLabel: activeCategoryLabel } = parseSearchQuery(query);
-
-  // Fuzzy search results with framework filter (pure computation, includes contextScope)
-  const { filteredResults, searchTimeMs } = React.useMemo(() => {
-    if (!searchResources) {
-      return { filteredResults: [] as SearchEntry[], searchTimeMs: null as number | null };
-    }
-
-    // Parse query for prefix
-    const { frameworkId: prefixFramework, frameworkIds: categoryFrameworks, term: searchTerm } = parseSearchQuery(query);
-
-    let results: SearchEntry[];
-    let measuredTime: number | null = null;
-    const effectiveTerm = searchTerm;
-
+  const {
+    frameworkId: activePrefixFramework,
+    frameworkIds: activeCategoryFrameworks,
+    categoryLabel: activeCategoryLabel,
+    term: searchTerm,
+  } = parseSearchQuery(query);
+  const { candidates, searchTimeMs } = useSearchCandidates(searchResources, searchTerm);
+  const filteredResults = React.useMemo(() => {
     const sortByRelevance = (
       entries: SearchEntry[],
       searchQuery: string
@@ -392,32 +385,15 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       });
     };
 
-    if (!effectiveTerm.trim()) {
-      results = applyFrameworkFilter(searchResources.entries, prefixFramework, categoryFrameworks).slice(0, 25);
-    } else {
-      const t0 = performance.now();
-      const fuseResults = searchResources.fuse.search(effectiveTerm);
-      const t1 = performance.now();
-      measuredTime = t1 - t0;
-
-      const searchResults = applyFrameworkFilter(
-        fuseResults.map(r => r.item),
-        prefixFramework,
-        categoryFrameworks
-      );
-      results = sortByRelevance(searchResults, effectiveTerm).slice(0, 25);
-    }
-
-    return { filteredResults: results, searchTimeMs: measuredTime };
-  }, [contextScope, query, searchResources, selectedFrameworks]);
+    const scoped = applyFrameworkFilter(candidates, activePrefixFramework, activeCategoryFrameworks);
+    return sortByRelevance(scoped, searchTerm).slice(0, 25);
+  }, [candidates, searchTerm, activePrefixFramework, activeCategoryFrameworks, contextScope, selectedFrameworks]);
 
   // Framework search results
   const frameworkResults = React.useMemo(() => {
-    if (!searchResources) return [];
-    const { term: searchTerm } = parseSearchQuery(query);
-    if (!searchTerm.trim()) return [];
+    if (!searchResources || !searchTerm.trim()) return [];
     return searchResources.frameworkFuse.search(searchTerm).slice(0, 3).map(r => r.item);
-  }, [query, searchResources]);
+  }, [searchTerm, searchResources]);
 
   // Deduplicate controls by normalized ID with expandable grouping
   const dedupedResults = React.useMemo((): GroupedResult[] => {
