@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "selfgap",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-04-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist"
+  },
+  // Deploy Buttons and Wrangler automatically provision this namespace in
+  // the target account. Assessment data remains in the user's browser.
+  "kv_namespaces": [
+    {
+      "binding": "SESSION"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

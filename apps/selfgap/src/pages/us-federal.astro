@@ -1,0 +1,55 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getStats, getByTag } from '../data/controls';
+import FrameworkCard from '../components/cards/FrameworkCard.astro';
+
+const federalConfigs = getByTag('Federal');
+const federalContent = federalConfigs.map(config => ({
+  config,
+  stats: getStats(config.id),
+}));
+
+const totalItems = federalContent.reduce((sum, { stats }) => sum + stats.total, 0);
+---
+
+<BaseLayout title="U.S. Federal Frameworks" showSidebar={false}>
+  <div class="max-w-4xl mx-auto space-y-12 py-12">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-foreground">U.S. Federal</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1.5 text-sm font-mono rounded border bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400">
+          U.S. Federal
+        </span>
+        <h1 class="text-3xl font-bold tracking-tight">
+          U.S. Federal Security Frameworks
+        </h1>
+      </div>
+
+      <p class="text-muted-foreground max-w-2xl">
+        U.S. Federal government security frameworks including NIST, FedRAMP, and DoD requirements.
+        {totalItems} controls across {federalContent.length} framework{federalContent.length !== 1 ? 's' : ''}.
+      </p>
+    </header>
+
+    <!-- Federal Content Cards -->
+    <section class="space-y-6">
+      <div class="grid gap-6">
+        {federalContent.map(({ config, stats }, i) => (
+          <FrameworkCard config={config} stats={stats} index={i} />
+        ))}
+      </div>
+
+      {federalContent.length === 0 && (
+        <p class="text-center text-muted-foreground py-8">
+          No Federal frameworks available yet.
+        </p>
+      )}
+    </section>
+  </div>
+</BaseLayout>

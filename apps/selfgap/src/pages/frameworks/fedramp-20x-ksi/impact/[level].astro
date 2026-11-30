@@ -1,0 +1,130 @@
+---
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { ControlCardCompact } from '../../../../components/controls/ControlCard';
+import { getControlsByImpactLevel, getStats, getFamilyName } from '../../../../data/controls';
+import type { ImpactLevel } from '../../../../data/types';
+
+const FRAMEWORK_ID = 'fedramp-20x-ksi';
+
+export function getStaticPaths() {
+  return [
+    { params: { level: 'low' } },
+    { params: { level: 'moderate' } },
+  ];
+}
+
+const { level } = Astro.params;
+const impactLevel = level!.toUpperCase() as ImpactLevel;
+const stats = getStats(FRAMEWORK_ID);
+
+// Get filtered controls
+const allControls = getControlsByImpactLevel(FRAMEWORK_ID, impactLevel);
+
+// Group by family
+const familyGroups = new Map<string, typeof allControls>();
+for (const control of allControls) {
+  const group = familyGroups.get(control.family) || [];
+  group.push(control);
+  familyGroups.set(control.family, group);
+}
+const families = Array.from(familyGroups.keys()).sort();
+
+// Color mapping for impact levels
+const impactColors: Record<string, string> = {
+  'LOW': 'var(--ctp-green)',
+  'MODERATE': 'var(--ctp-yellow)',
+};
+---
+
+<BaseLayout title={`FedRAMP 20x KSI - ${impactLevel} Impact`} showSidebar={true} frameworkId={FRAMEWORK_ID}>
+  <div class="space-y-8">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span>Frameworks</span>
+        <span>/</span>
+        <a href={`/frameworks/${FRAMEWORK_ID}`} class="hover:text-foreground transition-colors">FedRAMP 20x KSI</a>
+        <span>/</span>
+        <span class="text-foreground">{impactLevel} Impact</span>
+      </div>
+
+      <h1 class="text-3xl font-bold tracking-tight">
+        FedRAMP 20x <span class="text-primary">Key Security Indicators</span>
+      </h1>
+
+      <p class="text-muted-foreground">
+        Key Security Indicators for FedRAMP 20x authorization
+      </p>
+
+      <!-- Quick stats / Filter badges -->
+      <div class="flex flex-wrap gap-3 text-sm pt-2">
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}`}
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-muted border-transparent text-muted-foreground hover:border-muted-foreground/30"
+        >
+          <span class="font-mono">{stats.total}</span>
+          <span>All</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact/low`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'LOW'
+              ? "badge-low"
+              : "badge-low opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.low}</span>
+          <span>Low</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact/moderate`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'MODERATE'
+              ? "badge-moderate"
+              : "badge-moderate opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.moderate}</span>
+          <span>Moderate</span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <span>Showing {allControls.length} indicators for</span>
+        <span class="font-semibold" style={`color: ${impactColors[impactLevel]}`}>{impactLevel}</span>
+        <span>impact level</span>
+      </div>
+    </header>
+
+    <!-- Control Families -->
+    <section class="space-y-8">
+      {families.map((family) => {
+        const controls = familyGroups.get(family) || [];
+        const familyName = getFamilyName(FRAMEWORK_ID, family);
+
+        return (
+          <div class="space-y-4" id={family.toLowerCase()}>
+            <h2 class="text-xl font-semibold flex items-center gap-3 sticky top-16 bg-background py-2 z-10">
+              <span class="font-mono text-primary">{family}</span>
+              <span class="text-muted-foreground">—</span>
+              <span>{familyName}</span>
+              <span class="text-sm text-muted-foreground font-normal">
+                ({controls.length} indicators)
+              </span>
+            </h2>
+
+            <div class="space-y-2">
+              {controls.map((control) => (
+                <ControlCardCompact control={control} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  </div>
+</BaseLayout>
