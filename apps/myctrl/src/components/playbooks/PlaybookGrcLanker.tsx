@@ -6,6 +6,7 @@ import { ProviderVault } from '@/components/ai/ProviderVault';
 import { GrcLankerMarkdown } from '@/components/ai/GrcLankerMarkdown';
 import { useAIProviderState } from '@/components/ai/useAIProviderState';
 import { useAITextGeneration } from '@/components/ai/useAITextGeneration';
+import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 import {
   buildPlaybookGrcLankerSystemPrompt,
   getPlaybookGrcLankerQuickActions,
@@ -25,7 +26,8 @@ function getInitialStatusMessage(providerId: ProviderId, providerName: string): 
 
 export function PlaybookGrcLanker(props: PlaybookGrcLankerProps) {
   const [customPrompt, setCustomPrompt] = useState('');
-  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const copyFeedback = useTransientFeedback<'copied' | 'error'>(2000);
+  const copyState = copyFeedback.value ?? 'idle';
   const {
     hasProvider: hasApiKey,
     activeProvider,
@@ -73,13 +75,13 @@ export function PlaybookGrcLanker(props: PlaybookGrcLankerProps) {
   async function generate(prompt: string) {
     if (!prompt.trim() || streamStatus === 'streaming') return;
 
-    setCopyState('idle');
+    copyFeedback.clear();
     await requestText(prompt);
   }
 
   function handleAsk() {
     if (!customPrompt.trim()) return;
-    generate(customPrompt.trim());
+    void generate(customPrompt.trim());
   }
 
   async function copyResponse() {
@@ -96,55 +98,66 @@ export function PlaybookGrcLanker(props: PlaybookGrcLankerProps) {
         textArea.style.left = '-9999px';
         document.body.appendChild(textArea);
         textArea.select();
-        document.execCommand('copy');
+        const ok = document.execCommand('copy');
         document.body.removeChild(textArea);
+        if (!ok) {
+          copyFeedback.trigger('error');
+          return;
+        }
       }
 
-      setCopyState('copied');
+      copyFeedback.trigger('copied');
     } catch {
-      setCopyState('error');
+      copyFeedback.trigger('error');
     }
   }
 
+  const vaultModal = isVaultOpen ? (
+    <ProviderVault
+      isOpen={isVaultOpen}
+      onClose={() => setIsVaultOpen(false)}
+      onProvidersChanged={refreshProviderState}
+    />
+  ) : null;
+
   if (hasApiKey === null) {
     return (
-      <Card className="border-border bg-card/80">
-        <CardContent className="p-4 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">GRCLanker</span>
-            <Badge variant="outline" className="text-[11px]">{props.guideName}</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Loading provider settings...
-          </p>
-        </CardContent>
-      </Card>
+      <>
+        <Card className="border-border bg-card/80">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">GRCLanker</span>
+              <Badge variant="outline" className="text-[11px]">{props.guideName}</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Loading provider settings...
+            </p>
+          </CardContent>
+        </Card>
+        {vaultModal}
+      </>
     );
   }
 
   if (!hasApiKey) {
     return (
-      <Card className="border-border bg-card/80">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">GRCLanker</span>
-            <Badge variant="outline" className="text-[11px]">{props.guideName}</Badge>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Connect Grok or another provider to ask for secure defaults, implementation steps, review recommendations, or evidence expectations for this playbook.
-          </p>
-          <Button size="sm" onClick={() => setIsVaultOpen(true)}>
-            Set Up AI Provider
-          </Button>
-          {isVaultOpen && (
-            <ProviderVault
-              isOpen={isVaultOpen}
-              onClose={() => setIsVaultOpen(false)}
-              onProvidersChanged={refreshProviderState}
-            />
-          )}
-        </CardContent>
-      </Card>
+      <>
+        <Card className="border-border bg-card/80">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">GRCLanker</span>
+              <Badge variant="outline" className="text-[11px]">{props.guideName}</Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Connect Grok or another provider to ask for secure defaults, implementation steps, review recommendations, or evidence expectations for this playbook.
+            </p>
+            <Button size="sm" onClick={() => setIsVaultOpen(true)}>
+              Set Up AI Provider
+            </Button>
+          </CardContent>
+        </Card>
+        {vaultModal}
+      </>
     );
   }
 
@@ -254,13 +267,7 @@ export function PlaybookGrcLanker(props: PlaybookGrcLankerProps) {
         </CardContent>
       </Card>
 
-      {isVaultOpen && (
-        <ProviderVault
-          isOpen={isVaultOpen}
-          onClose={() => setIsVaultOpen(false)}
-          onProvidersChanged={refreshProviderState}
-        />
-      )}
+      {vaultModal}
     </div>
   );
 }

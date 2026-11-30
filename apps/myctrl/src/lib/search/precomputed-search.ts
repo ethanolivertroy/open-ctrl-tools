@@ -45,6 +45,16 @@ const UNIFIED_SEARCH_ENDPOINT = '/api/search/unified-index.json';
 
 let controlSearchPromise: Promise<ControlSearchResources> | null = null;
 let unifiedSearchPromise: Promise<UnifiedSearchResources> | null = null;
+let controlSearchWarm = false;
+let unifiedSearchWarm = false;
+
+export function hasControlSearchCache(): boolean {
+  return controlSearchWarm;
+}
+
+export function hasUnifiedSearchCache(): boolean {
+  return unifiedSearchWarm;
+}
 
 function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -199,6 +209,7 @@ export function loadControlSearchResources(): Promise<ControlSearchResources> {
           ),
         };
 
+        controlSearchWarm = true;
         trackSearchIndexLoaded({
           artifact: 'control',
           durationMs: now() - startedAt,
@@ -210,6 +221,7 @@ export function loadControlSearchResources(): Promise<ControlSearchResources> {
       })
       .catch((error) => {
         controlSearchPromise = null;
+        controlSearchWarm = false;
 
         trackSearchIndexLoadFailed({
           artifact: 'control',
@@ -243,6 +255,7 @@ export function loadUnifiedSearchResources(): Promise<UnifiedSearchResources> {
           frameworkOptions: payload.frameworkOptions,
         };
 
+        unifiedSearchWarm = true;
         trackSearchIndexLoaded({
           artifact: 'unified',
           durationMs: now() - startedAt,
@@ -254,6 +267,7 @@ export function loadUnifiedSearchResources(): Promise<UnifiedSearchResources> {
       })
       .catch((error) => {
         unifiedSearchPromise = null;
+        unifiedSearchWarm = false;
 
         trackSearchIndexLoadFailed({
           artifact: 'unified',

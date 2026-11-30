@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 import type { AuthoritativeSource, AuthoritativeSourceType, ConfigExample } from '@/data/types';
 import { CodeBlock } from '@/components/ui/CodeBlock';
 import { GoodBadComparison } from './GoodBadComparison';
@@ -36,6 +37,11 @@ const LANGUAGE_LABELS: Record<string, string> = {
 export function AuthoritativeSourceCard({ source }: AuthoritativeSourceCardProps) {
   const typeLabel = SOURCE_TYPE_LABELS[source.type];
   const [expandedExamples, setExpandedExamples] = useState<Set<number>>(new Set());
+  const exampleCount = source.configExamples?.length ?? 0;
+
+  useEffect(() => {
+    setExpandedExamples(new Set());
+  }, [source.url, exampleCount]);
   const hasConfigExamples = source.configExamples && source.configExamples.length > 0;
   const allExamplesExpanded = Boolean(
     source.configExamples?.length && expandedExamples.size === source.configExamples.length,
@@ -173,7 +179,8 @@ interface ConfigExampleBlockProps {
 }
 
 function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBlockProps) {
-  const [copied, setCopied] = useState(false);
+  const copyFeedback = useTransientFeedback<boolean>(2000);
+  const copied = Boolean(copyFeedback.value);
   const id = useId();
   const languageLabel = LANGUAGE_LABELS[example.language] || example.language.toUpperCase();
   const presentation = getGoodBadExamplePresentation(example.code);
@@ -188,19 +195,20 @@ function ConfigExampleBlock({ example, isExpanded, onToggle }: ConfigExampleBloc
 
   const copyToClipboard = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    let ok = false;
     try {
       await navigator.clipboard.writeText(example.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      ok = true;
     } catch {
       const textArea = document.createElement('textarea');
       textArea.value = example.code;
       document.body.appendChild(textArea);
       textArea.select();
-      document.execCommand('copy');
+      ok = document.execCommand('copy');
       document.body.removeChild(textArea);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+    }
+    if (ok) {
+      copyFeedback.trigger(true);
     }
   };
 

@@ -6,9 +6,11 @@ import {
 } from './protocol';
 import { executeVoiceTool, VOICE_TOOL_DESCRIPTORS } from './voice-tools';
 import { throwIfAborted } from './cancellation';
+import { VoiceTranscriptAccumulator } from './transcript-accumulator';
 import type { ActiveVoiceTransport, VoiceSessionStartOptions } from './types';
 
 type Cleanup = () => void | Promise<void>;
+type WebRtcPhase = 'connecting' | 'open' | 'closed';
 
 export async function startOpenAIWebRtcSession(
   ephemeralToken: string,
@@ -32,11 +34,18 @@ export async function startOpenAIWebRtcSession(
   // of itself, so a failure at any later step — a rejected SDP exchange, a
   // cancelled start — releases everything acquired so far, not just some of it.
   const cleanups: Cleanup[] = [() => stream.getTracks().forEach((t) => t.stop())];
-  let released = false;
+  let phase: WebRtcPhase = 'connecting';
+
+  const getPhase = () => phase;
+  const setPhase = (next: WebRtcPhase) => {
+    if (phase === 'closed') return;
+    phase = next;
+  };
+
   const release = async () => {
-    if (released) return;
-    released = true;
-    for (const cleanup of cleanups.reverse()) {
+    if (phase === 'closed') return;
+    phase = 'closed';
+    for (const cleanup of [...cleanups].reverse()) {
       try {
         await cleanup();
       } catch {
@@ -46,7 +55,7 @@ export async function startOpenAIWebRtcSession(
   };
 
   try {
-    return await connect(ephemeralToken, options, stream, cleanups, release);
+    return await connect(ephemeralToken, options, stream, cleanups, release, getPhase, setPhase);
   } catch (err) {
     await release();
     throw err;
@@ -59,6 +68,8 @@ async function connect(
   stream: MediaStream,
   cleanups: Cleanup[],
   release: () => Promise<void>,
+  getPhase: () => WebRtcPhase,
+  setPhase: (next: WebRtcPhase) => void,
 ): Promise<ActiveVoiceTransport> {
   // The session may have been cancelled while the permission prompt was open.
   throwIfAborted(options.signal);
@@ -91,6 +102,7 @@ async function connect(
     src.connect(analyser);
     const dataArray = new Uint8Array(analyser.frequencyBinCount);
     const tick = () => {
+      if (getPhase() === 'closed') return;
       analyser.getByteTimeDomainData(dataArray);
       let sum = 0;
       for (let i = 0; i < dataArray.length; i += 1) {
@@ -110,10 +122,24 @@ async function connect(
   }
 
   pc.ontrack = (event) => {
+    if (getPhase() === 'closed') return;
     const [remoteStream] = event.streams;
     if (remoteStream) {
       remoteAudio.srcObject = remoteStream;
       void remoteAudio.play().catch(() => {});
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (getPhase() === 'closed') return;
+    if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+      void release();
+      options.onError('OpenAI Realtime WebRTC connection was lost.');
+    } else if (pc.connectionState === 'closed') {
+      void release();
+      options.onInputLevel?.(0);
+      options.onOutputLevel?.(0);
+      options.onStateChange('idle');
     }
   };
 
@@ -128,16 +154,17 @@ async function connect(
     assessmentQuestions: options.assessmentQuestions,
   });
 
-  let currentAssistantId = '';
-  let currentAssistantText = '';
+  const transcripts = new VoiceTranscriptAccumulator();
 
-  const sendEvent = (payload: unknown) => {
-    if (dc.readyState === 'open') {
-      dc.send(JSON.stringify(payload));
-    }
+  const sendEvent = (payload: unknown): boolean => {
+    if (getPhase() === 'closed' || dc.readyState !== 'open') return false;
+    dc.send(JSON.stringify(payload));
+    return true;
   };
 
   dc.onopen = () => {
+    if (getPhase() === 'closed') return;
+    setPhase('open');
     sendEvent(
       buildOpenAISessionUpdate({
         instructions,
@@ -159,6 +186,7 @@ async function connect(
   };
 
   dc.onmessage = (event) => {
+    if (getPhase() === 'closed') return;
     let parsed: unknown;
     try {
       parsed = JSON.parse(String(event.data));
@@ -168,11 +196,11 @@ async function connect(
 
     const events = parseRealtimeServerEvent(parsed);
     for (const evt of events) {
+      if (getPhase() === 'closed') return;
       if (evt.kind === 'session_ready') {
         options.onStateChange('listening');
       } else if (evt.kind === 'interrupted') {
-        currentAssistantId = '';
-        currentAssistantText = '';
+        transcripts.reset('assistant');
         options.onStateChange('listening');
       } else if (evt.kind === 'transcript_delta') {
         if (evt.role === 'user') {
@@ -184,25 +212,14 @@ async function connect(
             timestamp: Date.now(),
           });
         } else {
-          if (!currentAssistantId) {
-            currentAssistantId = `asst-${Date.now()}`;
-            currentAssistantText = '';
-          }
-          currentAssistantText = evt.final ? evt.text : currentAssistantText + evt.text;
           options.onStateChange('speaking');
-          options.onTranscript({
-            id: currentAssistantId,
-            role: 'assistant',
-            text: currentAssistantText,
-            final: evt.final,
-            timestamp: Date.now(),
-          });
-          if (evt.final) {
-            currentAssistantId = '';
-            currentAssistantText = '';
+          for (const entry of transcripts.pushDelta('assistant', evt.text, evt.final, 'replace-on-final')) {
+            options.onTranscript(entry);
           }
         }
       } else if (evt.kind === 'turn_complete') {
+        const finalized = transcripts.finalizeActive();
+        if (finalized) options.onTranscript(finalized);
         options.onStateChange('listening');
       } else if (evt.kind === 'tool_call') {
         options.onToolActivity?.(evt.name);
@@ -210,17 +227,33 @@ async function connect(
         void executeVoiceTool(evt.name, evt.args, {
           frameworkId: options.frameworkId,
           controlSlug: options.controlSlug,
-        }).then((result) => {
-          sendEvent({
-            type: 'conversation.item.create',
-            item: {
-              type: 'function_call_output',
-              call_id: evt.callId,
-              output: JSON.stringify(result),
-            },
+        })
+          .then((result) => {
+            if (getPhase() === 'closed') return;
+            sendEvent({
+              type: 'conversation.item.create',
+              item: {
+                type: 'function_call_output',
+                call_id: evt.callId,
+                output: JSON.stringify(result),
+              },
+            });
+            sendEvent({ type: 'response.create' });
+          })
+          .catch((err) => {
+            if (getPhase() === 'closed') return;
+            const message = err instanceof Error ? err.message : `Tool ${evt.name} failed.`;
+            sendEvent({
+              type: 'conversation.item.create',
+              item: {
+                type: 'function_call_output',
+                call_id: evt.callId,
+                output: JSON.stringify({ error: message }),
+              },
+            });
+            sendEvent({ type: 'response.create' });
+            options.onStateChange('listening');
           });
-          sendEvent({ type: 'response.create' });
-        });
       } else if (evt.kind === 'error') {
         options.onError(evt.message);
       }
@@ -228,7 +261,17 @@ async function connect(
   };
 
   dc.onerror = () => {
+    if (getPhase() === 'closed') return;
+    void release();
     options.onError('OpenAI Realtime data channel closed unexpectedly.');
+  };
+
+  dc.onclose = () => {
+    if (getPhase() === 'closed') return;
+    void release();
+    options.onInputLevel?.(0);
+    options.onOutputLevel?.(0);
+    options.onStateChange('idle');
   };
 
   const offer = await pc.createOffer();
@@ -260,13 +303,15 @@ async function connect(
       }
     },
     interrupt: () => {
+      if (getPhase() === 'closed') return;
+      transcripts.reset('assistant');
       sendEvent({ type: 'response.cancel' });
       options.onStateChange('listening');
     },
     sendTextTurn: (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
-      sendEvent({
+      if (!trimmed || getPhase() === 'closed' || dc.readyState !== 'open') return;
+      const sent = sendEvent({
         type: 'conversation.item.create',
         item: {
           type: 'message',
@@ -274,6 +319,7 @@ async function connect(
           content: [{ type: 'input_text', text: trimmed }],
         },
       });
+      if (!sent) return;
       sendEvent({ type: 'response.create' });
       options.onTranscript({
         id: `user-${Date.now()}`,

@@ -8,45 +8,65 @@ import {
   type SavedView,
 } from '../db';
 import type { MyCtrlDB } from '../db-runtime';
-
-const MIGRATED_KEY = 'myctrl-dexie-migrated';
+import { LEGACY_KEYS, MIGRATED_KEY } from '../client-storage-init';
 
 async function openDb(): Promise<MyCtrlDB> {
   return getDb();
 }
 
+function safeParseJson<T>(raw: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function migrateFromLocalStorage(): Promise<void> {
   if (typeof window === 'undefined') return;
-  if (localStorage.getItem(MIGRATED_KEY)) return;
-
   try {
-    const db = await openDb();
-    const favoritesRaw = localStorage.getItem('myctrl-favorite-frameworks');
-    const notesRaw = localStorage.getItem('myctrl-control-notes');
-    const recentRaw = localStorage.getItem('myctrl-recently-viewed');
-    const viewsRaw = localStorage.getItem('myctrl-saved-views');
-    const presetsRaw = localStorage.getItem('myctrl-filter-presets');
-    const navScope = localStorage.getItem('myctrl-nav-scope');
-    const aiPref = localStorage.getItem('myctrl-ai-data-preference');
-    const apiKey = localStorage.getItem('myctrl-anthropic-api-key');
+    if (localStorage.getItem(MIGRATED_KEY)) return;
+  } catch {
+    return;
+  }
 
-    await db.transaction('rw', [db.favorites, db.controlNotes, db.recentlyViewed, db.savedViews, db.filterPresets, db.settings], async () => {
-      if (favoritesRaw) {
-        const parsed = JSON.parse(favoritesRaw);
+  const db = await openDb();
+  const favoritesRaw = localStorage.getItem('myctrl-favorite-frameworks');
+  const notesRaw = localStorage.getItem('myctrl-control-notes');
+  const recentRaw = localStorage.getItem('myctrl-recently-viewed');
+  const viewsRaw = localStorage.getItem('myctrl-saved-views');
+  const presetsRaw = localStorage.getItem('myctrl-filter-presets');
+  const navScope = localStorage.getItem('myctrl-nav-scope');
+  const aiPref = localStorage.getItem('myctrl-ai-data-preference');
+  const apiKey = localStorage.getItem('myctrl-anthropic-api-key');
+
+  await db.transaction(
+    'rw',
+    [db.favorites, db.controlNotes, db.recentlyViewed, db.savedViews, db.filterPresets, db.settings],
+    async () => {
+      const parsedFavorites = safeParseJson<unknown>(favoritesRaw);
+      if (Array.isArray(parsedFavorites)) {
         let favorites: FavoriteFramework[];
-        if (Array.isArray(parsed) && parsed.length > 0 && typeof parsed[0] === 'string') {
-          favorites = parsed.map((id: string) => ({ frameworkId: id, notes: '', addedAt: Date.now() }));
+        if (parsedFavorites.length > 0 && typeof parsedFavorites[0] === 'string') {
+          favorites = (parsedFavorites as string[]).map((id) => ({
+            frameworkId: id,
+            notes: '',
+            addedAt: Date.now(),
+          }));
         } else {
-          favorites = parsed;
+          favorites = parsedFavorites as FavoriteFramework[];
         }
-        const validFavorites = favorites.filter((f: any) => f.frameworkId);
+        const validFavorites = favorites.filter((f: any) => f && typeof f.frameworkId === 'string');
         if (validFavorites.length > 0) await db.favorites.bulkPut(validFavorites);
       }
 
-      if (notesRaw) {
-        const notesMap: Record<string, Omit<ControlNote, 'projectId'> & Partial<Pick<ControlNote, 'projectId'>>> = JSON.parse(notesRaw);
+      const notesMap = safeParseJson<
+        Record<string, Omit<ControlNote, 'projectId'> & Partial<Pick<ControlNote, 'projectId'>>>
+      >(notesRaw);
+      if (notesMap && typeof notesMap === 'object' && !Array.isArray(notesMap)) {
         const entries = Object.entries(notesMap)
-          .filter(([key, note]: any) => key && note)
+          .filter(([key, note]: any) => key && note && typeof note === 'object')
           .map(([key, note]) => ({
             id: key,
             projectId: note.projectId || DEFAULT_PROJECT_ID,
@@ -57,19 +77,19 @@ export async function migrateFromLocalStorage(): Promise<void> {
         }
       }
 
-      if (recentRaw) {
-        const items: RecentlyViewed[] = JSON.parse(recentRaw);
-        const validItems = items.filter((item: any) => item.href);
+      const recentItems = safeParseJson<RecentlyViewed[]>(recentRaw);
+      if (Array.isArray(recentItems)) {
+        const validItems = recentItems.filter((item: any) => item && typeof item.href === 'string');
         if (validItems.length > 0) {
           await db.recentlyViewed.bulkPut(validItems);
         }
       }
 
-      if (viewsRaw) {
-        const views: SavedView[] = JSON.parse(viewsRaw);
+      const views = safeParseJson<SavedView[]>(viewsRaw);
+      if (Array.isArray(views)) {
         const validViews = views
-          .filter((v: any) => v.id)
-          .map(view => ({
+          .filter((v: any) => v && typeof v.id === 'string')
+          .map((view) => ({
             ...view,
             projectId: view.projectId || DEFAULT_PROJECT_ID,
           }));
@@ -78,9 +98,9 @@ export async function migrateFromLocalStorage(): Promise<void> {
         }
       }
 
-      if (presetsRaw) {
-        const presets: FilterPreset[] = JSON.parse(presetsRaw);
-        const validPresets = presets.filter((p: any) => p.id);
+      const presets = safeParseJson<FilterPreset[]>(presetsRaw);
+      if (Array.isArray(presets)) {
+        const validPresets = presets.filter((p: any) => p && typeof p.id === 'string');
         if (validPresets.length > 0) {
           await db.filterPresets.bulkPut(validPresets);
         }
@@ -97,10 +117,15 @@ export async function migrateFromLocalStorage(): Promise<void> {
       if (apiKey) {
         await db.settings.put({ key: 'api-key', value: apiKey });
       }
-    });
+    },
+  );
 
-    localStorage.setItem(MIGRATED_KEY, 'true');
-  } catch (e) {
-    console.error('Dexie migration failed:', e);
+  try {
+    localStorage.setItem(MIGRATED_KEY, '1');
+    for (const key of LEGACY_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage cleanup errors after transaction commit.
   }
 }

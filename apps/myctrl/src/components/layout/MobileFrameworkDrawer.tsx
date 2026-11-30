@@ -20,11 +20,19 @@ interface MobileFrameworkDrawerProps {
 /** Mobile/tablet left-rail drawer so browsing families and controls never requires desktop width. */
 export function MobileFrameworkDrawer({ frameworkId, initialData }: MobileFrameworkDrawerProps) {
   const [open, setOpen] = React.useState(false);
+  const [hasOpened, setHasOpened] = React.useState(false);
   const label = initialData?.name ?? FRAMEWORK_CONFIGS[frameworkId]?.name ?? frameworkId;
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen) {
+      setHasOpened(true);
+    }
+  };
 
   return (
     <div className="lg:hidden mb-5">
-      <Sheet side="left" open={open} onOpenChange={setOpen}>
+      <Sheet side="left" open={open} onOpenChange={handleOpenChange}>
         <SheetTrigger className="flex w-full min-h-[44px] items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/40 px-3.5 py-2.5 text-xs font-medium text-foreground hover:border-border transition-colors cursor-pointer">
           <span className="inline-flex items-center gap-2 min-w-0">
             <PanelLeft className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden="true" />
@@ -40,7 +48,7 @@ export function MobileFrameworkDrawer({ frameworkId, initialData }: MobileFramew
             <SheetTitle className="text-sm font-semibold truncate">{label}</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-y-auto px-3 py-4 scrollbar-thin overscroll-contain">
-            {open && (
+            {hasOpened && (
               <React.Suspense
                 fallback={
                   <div className="p-4 text-xs text-muted-foreground">Loading controls…</div>

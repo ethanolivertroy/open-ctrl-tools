@@ -5,7 +5,7 @@
  * the control list, crosswalk auto-fill, and report generation.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -90,24 +90,39 @@ export function AssessmentDashboard() {
     showAssessmentList,
     showAssessmentReport,
   } = useAssessmentDashboardState();
-  const [score, setScore] = useState<BaselineScore | null>(null);
-  const [allScores, setAllScores] = useState<{ low: BaselineScore; moderate: BaselineScore; high: BaselineScore } | null>(null);
+  const [scoreState, setScoreState] = useState<{
+    assessmentId: string | null;
+    score: BaselineScore | null;
+    allScores: { low: BaselineScore; moderate: BaselineScore; high: BaselineScore } | null;
+  }>({ assessmentId: null, score: null, allScores: null });
+  const scoreRequestIdRef = useRef(0);
 
-  // Refresh score when active assessment changes
+  // Refresh score when active assessment changes; guard against stale/cross-assessment responses.
   const refreshScore = useCallback(async () => {
+    const requestId = ++scoreRequestIdRef.current;
     if (!activeAssessment) {
-      setScore(null);
-      setAllScores(null);
+      setScoreState({ assessmentId: null, score: null, allScores: null });
       return;
     }
+    const targetId = activeAssessment.id;
+    setScoreState((prev) =>
+      prev.assessmentId === targetId ? prev : { assessmentId: targetId, score: null, allScores: null },
+    );
     const summary = await loadAssessmentScoreSummary(activeAssessment);
-    setScore(summary.score);
-    setAllScores(summary.allScores);
+    if (scoreRequestIdRef.current !== requestId) return;
+    setScoreState({
+      assessmentId: targetId,
+      score: summary.score,
+      allScores: summary.allScores,
+    });
   }, [activeAssessment]);
 
   useEffect(() => {
-    refreshScore();
+    void refreshScore();
   }, [refreshScore]);
+
+  const score = activeAssessment && scoreState.assessmentId === activeAssessment.id ? scoreState.score : null;
+  const allScores = activeAssessment && scoreState.assessmentId === activeAssessment.id ? scoreState.allScores : null;
 
   const {
     showCreate,
@@ -134,6 +149,8 @@ export function AssessmentDashboard() {
     showCrosswalk,
     setShowCrosswalk,
     handleCrosswalkApplied,
+    busyAction,
+    actionError,
   } = useAssessmentDashboardActions({
     activeAssessment,
     loadAssessments,
@@ -141,6 +158,8 @@ export function AssessmentDashboard() {
     replaceActiveAssessment,
     refreshScore,
   });
+
+  const isMutating = busyAction !== 'idle';
 
   // === Renders ===
 
@@ -159,7 +178,7 @@ export function AssessmentDashboard() {
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-semibold">Your Assessments</h2>
           <div className="flex flex-wrap items-center gap-3 justify-end">
-            <ActiveProjectSelect onChange={handleProjectChange} showManageLink />
+            <ActiveProjectSelect showManageLink />
             <Button onClick={() => setShowCreate(true)}>
               + New Assessment
             </Button>
@@ -252,11 +271,14 @@ export function AssessmentDashboard() {
                   />
                 </div>
               </div>
+              {actionError && (
+                <p className="text-xs text-destructive">{actionError}</p>
+              )}
               <div className="flex gap-2 pt-2">
-                <Button onClick={handleCreate} disabled={!formName.trim()}>
-                  Create Assessment
+                <Button onClick={handleCreate} disabled={!formName.trim() || isMutating}>
+                  {busyAction === 'creating' ? 'Creating...' : 'Create Assessment'}
                 </Button>
-                <Button variant="outline" onClick={closeCreate}>
+                <Button variant="outline" onClick={closeCreate} disabled={isMutating}>
                   Cancel
                 </Button>
               </div>
@@ -342,7 +364,7 @@ export function AssessmentDashboard() {
             <Button size="sm" onClick={() => showAssessmentControls()}>
               Assess Controls
             </Button>
-            <ActiveProjectSelect onChange={handleProjectChange} showManageLink />
+            <ActiveProjectSelect showManageLink />
           </div>
         </div>
 
@@ -569,11 +591,21 @@ function AssessmentCard({
   const [score, setScore] = useState<BaselineScore | null>(null);
 
   useEffect(() => {
-    (async () => {
-      const summary = await loadAssessmentScoreSummary(assessment);
-      setScore(summary.score);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const summary = await loadAssessmentScoreSummary(assessment);
+        if (!cancelled) {
+          setScore(summary.score);
+        }
+      } catch {
+        // Ignore transient score load error
+      }
     })();
-  }, [assessment.id, assessment.targetBaseline]);
+    return () => {
+      cancelled = true;
+    };
+  }, [assessment, assessment.id, assessment.targetBaseline, assessment.updatedAt]);
 
   const assessedCount = score ? score.totalControls - score.notAssessedCount : 0;
 

@@ -29,6 +29,11 @@ function createFakeDb() {
         store.set(item.id, structuredClone(item));
       }
     }),
+    bulkDelete: vi.fn(async (ids: string[]) => {
+      for (const id of ids) {
+        store.delete(id);
+      }
+    }),
     update: vi.fn(async (id: string, changes: Partial<T>) => {
       const current = store.get(id);
       if (!current) return 0;
@@ -40,12 +45,18 @@ function createFakeDb() {
       return 1;
     }),
     where: (field: string) => ({
-      equals: (value: string) => ({
-        toArray: async () =>
+      equals: (value: string) => {
+        const matchAll = () =>
           Array.from(store.values())
             .filter((item) => (indexGetter ? indexGetter(item, field) : (item as Record<string, unknown>)[field]) === value)
-            .map((item) => structuredClone(item)),
-      }),
+            .map((item) => structuredClone(item));
+        return {
+          toArray: async () => matchAll(),
+          filter: (predicate: (item: T) => boolean) => ({
+            toArray: async () => matchAll().filter(predicate),
+          }),
+        };
+      },
     }),
   });
 
@@ -74,6 +85,7 @@ import {
   setControlOwner,
   setControlOwnerAndNotes,
 } from '@/lib/storage/assessment-store';
+import { clearAssessmentAutoSuggestions } from '@/lib/services/assessment-workflows';
 
 describe('assessment-store Codex P2 fixes', () => {
   beforeEach(() => {
@@ -193,6 +205,56 @@ describe('assessment-store Codex P2 fixes', () => {
     expect(fakeDb.stores.controlStatuses.get('assess-1:fedramp-rev5:AC-3')).toMatchObject({
       owner: 'DevOps',
       notes: 'Updated notes',
+    });
+  });
+
+  it('preserves manual notes and owner when clearing auto-suggested controls', async () => {
+    fakeDb.stores.assessments.set('assess-2', {
+      id: 'assess-2',
+      projectId: 'proj-1',
+      name: 'Crosswalk Test',
+      targetFrameworks: ['fedramp-rev5'],
+      crosswalkSources: [{ frameworkId: 'nist-csf-v2', complianceLevel: 'full' }],
+      createdAt: 100,
+      updatedAt: 100,
+    });
+    // Auto-suggested WITHOUT notes/owner -> should be deleted
+    fakeDb.stores.controlStatuses.set('assess-2:fedramp-rev5:AC-1', {
+      id: 'assess-2:fedramp-rev5:AC-1',
+      assessmentId: 'assess-2',
+      frameworkId: 'fedramp-rev5',
+      controlId: 'AC-1',
+      status: 'implemented',
+      autoSuggested: true,
+      autoSuggestSource: 'nist-csf-v2',
+      confidence: 'high',
+      updatedAt: 100,
+    });
+    // Auto-suggested WITH manual notes/owner -> should reset to not-assessed while preserving notes/owner
+    fakeDb.stores.controlStatuses.set('assess-2:fedramp-rev5:AC-2', {
+      id: 'assess-2:fedramp-rev5:AC-2',
+      assessmentId: 'assess-2',
+      frameworkId: 'fedramp-rev5',
+      controlId: 'AC-2',
+      status: 'implemented',
+      owner: 'Platform Eng',
+      notes: 'Reviewed with auditor',
+      autoSuggested: true,
+      autoSuggestSource: 'nist-csf-v2',
+      confidence: 'high',
+      updatedAt: 100,
+    });
+
+    const updated = await clearAssessmentAutoSuggestions('assess-2');
+    expect(updated?.crosswalkSources).toEqual([]);
+    expect(fakeDb.stores.controlStatuses.has('assess-2:fedramp-rev5:AC-1')).toBe(false);
+    expect(fakeDb.stores.controlStatuses.get('assess-2:fedramp-rev5:AC-2')).toMatchObject({
+      status: 'not-assessed',
+      owner: 'Platform Eng',
+      notes: 'Reviewed with auditor',
+      autoSuggested: false,
+      autoSuggestSource: undefined,
+      confidence: undefined,
     });
   });
 });

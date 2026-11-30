@@ -3,6 +3,12 @@ import { requestOpenAIChat, requestToggleAIChat } from '@/lib/ai-chat-events';
 import { isInputElement, NAVIGATION_ROUTES } from '@/lib/keyboard-shortcuts';
 
 const CHORD_TIMEOUT_MS = 500;
+const MODIFIER_KEYS = new Set(['shift', 'control', 'alt', 'meta', 'capslock', 'dead']);
+
+type ShortcutModalState =
+  | { phase: 'idle' }
+  | { phase: 'chord'; prefix: 'g' }
+  | { phase: 'help' };
 
 interface UseKeyboardShortcutsOptions {
   /** Current page scope for context-aware shortcuts */
@@ -29,10 +35,52 @@ export function useKeyboardShortcuts(
 ): UseKeyboardShortcutsReturn {
   const { scope = 'global', frameworkId } = options;
 
-  const [pendingChord, setPendingChord] = useState<string | null>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [state, setState] = useState<ShortcutModalState>({ phase: 'idle' });
   const [focusedIndex, setFocusedIndex] = useState(-1);
-  const chordTimeoutRef = useRef<number | undefined>(undefined);
+  const stateRef = useRef<ShortcutModalState>(state);
+  const chordTimeoutRef = useRef<number | null>(null);
+
+  const clearChordTimer = useCallback(() => {
+    if (chordTimeoutRef.current !== null) {
+      window.clearTimeout(chordTimeoutRef.current);
+      chordTimeoutRef.current = null;
+    }
+  }, []);
+
+  const transitionState = useCallback(
+    (next: ShortcutModalState) => {
+      if (next.phase !== 'chord') {
+        clearChordTimer();
+      }
+      stateRef.current = next;
+      setState(next);
+    },
+    [clearChordTimer]
+  );
+
+  const setHelpOpen = useCallback(
+    (open: boolean) => {
+      transitionState(open ? { phase: 'help' } : { phase: 'idle' });
+    },
+    [transitionState]
+  );
+
+  const startChord = useCallback(
+    (prefix: 'g') => {
+      clearChordTimer();
+      const next: ShortcutModalState = { phase: 'chord', prefix };
+      stateRef.current = next;
+      setState(next);
+      chordTimeoutRef.current = window.setTimeout(() => {
+        chordTimeoutRef.current = null;
+        if (stateRef.current.phase === 'chord') {
+          stateRef.current = { phase: 'idle' };
+          setState({ phase: 'idle' });
+        }
+      }, CHORD_TIMEOUT_MS);
+    },
+    [clearChordTimer]
+  );
 
   const handleChord = useCallback((key: string) => {
     const route = NAVIGATION_ROUTES[key];
@@ -71,15 +119,23 @@ export function useKeyboardShortcuts(
   );
 
   useEffect(() => {
+    return () => {
+      clearChordTimer();
+    };
+  }, [clearChordTimer]);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Skip if we're in an input element
       if (isInputElement(e.target)) return;
 
       const key = e.key.toLowerCase();
+      const current = stateRef.current;
 
       // Handle Cmd+Shift+V / Ctrl+Shift+V for Voice Copilot
       if (key === 'v' && e.shiftKey && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        if (current.phase === 'chord') transitionState({ phase: 'idle' });
         requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' });
         return;
       }
@@ -87,6 +143,7 @@ export function useKeyboardShortcuts(
       // Handle Cmd+I / Ctrl+I to toggle docked AI pane
       if (key === 'i' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault();
+        if (current.phase === 'chord') transitionState({ phase: 'idle' });
         requestToggleAIChat();
         return;
       }
@@ -94,6 +151,7 @@ export function useKeyboardShortcuts(
       // Handle Cmd+J / Ctrl+J for AI dialog
       if (key === 'j' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
+        if (current.phase === 'chord') transitionState({ phase: 'idle' });
         requestToggleAIChat();
         return;
       }
@@ -101,40 +159,48 @@ export function useKeyboardShortcuts(
       // Handle ? for help (Shift + /)
       if (key === '?' || (e.shiftKey && e.key === '/')) {
         e.preventDefault();
-        setHelpOpen(true);
+        transitionState({ phase: 'help' });
         return;
       }
 
       // Handle / to open search palette
       if (e.key === '/' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
+        if (current.phase === 'chord') transitionState({ phase: 'idle' });
         document.dispatchEvent(new CustomEvent('open-search'));
         return;
       }
 
-      // Handle Escape to close help
-      if (key === 'escape' && helpOpen) {
-        e.preventDefault();
-        setHelpOpen(false);
+      // Handle Escape to close help or cancel pending chord
+      if (key === 'escape') {
+        if (current.phase === 'help' || current.phase === 'chord') {
+          e.preventDefault();
+          transitionState({ phase: 'idle' });
+        }
         return;
       }
 
-      // Handle chord prefix (g)
-      if (key === 'g' && !pendingChord && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        setPendingChord('g');
-        chordTimeoutRef.current = window.setTimeout(() => {
-          setPendingChord(null);
-        }, CHORD_TIMEOUT_MS);
+      // Do not start/process chord or list navigation while help dialog is open
+      if (current.phase === 'help') {
         return;
       }
 
       // Handle chord completion
-      if (pendingChord === 'g') {
-        clearTimeout(chordTimeoutRef.current);
-        setPendingChord(null);
+      if (current.phase === 'chord' && current.prefix === 'g') {
+        // Ignore bare modifier presses while waiting for the second key
+        if (MODIFIER_KEYS.has(key)) return;
+        transitionState({ phase: 'idle' });
+        if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          handleChord(key);
+        }
+        return;
+      }
+
+      // Handle chord prefix (g)
+      if (key === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        handleChord(key);
+        startChord('g');
         return;
       }
 
@@ -145,15 +211,12 @@ export function useKeyboardShortcuts(
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      if (chordTimeoutRef.current) {
-        clearTimeout(chordTimeoutRef.current);
-      }
     };
-  }, [pendingChord, helpOpen, handleChord, handleSingleKey]);
+  }, [handleChord, handleSingleKey, startChord, transitionState]);
 
   return {
-    pendingChord,
-    helpOpen,
+    pendingChord: state.phase === 'chord' ? state.prefix : null,
+    helpOpen: state.phase === 'help',
     setHelpOpen,
     focusedIndex,
     setFocusedIndex,

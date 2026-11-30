@@ -45,10 +45,13 @@ export async function streamServerProviderResponse({
   const providerName = PROVIDERS[provider]?.name || provider;
   const resolvedTimeoutMessage = timeoutMessage
     || `${providerName} took too long to respond. Try a shorter request or switch providers.`;
-  let timedOut = false;
+  const abortState: { reason: 'none' | 'timeout' | 'parent' } = { reason: 'none' };
   let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
   const abortFromParent = () => {
+    if (abortState.reason === 'none') {
+      abortState.reason = 'parent';
+    }
     controller.abort(createAbortError());
   };
 
@@ -60,7 +63,9 @@ export async function streamServerProviderResponse({
 
   if (timeoutMs && timeoutMs > 0) {
     timeoutId = setTimeout(() => {
-      timedOut = true;
+      if (abortState.reason === 'none') {
+        abortState.reason = 'timeout';
+      }
       controller.abort(new ServerProviderTimeoutError(resolvedTimeoutMessage));
     }, timeoutMs);
   }
@@ -106,6 +111,12 @@ export async function streamServerProviderResponse({
       onChunk?.(fullContent, chunk);
     }
 
+    const trailing = decoder.decode();
+    if (trailing) {
+      fullContent += trailing;
+      onChunk?.(fullContent, trailing);
+    }
+
     // Upstream errors arrive as non-200 responses (handled above); a 200
     // stream is always model output, so no error sniffing is needed here.
     if (!fullContent.trim()) {
@@ -114,7 +125,10 @@ export async function streamServerProviderResponse({
 
     return fullContent;
   } catch (error) {
-    if (timedOut) {
+    if (abortState.reason === 'parent') {
+      throw createAbortError();
+    }
+    if (abortState.reason === 'timeout') {
       throw new ServerProviderTimeoutError(resolvedTimeoutMessage);
     }
     throw error;

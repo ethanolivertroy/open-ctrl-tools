@@ -31,6 +31,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { FrameworkConfig } from '@/data/types';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
+import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 import { getOfficialDownloadLabel, getOfficialDownloadUrl } from '@/lib/export';
 import { cn } from '@/lib/utils';
 
@@ -112,12 +113,32 @@ export function PageActionBar({
   exportConfig,
   className,
 }: PageActionBarProps) {
-  const [llmCopied, setLlmCopied] = React.useState(false);
-  const [promptCopied, setPromptCopied] = React.useState(false);
-  const [copiedQuick, setCopiedQuick] = React.useState<'id' | 'link' | null>(null);
-  const [isExporting, setIsExporting] = React.useState(false);
+  type ExportState =
+    | { status: 'idle' }
+    | { status: 'exporting'; format: 'csv' | 'json' }
+    | { status: 'error'; message: string };
+
+  const llmCopyFeedback = useTransientFeedback<boolean>(1800);
+  const promptCopyFeedback = useTransientFeedback<boolean>(1800);
+  const quickCopyFeedback = useTransientFeedback<'id' | 'link'>(1800);
+  const agentCopyFeedback = useTransientFeedback<string>(1800);
+  const [exportState, setExportState] = React.useState<ExportState>({ status: 'idle' });
   const [agentOpen, setAgentOpen] = React.useState(false);
-  const [copiedAgentKey, setCopiedAgentKey] = React.useState<string | null>(null);
+
+  const copyingLlmRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const llmCopied = llmCopyFeedback.value === true;
+  const promptCopied = promptCopyFeedback.value === true;
+  const copiedQuick = quickCopyFeedback.value;
+  const copiedAgentKey = agentCopyFeedback.value;
+  const isExporting = exportState.status === 'exporting';
 
   const resolvedMarkdownAbsoluteUrl = markdownUrl ? resolveAbsoluteUrl(markdownUrl) : null;
   const exportOfficialUrl = exportConfig
@@ -194,33 +215,37 @@ export function PageActionBar({
   ];
 
   const handleCopyForLlm = async () => {
-    let text = isExternalOnly ? externalPrompt : markdown;
-    if (!text && markdownUrl) {
-      try {
-        const res = await fetch(markdownUrl);
-        if (res.ok) {
-          text = await res.text();
+    if (copyingLlmRef.current) return;
+    copyingLlmRef.current = true;
+    try {
+      let text = isExternalOnly ? externalPrompt : markdown;
+      if (!text && markdownUrl) {
+        try {
+          const res = await fetch(markdownUrl);
+          if (res.ok) {
+            text = await res.text();
+          }
+        } catch {
+          // Fallback below.
         }
-      } catch {
-        // Fallback below.
       }
-    }
-    if (!text) {
-      text =
-        resolvedMarkdownAbsoluteUrl ||
-        (typeof window !== 'undefined' ? window.location.href : pageTitle);
-    }
+      if (!text) {
+        text =
+          resolvedMarkdownAbsoluteUrl ||
+          (typeof window !== 'undefined' ? window.location.href : pageTitle);
+      }
 
-    if (await copyText(text)) {
-      setLlmCopied(true);
-      window.setTimeout(() => setLlmCopied(false), 1800);
+      if ((await copyText(text)) && mountedRef.current) {
+        llmCopyFeedback.trigger(true);
+      }
+    } finally {
+      copyingLlmRef.current = false;
     }
   };
 
   const handleCopyPrompt = async () => {
-    if (await copyText(externalPrompt)) {
-      setPromptCopied(true);
-      window.setTimeout(() => setPromptCopied(false), 1800);
+    if ((await copyText(externalPrompt)) && mountedRef.current) {
+      promptCopyFeedback.trigger(true);
     }
   };
 
@@ -231,15 +256,14 @@ export function PageActionBar({
         : typeof window !== 'undefined'
           ? window.location.href
           : resolvedMarkdownAbsoluteUrl?.replace(/\.md$/, '') ?? SITE_ORIGIN;
-    if (await copyText(value)) {
-      setCopiedQuick(kind);
-      window.setTimeout(() => setCopiedQuick((prev) => (prev === kind ? null : prev)), 1800);
+    if ((await copyText(value)) && mountedRef.current) {
+      quickCopyFeedback.trigger(kind);
     }
   };
 
   const handleExport = async (format: 'csv' | 'json') => {
     if (!exportConfig || isExporting) return;
-    setIsExporting(true);
+    setExportState({ status: 'exporting', format });
     try {
       const [{ loadFrameworkDataset }, { filterControlsForExport }, { exportControls }] =
         await Promise.all([
@@ -254,15 +278,22 @@ export function PageActionBar({
         exportConfig.filters,
       );
       exportControls(resolvedControls, exportConfig.config, format, exportConfig.filters);
-    } finally {
-      setIsExporting(false);
+      if (mountedRef.current) {
+        setExportState({ status: 'idle' });
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setExportState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Export failed. Please try again.',
+        });
+      }
     }
   };
 
   const handleCopyAgentValue = async (key: string, value: string) => {
-    if (await copyText(value)) {
-      setCopiedAgentKey(key);
-      window.setTimeout(() => setCopiedAgentKey((prev) => (prev === key ? null : prev)), 1800);
+    if ((await copyText(value)) && mountedRef.current) {
+      agentCopyFeedback.trigger(key);
     }
   };
 
@@ -380,7 +411,11 @@ export function PageActionBar({
                         onSelect={() => void handleExport('csv')}
                       >
                         <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <span>{isExporting ? 'Exporting…' : 'Export CSV'}</span>
+                        <span>
+                          {exportState.status === 'exporting' && exportState.format === 'csv'
+                            ? 'Exporting CSV…'
+                            : 'Export CSV'}
+                        </span>
                         <span className="ml-auto text-[11px] text-muted-foreground">Sheets</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -389,9 +424,18 @@ export function PageActionBar({
                         onSelect={() => void handleExport('json')}
                       >
                         <FileJson className="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                        <span>{isExporting ? 'Exporting…' : 'Export JSON'}</span>
+                        <span>
+                          {exportState.status === 'exporting' && exportState.format === 'json'
+                            ? 'Exporting JSON…'
+                            : 'Export JSON'}
+                        </span>
                         <span className="ml-auto text-[11px] text-muted-foreground">API / GRC</span>
                       </DropdownMenuItem>
+                      {exportState.status === 'error' && (
+                        <div className="px-2 py-1.5 text-[11px] text-destructive" role="alert">
+                          {exportState.message}
+                        </div>
+                      )}
                     </>
                   )}
                   <DropdownMenuSeparator />
@@ -480,7 +524,15 @@ export function PageActionBar({
       </div>
 
       {/* External Agent Setup Dialog */}
-      <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
+      <Dialog
+        open={agentOpen}
+        onOpenChange={(open) => {
+          setAgentOpen(open);
+          if (!open) {
+            agentCopyFeedback.clear();
+          }
+        }}
+      >
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="text-base">Connect your coding agent</DialogTitle>

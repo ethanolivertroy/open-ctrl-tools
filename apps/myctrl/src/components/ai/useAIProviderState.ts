@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getDefaultProvider,
   getProviderConfig,
@@ -24,27 +24,53 @@ export function useAIProviderState({
   const [activeModel, setActiveModel] = useState('');
   const [isVaultOpen, setIsVaultOpen] = useState(false);
 
+  const mountedRef = useRef(false);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
   const refreshProviderState = useCallback(async () => {
-    await migrateApiKeyToProviderConfig();
+    const requestId = ++requestIdRef.current;
+    const isCurrent = () => mountedRef.current && requestIdRef.current === requestId;
 
-    const anyProvider = await hasAnyProvider();
-    setHasProvider(anyProvider);
+    try {
+      await migrateApiKeyToProviderConfig();
+      if (!isCurrent()) return;
 
-    const providerId = await getDefaultProvider();
-    if (!providerId) {
-      if (loadActiveModel) {
-        setActiveModel('');
+      const [anyProvider, providerId] = await Promise.all([
+        hasAnyProvider(),
+        getDefaultProvider(),
+      ]);
+      if (!isCurrent()) return;
+
+      if (!providerId) {
+        setHasProvider(anyProvider);
+        setActiveProvider(initialProvider);
+        if (loadActiveModel) {
+          setActiveModel('');
+        }
+        return;
       }
-      return;
+
+      const config = loadActiveModel ? await getProviderConfig(providerId) : null;
+      if (!isCurrent()) return;
+
+      setHasProvider(anyProvider);
+      setActiveProvider(providerId);
+      if (loadActiveModel) {
+        setActiveModel(config?.model || '');
+      }
+    } catch {
+      if (!isCurrent()) return;
+      setHasProvider(false);
     }
-
-    setActiveProvider(providerId);
-
-    if (!loadActiveModel) return;
-
-    const config = await getProviderConfig(providerId);
-    setActiveModel(config?.model || '');
-  }, [loadActiveModel]);
+  }, [initialProvider, loadActiveModel]);
 
   useEffect(() => {
     void refreshProviderState();

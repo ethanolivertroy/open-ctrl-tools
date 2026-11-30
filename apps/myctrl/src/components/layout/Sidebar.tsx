@@ -33,10 +33,16 @@ function sortFamilyCodes(codes: string[]): string[] {
   });
 }
 
+type NavLoadState =
+  | { status: 'loading' }
+  | { status: 'loaded'; dataset: SidebarInitialData }
+  | { status: 'external'; dataset: SidebarInitialData }
+  | { status: 'error'; message: string };
+
 export default function Sidebar({ frameworkId, initialData, showCollapseToggle = false }: SidebarProps) {
   const frameworkIds = React.useMemo(() => getAllFrameworkIds(), []);
 
-  const [activeFramework] = React.useState<string>(() => {
+  const activeFramework = React.useMemo<string>(() => {
     if (frameworkId && frameworkIds.includes(frameworkId)) {
       return frameworkId;
     }
@@ -46,58 +52,85 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
       return match[2];
     }
     return 'nist-800-53-r5';
-  });
+  }, [frameworkId, frameworkIds]);
 
-  const [dataset, setDataset] = React.useState<SidebarInitialData | null>(() => {
+  const [navState, setNavState] = React.useState<NavLoadState>(() => {
     if (initialData && initialData.frameworkId === activeFramework) {
-      return initialData;
+      return initialData.loaded
+        ? { status: 'loaded', dataset: initialData }
+        : { status: 'external', dataset: initialData };
     }
-    return null;
+    return { status: 'loading' };
   });
+  const [retryNonce, setRetryNonce] = React.useState(0);
   const [expandedFamily, setExpandedFamily] = React.useState<string | null>(null);
   const [filterQuery, setFilterQuery] = React.useState('');
   const [currentPath] = React.useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '',
   );
 
-  const [focusedIndex, setFocusedIndex] = React.useState(-1);
+  const [focusState, setFocusState] = React.useState<{ index: number; version: number }>({
+    index: -1,
+    version: 0,
+  });
+  const navRef = React.useRef<HTMLElement | null>(null);
   const linkRefs = React.useRef<(HTMLAnchorElement | null)[]>([]);
   const activeControlRef = React.useRef<HTMLAnchorElement | null>(null);
 
   React.useEffect(() => {
     if (initialData && initialData.frameworkId === activeFramework) {
-      setDataset(initialData);
+      setNavState(
+        initialData.loaded
+          ? { status: 'loaded', dataset: initialData }
+          : { status: 'external', dataset: initialData },
+      );
       return;
     }
 
     let cancelled = false;
+    setNavState({ status: 'loading' });
     void (async () => {
       try {
         const nav = await loadFrameworkNav(activeFramework);
         if (cancelled) return;
         if (!nav) {
           const cfg = getFrameworkConfig(activeFramework);
-          setDataset({
-            frameworkId: activeFramework,
-            name: cfg.name,
-            version: cfg.version,
-            basePath: getBasePath(activeFramework),
-            loaded: false,
-            families: {},
-            controls: [],
+          setNavState({
+            status: 'external',
+            dataset: {
+              frameworkId: activeFramework,
+              name: cfg.name,
+              version: cfg.version,
+              basePath: getBasePath(activeFramework),
+              loaded: false,
+              families: {},
+              controls: [],
+            },
           });
           return;
         }
-        setDataset(nav);
-      } catch {
-        // Leave sidebar empty on transient fetch errors.
+        setNavState(
+          nav.loaded
+            ? { status: 'loaded', dataset: nav }
+            : { status: 'external', dataset: nav },
+        );
+      } catch (err) {
+        if (cancelled) return;
+        setNavState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Failed to load framework controls.',
+        });
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [activeFramework, initialData]);
+  }, [activeFramework, initialData, retryNonce]);
+
+  const dataset =
+    navState.status === 'loaded' || navState.status === 'external' ? navState.dataset : null;
+  const focusedIndex = focusState.index;
 
   const toggleFamily = (family: string) => {
     setExpandedFamily((prev) => (prev === family ? null : family));
@@ -105,21 +138,21 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
 
   React.useEffect(() => {
     const handleNavigateList = (e: CustomEvent<{ direction: 'next' | 'prev' }>) => {
+      // Only handle keyboard navigation in the currently visible sidebar instance
+      if (!navRef.current || navRef.current.offsetParent === null) return;
       const links = linkRefs.current.filter(Boolean) as HTMLAnchorElement[];
       if (links.length === 0) return;
 
-      setFocusedIndex((prev) => {
-        const next =
+      setFocusState((prev) => {
+        const nextIndex =
           e.detail.direction === 'next'
-            ? prev < links.length - 1
-              ? prev + 1
+            ? prev.index < links.length - 1
+              ? prev.index + 1
               : 0
-            : prev > 0
-              ? prev - 1
+            : prev.index > 0
+              ? prev.index - 1
               : links.length - 1;
-        links[next]?.scrollIntoView({ block: 'nearest' });
-        links[next]?.focus();
-        return next;
+        return { index: nextIndex, version: prev.version + 1 };
       });
     };
 
@@ -128,6 +161,15 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
       document.removeEventListener('navigate-list', handleNavigateList as EventListener);
     };
   }, []);
+
+  React.useEffect(() => {
+    if (focusState.version === 0 || focusState.index < 0) return;
+    const links = linkRefs.current.filter(Boolean) as HTMLAnchorElement[];
+    const target = links[focusState.index];
+    if (!target) return;
+    target.scrollIntoView({ block: 'nearest' });
+    target.focus();
+  }, [focusState]);
 
   const config = getFrameworkConfig(activeFramework);
   const basePath = dataset?.basePath || getBasePath(activeFramework);
@@ -165,9 +207,19 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     return matches;
   }, [controlsList, normalizedFilter]);
 
-  const hasAutoExpanded = React.useRef(false);
   React.useEffect(() => {
-    if (typeof window === 'undefined' || hasAutoExpanded.current || families.length === 0) return;
+    setFocusState({ index: -1, version: 0 });
+  }, [activeFramework, expandedFamily, normalizedFilter]);
+
+  const autoExpandedFrameworkRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      autoExpandedFrameworkRef.current === activeFramework ||
+      families.length === 0
+    ) {
+      return;
+    }
     const match = window.location.pathname.match(/\/(frameworks|risk-lists)\/[^\/]+\/([^\/]+)$/);
     if (!match) return;
     const slug = match[2];
@@ -176,11 +228,11 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
       const controls = controlsByFamily.get(family) || [];
       if (controls.some((c) => slugify(c.control_id) === slug)) {
         setExpandedFamily(family);
-        hasAutoExpanded.current = true;
+        autoExpandedFrameworkRef.current = activeFramework;
         break;
       }
     }
-  }, [controlsByFamily, families]);
+  }, [activeFramework, controlsByFamily, families]);
 
   React.useEffect(() => {
     if (activeControlRef.current) {
@@ -195,10 +247,11 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     families.length > 0 && families.every((f) => (controlsByFamily.get(f)?.length ?? 0) === 1);
 
   linkRefs.current = [];
+  activeControlRef.current = null;
   let linkIndex = 0;
 
   return (
-    <nav className="space-y-3" aria-label="Framework navigation">
+    <nav ref={navRef} className="space-y-3" aria-label="Framework navigation">
       {/* Framework Context Header */}
       <div className="space-y-2 pb-3 border-b border-border/60">
         <div className="flex items-center justify-between gap-2">
@@ -250,10 +303,27 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
               </>
             )}
           </div>
-          {dataset && !dataset.loaded && (
+          {navState.status === 'loading' && (
+            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
+              Loading {config.itemLabel}…
+            </p>
+          )}
+          {navState.status === 'external' && (
             <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
               External reference — see official source or local overlay.
             </p>
+          )}
+          {navState.status === 'error' && (
+            <div className="mt-1.5 space-y-1.5 text-xs text-destructive" role="alert">
+              <p className="leading-relaxed">{navState.message}</p>
+              <button
+                type="button"
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="inline-flex items-center rounded border border-border/70 px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
           )}
         </div>
 

@@ -3,6 +3,7 @@ import {
   OPEN_AI_CHAT_EVENT,
   OPEN_AI_SETTINGS_EVENT,
   TOGGLE_AI_CHAT_EVENT,
+  clearPendingAIRequests,
   consumePendingAIChatRequest,
   consumePendingAISettingsRequest,
   consumePendingAIToggleRequest,
@@ -77,5 +78,24 @@ describe('ai-chat-events', () => {
     expect(dispatched[1]?.type).toBe(OPEN_AI_SETTINGS_EVENT);
     expect(consumePendingAISettingsRequest()).toBe(true);
     expect(consumePendingAISettingsRequest()).toBe(false);
+  });
+
+  it('cancels out even double-toggles and prevents conflicting pending intents from coexisting', () => {
+    requestToggleAIChat();
+    expect(hasPendingAIToggleRequest()).toBe(true);
+    requestToggleAIChat();
+    expect(hasPendingAIToggleRequest()).toBe(false);
+
+    // Latest explicit intent supersedes any earlier pending intent
+    requestOpenAIChat({ frameworkId: 'soc2' });
+    expect(hasPendingAIChatRequest()).toBe(true);
+    requestOpenAISettings();
+    expect(hasPendingAISettingsRequest()).toBe(true);
+    expect(hasPendingAIChatRequest()).toBe(false);
+
+    clearPendingAIRequests();
+    expect(hasPendingAISettingsRequest()).toBe(false);
+    expect(hasPendingAIChatRequest()).toBe(false);
+    expect(hasPendingAIToggleRequest()).toBe(false);
   });
 });

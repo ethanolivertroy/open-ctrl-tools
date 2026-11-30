@@ -59,6 +59,19 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     }
   }, [response, streamStatus]);
 
+  // Still hydrating provider config from IndexedDB
+  if (hasApiKey === null) {
+    return (
+      <div className="sticky top-4">
+        <Card>
+          <CardContent className="pt-6 text-center text-xs text-muted-foreground">
+            Loading GRCLanker...
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // No API key — show setup
   if (!hasApiKey) {
     return (
@@ -86,6 +99,13 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     );
   }
 
+  const lastMessage = messages[messages.length - 1];
+  const responseMatchesLastAssistant =
+    streamStatus === 'complete' &&
+    lastMessage?.role === 'assistant' &&
+    lastMessage.content === response;
+  const priorMessages = responseMatchesLastAssistant ? messages.slice(0, -1) : messages;
+
   return (
     <div className="sticky top-4 space-y-3">
       {/* Header */}
@@ -97,8 +117,10 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
         <div className="flex items-center gap-1">
           {/* History toggle */}
           <button
+            type="button"
+            disabled={streamStatus === 'streaming'}
             onClick={() => setShowHistory(!showHistory)}
-            className={`p-1 transition-colors rounded-md ${
+            className={`p-1 transition-colors rounded-md disabled:opacity-50 ${
               showHistory ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-foreground hover:bg-muted'
             }`}
             title={`${history.length} saved conversation${history.length !== 1 ? 's' : ''}`}
@@ -108,8 +130,10 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
           {/* New thread */}
           {messages.length > 0 && (
             <button
+              type="button"
+              disabled={streamStatus === 'streaming'}
               onClick={startNewThread}
-              className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
+              className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted disabled:opacity-50"
               title="New thread"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
@@ -117,6 +141,7 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
           )}
           {/* Settings */}
           <button
+            type="button"
             onClick={() => setIsVaultOpen(true)}
             className="p-1 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
             title="Provider settings"
@@ -144,8 +169,10 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
                   return (
                     <button
                       key={conv.id}
+                      type="button"
+                      disabled={streamStatus === 'streaming'}
                       onClick={() => loadConversation(conv)}
-                      className={`w-full text-left px-2 py-1.5 rounded text-xs transition-colors ${
+                      className={`w-full text-left px-2 py-1.5 rounded text-xs transition-colors disabled:opacity-50 ${
                         isActive
                           ? 'bg-primary/10 text-primary'
                           : 'hover:bg-muted text-muted-foreground hover:text-foreground'
@@ -165,9 +192,9 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
       )}
 
       {/* Prior messages in thread */}
-      {messages.length > 0 && streamStatus !== 'streaming' && (
+      {priorMessages.length > 0 && streamStatus !== 'streaming' && (
         <div className="space-y-2 max-h-32 overflow-y-auto">
-          {messages.slice(0, -1).map((msg, i) => (
+          {priorMessages.map((msg, i) => (
             <div key={i} className={`text-xs px-2 py-1 rounded ${
               msg.role === 'user'
                 ? 'bg-primary/5 text-muted-foreground'
@@ -237,14 +264,22 @@ export function AssessmentGrcLanker(props: AssessmentGrcLankerProps) {
           type="text"
           value={customPrompt}
           onChange={e => setCustomPrompt(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && customPrompt.trim()) generate(customPrompt); }}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && customPrompt.trim()) {
+              void generate(customPrompt, { clearInput: true });
+            }
+          }}
           placeholder="Ask about this control..."
           className="flex-1 px-3 py-1.5 rounded-lg border bg-background text-xs"
           disabled={streamStatus === 'streaming'}
         />
         <Button
           size="sm"
-          onClick={() => { if (customPrompt.trim()) generate(customPrompt); }}
+          onClick={() => {
+            if (customPrompt.trim()) {
+              void generate(customPrompt, { clearInput: true });
+            }
+          }}
           disabled={!customPrompt.trim() || streamStatus === 'streaming'}
           className="shrink-0 text-xs px-3"
         >

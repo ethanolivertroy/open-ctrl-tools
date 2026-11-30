@@ -698,7 +698,10 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
    */
   const render = (dt: number, animated: boolean) => {
     if (contextLost || !trailFbo || !nebulaFbo) return;
-    const t = activeTime;
+    const t = animated ? activeTime : Math.max(activeTime, BIRTH_SECONDS);
+    const scatter = animated ? smoothScatter : 0;
+    const vortex = animated ? smoothVortex : 0;
+    const tracks = animated ? smoothTracks : 0;
     const light = theme.light;
     const width = canvas.width;
     const height = canvas.height;
@@ -707,12 +710,12 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
 
     // Camera: dolly back as the dust disperses; the pointer slides it a little
     // so near dust and far stars separate in depth.
-    const cameraZ = BASE_CAMERA_Z + smoothScatter * 1.5 + smoothTracks;
+    const cameraZ = BASE_CAMERA_Z + scatter * 1.5 + tracks;
     perspective(projection, FOV, aspect, 0.1, 100);
     translation(view, -pointer.x * 0.24, pointer.y * 0.15, -cameraZ);
 
     // Planet: tilted axis, slow spin, a barely perceptible nod.
-    rotationXYZ(scratchA, 0.16 + Math.sin(t * 0.02) * 0.05 * (1 - smoothScatter), 0, -0.2);
+    rotationXYZ(scratchA, 0.16 + Math.sin(t * 0.02) * 0.05 * (1 - scatter), 0, -0.2);
     rotationXYZ(scratchB, 0, rotationY, 0);
     multiply(model, scratchA, scratchB);
     upper3x3(sphereRot3, model);
@@ -776,9 +779,9 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
       gl.uniform1f(u.uVortexSpin, vortexSpin);
       gl.uniform1f(u.uTime, t);
       gl.uniform1f(u.uDisplacement, 0.35);
-      gl.uniform1f(u.uScatter, smoothScatter);
-      gl.uniform1f(u.uVortex, smoothVortex);
-      gl.uniform1f(u.uTracks, smoothTracks);
+      gl.uniform1f(u.uScatter, scatter);
+      gl.uniform1f(u.uVortex, vortex);
+      gl.uniform1f(u.uTracks, tracks);
       const birth = animated ? Math.min(t / BIRTH_SECONDS, 1) : 1;
       gl.uniform1f(u.uBirth, 1 - Math.pow(1 - birth, 3));
       // Light themes: about a tenth of the dust at several times the size —
@@ -816,7 +819,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
       rotationXYZ(scratchA, 0, t * 0.06, 0);
       multiply(model, model, scratchA);
       drawLayer(ring, model, {
-        fade: (1 - smoothScatter) * (light ? 0.55 : 1) * sphereDim,
+        fade: (1 - scatter) * (light ? 0.55 : 1) * sphereDim,
         sizeScale: light ? 2.6 : 1,
         gain,
         time: t,
@@ -873,7 +876,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     gl.bindTexture(gl.TEXTURE_2D, blooming ? bloomA.texture : nebulaTexture);
     gl.uniform1i(compositeProgram.uniforms.uBloom, 2);
     // Bloom flatters the formed planet; over a page of scattered dust it is just fog.
-    gl.uniform1f(compositeProgram.uniforms.uBloomGain, blooming ? 0.85 * (1 - 0.65 * smoothScatter) : 0);
+    gl.uniform1f(compositeProgram.uniforms.uBloomGain, blooming ? 0.85 * (1 - 0.65 * scatter) : 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1f(compositeProgram.uniforms.uLight, light ? 1 : 0);
     gl.uniform1f(compositeProgram.uniforms.uExposure, light ? 1 : 2.1);
@@ -984,11 +987,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   };
 
   const renderStill = () => {
-    // A settled portrait: formed planet, frozen clock.
-    smoothScatter = 0;
-    smoothVortex = 0;
-    smoothTracks = 0;
-    activeTime = Math.max(activeTime, BIRTH_SECONDS);
+    // A settled portrait: formed planet, frozen clock (without mutating drift state).
     render(0, false);
   };
 
@@ -1006,6 +1005,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     scrollY = window.scrollY;
   };
   const onResize = () => {
+    if (destroyed || contextLost) return;
     resize();
     if (mode === 'still') renderStill();
   };
@@ -1042,9 +1042,16 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   };
 
   const themeObserver = new MutationObserver(() => {
+    if (destroyed || contextLost) return;
+    const prevLight = theme.light;
     theme = readTheme();
     applyColors();
     trailPrimed = false;
+    if (prevLight !== theme.light) {
+      meteorState.active = false;
+      satelliteState.active = false;
+      flareState.active = false;
+    }
     if (mode === 'still') renderStill();
   });
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });

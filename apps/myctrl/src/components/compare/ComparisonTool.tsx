@@ -40,22 +40,42 @@ function toFrameworkInfo(entry: FrameworkManifestEntry): FrameworkInfo {
 
 export function ComparisonTool() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [manifestEntries, setManifestEntries] = useState<FrameworkManifestEntry[]>([]);
-  const [crosswalkIndex, setCrosswalkIndex] = useState<CrosswalkIndexPayload | null>(null);
+  const [urlHydrated, setUrlHydrated] = useState(false);
+  const [dataState, setDataState] = useState<
+    | { status: 'loading'; manifestEntries: FrameworkManifestEntry[]; crosswalkIndex: null }
+    | { status: 'ready'; manifestEntries: FrameworkManifestEntry[]; crosswalkIndex: CrosswalkIndexPayload }
+    | { status: 'error'; manifestEntries: FrameworkManifestEntry[]; crosswalkIndex: null; message: string }
+  >({ status: 'loading', manifestEntries: [], crosswalkIndex: null });
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const manifestEntries = dataState.manifestEntries;
+  const crosswalkIndex = dataState.crosswalkIndex;
 
   useEffect(() => {
     let cancelled = false;
+    setDataState((prev) => ({ status: 'loading', manifestEntries: prev.manifestEntries, crosswalkIndex: null }));
     Promise.all([loadFrameworkManifest(), loadCrosswalkIndex()])
       .then(([manifest, index]) => {
         if (cancelled) return;
-        setManifestEntries(manifest.frameworks.filter((f) => f.loaded && f.controlCount > 0));
-        setCrosswalkIndex(index);
+        setDataState({
+          status: 'ready',
+          manifestEntries: manifest.frameworks.filter((f) => f.loaded && f.controlCount > 0),
+          crosswalkIndex: index,
+        });
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (cancelled) return;
+        setDataState({
+          status: 'error',
+          manifestEntries: [],
+          crosswalkIndex: null,
+          message: err instanceof Error ? err.message : 'Unable to load framework catalog.',
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -66,17 +86,20 @@ export function ComparisonTool() {
         setSelectedIds(ids.slice(0, 3));
       }
     }
+    setUrlHydrated(true);
   }, []);
 
   useEffect(() => {
+    if (!urlHydrated) return;
     const url = new URL(window.location.href);
-    if (selectedIds.length > 0) {
-      url.searchParams.set('frameworks', selectedIds.join(','));
+    const nonEmpty = selectedIds.filter(Boolean);
+    if (nonEmpty.length > 0) {
+      url.searchParams.set('frameworks', nonEmpty.join(','));
     } else {
       url.searchParams.delete('frameworks');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [selectedIds]);
+  }, [selectedIds, urlHydrated]);
 
   const availableFrameworks = useMemo(() => {
     return manifestEntries
@@ -410,7 +433,22 @@ export function ComparisonTool() {
         </div>
       )}
 
-      {frameworks.length === 0 && (
+      {dataState.status === 'error' ? (
+        <div className="text-center py-12 space-y-3">
+          <p className="text-sm text-destructive">{dataState.message}</p>
+          <button
+            type="button"
+            onClick={() => setReloadToken((n) => n + 1)}
+            className="px-3 py-1.5 text-xs rounded border border-border hover:bg-muted text-foreground"
+          >
+            Retry
+          </button>
+        </div>
+      ) : dataState.status === 'loading' && frameworks.length === 0 ? (
+        <div className="text-center py-12 text-sm text-muted-foreground font-mono">
+          Loading frameworks...
+        </div>
+      ) : frameworks.length === 0 && (
         <div className="text-center py-12 text-muted-foreground">
           <svg className="w-12 h-12 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />

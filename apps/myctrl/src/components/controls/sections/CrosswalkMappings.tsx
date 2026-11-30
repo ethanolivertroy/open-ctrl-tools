@@ -35,30 +35,41 @@ export function CrosswalkMappings({
   );
 
   useEffect(() => {
+    setShowDerived(false);
+
     if (initialMappings && loadedFrameworkIds) {
       setAllMappings(initialMappings);
       setLoadedSet(new Set(loadedFrameworkIds));
       return;
     }
 
+    if (!initialMappings) {
+      setAllMappings([]);
+    }
+
     let cancelled = false;
     void (async () => {
       try {
+        if (initialMappings) {
+          const manifest = await loadFrameworkManifest();
+          if (cancelled) return;
+          setAllMappings(initialMappings);
+          setLoadedSet(new Set(manifest.loadedIds));
+          return;
+        }
         const [index, manifest] = await Promise.all([
           loadCrosswalkIndex(),
           loadFrameworkManifest(),
         ]);
         if (cancelled) return;
         setLoadedSet(new Set(manifest.loadedIds));
-        if (!initialMappings) {
-          setAllMappings(
-            getCrossFrameworkMappingsFromIndex({
-              index,
-              controlId: control.control_id,
-              frameworkId,
-            }),
-          );
-        }
+        setAllMappings(
+          getCrossFrameworkMappingsFromIndex({
+            index,
+            controlId: control.control_id,
+            frameworkId,
+          }),
+        );
       } catch {
         // Keep initial mappings on fetch failure.
       }

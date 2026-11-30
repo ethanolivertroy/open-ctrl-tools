@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   getAgentThreadMode,
@@ -22,24 +22,47 @@ const THREAD_OPTIONS: { value: AgentThreadMode; label: string; description: stri
   },
 ];
 
+type GrcActionState = 'idle' | 'exporting' | 'clearing';
+
 export function GrcLankerSection() {
   const [threadMode, setThreadModeState] = useState<AgentThreadMode>('per-session');
   const [conversationCount, setConversationCount] = useState(0);
-  const [isExporting, setIsExporting] = useState(false);
-  const [isClearing, setIsClearing] = useState(false);
+  const [actionState, setActionState] = useState<GrcActionState>('idle');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const threadModeDirtyRef = useRef(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    getAgentThreadMode().then(setThreadModeState);
-    getAllAgentConversations().then(c => setConversationCount(c.length));
+    mountedRef.current = true;
+    let cancelled = false;
+    getAgentThreadMode()
+      .then((mode) => {
+        if (!cancelled && !threadModeDirtyRef.current) setThreadModeState(mode);
+      })
+      .catch(() => {});
+    getAllAgentConversations()
+      .then((c) => {
+        if (!cancelled) setConversationCount(c.length);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      mountedRef.current = false;
+    };
   }, []);
 
   const handleModeChange = (mode: AgentThreadMode) => {
+    threadModeDirtyRef.current = true;
     setThreadModeState(mode);
-    setAgentThreadMode(mode);
+    void setAgentThreadMode(mode).catch(() => {});
   };
 
+  const isBusy = actionState !== 'idle';
+
   const handleExport = async () => {
-    setIsExporting(true);
+    if (isBusy) return;
+    setActionState('exporting');
+    setActionError(null);
     try {
       const md = await exportAgentConversationsAsMarkdown();
       const blob = new Blob([md], { type: 'text/markdown' });
@@ -48,20 +71,30 @@ export function GrcLankerSection() {
       a.href = url;
       a.download = `grclanker-conversations-${new Date().toISOString().slice(0, 10)}.md`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to export conversations.');
+      }
     } finally {
-      setIsExporting(false);
+      if (mountedRef.current) setActionState('idle');
     }
   };
 
   const handleClear = async () => {
+    if (isBusy) return;
     if (!confirm('Delete all saved GRCLanker conversations? This cannot be undone.')) return;
-    setIsClearing(true);
+    setActionState('clearing');
+    setActionError(null);
     try {
       await clearAllAgentConversations();
-      setConversationCount(0);
+      if (mountedRef.current) setConversationCount(0);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to clear conversations.');
+      }
     } finally {
-      setIsClearing(false);
+      if (mountedRef.current) setActionState('idle');
     }
   };
 
@@ -111,22 +144,27 @@ export function GrcLankerSection() {
           <Button
             size="sm"
             variant="outline"
-            onClick={handleExport}
-            disabled={conversationCount === 0 || isExporting}
+            onClick={() => void handleExport()}
+            disabled={conversationCount === 0 || isBusy}
             className="text-xs"
           >
-            {isExporting ? 'Exporting...' : 'Export as Markdown'}
+            {actionState === 'exporting' ? 'Exporting...' : 'Export as Markdown'}
           </Button>
           <Button
             size="sm"
             variant="outline"
-            onClick={handleClear}
-            disabled={conversationCount === 0 || isClearing}
+            onClick={() => void handleClear()}
+            disabled={conversationCount === 0 || isBusy}
             className="text-xs text-destructive hover:text-destructive"
           >
-            {isClearing ? 'Clearing...' : 'Clear All'}
+            {actionState === 'clearing' ? 'Clearing...' : 'Clear All'}
           </Button>
         </div>
+        {actionError && (
+          <p className="text-xs text-destructive" role="alert">
+            {actionError}
+          </p>
+        )}
       </div>
     </section>
   );

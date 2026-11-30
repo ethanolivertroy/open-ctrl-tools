@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type {
   ImplementationStatus,
   ControlStatus,
@@ -92,17 +92,30 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     isVaultOpen,
     setIsVaultOpen,
     refreshProviderState,
-  } = useAIProviderState();
+  } = useAIProviderState({ initialHasProvider: null });
 
   const [messages, setMessages] = useState<AgentMessage[]>([]);
-  const [conversationId, setConversationId] = useState<string>(crypto.randomUUID());
+  const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID());
   const [threadMode, setThreadMode] = useState<AgentThreadMode>('per-session');
   const [history, setHistory] = useState<AgentConversation[]>([]);
   const [showHistory, setShowHistory] = useState(false);
   const [lastPrompt, setLastPrompt] = useState('');
 
+  const controlKey = `${assessmentId}:${controlId}`;
+  const controlKeyRef = useRef(controlKey);
+  controlKeyRef.current = controlKey;
+  const threadGenRef = useRef(0);
+
   useEffect(() => {
-    getAgentThreadMode().then(setThreadMode);
+    let cancelled = false;
+    void getAgentThreadMode()
+      .then((mode) => {
+        if (!cancelled) setThreadMode(mode);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const grcLankerCtx: GrcLankerContext = useMemo(() => ({
@@ -174,13 +187,25 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
   });
 
   useEffect(() => {
+    let cancelled = false;
+    threadGenRef.current += 1;
     clearOutput();
     setMessages([]);
     setCustomPrompt('');
+    setLastPrompt('');
     setConversationId(crypto.randomUUID());
     setShowHistory(false);
+    setHistory([]);
 
-    getAgentConversationsForControl(assessmentId, controlId).then(setHistory);
+    void getAgentConversationsForControl(assessmentId, controlId)
+      .then((items) => {
+        if (!cancelled) setHistory(items);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, [assessmentId, clearOutput, controlId]);
 
   const openWorkbench = useCallback(() => {
@@ -220,7 +245,11 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     customPrompt,
   ]);
 
-  const saveConversationWithId = useCallback(async (nextConversationId: string, nextMessages: AgentMessage[]) => {
+  const saveConversationWithId = useCallback(async (
+    nextConversationId: string,
+    nextMessages: AgentMessage[],
+    expectedControlKey: string,
+  ) => {
     if (nextMessages.length === 0) return;
     const conversation: AgentConversation = {
       id: nextConversationId,
@@ -233,11 +262,17 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
     };
     await saveAgentConversation(conversation);
     const updated = await getAgentConversationsForControl(assessmentId, controlId);
-    setHistory(updated);
+    if (controlKeyRef.current === expectedControlKey) {
+      setHistory(updated);
+    }
   }, [assessmentId, controlId, frameworkId]);
 
-  const generate = useCallback(async (prompt: string) => {
-    if (!prompt.trim() || streamStatus === 'streaming') return;
+  const generate = useCallback(async (prompt: string, options?: { clearInput?: boolean }) => {
+    const trimmed = prompt.trim();
+    if (!trimmed || streamStatus === 'streaming') return;
+
+    const expectedKey = controlKeyRef.current;
+    const gen = ++threadGenRef.current;
 
     let nextConversationId = conversationId;
     let priorMessages = messages;
@@ -249,23 +284,26 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
       setConversationId(nextConversationId);
     }
 
-    setLastPrompt(prompt);
+    if (options?.clearInput) {
+      setCustomPrompt('');
+    }
+    setLastPrompt(trimmed);
+    setShowHistory(false);
 
-    const userMsg: AgentMessage = { role: 'user', content: prompt, timestamp: Date.now() };
+    const userMsg: AgentMessage = { role: 'user', content: trimmed, timestamp: Date.now() };
     const conversation = threadMode === 'per-session'
       ? clipConversationHistory(
         priorMessages.map((message) => ({ role: message.role, content: message.content })),
       )
       : undefined;
-    const fullResponse = await requestText(prompt, { conversation });
-    if (!fullResponse) {
-      return;
-    }
+    const fullResponse = await requestText(trimmed, { conversation });
+    if (!fullResponse) return;
+    if (controlKeyRef.current !== expectedKey || threadGenRef.current !== gen) return;
 
     const assistantMsg: AgentMessage = { role: 'assistant', content: fullResponse, timestamp: Date.now() };
     const nextMessages = [...priorMessages, userMsg, assistantMsg];
     setMessages(nextMessages);
-    await saveConversationWithId(nextConversationId, nextMessages);
+    await saveConversationWithId(nextConversationId, nextMessages, expectedKey);
   }, [
     conversationId,
     messages,
@@ -276,16 +314,21 @@ export function useAssessmentGrcLanker(props: AssessmentGrcLankerProps) {
   ]);
 
   const startNewThread = useCallback(() => {
-    setMessages([]);
+    threadGenRef.current += 1;
     clearOutput();
+    setMessages([]);
+    setLastPrompt('');
     setConversationId(crypto.randomUUID());
     setShowHistory(false);
   }, [clearOutput]);
 
   const loadConversation = useCallback((conversation: AgentConversation) => {
+    threadGenRef.current += 1;
     setConversationId(conversation.id);
     setMessages(conversation.messages);
+    setLastPrompt('');
     const lastAssistant = [...conversation.messages].reverse().find(message => message.role === 'assistant');
+    // hydrateResponse aborts any in-flight stream first.
     hydrateResponse(lastAssistant?.content || '');
     setShowHistory(false);
   }, [hydrateResponse]);

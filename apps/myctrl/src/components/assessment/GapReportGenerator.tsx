@@ -48,6 +48,11 @@ function isKSIControl(c: AnyControl): c is FedRampKSIControl {
   return isFedRampKSIControl(c);
 }
 
+type ReportLoadState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; score: BaselineScore; controlStatuses: Map<string, ControlStatus> };
+
 export function GapReportGenerator({
   assessment,
   score: providedScore,
@@ -60,49 +65,117 @@ export function GapReportGenerator({
   const isAiuc = frameworkId === 'aiuc-1';
   const isKsi = frameworkId === 'fedramp-20x-ksi';
   const baseline = normalizeAssessmentBaseline(frameworkId, assessment.targetBaseline);
-  const [score, setScore] = useState<BaselineScore | null>(providedScore);
-  const [controlStatuses, setControlStatuses] = useState<Map<string, ControlStatus>>(new Map());
+  const [reportState, setReportState] = useState<ReportLoadState>({ status: 'loading' });
   const [crosswalkCache, setCrosswalkCache] = useState<Map<string, RelatedControlStatus[]>>(new Map());
-  const [loading, setLoading] = useState(!providedScore);
+  const [crosswalkLoading, setCrosswalkLoading] = useState(false);
 
   useEffect(() => {
-    loadData();
-  }, [assessment.id]);
+    let cancelled = false;
+    setReportState({ status: 'loading' });
+    setCrosswalkCache(new Map());
 
-  async function loadData() {
-    setLoading(true);
-    const statusMap = await getAllControlStatuses(assessment.id);
-    if (!providedScore) {
-      setScore(computeAssessmentScoreSummary(assessment, statusMap).score);
+    void (async () => {
+      try {
+        const statusMap = await getAllControlStatuses(assessment.id);
+        if (cancelled) return;
+
+        const computedScore = providedScore ?? computeAssessmentScoreSummary(assessment, statusMap).score;
+        const db = await getDb();
+        const records = await db.controlStatuses
+          .where('assessmentId').equals(assessment.id)
+          .toArray();
+        if (cancelled) return;
+
+        const map = new Map<string, ControlStatus>();
+        for (const r of records) {
+          map.set(r.controlId, r);
+        }
+        setReportState({ status: 'ready', score: computedScore, controlStatuses: map });
+      } catch (err) {
+        if (cancelled) return;
+        setReportState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Failed to load gap report data.',
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assessment, providedScore]);
+
+  const controls: AnyControl[] = getAssessmentControls(frameworkId, baseline);
+  const differentialKSIs = isKsi && baseline === 'low'
+    ? get20xDifferentialKSIs()
+    : [];
+  const controlStatuses = reportState.status === 'ready' ? reportState.controlStatuses : new Map<string, ControlStatus>();
+  const gaps = reportState.status === 'ready'
+    ? controls.filter(c => {
+        const status = controlStatuses.get(c.control_id)?.status || 'not-assessed';
+        return status === 'not-implemented' || status === 'partially-implemented';
+      })
+    : [];
+  const notAssessed = reportState.status === 'ready'
+    ? controls.filter(c => {
+        const status = controlStatuses.get(c.control_id)?.status || 'not-assessed';
+        return status === 'not-assessed';
+      })
+    : [];
+
+  const gapIdsKey = gaps.map((c) => c.control_id).join('|');
+
+  // Unconditional hook placement (above early returns) so React hook order never changes.
+  useEffect(() => {
+    if (reportState.status !== 'ready' || !isKsi || !gapIdsKey) {
+      setCrosswalkLoading(false);
+      return;
     }
 
-    // Load full ControlStatus records (with notes)
-    const db = await getDb();
-    const records = await db.controlStatuses
-      .where('assessmentId').equals(assessment.id)
-      .toArray();
-    const map = new Map<string, ControlStatus>();
-    for (const r of records) {
-      map.set(r.controlId, r);
-    }
-    setControlStatuses(map);
-    setLoading(false);
-  }
+    let cancelled = false;
+    setCrosswalkLoading(true);
+    const ids = gapIdsKey.split('|');
+
+    void (async () => {
+      try {
+        const cache = new Map<string, RelatedControlStatus[]>();
+        await Promise.all(
+          ids.map(async (controlId) => {
+            const statuses = await getRelatedRev5Statuses(controlId);
+            cache.set(controlId, statuses);
+          }),
+        );
+        if (!cancelled) {
+          setCrosswalkCache(cache);
+        }
+      } finally {
+        if (!cancelled) {
+          setCrosswalkLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [gapIdsKey, isKsi, reportState.status]);
 
   function handlePrint() {
     window.print();
   }
 
   async function handleExportJSON() {
+    if (reportState.status !== 'ready') return;
+    const { score } = reportState;
     const exportData = {
       version: 2,
       exportedAt: new Date().toISOString(),
       assessment,
       score,
-      controlStatuses: Array.from(controlStatuses.values()),
+      controlStatuses: Array.from(reportState.controlStatuses.values()),
       metadata: {
-        totalControls: score?.totalControls || 0,
-        assessedControls: (score?.totalControls || 0) - (score?.notAssessedCount || 0),
+        totalControls: score.totalControls || 0,
+        assessedControls: (score.totalControls || 0) - (score.notAssessedCount || 0),
       },
     };
     const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
@@ -111,38 +184,22 @@ export function GapReportGenerator({
     a.href = url;
     a.download = `${assessment.name.replace(/[^a-z0-9]/gi, '-').toLowerCase()}-gap-report.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  if (loading || !score) {
+  if (reportState.status === 'loading') {
     return <div className="text-muted-foreground py-8 text-center">Loading report data...</div>;
   }
 
-  const controls: AnyControl[] = getAssessmentControls(frameworkId, baseline);
-  const differentialKSIs = isKsi && baseline === 'low'
-    ? get20xDifferentialKSIs()
-    : [];
-  const gaps = controls.filter(c => {
-    const status = controlStatuses.get(c.control_id)?.status || 'not-assessed';
-    return status === 'not-implemented' || status === 'partially-implemented';
-  });
-  const notAssessed = controls.filter(c => {
-    const status = controlStatuses.get(c.control_id)?.status || 'not-assessed';
-    return status === 'not-assessed';
-  });
+  if (reportState.status === 'error') {
+    return (
+      <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+        {reportState.message}
+      </div>
+    );
+  }
 
-  // Load crosswalk data for KSI gaps
-  useEffect(() => {
-    if (!isKsi || gaps.length === 0) return;
-    const cache = new Map<string, RelatedControlStatus[]>();
-    Promise.all(
-      gaps.map(async (c) => {
-        const statuses = await getRelatedRev5Statuses(c.control_id);
-        cache.set(c.control_id, statuses);
-      })
-    ).then(() => setCrosswalkCache(cache));
-  }, [isKsi, gaps.length]);
-
+  const { score } = reportState;
   const distribution = getStatusDistribution(score);
   const generatedAt = new Date().toLocaleDateString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric',
@@ -152,10 +209,10 @@ export function GapReportGenerator({
     <div className="space-y-4">
       {/* Action bar (hidden in print) */}
       <div className="flex items-center gap-2 print:hidden">
-        <Button onClick={handlePrint}>
-          Print / Save as PDF
+        <Button onClick={handlePrint} disabled={crosswalkLoading}>
+          {crosswalkLoading ? 'Loading Crosswalk Data...' : 'Print / Save as PDF'}
         </Button>
-        <Button variant="outline" onClick={handleExportJSON}>
+        <Button variant="outline" onClick={handleExportJSON} disabled={crosswalkLoading}>
           Export JSON
         </Button>
       </div>

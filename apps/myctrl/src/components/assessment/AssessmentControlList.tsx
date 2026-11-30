@@ -90,28 +90,52 @@ export function AssessmentControlList({
   const familyNames = useMemo(() => getAssessmentFamilyNames(frameworkId), [frameworkId]);
 
   const [statuses, setStatuses] = useState<Map<string, ControlStatus>>(new Map());
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [loadingStatuses, setLoadingStatuses] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(initialExpandedControlId ?? null);
   const [familyFilter, setFamilyFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const rowRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+  const statusRequestIdRef = useRef(0);
+  const mountedRef = useRef(false);
 
-  // Load all statuses for this assessment
   useEffect(() => {
-    void loadStatuses();
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      statusRequestIdRef.current += 1;
+    };
+  }, []);
+
+  const loadStatuses = useCallback(async (showSpinner = false) => {
+    const requestId = ++statusRequestIdRef.current;
+    if (showSpinner) setLoadingStatuses(true);
+    try {
+      const db = await getDb();
+      const records = await db.controlStatuses
+        .where('assessmentId').equals(assessment.id)
+        .toArray();
+      if (!mountedRef.current || statusRequestIdRef.current !== requestId) return;
+      const map = new Map<string, ControlStatus>();
+      for (const r of records) {
+        map.set(r.controlId, r);
+      }
+      setStatuses(map);
+    } finally {
+      if (mountedRef.current && statusRequestIdRef.current === requestId) {
+        setLoadingStatuses(false);
+      }
+    }
   }, [assessment.id]);
 
-  async function loadStatuses() {
-    const db = await getDb();
-    const records = await db.controlStatuses
-      .where('assessmentId').equals(assessment.id)
-      .toArray();
-    const map = new Map<string, ControlStatus>();
-    for (const r of records) {
-      map.set(r.controlId, r);
-    }
-    setStatuses(map);
-  }
+  // Reset filters/expansion and reload statuses when switching assessments
+  useEffect(() => {
+    setFamilyFilter('all');
+    setStatusFilter('all');
+    setSearchQuery('');
+    setExpandedId(initialExpandedControlId ?? null);
+    void loadStatuses(true);
+  }, [assessment.id, initialExpandedControlId, loadStatuses]);
 
   // Filter controls
   const filteredControls = useMemo(() => {
@@ -165,18 +189,13 @@ export function AssessmentControlList({
     await setControlStatus(frameworkId, controlId, newStatus, assessment.id);
     await loadStatuses();
     onStatusChange();
-  }, [assessment.id, frameworkId, onStatusChange]);
+  }, [assessment.id, frameworkId, loadStatuses, onStatusChange]);
 
   // Handle notes change
   const handleNotesChange = useCallback(async (controlId: string, notes: string) => {
     await setControlNotes(frameworkId, controlId, notes, assessment.id);
     await loadStatuses();
-  }, [assessment.id, frameworkId]);
-
-  useEffect(() => {
-    if (!initialExpandedControlId) return;
-    setExpandedId(initialExpandedControlId);
-  }, [initialExpandedControlId]);
+  }, [assessment.id, frameworkId, loadStatuses]);
 
   useEffect(() => {
     if (!expandedId) return;
@@ -185,7 +204,13 @@ export function AssessmentControlList({
       row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [expandedId, filteredControls.length]);
+  }, [expandedId]);
+
+  // Only show the side assistant for an expanded control that is currently visible in the filtered list.
+  const visibleExpandedControl = useMemo(
+    () => (expandedId ? filteredControls.find((c) => c.control_id === expandedId) ?? null : null),
+    [expandedId, filteredControls],
+  );
 
   // Unique family list for filter
   const familyList = useMemo(() => {
@@ -246,7 +271,7 @@ export function AssessmentControlList({
 
       {/* Controls list + GRCLanker sidebar */}
       <div className="text-xs text-muted-foreground">
-        Showing {filteredControls.length} of {controls.length} controls
+        {loadingStatuses ? 'Loading statuses...' : `Showing ${filteredControls.length} of ${controls.length} controls`}
       </div>
 
       <div className="flex gap-4">
@@ -289,10 +314,9 @@ export function AssessmentControlList({
         </div>
 
         {/* GRCLanker sidebar */}
-        {expandedId && (() => {
-          const expandedControl = controls.find(c => c.control_id === expandedId);
-          if (!expandedControl) return null;
-          const cs = statuses.get(expandedId);
+        {visibleExpandedControl && (() => {
+          const expandedControl = visibleExpandedControl;
+          const cs = statuses.get(expandedControl.control_id);
           const isAiucCtrl = isAIUCControl(expandedControl);
           const isKsiCtrl = isKSIControl(expandedControl);
           const parameterInfo = getAssessmentParameterInfo(frameworkId, expandedControl, baseline);
@@ -382,26 +406,79 @@ function ControlRow({
   onNotesChange: (controlId: string, notes: string) => void;
 }) {
   const currentStatus = status?.status || 'not-assessed';
-  const [notes, setNotes] = useState(status?.notes || '');
+  const storedNotes = status?.notes || '';
+  const [notes, setNotes] = useState(storedNotes);
+  const [notesDirty, setNotesDirty] = useState(false);
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const notesDirtyRef = useRef(notesDirty);
+  notesDirtyRef.current = notesDirty;
   const isAiuc = isAIUCControl(control);
   const isKsi = isKSIControl(control);
 
-  // Sync notes when status data changes
+  // Sync notes from storage only when user does not have unsaved local edits
   useEffect(() => {
-    setNotes(status?.notes || '');
-  }, [status?.notes]);
+    if (!notesDirtyRef.current) {
+      setNotes(storedNotes);
+    }
+  }, [storedNotes]);
+
+  const flushNotesIfDirty = useCallback(() => {
+    if (!notesDirtyRef.current) return;
+    notesDirtyRef.current = false;
+    setNotesDirty(false);
+    onNotesChange(control.control_id, notesRef.current);
+  }, [control.control_id, onNotesChange]);
+
+  // Flush dirty notes if row collapses before textarea blur fires
+  useEffect(() => {
+    if (!expanded) {
+      flushNotesIfDirty();
+    }
+  }, [expanded, flushNotesIfDirty]);
 
   const parameterInfo = getAssessmentParameterInfo(frameworkId, control, baseline);
-  const [crosswalkStatuses, setCrosswalkStatuses] = useState<RelatedControlStatus[] | null>(null);
-  const [showCrosswalk, setShowCrosswalk] = useState(false);
+  const [crosswalkState, setCrosswalkState] = useState<
+    | { status: 'closed' }
+    | { status: 'loading' }
+    | { status: 'loaded'; items: RelatedControlStatus[] }
+    | { status: 'error'; message: string }
+  >({ status: 'closed' });
+  const showCrosswalk = crosswalkState.status !== 'closed';
+
+  useEffect(() => {
+    setCrosswalkState({ status: 'closed' });
+  }, [control.control_id, frameworkId]);
 
   useEffect(() => {
     if (!expanded || !showCrosswalk) return;
-    if (isKsi) {
-      getRelatedRev5Statuses(control.control_id).then(setCrosswalkStatuses);
-    } else if (frameworkId === 'fedramp-rev5' && hasRelatedKSIs(control.control_id)) {
-      getRelatedKSIStatuses(control.control_id).then(setCrosswalkStatuses);
-    }
+    let cancelled = false;
+    setCrosswalkState({ status: 'loading' });
+
+    const fetcher = isKsi
+      ? getRelatedRev5Statuses(control.control_id)
+      : frameworkId === 'fedramp-rev5' && hasRelatedKSIs(control.control_id)
+        ? getRelatedKSIStatuses(control.control_id)
+        : Promise.resolve<RelatedControlStatus[]>([]);
+
+    void fetcher
+      .then((items) => {
+        if (!cancelled) {
+          setCrosswalkState({ status: 'loaded', items });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCrosswalkState({
+            status: 'error',
+            message: err instanceof Error ? err.message : 'Failed to load related controls.',
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [expanded, showCrosswalk, control.control_id, isKsi, frameworkId]);
 
   return (
@@ -619,7 +696,12 @@ function ControlRow({
           {(isKsi || (frameworkId === 'fedramp-rev5' && hasRelatedKSIs(control.control_id))) && (
             <div className="border border-border/60 rounded-lg overflow-hidden">
               <button
-                onClick={() => setShowCrosswalk(!showCrosswalk)}
+                type="button"
+                onClick={() =>
+                  setCrosswalkState((prev) =>
+                    prev.status === 'closed' ? { status: 'loading' } : { status: 'closed' },
+                  )
+                }
                 className="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-muted/50 transition-colors"
               >
                 <span>
@@ -634,13 +716,15 @@ function ControlRow({
                       ? 'FedRAMP 20x is outcome-based. Rev 5 control status does not determine KSI compliance.'
                       : 'Shows which 20x KSIs reference this control.'}
                   </div>
-                  {crosswalkStatuses === null ? (
+                  {crosswalkState.status === 'loading' ? (
                     <div className="text-xs text-muted-foreground">Loading...</div>
-                  ) : crosswalkStatuses.length === 0 ? (
+                  ) : crosswalkState.status === 'error' ? (
+                    <div className="text-xs text-destructive">{crosswalkState.message}</div>
+                  ) : crosswalkState.items.length === 0 ? (
                     <div className="text-xs text-muted-foreground">No related controls found.</div>
                   ) : (
                     <div className="space-y-1">
-                      {crosswalkStatuses.map(cs => (
+                      {crosswalkState.items.map(cs => (
                         <div key={cs.controlId} className="flex items-center gap-2 text-xs">
                           <span className="font-mono shrink-0">{cs.controlId}</span>
                           <span className="text-muted-foreground flex-1 truncate">{cs.title}</span>
@@ -674,8 +758,11 @@ function ControlRow({
             <label className="text-xs font-medium block mb-1">Notes & Evidence</label>
             <textarea
               value={notes}
-              onChange={e => setNotes(e.target.value)}
-              onBlur={() => onNotesChange(control.control_id, notes)}
+              onChange={e => {
+                setNotes(e.target.value);
+                setNotesDirty(true);
+              }}
+              onBlur={flushNotesIfDirty}
               placeholder="Add implementation notes, evidence references, or remediation steps..."
               className="w-full px-2 py-1.5 rounded border bg-background text-xs min-h-[60px] resize-y"
               rows={2}

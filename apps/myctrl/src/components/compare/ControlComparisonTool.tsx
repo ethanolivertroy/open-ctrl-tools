@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { FRAMEWORK_CONFIGS } from '../../data/framework-configs';
 import {
   getCrossFrameworkMappingsFromIndex,
@@ -23,6 +23,10 @@ import {
   isTXRAMPControl,
 } from '../../data/types';
 import { ComparisonControlCard } from './ComparisonControlCard';
+import {
+  CollapsibleGroupProvider,
+  type CollapsibleExpandCommand,
+} from './CollapsibleSection';
 import { DiffView } from './DiffView';
 
 interface ControlSlot {
@@ -188,9 +192,21 @@ export function ControlComparisonTool() {
     { frameworkId: '', controlSlug: '' },
     { frameworkId: '', controlSlug: '' },
   ]);
+  const [urlHydrated, setUrlHydrated] = useState(false);
   const [manifestEntries, setManifestEntries] = useState<FrameworkManifestEntry[]>([]);
   const [datasets, setDatasets] = useState<Record<string, FrameworkDatasetPayload>>({});
+  const [datasetStatus, setDatasetStatus] = useState<Record<string, 'loading' | 'loaded' | 'error'>>({});
   const [crosswalkIndex, setCrosswalkIndex] = useState<CrosswalkIndexPayload | null>(null);
+  const mountedRef = useRef(false);
+  const datasetStatusRef = useRef<Record<string, 'loading' | 'loaded' | 'error'>>({});
+  datasetStatusRef.current = datasetStatus;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -215,9 +231,11 @@ export function ControlComparisonTool() {
         setSlots(decoded.slice(0, 4));
       }
     }
+    setUrlHydrated(true);
   }, []);
 
   useEffect(() => {
+    if (!urlHydrated) return;
     const filled = slots.filter((s) => s.frameworkId && s.controlSlug);
     const url = new URL(window.location.href);
     if (filled.length > 0) {
@@ -226,27 +244,39 @@ export function ControlComparisonTool() {
       url.searchParams.delete('c');
     }
     window.history.replaceState({}, '', url.toString());
-  }, [slots]);
+  }, [slots, urlHydrated]);
 
   useEffect(() => {
     const needed = Array.from(
-      new Set(slots.map((s) => s.frameworkId).filter((id) => id && !(id in datasets))),
+      new Set(
+        slots
+          .map((s) => s.frameworkId)
+          .filter((id) => id && !datasetStatusRef.current[id]),
+      ),
     );
     if (needed.length === 0) return;
 
-    let cancelled = false;
+    setDatasetStatus((prev) => {
+      const next = { ...prev };
+      for (const fwId of needed) {
+        next[fwId] = 'loading';
+      }
+      return next;
+    });
+
     for (const fwId of needed) {
-      loadFrameworkDataset(fwId)
+      void loadFrameworkDataset(fwId)
         .then((payload) => {
-          if (cancelled) return;
+          if (!mountedRef.current) return;
           setDatasets((prev) => ({ ...prev, [fwId]: payload }));
+          setDatasetStatus((prev) => ({ ...prev, [fwId]: 'loaded' }));
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!mountedRef.current) return;
+          setDatasetStatus((prev) => ({ ...prev, [fwId]: 'error' }));
+        });
     }
-    return () => {
-      cancelled = true;
-    };
-  }, [slots, datasets]);
+  }, [slots]);
 
   const availableFrameworks = useMemo(
     () => manifestEntries.map((f) => ({ id: f.id, name: f.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -388,8 +418,15 @@ export function ControlComparisonTool() {
     }
   };
 
-  const [allExpanded, setAllExpanded] = useState<boolean | undefined>(undefined);
+  const [expandCommand, setExpandCommand] = useState<CollapsibleExpandCommand | null>(null);
   const [viewMode, setViewMode] = useState<'cards' | 'diff'>('cards');
+  const effectiveViewMode = resolved.length === 2 ? viewMode : 'cards';
+
+  useEffect(() => {
+    if (resolved.length !== 2 && viewMode === 'diff') {
+      setViewMode('cards');
+    }
+  }, [resolved.length, viewMode]);
 
   const gridCols =
     resolved.length <= 1
@@ -442,9 +479,11 @@ export function ControlComparisonTool() {
                 className="w-full px-3 py-2 bg-background border border-border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
               >
                 <option value="">
-                  {slot.frameworkId && !(slot.frameworkId in datasets)
-                    ? 'Loading controls...'
-                    : 'Select control...'}
+                  {slot.frameworkId && datasetStatus[slot.frameworkId] === 'error'
+                    ? 'Failed to load controls'
+                    : slot.frameworkId && !(slot.frameworkId in datasets)
+                      ? 'Loading controls...'
+                      : 'Select control...'}
                 </option>
                 {slot.frameworkId &&
                   Array.from(getGroupedControls(slot.frameworkId).entries()).map(
@@ -556,23 +595,30 @@ export function ControlComparisonTool() {
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAllExpanded((prev) => (prev === true ? false : true))}
-                aria-pressed={!!allExpanded}
-                className="px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
-              >
-                {allExpanded ? 'Collapse All' : 'Expand All'}
-              </button>
+              {effectiveViewMode === 'cards' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandCommand((prev) => ({
+                      expanded: !(prev?.expanded ?? false),
+                      version: (prev?.version ?? 0) + 1,
+                    }))
+                  }
+                  aria-pressed={Boolean(expandCommand?.expanded)}
+                  className="px-3 py-1.5 text-xs border border-border rounded hover:bg-muted transition-colors"
+                >
+                  {expandCommand?.expanded ? 'Collapse All' : 'Expand All'}
+                </button>
+              )}
             </div>
             {resolved.length === 2 && (
               <div className="inline-flex h-8 items-center rounded-md bg-muted p-1" role="group" aria-label="View mode">
                 <button
                   type="button"
                   onClick={() => setViewMode('cards')}
-                  aria-pressed={viewMode === 'cards'}
+                  aria-pressed={effectiveViewMode === 'cards'}
                   className={`inline-flex items-center justify-center rounded-sm px-3 py-1 text-xs font-medium transition-all ${
-                    viewMode === 'cards'
+                    effectiveViewMode === 'cards'
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
@@ -582,9 +628,9 @@ export function ControlComparisonTool() {
                 <button
                   type="button"
                   onClick={() => setViewMode('diff')}
-                  aria-pressed={viewMode === 'diff'}
+                  aria-pressed={effectiveViewMode === 'diff'}
                   className={`inline-flex items-center justify-center rounded-sm px-3 py-1 text-xs font-medium transition-all ${
-                    viewMode === 'diff'
+                    effectiveViewMode === 'diff'
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
@@ -595,7 +641,7 @@ export function ControlComparisonTool() {
             )}
           </div>
 
-          {viewMode === 'diff' && resolved.length === 2 ? (
+          {effectiveViewMode === 'diff' && resolved.length === 2 ? (
             <DiffView
               controlA={resolved[0].control}
               controlB={resolved[1].control}
@@ -603,17 +649,18 @@ export function ControlComparisonTool() {
               configB={resolved[1].config}
             />
           ) : (
-            <div className={`grid gap-4 ${gridCols}`}>
-              {resolved.map((r, i) => (
-                <ComparisonControlCard
-                  key={i}
-                  control={r.control}
-                  config={r.config}
-                  frameworkId={r.slot.frameworkId}
-                  allExpanded={allExpanded}
-                />
-              ))}
-            </div>
+            <CollapsibleGroupProvider command={expandCommand}>
+              <div className={`grid gap-4 ${gridCols}`}>
+                {resolved.map((r, i) => (
+                  <ComparisonControlCard
+                    key={i}
+                    control={r.control}
+                    config={r.config}
+                    frameworkId={r.slot.frameworkId}
+                  />
+                ))}
+              </div>
+            </CollapsibleGroupProvider>
           )}
 
           {metadataRows.length > 0 && (

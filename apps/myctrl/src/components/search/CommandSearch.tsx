@@ -22,7 +22,11 @@ import {
   trackSearchSurfaceReady,
 } from '@/lib/search/analytics';
 import { normalizeControlId } from '@/lib/search/control-id';
-import { loadControlSearchResources } from '@/lib/search/precomputed-search';
+import {
+  hasControlSearchCache,
+  loadControlSearchResources,
+  type ControlSearchResources,
+} from '@/lib/search/precomputed-search';
 import {
   CATEGORY_PREFIX_MAP,
   FRAMEWORK_LABELS,
@@ -76,58 +80,74 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   const [favorites, setFavorites] = React.useState<string[]>([]);
   const [showSaveDialog, setShowSaveDialog] = React.useState(false);
   const [presetName, setPresetName] = React.useState('');
-  const [searchTimeMs, setSearchTimeMs] = React.useState<number | null>(null);
-  const lastSearchTimeRef = React.useRef<number | null>(null);
+  const [savingPreset, setSavingPreset] = React.useState(false);
   const [contextScope, setContextScope] = React.useState<string | null>(contextFrameworkId || null);
   const [expandedGroups, setExpandedGroups] = React.useState<Set<string>>(new Set());
-  const [searchResources, setSearchResources] = React.useState<Awaited<ReturnType<typeof loadControlSearchResources>> | null>(null);
-  const [isLoadingSearch, setIsLoadingSearch] = React.useState(false);
-  const [searchError, setSearchError] = React.useState<string | null>(null);
-  const isMountedRef = React.useRef(true);
-  const firstOpenStartedAtRef = React.useRef<number | null>(null);
-  const firstOpenCacheStatusRef = React.useRef<SearchCacheStatus | undefined>(undefined);
+  const [resourceState, setResourceState] = React.useState<
+    | { status: 'idle' }
+    | { status: 'loading' }
+    | { status: 'ready'; resources: ControlSearchResources }
+    | { status: 'error'; message: string }
+  >({ status: 'idle' });
+  const resourceStatusRef = React.useRef<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  resourceStatusRef.current = resourceState.status;
+  const searchResources = resourceState.status === 'ready' ? resourceState.resources : null;
+  const isLoadingSearch = resourceState.status === 'loading';
+  const searchError = resourceState.status === 'error' ? resourceState.message : null;
+
+  const isMountedRef = React.useRef(false);
+  const firstOpenStartedAtRef = React.useRef<number | null>(defaultOpen ? now() : null);
+  const firstOpenCacheStatusRef = React.useRef<SearchCacheStatus | undefined>(
+    defaultOpen ? (hasControlSearchCache() ? 'warm' : 'cold') : undefined,
+  );
   const hasTrackedSurfaceReadyRef = React.useRef(false);
   const hasTrackedFirstQueryRef = React.useRef(false);
 
   React.useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
     };
   }, []);
 
-  const ensureSearchResources = React.useCallback(() => {
-    if (searchResources || isLoadingSearch) return;
+  const ensureSearchResources = React.useCallback((forceRetry = false) => {
+    const status = resourceStatusRef.current;
+    if (status === 'ready' || status === 'loading') return;
+    if (status === 'error' && !forceRetry) return;
 
-    setIsLoadingSearch(true);
-    setSearchError(null);
+    resourceStatusRef.current = 'loading';
+    setResourceState({ status: 'loading' });
 
     void loadControlSearchResources()
       .then((resources) => {
         if (isMountedRef.current) {
-          setSearchResources(resources);
+          resourceStatusRef.current = 'ready';
+          setResourceState({ status: 'ready', resources });
         }
       })
       .catch(() => {
         if (isMountedRef.current) {
-          setSearchError('Search index failed to load.');
-        }
-      })
-      .finally(() => {
-        if (isMountedRef.current) {
-          setIsLoadingSearch(false);
+          resourceStatusRef.current = 'error';
+          setResourceState({ status: 'error', message: 'Search index failed to load.' });
         }
       });
-  }, [isLoadingSearch, searchResources]);
+  }, []);
+
+  const closeSearch = React.useCallback(() => {
+    setOpen(false);
+    setShowSaveDialog(false);
+    setPresetName('');
+  }, []);
 
   const openSearch = React.useCallback(() => {
     if (firstOpenStartedAtRef.current === null) {
       firstOpenStartedAtRef.current = now();
-      firstOpenCacheStatusRef.current = searchResources ? 'warm' : 'cold';
+      firstOpenCacheStatusRef.current = hasControlSearchCache() ? 'warm' : 'cold';
     }
 
     ensureSearchResources();
     setOpen(true);
-  }, [ensureSearchResources, searchResources]);
+  }, [ensureSearchResources]);
 
   // Reset expanded groups when query changes
   React.useEffect(() => {
@@ -169,21 +189,32 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
 
   // Save current as preset
   const saveCurrentAsPreset = async () => {
-    if (!presetName.trim()) return;
-    const newPreset = await savePreset({
-      name: presetName.trim(),
-      categories: selectedCategories,
-      searchTerm: query,
-    });
-    setPresets([...presets, newPreset]);
-    setPresetName('');
-    setShowSaveDialog(false);
+    if (!presetName.trim() || savingPreset) return;
+    setSavingPreset(true);
+    try {
+      const newPreset = await savePreset({
+        name: presetName.trim(),
+        categories: selectedCategories,
+        searchTerm: query,
+      });
+      if (isMountedRef.current) {
+        setPresets((prev) => [...prev, newPreset]);
+        setPresetName('');
+        setShowSaveDialog(false);
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setSavingPreset(false);
+      }
+    }
   };
 
   // Delete preset
   const handleDeletePreset = async (id: string) => {
     await deletePreset(id);
-    setPresets(presets.filter(p => p.id !== id));
+    if (isMountedRef.current) {
+      setPresets((prev) => prev.filter(p => p.id !== id));
+    }
   };
 
   // Get all framework IDs from selected categories
@@ -224,25 +255,33 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         if (open) {
-          setOpen(false);
+          closeSearch();
         } else {
           openSearch();
         }
       }
-      // "/" key (when not in an input) - but not "?" (Shift+/)
-      if (e.key === '/' && !e.shiftKey && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+      // "/" key (when not in an editable target) - but not "?" (Shift+/)
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target &&
+        (target.isContentEditable ||
+          target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT'),
+      );
+      if (e.key === '/' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditable) {
         e.preventDefault();
         openSearch();
       }
       // Close on Escape
-      if (e.key === 'Escape') {
-        setOpen(false);
+      if (e.key === 'Escape' && open) {
+        closeSearch();
       }
     };
 
     document.addEventListener('keydown', down);
     return () => document.removeEventListener('keydown', down);
-  }, [open, openSearch]);
+  }, [closeSearch, open, openSearch]);
 
   React.useEffect(() => {
     if (hasTrackedSurfaceReadyRef.current || !searchResources || firstOpenStartedAtRef.current === null) {
@@ -257,10 +296,10 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
     });
   }, [open, searchResources]);
 
-  // Handle Enter key for direct navigation
+  // Handle Enter key for direct navigation (skip when editing preset name)
   React.useEffect(() => {
     const handleEnter = (e: KeyboardEvent) => {
-      if (!open || e.key !== 'Enter') return;
+      if (!open || showSaveDialog || e.key !== 'Enter') return;
       if (!searchResources) return;
 
       // Check for direct control ID match
@@ -275,7 +314,7 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
 
     document.addEventListener('keydown', handleEnter);
     return () => document.removeEventListener('keydown', handleEnter);
-  }, [open, query, searchResources]);
+  }, [open, query, searchResources, showSaveDialog]);
 
   // Apply framework filter (from pills, single prefix, or category prefix)
   const applyFrameworkFilter = (
@@ -304,97 +343,62 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   // Parse query for prefix (for UI indicator)
   const { frameworkId: activePrefixFramework, frameworkIds: activeCategoryFrameworks, categoryLabel: activeCategoryLabel } = parseSearchQuery(query);
 
-  // Fuzzy search results with framework filter
-  const filteredResults = React.useMemo(() => {
+  // Fuzzy search results with framework filter (pure computation, includes contextScope)
+  const { filteredResults, searchTimeMs } = React.useMemo(() => {
     if (!searchResources) {
-      lastSearchTimeRef.current = null;
-      return [];
+      return { filteredResults: [] as SearchEntry[], searchTimeMs: null as number | null };
     }
 
     // Parse query for prefix
     const { frameworkId: prefixFramework, frameworkIds: categoryFrameworks, term: searchTerm } = parseSearchQuery(query);
 
     let results: SearchEntry[];
+    let measuredTime: number | null = null;
     const effectiveTerm = searchTerm;
 
-    // Helper to check if entry matches current filter
-    const matchesFilter = (entry: SearchEntry) => {
-      if (categoryFrameworks && categoryFrameworks.length > 0) {
-        return categoryFrameworks.includes(entry.frameworkId);
-      }
-      if (prefixFramework) {
-        return entry.frameworkId === prefixFramework;
-      }
-      return selectedFrameworks.length === 0 || selectedFrameworks.includes(entry.frameworkId);
-    };
-
-    // Sort results to show base controls before enhancements
-    const sortBaseControlsFirst = (entries: SearchEntry[]): SearchEntry[] => {
-      return entries.sort((a, b) => {
-        const aIsBase = isBaseControl(a.id);
-        const bIsBase = isBaseControl(b.id);
-        if (aIsBase && !bIsBase) return -1;
-        if (!aIsBase && bIsBase) return 1;
-        return 0; // Preserve original order for same type
-      });
-    };
-
-    /**
-     * Sort results to prioritize exact and prefix matches over fuzzy matches.
-     * This ensures "ac2" returns AC-2 before AC-21 or AC-3.
-     */
     const sortByRelevance = (
       entries: SearchEntry[],
-      query: string
+      searchQuery: string
     ): SearchEntry[] => {
-      if (!query.trim()) return entries;
+      if (!searchQuery.trim()) return entries;
 
-      const normalizedQuery = normalizeId(query);
+      const normalizedQuery = normalizeId(searchQuery);
       if (!normalizedQuery) return entries;
 
       return [...entries].sort((a, b) => {
         const aId = normalizeId(a.id);
         const bId = normalizeId(b.id);
 
-        // Priority 1: Exact match wins
         const aExact = aId === normalizedQuery;
         const bExact = bId === normalizedQuery;
         if (aExact && !bExact) return -1;
         if (!aExact && bExact) return 1;
 
-        // Priority 2: Prefix match (ID starts with query)
         const aPrefix = aId.startsWith(normalizedQuery);
         const bPrefix = bId.startsWith(normalizedQuery);
         if (aPrefix && !bPrefix) return -1;
         if (!aPrefix && bPrefix) return 1;
 
-        // Priority 3: For prefix matches, prefer base controls
         if (aPrefix && bPrefix) {
           const aIsBase = isBaseControl(a.id);
           const bIsBase = isBaseControl(b.id);
           if (aIsBase && !bIsBase) return -1;
           if (!aIsBase && bIsBase) return 1;
-          // Then shorter IDs first (AC-2 before AC-21)
           return aId.length - bId.length;
         }
 
-        // Priority 4: Preserve Fuse.js score order for non-prefix matches
         return 0;
       });
     };
 
     if (!effectiveTerm.trim()) {
-      // No search term - show first 10 controls (filtered by prefix or pills)
       results = applyFrameworkFilter(searchResources.entries, prefixFramework, categoryFrameworks).slice(0, 25);
-      lastSearchTimeRef.current = null;
     } else {
-      // Measure search time - only the fuse.search() call
       const t0 = performance.now();
       const fuseResults = searchResources.fuse.search(effectiveTerm);
       const t1 = performance.now();
-      lastSearchTimeRef.current = t1 - t0;
+      measuredTime = t1 - t0;
 
-      // Fuzzy search with filter, then sort by relevance before slicing
       const searchResults = applyFrameworkFilter(
         fuseResults.map(r => r.item),
         prefixFramework,
@@ -403,13 +407,8 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       results = sortByRelevance(searchResults, effectiveTerm).slice(0, 25);
     }
 
-    return results;
-  }, [query, searchResources, selectedFrameworks]);
-
-  // Sync search timing from ref to state (avoids setState during render)
-  React.useEffect(() => {
-    setSearchTimeMs(lastSearchTimeRef.current);
-  }, [filteredResults]);
+    return { filteredResults: results, searchTimeMs: measuredTime };
+  }, [contextScope, query, searchResources, selectedFrameworks]);
 
   // Framework search results
   const frameworkResults = React.useMemo(() => {
@@ -767,15 +766,22 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
                 onChange={(e) => setPresetName(e.target.value)}
                 placeholder="Preset name..."
                 className="flex-1 px-2 py-1 text-xs rounded bg-muted border border-border focus:outline-none focus:ring-1 focus:ring-primary"
-                onKeyDown={(e) => e.key === 'Enter' && saveCurrentAsPreset()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void saveCurrentAsPreset();
+                  }
+                }}
                 autoFocus
               />
               <button
                 type="button"
-                onClick={saveCurrentAsPreset}
-                className="px-2 py-1 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90"
+                disabled={savingPreset || !presetName.trim()}
+                onClick={() => void saveCurrentAsPreset()}
+                className="px-2 py-1 text-xs rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
-                Save
+                {savingPreset ? 'Saving...' : 'Save'}
               </button>
               <button
                 type="button"
@@ -803,7 +809,15 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
             <p className="text-muted-foreground">
               {searchError || (isLoadingSearch ? 'Loading search index...' : 'No controls found.')}
             </p>
-            {!searchError && (
+            {searchError ? (
+              <button
+                type="button"
+                onClick={() => ensureSearchResources(true)}
+                className="mt-2 px-2.5 py-1 text-xs rounded border border-border hover:bg-muted text-foreground"
+              >
+                Retry
+              </button>
+            ) : (
               <p className="text-xs text-muted-foreground mt-1">
                 {isLoadingSearch
                   ? 'Search results will appear as soon as the precomputed index is ready.'

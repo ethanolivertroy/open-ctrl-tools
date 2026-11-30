@@ -18,23 +18,46 @@ function dispatchProjectEvent(name: string, detail?: Record<string, unknown>) {
   window.dispatchEvent(new CustomEvent(name, { detail }));
 }
 
-async function ensureDefaultProject(db?: MyCtrlDB): Promise<MyCtrlDB> {
-  const resolvedDb = db ?? await openDb();
-  const existing = await resolvedDb.projects.get(DEFAULT_PROJECT_ID);
-  if (!existing) {
-    const now = Date.now();
-    await resolvedDb.projects.put({
-      id: DEFAULT_PROJECT_ID,
-      name: DEFAULT_PROJECT_NAME,
-      description: 'Default project for compliance assessments.',
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
+let ensureDefaultPromise: Promise<MyCtrlDB> | null = null;
 
-  const activeSetting = await resolvedDb.settings.get(ACTIVE_PROJECT_KEY);
-  if (!activeSetting?.value) {
-    await resolvedDb.settings.put({ key: ACTIVE_PROJECT_KEY, value: DEFAULT_PROJECT_ID });
+async function ensureDefaultProject(db?: MyCtrlDB): Promise<MyCtrlDB> {
+  if (db) {
+    return runEnsureDefaultProject(db);
+  }
+  if (!ensureDefaultPromise) {
+    ensureDefaultPromise = openDb()
+      .then((resolvedDb) => runEnsureDefaultProject(resolvedDb))
+      .finally(() => {
+        ensureDefaultPromise = null;
+      });
+  }
+  return ensureDefaultPromise;
+}
+
+async function runEnsureDefaultProject(resolvedDb: MyCtrlDB): Promise<MyCtrlDB> {
+  const apply = async () => {
+    const existing = await resolvedDb.projects.get(DEFAULT_PROJECT_ID);
+    if (!existing) {
+      const now = Date.now();
+      await resolvedDb.projects.put({
+        id: DEFAULT_PROJECT_ID,
+        name: DEFAULT_PROJECT_NAME,
+        description: 'Default project for compliance assessments.',
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+
+    const activeSetting = await resolvedDb.settings.get(ACTIVE_PROJECT_KEY);
+    if (!activeSetting?.value) {
+      await resolvedDb.settings.put({ key: ACTIVE_PROJECT_KEY, value: DEFAULT_PROJECT_ID });
+    }
+  };
+
+  if (typeof resolvedDb.transaction === 'function') {
+    await resolvedDb.transaction('rw', [resolvedDb.projects, resolvedDb.settings], apply);
+  } else {
+    await apply();
   }
 
   return resolvedDb;
@@ -131,6 +154,7 @@ export async function deleteProject(projectId: string): Promise<void> {
   }
 
   const db = await ensureDefaultProject();
+  let activeProjectWasReset = false;
   await db.transaction(
     'rw',
     [
@@ -178,10 +202,13 @@ export async function deleteProject(projectId: string): Promise<void> {
       const activeProjectId = (await db.settings.get(ACTIVE_PROJECT_KEY))?.value;
       if (!activeProjectId || activeProjectId === projectId) {
         await db.settings.put({ key: ACTIVE_PROJECT_KEY, value: DEFAULT_PROJECT_ID });
+        activeProjectWasReset = true;
       }
     },
   );
 
   dispatchProjectEvent(PROJECTS_CHANGED_EVENT, { projectId, action: 'deleted' });
-  dispatchProjectEvent(ACTIVE_PROJECT_CHANGED_EVENT, { projectId: DEFAULT_PROJECT_ID });
+  if (activeProjectWasReset) {
+    dispatchProjectEvent(ACTIVE_PROJECT_CHANGED_EVENT, { projectId: DEFAULT_PROJECT_ID });
+  }
 }

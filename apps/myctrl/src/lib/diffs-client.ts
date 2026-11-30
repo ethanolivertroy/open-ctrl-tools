@@ -5,34 +5,45 @@ export interface PierreDiffsReactModule {
   MultiFileDiff: typeof import('@pierre/diffs/react').MultiFileDiff;
 }
 
-let cachedModule: PierreDiffsReactModule | null = null;
-let loadModulePromise: Promise<PierreDiffsReactModule> | null = null;
+type ModuleLoaderState =
+  | { status: 'unloaded' }
+  | { status: 'loading'; promise: Promise<PierreDiffsReactModule> }
+  | { status: 'loaded'; module: PierreDiffsReactModule };
+
+let loaderState: ModuleLoaderState = { status: 'unloaded' };
 
 /**
  * Lazily load `@pierre/diffs/react` once and share the module across all
  * CodeBlock and GoodBadComparison instances.
  */
 export function loadPierreDiffsReact(): Promise<PierreDiffsReactModule> {
-  if (cachedModule) {
-    return Promise.resolve(cachedModule);
+  if (loaderState.status === 'loaded') {
+    return Promise.resolve(loaderState.module);
   }
-  loadModulePromise ??= import('@pierre/diffs/react')
+  if (loaderState.status === 'loading') {
+    return loaderState.promise;
+  }
+
+  const promise = import('@pierre/diffs/react')
     .then((mod) => {
-      cachedModule = {
+      const resolved: PierreDiffsReactModule = {
         File: mod.File,
         MultiFileDiff: mod.MultiFileDiff,
       };
-      return cachedModule;
+      loaderState = { status: 'loaded', module: resolved };
+      return resolved;
     })
     .catch((err) => {
-      loadModulePromise = null;
+      loaderState = { status: 'unloaded' };
       throw err;
     });
-  return loadModulePromise;
+
+  loaderState = { status: 'loading', promise };
+  return promise;
 }
 
 export function getCachedPierreDiffsReact(): PierreDiffsReactModule | null {
-  return cachedModule;
+  return loaderState.status === 'loaded' ? loaderState.module : null;
 }
 
 // ── Shared site-theme subscription ──────────────────────────────────────────
@@ -62,6 +73,7 @@ function subscribeToSiteTheme(listener: () => void): () => void {
 }
 
 function getSiteTheme(): string | null {
+  if (typeof document === 'undefined') return null;
   return document.documentElement.getAttribute('data-theme');
 }
 
