@@ -2,8 +2,10 @@ import {
   getCrossFrameworkMappingsFromIndex,
   loadCrosswalkIndex,
   loadFrameworkDataset,
+  type FrameworkDatasetPayload,
 } from '@/lib/client-framework-data';
 import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
+import { slugifyControlId } from '@/lib/slugify';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
 import type { VoiceToolDescriptor } from './protocol';
 
@@ -88,6 +90,15 @@ async function fetchControlSearchIndex(): Promise<ControlSearchPayload> {
   return searchPayloadPromise;
 }
 
+function findControl(dataset: FrameworkDatasetPayload, identifier: string) {
+  const target = identifier.trim().toLowerCase();
+  return dataset.controls.find(control =>
+    control.control_id.toLowerCase() === target ||
+    slugifyControlId(control.control_id) === target ||
+    control.url?.toLowerCase().endsWith(`/${target}`),
+  );
+}
+
 export async function executeVoiceTool(
   name: string,
   args: Record<string, unknown>,
@@ -131,25 +142,21 @@ export async function executeVoiceTool(
     }
 
     const payload = await loadFrameworkDataset(frameworkId);
-    const control = payload.controls.find(
-      (c) =>
-        c.control_id.toLowerCase() === target ||
-        (c.url && c.url.toLowerCase().endsWith(`/${target}`)) ||
-        c.control_id.toLowerCase().replace(/[^a-z0-9]+/g, '-') === target,
-    );
+    const control = findControl(payload, target);
 
     if (!control) {
       return { error: `Control ${target} not found in ${frameworkId}` };
     }
 
     const record = control as unknown as Record<string, unknown>;
+    const guidance = record.guidance || record.supplemental_guidance || record.discussion;
     return {
       framework: payload.config.name,
       control_id: control.control_id,
       title: control.title,
       family: control.family,
       description: String(record.description || record.statement || '').slice(0, 900),
-      guidance: String(record.guidance || record.supplemental_guidance || '').slice(0, 700),
+      guidance: typeof guidance === 'string' ? guidance.slice(0, 700) : guidance,
       assessment_questions: record.assessment_questions ?? record.assessment_objectives,
     };
   }
@@ -162,10 +169,16 @@ export async function executeVoiceTool(
     }
 
     const index = await loadCrosswalkIndex();
+    const direct = getCrossFrameworkMappingsFromIndex({ index, frameworkId, controlId });
+    if (direct.length) return { mappings: direct.slice(0, 12) };
+
+    // Page links use slugs, while the mapping index uses the original control IDs.
+    const dataset = await loadFrameworkDataset(frameworkId);
+    const control = findControl(dataset, controlId);
+    if (!control) return { mappings: [] };
     const mappings = getCrossFrameworkMappingsFromIndex({
-      index,
-      frameworkId,
-      controlId,
+      index, frameworkId, controlId: control.control_id,
+      stigNistMappings: dataset.stigNistMappings?.[control.control_id],
     });
     return { mappings: mappings.slice(0, 12) };
   }

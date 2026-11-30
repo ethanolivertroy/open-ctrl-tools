@@ -1,4 +1,3 @@
-import { getDefaultProvider } from '@/lib/storage/provider-store';
 import { generateTextWithProvider } from '@/lib/services/ai-text-generation';
 import type { ConversationTurn } from '@/lib/ai/conversation';
 import { throwIfAborted } from './cancellation';
@@ -23,6 +22,7 @@ interface SpeechRecognitionInstance {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  onaudiostart: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
@@ -32,14 +32,6 @@ interface SpeechRecognitionInstance {
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionInstance;
-
-type BrowserSpeechState =
-  | { phase: 'listening' }
-  | { phase: 'speaking-intro'; cancelSpeech: () => void }
-  | { phase: 'resolving'; generation: number }
-  | { phase: 'generating'; generation: number; abort: AbortController }
-  | { phase: 'speaking-reply'; generation: number; cancelSpeech: () => void }
-  | { phase: 'stopped' };
 
 function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
@@ -60,294 +52,248 @@ export async function startBrowserSpeechSession(
   throwIfAborted(options.signal);
 
   const Ctor = getSpeechRecognitionCtor();
-  if (!Ctor) {
-    throw new Error(
-      'Web Speech API speech recognition is not supported in this browser. Connect OpenAI, xAI Grok, or Gemini for WebRTC/WebSocket speech-to-speech.',
-    );
+  if (!Ctor || !isBrowserSpeechSupported()) {
+    throw new Error('Speech recognition is unavailable in this browser. Choose another voice engine or use Chat.');
+  }
+  const provider = options.textProvider;
+  if (!provider) throw new Error('Connect a chat provider to use Browser Speech.');
+
+  const history: ConversationTurn[] = [];
+  const systemPrompt = buildVoiceInstructions(options);
+  const createRecognizer = () => new Ctor();
+  const replyProvider = provider;
+  let phase: 'available' | 'thinking' | 'speaking' | 'stopped' = 'available';
+  let muted = options.initiallyMuted ?? false;
+  let recognition: SpeechRecognitionInstance | null = null;
+  let capturing = false;
+  let micIssue = false;
+  let turn = 0;
+  let sequence = 0;
+  let generation: AbortController | null = null;
+  let speech: SpeechSynthesisUtterance | null = null;
+  let micTimer: ReturnType<typeof setTimeout> | undefined;
+  let speechTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastSpeech = '';
+
+  function cancelSpeech() {
+    clearTimeout(speechTimer);
+    const active = speech;
+    speech = null;
+    lastSpeech = '';
+    options.onPlaybackBlocked?.(null);
+    if (active) window.speechSynthesis.cancel();
   }
 
-  options.onStateChange('connecting');
-
-  let state: BrowserSpeechState = { phase: 'listening' };
-  let muted = false;
-  let turnGeneration = 0;
-  const history: ConversationTurn[] = [];
-  const recognition = new Ctor();
-  recognition.continuous = true;
-  recognition.interimResults = true;
-  recognition.lang = navigator.language || 'en-US';
-
-  const systemPrompt = buildVoiceInstructions({
-    mode: options.mode,
-    frameworkId: options.frameworkId,
-    controlSlug: options.controlSlug,
-    controlTitle: options.controlTitle,
-    assessmentQuestions: options.assessmentQuestions,
-  });
-
-  const startSpeaking = (text: string): { promise: Promise<void>; cancel: () => void } => {
-    let settled = false;
-    let resolveFn!: () => void;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      resolveFn();
-    };
-
-    const promise = new Promise<void>((resolve) => {
-      resolveFn = resolve;
-      if (state.phase === 'stopped' || !('speechSynthesis' in window) || !text.trim()) {
-        finish();
-        return;
-      }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.04;
-      utterance.onend = finish;
-      utterance.onerror = finish;
-      options.onStateChange('speaking');
-      window.speechSynthesis.speak(utterance);
-    });
-
-    const cancel = () => {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      finish();
-    };
-
-    return { promise, cancel };
-  };
-
-  const cancelActiveWork = () => {
-    if (state.phase === 'generating') {
-      state.abort.abort();
-    } else if (state.phase === 'speaking-intro' || state.phase === 'speaking-reply') {
-      state.cancelSpeech();
+  function stopRecognition() {
+    clearTimeout(micTimer);
+    const active = recognition;
+    recognition = null;
+    capturing = false;
+    if (active) {
+      try { active.abort(); } catch { /* Already stopped. */ }
     }
-  };
+    options.onInputLevel?.(0);
+  }
 
-  const handleTurn = async (userText: string) => {
-    const trimmed = userText.trim();
-    if (!trimmed || state.phase === 'stopped') return;
-    if (state.phase === 'resolving' || state.phase === 'generating' || state.phase === 'speaking-reply') {
+  function stop() {
+    phase = 'stopped';
+    turn++;
+    generation?.abort();
+    stopRecognition();
+    cancelSpeech();
+  }
+
+  function fail(message: string) {
+    stop();
+    options.onError(message);
+  }
+
+  function microphoneFailed(message: string) {
+    stopRecognition();
+    micIssue = true;
+    options.onMicrophoneError?.(message);
+    options.onStateChange('mic-unavailable');
+  }
+
+  function listen() {
+    if (phase !== 'available') return;
+    if (micIssue) {
+      options.onStateChange('mic-unavailable');
       return;
     }
-
-    // If user responds during the audit-interview intro, cancel intro cleanly.
-    if (state.phase === 'speaking-intro') {
-      state.cancelSpeech();
+    if (muted) {
+      options.onStateChange('listening'); // The view labels this state "Mic off".
+      return;
     }
-
-    const generation = ++turnGeneration;
-    state = { phase: 'resolving', generation };
-    options.onStateChange('thinking');
-
-    const userEntryId = `user-${Date.now()}-${generation}`;
-    options.onTranscript({
-      id: userEntryId,
-      role: 'user',
-      text: trimmed,
-      final: true,
-      timestamp: Date.now(),
-    });
-
-    const isCurrentTurn = () =>
-      state.phase !== 'stopped' && 'generation' in state && state.generation === generation;
-
-    try {
-      const provider = (await getDefaultProvider()) || 'anthropic';
-      if (!isCurrentTurn()) return;
-
-      const abort = new AbortController();
-      state = { phase: 'generating', generation, abort };
-
-      const reply = await generateTextWithProvider({
-        provider,
-        prompt: trimmed,
-        systemPrompt,
-        context: options.frameworkId
-          ? {
-              frameworkId: options.frameworkId,
-              controlId: options.controlSlug,
-            }
-          : undefined,
-        conversation: history.slice(-8),
-        maxOutputTokens: 320,
-        signal: abort.signal,
-      });
-
-      if (!isCurrentTurn()) return;
-
-      history.push({ role: 'user', content: trimmed }, { role: 'assistant', content: reply });
-      const cleanSpeech = reply.replace(/[`*_#>-]/g, ' ').replace(/\s+/g, ' ').trim();
-
-      options.onTranscript({
-        id: `asst-${Date.now()}-${generation}`,
-        role: 'assistant',
-        text: reply,
-        final: true,
-        timestamp: Date.now(),
-      });
-
-      const speech = startSpeaking(cleanSpeech);
-      state = { phase: 'speaking-reply', generation, cancelSpeech: speech.cancel };
-      await speech.promise;
-    } catch (err) {
-      if (isCurrentTurn() && !(err instanceof DOMException && err.name === 'AbortError')) {
-        const message = err instanceof Error ? err.message : 'Browser speech generation failed.';
-        options.onError(message);
-      }
-    } finally {
-      if (isCurrentTurn()) {
-        state = { phase: 'listening' };
-        options.onStateChange('listening');
-      }
+    if (recognition) {
+      options.onStateChange(capturing ? 'listening' : 'connecting');
+      return;
     }
-  };
-
-  let draftSpeechId = `user-live-${Date.now()}`;
-
-  recognition.onresult = (event) => {
-    if (muted || state.phase === 'stopped') return;
-    let interim = '';
-    let finalText = '';
-
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
-      const res = event.results[i];
-      const transcript = res[0]?.transcript || '';
-      if (res.isFinal) {
-        finalText += transcript;
+    options.onStateChange('connecting');
+    const active = createRecognizer();
+    recognition = active;
+    active.continuous = true;
+    active.interimResults = true;
+    active.lang = navigator.language || 'en-US';
+    let draftId = 'speech-' + ++sequence;
+    const started = () => {
+      if (recognition !== active) return;
+      clearTimeout(micTimer);
+      capturing = true;
+      if (!muted && phase === 'available') options.onStateChange('listening');
+    };
+    active.onaudiostart = started;
+    active.onresult = event => {
+      if (recognition !== active || phase !== 'available') return;
+      started();
+      let draft = '';
+      let finalText = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        const text = result[0]?.transcript.trim();
+        if (!text) continue;
+        if (result.isFinal) finalText += ' ' + text;
+        else draft += ' ' + text;
+      }
+      if (finalText.trim()) {
+        const id = draftId;
+        draftId = 'speech-' + ++sequence;
+        void answer(finalText.trim(), id);
+      } else if (draft.trim() && !muted) {
+        options.onInputLevel?.(0.5);
+        options.onTranscript({ id: draftId, role: 'user', text: draft.trim(), final: false, timestamp: Date.now() });
+      }
+    };
+    active.onerror = ({ error }) => {
+      if (recognition !== active || error === 'aborted' || error === 'no-speech') return;
+      microphoneFailed(error === 'not-allowed' || error === 'service-not-allowed'
+        ? 'Allow microphone access for this site in your browser settings, then retry.'
+        : 'Speech recognition stopped (' + (error || 'unknown error') + '). Check your microphone or use Chat.');
+    };
+    active.onend = () => {
+      if (recognition !== active) return;
+      const wasCapturing = capturing;
+      recognition = null;
+      capturing = false;
+      clearTimeout(micTimer);
+      if (!muted && !wasCapturing) {
+        microphoneFailed('The microphone did not start. Check microphone permission and try again.');
       } else {
-        interim += transcript;
+        listen();
       }
-    }
-
-    if (interim.trim()) {
-      // User started speaking over assistant audio -> barge in cleanly
-      if (state.phase === 'speaking-intro' || state.phase === 'speaking-reply') {
-        state.cancelSpeech();
-        state = { phase: 'listening' };
-        options.onStateChange('listening');
-      }
-      options.onInputLevel?.(0.5);
-      options.onTranscript({
-        id: draftSpeechId,
-        role: 'user',
-        text: interim.trim(),
-        final: false,
-        timestamp: Date.now(),
-      });
-    }
-
-    if (finalText.trim()) {
-      draftSpeechId = `user-live-${Date.now()}`;
-      options.onInputLevel?.(0);
-      void handleTurn(finalText);
-    }
-  };
-
-  recognition.onerror = (event) => {
-    if (state.phase === 'stopped') return;
-    if (event.error === 'no-speech' || event.error === 'aborted') return;
-    // Fatal recognition errors stop auto-restart loops so UI error state is stable.
-    cancelActiveWork();
-    state = { phase: 'stopped' };
+    };
+    micTimer = setTimeout(() => {
+      if (recognition === active) microphoneFailed('The microphone did not start. Check microphone permission and try again.');
+    }, 15000);
     try {
-      recognition.abort();
+      active.start();
+      void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then(result => {
+        if (recognition === active && result.state === 'denied') {
+          microphoneFailed('Allow microphone access for this site in your browser settings, then retry.');
+        }
+      }).catch(() => {});
     } catch {
-      // Ignore cleanup errors
+      microphoneFailed('Could not start speech recognition. Check your microphone and try again.');
     }
-    if (event.error === 'not-allowed') {
-      options.onError('Microphone permission denied.');
-    } else if (event.error) {
-      options.onError(`Speech recognition error: ${event.error}`);
-    }
-  };
-
-  recognition.onend = () => {
-    if (state.phase !== 'stopped' && !muted) {
-      try {
-        recognition.start();
-      } catch {
-        // Ignore restart race
-      }
-    }
-  };
-
-  throwIfAborted(options.signal);
-  recognition.start();
-  options.onStateChange('listening');
-
-  if (options.mode === 'audit-interview') {
-    const firstPrompt =
-      options.assessmentQuestions && options.assessmentQuestions.length > 0
-        ? `Let's begin the mock audit interview. ${options.assessmentQuestions[0]}`
-        : options.controlTitle
-          ? `Let's review ${options.controlTitle}. Walk me through how this control is implemented and verified in your environment.`
-          : 'Let us begin the mock audit interview. Which environment or system boundary are we scoping today?';
-
-    options.onTranscript({
-      id: `asst-init-${Date.now()}`,
-      role: 'assistant',
-      text: firstPrompt,
-      final: true,
-      timestamp: Date.now(),
-    });
-    const speech = startSpeaking(firstPrompt);
-    state = { phase: 'speaking-intro', cancelSpeech: speech.cancel };
-    void speech.promise.then(() => {
-      if (state.phase === 'speaking-intro') {
-        state = { phase: 'listening' };
-        options.onStateChange('listening');
-      }
-    });
   }
+
+  function speak(text: string) {
+    stopRecognition(); // Keep the phone speaker out of the next recognition result.
+    cancelSpeech();
+    lastSpeech = text;
+    phase = 'speaking';
+    options.onStateChange('thinking');
+    const utterance = new SpeechSynthesisUtterance(text);
+    speech = utterance;
+    utterance.lang = navigator.language || 'en-US';
+    utterance.rate = 1.04;
+    const blocked = () => {
+      if (speech !== utterance) return;
+      speech = null;
+      clearTimeout(speechTimer);
+      window.speechSynthesis.cancel();
+      phase = 'available';
+      options.onPlaybackBlocked?.(() => {
+        if (phase === 'available' && lastSpeech === text) speak(text);
+      });
+      listen();
+    };
+    utterance.onerror = blocked;
+    utterance.onstart = () => {
+      if (speech !== utterance) return;
+      clearTimeout(speechTimer);
+      options.onStateChange('speaking');
+    };
+    utterance.onend = () => {
+      if (speech !== utterance) return;
+      clearTimeout(speechTimer);
+      speech = null;
+      phase = 'available';
+      listen();
+    };
+    speechTimer = setTimeout(blocked, 5000);
+    try { window.speechSynthesis.speak(utterance); } catch { blocked(); }
+  }
+
+  async function answer(text: string, id: string) {
+    const current = ++turn;
+    cancelSpeech();
+    stopRecognition();
+    phase = 'thinking';
+    options.onStateChange('thinking');
+    options.onTranscript({ id, role: 'user', text, final: true, timestamp: Date.now() });
+    const abort = new AbortController();
+    generation = abort;
+    try {
+      const reply = await generateTextWithProvider({
+        provider: replyProvider, requireUserCredential: true, prompt: text, systemPrompt,
+        context: options.frameworkId ? { frameworkId: options.frameworkId, controlId: options.controlSlug } : undefined,
+        conversation: history.slice(-8), maxOutputTokens: 320, signal: abort.signal,
+      });
+      if (turn !== current) return;
+      history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+      options.onTranscript({ id: 'reply-' + current, role: 'assistant', text: reply, final: true, timestamp: Date.now() });
+      speak(reply.replace(/[`*_#>]/g, ' ').replace(/\s+/g, ' ').trim());
+    } catch (error) {
+      if (turn === current) fail(error instanceof Error ? error.message : 'Could not generate a reply.');
+    } finally {
+      if (generation === abort) generation = null;
+    }
+  }
+
+  listen();
 
   return {
     provider: 'browser',
-    setMuted: (nextMuted: boolean) => {
-      muted = nextMuted;
-      if (muted) {
-        try {
-          recognition.stop();
-        } catch {
-          // Ignore stop errors
-        }
-      } else if (state.phase !== 'stopped') {
-        try {
-          recognition.start();
-        } catch {
-          // Ignore already-running start error
-        }
+    setMuted(next) {
+      if (muted === next || phase === 'stopped') return;
+      muted = next;
+      if (muted && recognition) {
+        // stop() flushes the final words when the user taps Finish.
+        clearTimeout(micTimer);
+        try { recognition.stop(); } catch { stopRecognition(); }
       }
+      listen();
     },
-    interrupt: () => {
-      if (state.phase === 'stopped') return;
-      turnGeneration += 1;
-      cancelActiveWork();
-      state = { phase: 'listening' };
-      options.onStateChange('listening');
+    retryMicrophone() {
+      if (phase !== 'available') return;
+      micIssue = false;
+      options.onMicrophoneError?.(null);
+      listen();
     },
-    sendTextTurn: (text: string) => {
-      void handleTurn(text);
+    interrupt() {
+      if (phase === 'stopped') return;
+      turn++;
+      generation?.abort();
+      cancelSpeech();
+      phase = 'available';
+      listen();
     },
-    stop: async () => {
-      if (state.phase === 'stopped') return;
-      turnGeneration += 1;
-      cancelActiveWork();
-      state = { phase: 'stopped' };
-      try {
-        recognition.abort();
-      } catch {
-        // Ignore cleanup errors
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      options.onInputLevel?.(0);
-      options.onOutputLevel?.(0);
-      options.onStateChange('idle');
+    sendTextTurn(text) {
+      if (!text.trim() || phase === 'thinking' || phase === 'stopped') return false;
+      void answer(text.trim(), 'typed-' + ++sequence);
+      return true;
     },
+    stop: async () => { stop(); options.onStateChange('idle'); },
   };
 }

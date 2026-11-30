@@ -30,7 +30,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { FrameworkConfig } from '@/data/types';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { useTransientFeedback } from '@/hooks/useTransientFeedback';
 import { getOfficialDownloadLabel, getOfficialDownloadUrl } from '@/lib/export';
 import { cn } from '@/lib/utils';
@@ -48,12 +47,11 @@ export interface PageActionBarProps {
   frameworkId?: string;
   controlSlug?: string;
   controlTitle?: string;
-  assessmentQuestions?: string[];
   markdown?: string;
   markdownUrl?: string;
   isExternalOnly?: boolean;
   officialUrl?: string;
-  showMockAudit?: boolean;
+  showVoice?: boolean;
   copyId?: string;
   showCopyPermalink?: boolean;
   exportConfig?: PageActionBarExportConfig;
@@ -102,12 +100,11 @@ export function PageActionBar({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
   markdown,
   markdownUrl,
   isExternalOnly = false,
   officialUrl,
-  showMockAudit = false,
+  showVoice = false,
   copyId,
   showCopyPermalink = false,
   exportConfig,
@@ -502,23 +499,18 @@ export function PageActionBar({
           </DropdownMenu>
         </div>
 
-        {showMockAudit && (
+        {showVoice && (
           <button
             type="button"
-            className={cn(SPLIT_SEGMENT_CLASS, 'rounded-md border border-border/70 bg-card/40')}
-            onClick={() =>
-              requestOpenAIChat({
-                tab: 'voice',
-                voiceMode: 'audit-interview',
-                frameworkId,
-                controlSlug,
-                controlTitle,
-                assessmentQuestions,
-              })
-            }
+            className={cn(SPLIT_SEGMENT_CLASS, 'h-11 rounded-md border border-border/70 bg-card/40')}
+            data-ai-chat-trigger=""
+            data-ai-tab="voice"
+            data-ai-framework-id={frameworkId}
+            data-ai-control-slug={controlSlug}
+            data-ai-control-title={controlTitle}
           >
             <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Mock Audit</span>
+            <span>Voice</span>
           </button>
         )}
       </div>

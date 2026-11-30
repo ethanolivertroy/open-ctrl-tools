@@ -19,6 +19,7 @@ import {
   type ProviderId,
 } from '@/lib/ai/providers';
 import { resolveSafeBaseUrl } from '@/lib/ai/base-url-guard';
+import { getServerEnvKey } from '@/lib/ai/server-provider-keys';
 import { resolveCredentialWithHostedGuard } from '@/lib/ai/hosted-ai-guard';
 
 // Request validation schema — expanded for multi-provider support
@@ -84,7 +85,8 @@ function createProviderModel(
         apiKey,
         baseURL: baseUrl || getDefaultBaseUrl('openrouter'),
       });
-      return openrouter(model || getDefaultModelId('openrouter'));
+      const modelId = model || getDefaultModelId('openrouter');
+      return modelId === 'openrouter/free' ? openrouter.chat(modelId) : openrouter(modelId);
     }
 
     case 'anthropic':
@@ -92,23 +94,6 @@ function createProviderModel(
       const anthropic = createAnthropic({ apiKey });
       return anthropic(model || getDefaultModelId('anthropic'));
     }
-  }
-}
-
-function getServerEnvKey(provider: ProviderId): string | undefined {
-  switch (provider) {
-    case 'anthropic':
-      return import.meta.env.ANTHROPIC_API_KEY || undefined;
-    case 'openai':
-      return import.meta.env.OPENAI_API_KEY || undefined;
-    case 'grok':
-      return import.meta.env.XAI_API_KEY || undefined;
-    case 'gemini':
-      return import.meta.env.GOOGLE_API_KEY || undefined;
-    case 'openrouter':
-      return import.meta.env.OPENROUTER_API_KEY || undefined;
-    default:
-      return undefined;
   }
 }
 

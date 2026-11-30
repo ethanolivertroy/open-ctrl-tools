@@ -1,8 +1,11 @@
-import type { VoiceMode, VoiceProviderId } from './protocol';
+import type { ProviderId } from '../ai/providers';
+import type { VoicePageContext, VoiceProviderId } from './protocol';
 
 export type VoiceConnectionState =
   | 'idle'
   | 'connecting'
+  | 'mic-unavailable'
+  | 'reconnecting'
   | 'listening'
   | 'thinking'
   | 'speaking'
@@ -16,15 +19,15 @@ export interface VoiceTranscriptEntry {
   timestamp: number;
 }
 
-export interface VoiceSessionStartOptions {
+export interface VoiceSessionStartOptions extends VoicePageContext {
   provider: VoiceProviderId;
-  mode: VoiceMode;
   voice?: string;
   apiKey?: string;
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
+  textProvider?: ProviderId;
+  initiallyMuted?: boolean;
+  onCaptureInterrupted?: (interrupted: boolean) => void;
+  onMicrophoneError?: (message: string | null) => void;
+  onPlaybackBlocked?: (retry: (() => void) | null) => void;
   /**
    * Aborts a session that is still connecting. Transports release whatever
    * they have acquired (microphone, sockets) and reject with an AbortError.
@@ -42,7 +45,8 @@ export interface ActiveVoiceTransport {
   readonly provider: VoiceProviderId;
   setMuted: (muted: boolean) => void;
   interrupt: () => void;
-  sendTextTurn?: (text: string) => void;
+  retryMicrophone?: () => void;
+  sendTextTurn?: (text: string) => boolean;
   stop: () => Promise<void>;
 }
 

@@ -128,7 +128,7 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
   openrouter: {
     id: 'openrouter',
     name: 'OpenRouter',
-    description: '100+ models with one API key — aggregate pricing',
+    description: 'Connect your OpenRouter account or add your own API key',
     docsUrl: 'https://openrouter.ai/keys',
     keyPrefix: 'sk-or-',
     keyPlaceholder: 'sk-or-v1-...',

@@ -20,7 +20,6 @@ import {
 import { clipConversationHistory, type ConversationTurn } from '@/lib/ai/conversation';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import type { AIContext } from '@/lib/ai-data-context';
-import type { VoiceMode } from '@/lib/voice/protocol';
 import { useAIProviderState } from './useAIProviderState';
 import { useAITextGeneration } from './useAITextGeneration';
 import { GrcLankerMarkdown } from './GrcLankerMarkdown';
@@ -28,11 +27,9 @@ import { ProviderVault } from './ProviderVault';
 import { VoiceSessionView } from './VoiceSessionView';
 import { FileText, MessageSquare, MessageSquarePlus, Mic, Send, Settings, Sparkles, X } from 'lucide-react';
 
-interface GrcLankerDockProps {
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
+import type { VoicePageContext } from '@/lib/voice/protocol';
+
+interface GrcLankerDockProps extends VoicePageContext {
   initialSettingsOpen?: boolean;
 }
 
@@ -65,13 +62,12 @@ export function GrcLankerDock({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
+  pageSummary,
   initialSettingsOpen = false,
 }: GrcLankerDockProps) {
   const [open, setOpen] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<'chat' | 'voice'>('chat');
-  const [voiceMode, setVoiceMode] = React.useState<VoiceMode>('copilot');
   const [ctxOverride, setCtxOverride] = React.useState<OpenAIChatDetail | null>(null);
   const [messages, setMessages] = React.useState<ConversationTurn[]>([]);
   const [draft, setDraft] = React.useState('');
@@ -98,10 +94,27 @@ export function GrcLankerDock({
     };
   }, [open, isDesktop]);
 
+  const [sheetBounds, setSheetBounds] = React.useState<React.CSSProperties>();
+  React.useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || isDesktop || !viewport) return;
+    // iOS shrinks the visual viewport when typing while fixed containers keep their layout height.
+    const fitKeyboard = () => {
+      setSheetBounds({ maxHeight: viewport.height, top: viewport.offsetTop });
+    };
+    fitKeyboard();
+    viewport.addEventListener('resize', fitKeyboard);
+    viewport.addEventListener('scroll', fitKeyboard);
+    return () => {
+      viewport.removeEventListener('resize', fitKeyboard);
+      viewport.removeEventListener('scroll', fitKeyboard);
+      setSheetBounds(undefined);
+    };
+  }, [open, isDesktop]);
+
   const effectiveFrameworkId = ctxOverride?.frameworkId ?? frameworkId;
   const effectiveControlSlug = ctxOverride?.controlSlug ?? controlSlug;
   const effectiveControlTitle = ctxOverride?.controlTitle ?? controlTitle;
-  const effectiveQuestions = ctxOverride?.assessmentQuestions ?? assessmentQuestions;
 
   const aiContext = React.useMemo<AIContext | undefined>(() => {
     if (!effectiveFrameworkId) return undefined;
@@ -154,11 +167,6 @@ export function GrcLankerDock({
         setCtxOverride(detail);
         if (detail.tab) {
           setActiveTab(detail.tab);
-        } else if (detail.voiceMode) {
-          setActiveTab('voice');
-        }
-        if (detail.voiceMode) {
-          setVoiceMode(detail.voiceMode);
         }
         if (detail.newThread) {
           setMessages([]);
@@ -272,12 +280,12 @@ export function GrcLankerDock({
       className="flex flex-col flex-1 min-h-0"
     >
       <div className="px-4 py-2 border-b border-border/60 shrink-0 bg-muted/20">
-        <TabsList className="grid w-full grid-cols-2 h-9">
-          <TabsTrigger value="chat" className="text-xs gap-1.5 py-1">
+        <TabsList className="grid w-full grid-cols-2 h-12 sm:h-9">
+          <TabsTrigger value="chat" className="min-h-11 text-xs gap-1.5 py-1 sm:min-h-0">
             <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Chat</span>
           </TabsTrigger>
-          <TabsTrigger value="voice" className="text-xs gap-1.5 py-1">
+          <TabsTrigger value="voice" className="min-h-11 text-xs gap-1.5 py-1 sm:min-h-0">
             <Mic className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Voice</span>
           </TabsTrigger>
@@ -407,11 +415,12 @@ export function GrcLankerDock({
 
       <TabsContent value="voice" className="mt-0 flex-1 flex flex-col min-h-0">
         <VoiceSessionView
+          key={JSON.stringify([effectiveFrameworkId, effectiveControlSlug])}
+          onOpenChat={() => setActiveTab('chat')}
           frameworkId={effectiveFrameworkId}
           controlSlug={effectiveControlSlug}
           controlTitle={effectiveControlTitle}
-          assessmentQuestions={effectiveQuestions}
-          requestedMode={voiceMode}
+          pageSummary={effectiveFrameworkId === frameworkId && effectiveControlSlug === controlSlug ? pageSummary : undefined}
           onOpenSettings={() => setIsVaultOpen(true)}
         />
       </TabsContent>
@@ -483,6 +492,7 @@ export function GrcLankerDock({
       {!isDesktop && (
         <Sheet side="right" open={open} onOpenChange={setOpen}>
           <SheetContent
+            style={sheetBounds}
             side="right"
             showCloseButton={true}
             className="w-full sm:max-w-lg p-0 flex flex-col bg-background"

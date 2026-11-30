@@ -85,6 +85,7 @@ const description = control.description.substring(0, 160);
   frameworkId={risklistId}
   controlSlug={controlSlug}
   controlTitle={control.title}
+  voicePageSummary={control.description}
   markdownUrl={!config.tags?.includes('TBD') ? `/risk-lists/${risklistId}/${slugify(control.control_id)}.md` : undefined}
 >
   <ControlDetail

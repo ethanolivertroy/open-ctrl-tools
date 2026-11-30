@@ -132,11 +132,11 @@ export function useKeyboardShortcuts(
       const key = e.key.toLowerCase();
       const current = stateRef.current;
 
-      // Handle Cmd+Shift+V / Ctrl+Shift+V for Voice Copilot
+      // Handle Cmd+Shift+V / Ctrl+Shift+V for voice
       if (key === 'v' && e.shiftKey && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         if (current.phase === 'chord') transitionState({ phase: 'idle' });
-        requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' });
+        requestOpenAIChat({ tab: 'voice' });
         return;
       }
 

@@ -78,10 +78,6 @@ const description = control
   : config
     ? `Control ${controlSlug} in ${config.name}`
     : 'Requested control was not found.';
-
-const flatQuestions = control?.assessment_questions
-  ? control.assessment_questions.flatMap((g) => g.questions).slice(0, 12)
-  : undefined;
 ---
 
 <BaseLayout
@@ -91,7 +87,7 @@ const flatQuestions = control?.assessment_questions
   frameworkId={frameworkId}
   controlSlug={controlSlug}
   controlTitle={control?.title}
-  assessmentQuestions={flatQuestions}
+  voicePageSummary={control?.description}
   markdownUrl={
     control && config && !config.tags?.includes('TBD')
       ? `/frameworks/${frameworkId}/${slugifyControlId(control.control_id)}.md`

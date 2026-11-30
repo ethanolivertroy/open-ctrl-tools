@@ -1,13 +1,14 @@
 import * as React from 'react';
+import { OpenRouterConnect } from './OpenRouterConnect';
 import { Button } from '@/components/ui/button';
 import {
   getDefaultVoice,
   VOICE_PRESETS,
-  type VoiceMode,
+  type VoicePageContext,
   type VoiceProviderId,
 } from '@/lib/voice/protocol';
 import {
-  selectPreferredVoiceProvider,
+  getVoiceAvailability,
   startVoiceSession,
 } from '@/lib/voice/session-manager';
 import type {
@@ -15,33 +16,30 @@ import type {
   VoiceConnectionState,
   VoiceTranscriptEntry,
 } from '@/lib/voice/types';
-import { isBrowserSpeechSupported } from '@/lib/voice/browser-speech';
-import { getEnabledProviders } from '@/lib/storage/provider-store';
-import { Mic, MicOff, PhoneOff, Radio, Send, Settings, Square } from 'lucide-react';
+import { PROVIDER_CONFIG_CHANGED_EVENT } from '@/lib/storage/provider-store';
+import { Mic, MicOff, PhoneOff, Radio, Send, Square } from 'lucide-react';
 
-interface VoiceSessionViewProps {
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
-  requestedMode?: VoiceMode;
+interface VoiceSessionViewProps extends VoicePageContext {
   onOpenSettings: () => void;
+  onOpenChat: () => void;
 }
 
 const STATE_LABEL: Record<VoiceConnectionState, string> = {
   idle: 'Ready',
-  connecting: 'Connecting...',
+  connecting: 'Connecting…',
+  reconnecting: 'Reconnecting…',
+  'mic-unavailable': 'Microphone unavailable',
   listening: 'Listening',
-  thinking: 'Thinking / Calling Tools',
+  thinking: 'Thinking',
   speaking: 'Speaking',
   error: 'Error',
 };
 
-const PROVIDER_OPTIONS: { id: VoiceProviderId; label: string; badge: string }[] = [
-  { id: 'openai', label: 'OpenAI Realtime', badge: 'WebRTC' },
-  { id: 'grok', label: 'xAI Grok Voice', badge: 'WS PCM' },
-  { id: 'gemini', label: 'Gemini Live', badge: 'WS Native' },
-  { id: 'browser', label: 'Browser Speech', badge: 'Free' },
+const PROVIDER_OPTIONS: { id: VoiceProviderId; label: string }[] = [
+  { id: 'openai', label: 'OpenAI Realtime' },
+  { id: 'grok', label: 'Grok Voice' },
+  { id: 'gemini', label: 'Gemini Live' },
+  { id: 'browser', label: 'Browser Speech' },
 ];
 
 type VoiceSessionMachineState =
@@ -49,7 +47,7 @@ type VoiceSessionMachineState =
   | { phase: 'connecting'; muted: boolean; error: null }
   | {
       phase: 'active';
-      activity: 'listening' | 'thinking' | 'speaking';
+      activity: 'listening' | 'thinking' | 'speaking' | 'reconnecting' | 'mic-unavailable';
       muted: boolean;
       activeTool: string | null;
       inputLevel: number;
@@ -59,7 +57,7 @@ type VoiceSessionMachineState =
   | { phase: 'error'; error: string };
 
 type VoiceSessionAction =
-  | { type: 'start' }
+  | { type: 'start'; muted: boolean }
   | { type: 'transport-state'; state: VoiceConnectionState }
   | { type: 'toggle-mute' }
   | { type: 'tool-activity'; toolName: string }
@@ -74,7 +72,7 @@ function voiceSessionReducer(
 ): VoiceSessionMachineState {
   switch (action.type) {
     case 'start':
-      return { phase: 'connecting', muted: false, error: null };
+      return { phase: 'connecting', muted: action.muted, error: null };
     case 'stop':
       return { phase: 'idle', error: null };
     case 'error':
@@ -125,13 +123,17 @@ export function VoiceSessionView({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
-  requestedMode,
+  pageSummary,
   onOpenSettings,
+  onOpenChat,
 }: VoiceSessionViewProps) {
   const [provider, setProvider] = React.useState<VoiceProviderId>('openai');
-  const [configuredRealtime, setConfiguredRealtime] = React.useState<Set<VoiceProviderId>>(new Set());
-  const [mode, setMode] = React.useState<VoiceMode>(requestedMode || 'copilot');
+  const [availability, setAvailability] = React.useState<Awaited<ReturnType<typeof getVoiceAvailability>> | null>(null);
+  const [tapToTalk, setTapToTalk] = React.useState(false);
+  const [canControl, setCanControl] = React.useState(false);
+  const [captureInterrupted, setCaptureInterrupted] = React.useState(false);
+  const [micError, setMicError] = React.useState<string | null>(null);
+  const [retryPlayback, setRetryPlayback] = React.useState<(() => void) | null>(null);
   const [voice, setVoice] = React.useState<string>('marin');
   const [session, dispatch] = React.useReducer(voiceSessionReducer, { phase: 'idle', error: null });
   const [transcripts, setTranscripts] = React.useState<VoiceTranscriptEntry[]>([]);
@@ -160,36 +162,24 @@ export function VoiceSessionView({
   }, [muted]);
 
   React.useEffect(() => {
-    if (requestedMode) {
-      setMode(requestedMode);
-    }
-  }, [requestedMode]);
-
-  React.useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const [preferred, enabled] = await Promise.all([
-        selectPreferredVoiceProvider(),
-        getEnabledProviders(),
-      ]);
-      if (!alive) return;
-      const set = new Set<VoiceProviderId>();
-      for (const cfg of enabled) {
-        if (cfg.apiKey || cfg.oauth?.refreshToken) {
-          if (cfg.providerId === 'openai' || cfg.providerId === 'grok' || cfg.providerId === 'gemini') {
-            set.add(cfg.providerId);
-          }
-        }
-      }
-      if (isBrowserSpeechSupported()) set.add('browser');
-      setConfiguredRealtime(set);
+    let controller: AbortController;
+    const refresh = async () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      const available = await getVoiceAvailability(request.signal).catch(() => null);
+      if (request.signal.aborted || !available) return;
+      setAvailability(available);
       if (!userSelectedProviderRef.current && !pendingStartRef.current && !transportRef.current) {
-        setProvider(preferred);
-        setVoice(getDefaultVoice(preferred));
+        setProvider(available.preferred);
+        setVoice(getDefaultVoice(available.preferred));
       }
-    })();
+    };
+    void refresh();
+    window.addEventListener(PROVIDER_CONFIG_CHANGED_EVENT, refresh);
     return () => {
-      alive = false;
+      controller.abort();
+      window.removeEventListener(PROVIDER_CONFIG_CHANGED_EVENT, refresh);
     };
   }, []);
 
@@ -210,7 +200,7 @@ export function VoiceSessionView({
   }, []);
 
   React.useEffect(() => {
-    if (scrollRef.current) {
+    if (transcripts.length && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [transcripts]);
@@ -226,7 +216,7 @@ export function VoiceSessionView({
   }, []);
 
   const handleStart = async () => {
-    if (pendingStartRef.current) return;
+    if (pendingStartRef.current || !availability?.ready.has(provider)) return;
 
     const sessionId = ++sessionIdRef.current;
     // Once ended or replaced, a session must not move the UI any more.
@@ -234,8 +224,14 @@ export function VoiceSessionView({
 
     const pending = new AbortController();
     pendingStartRef.current = pending;
-    mutedRef.current = false;
-    dispatch({ type: 'start' });
+    mutedRef.current = tapToTalk;
+    setRetryPlayback(null);
+    setMicError(null);
+    setCaptureInterrupted(false);
+    setCanControl(false);
+    setTranscripts([]);
+    setTextTurn('');
+    dispatch({ type: 'start', muted: tapToTalk });
 
     // Wait for any stale transport to release its mic/AudioContext before acquiring a new one.
     const stale = transportRef.current;
@@ -251,15 +247,26 @@ export function VoiceSessionView({
     try {
       const transport = await startVoiceSession({
         provider,
-        mode,
         voice,
         frameworkId,
         controlSlug,
         controlTitle,
-        assessmentQuestions,
+        pageSummary,
         signal: pending.signal,
+        textProvider: availability.textProvider,
+        initiallyMuted: tapToTalk,
+        onCaptureInterrupted: interrupted => { if (live()) setCaptureInterrupted(interrupted); },
+        onMicrophoneError: message => { if (live()) setMicError(message); },
+        onPlaybackBlocked: (retry) => {
+          if (live()) setRetryPlayback(() => retry);
+        },
         onStateChange: (state) => {
-          if (live()) dispatch({ type: 'transport-state', state });
+          if (!live()) return;
+          if (state === 'idle') {
+            setCanControl(false);
+            setRetryPlayback(null);
+          }
+          dispatch({ type: 'transport-state', state });
         },
         onTranscript: (entry) => {
           if (live()) upsertTranscript(entry);
@@ -277,6 +284,9 @@ export function VoiceSessionView({
           if (!live()) return;
           // Invalidate this session and tear down any live transport so error state never leaves a zombie mic/socket.
           sessionIdRef.current += 1;
+          pending.abort();
+          setCanControl(false);
+          setRetryPlayback(null);
           const active = transportRef.current;
           transportRef.current = null;
           if (pendingStartRef.current === pending) pendingStartRef.current = null;
@@ -289,16 +299,20 @@ export function VoiceSessionView({
         return;
       }
       transportRef.current = transport;
+      setCanControl(true);
       // Sync mute preference if the user toggled Mute while still connecting.
-      if (mutedRef.current) {
-        transport.setMuted(true);
+      if (mutedRef.current !== tapToTalk) {
+        transport.setMuted(mutedRef.current);
       }
     } catch (err) {
       // A cancelled start is not an error: End already reset the view.
       if (!live()) return;
+      setRetryPlayback(null);
       dispatch({
         type: 'error',
-        message: err instanceof Error ? err.message : 'Unable to start voice session.',
+        message: err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Allow microphone access for this site in your browser settings, then start again.'
+          : err instanceof Error ? err.message : 'Unable to start voice session.',
       });
     } finally {
       if (pendingStartRef.current === pending) pendingStartRef.current = null;
@@ -313,6 +327,10 @@ export function VoiceSessionView({
     const transport = transportRef.current;
     transportRef.current = null;
 
+    setRetryPlayback(null);
+    setMicError(null);
+    setCaptureInterrupted(false);
+    setCanControl(false);
     dispatch({ type: 'stop' });
     await transport?.stop();
   };
@@ -321,6 +339,7 @@ export function VoiceSessionView({
     const next = !mutedRef.current;
     mutedRef.current = next;
     dispatch({ type: 'toggle-mute' });
+    if (tapToTalk && !next && connState === 'speaking') transportRef.current?.interrupt();
     transportRef.current?.setMuted(next);
   };
 
@@ -331,250 +350,114 @@ export function VoiceSessionView({
   const handleSendTextTurn = (e: React.FormEvent) => {
     e.preventDefault();
     if (!textTurn.trim() || !transportRef.current?.sendTextTurn) return;
-    transportRef.current.sendTextTurn(textTurn);
-    setTextTurn('');
+    if (transportRef.current.sendTextTurn(textTurn)) setTextTurn('');
   };
 
   const isActive = connState !== 'idle' && connState !== 'error';
+  const offerOpenRouter = availability?.ready.size === 0 && availability.supported.has('browser');
   const voiceList = provider === 'browser' ? [] : VOICE_PRESETS[provider];
   const combinedLevel = Math.max(inputLevel, outputLevel);
 
+  const ready = !!availability?.ready.has(provider);
+  const unsupported = !!availability && !availability.supported.has(provider);
+  const canSend = canControl && session.phase === 'active' && connState !== 'reconnecting'
+    && !(provider === 'browser' && connState === 'thinking');
+  let status = STATE_LABEL[connState];
+  if (connState === 'idle' && !ready) status = availability ? 'Setup needed' : 'Checking voice…';
+  if (connState === 'listening' && captureInterrupted) status = 'Microphone interrupted';
+  if (connState === 'listening' && muted) status = 'Mic off';
+  if (connState === 'speaking' && retryPlayback) status = 'Sound paused';
+  const micLabel = tapToTalk ? (muted ? 'Tap to talk' : 'Finish turn') : (muted ? 'Unmute' : 'Mute');
+
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {/* Mode & Provider Configuration */}
-      <div className="space-y-3 border-b border-border/70 p-3 bg-muted/20 shrink-0">
-        <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex rounded-md border border-border bg-background p-0.5 text-xs">
-            <button
-              type="button"
-              disabled={isActive}
-              onClick={() => setMode('copilot')}
-              className={`px-2.5 py-1 rounded-sm transition-colors ${
-                mode === 'copilot'
-                  ? 'bg-primary text-primary-foreground font-medium'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Copilot
-            </button>
-            <button
-              type="button"
-              disabled={isActive}
-              onClick={() => setMode('audit-interview')}
-              className={`px-2.5 py-1 rounded-sm transition-colors ${
-                mode === 'audit-interview'
-                  ? 'bg-primary text-primary-foreground font-medium'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Mock Audit Interview
-            </button>
-          </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onOpenSettings}
-            className="h-7 px-2 text-xs gap-1"
-            title="Configure OpenAI, xAI Grok, or Gemini keys"
-          >
-            <Settings className="h-3.5 w-3.5" />
-            <span>Keys</span>
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor="voice-provider-select" className="block text-[11px] font-mono text-muted-foreground mb-1">
-              Voice Engine
-            </label>
-            <select
-              id="voice-provider-select"
-              value={provider}
-              disabled={isActive}
-              onChange={(e) => {
-                userSelectedProviderRef.current = true;
-                setProvider(e.target.value as VoiceProviderId);
-              }}
-              className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
-            >
-              {PROVIDER_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label} ({opt.badge})
-                  {configuredRealtime.has(opt.id) ? ' · Ready' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {voiceList.length > 0 ? (
-            <div>
-              <label htmlFor="voice-preset-select" className="block text-[11px] font-mono text-muted-foreground mb-1">
-                Voice
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {!isActive && (
+          <div className="space-y-3 border-b border-border/70 bg-muted/20 p-3">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="min-w-0 text-xs text-muted-foreground">Voice engine
+                <select id="voice-provider-select" value={provider} onChange={event => {
+                  userSelectedProviderRef.current = true;
+                  setProvider(event.target.value as VoiceProviderId);
+                }} className="mt-1 h-11 w-full rounded-md border border-input bg-background px-2 text-base text-foreground sm:text-sm">
+                  {PROVIDER_OPTIONS.map(opt => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+                </select>
               </label>
-              <select
-                id="voice-preset-select"
-                value={voice}
-                disabled={isActive}
-                onChange={(e) => setVoice(e.target.value)}
-                className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs font-mono"
-              >
-                {voiceList.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+              {voiceList.length > 0 && (
+                <label className="min-w-0 text-xs text-muted-foreground">Voice
+                  <select id="voice-preset-select" value={voice} onChange={e => setVoice(e.target.value)}
+                    className="mt-1 h-11 w-full rounded-md border border-input bg-background px-2 text-base text-foreground sm:text-sm">
+                    {voiceList.map(v => <option key={v}>{v}</option>)}
+                  </select>
+                </label>
+              )}
             </div>
-          ) : (
-            <div className="flex items-end">
-              <span className="text-[11px] text-muted-foreground font-mono pb-1.5">
-                Web Speech + Chat LLM
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Status & Waveform Visualizer */}
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background/80 px-3 py-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Radio
-              className={`h-3.5 w-3.5 shrink-0 ${
-                connState === 'listening'
-                  ? 'text-green-500 animate-pulse'
-                  : connState === 'speaking'
-                    ? 'text-primary animate-pulse'
-                    : connState === 'thinking'
-                      ? 'text-yellow-500 animate-pulse'
-                      : connState === 'error'
-                        ? 'text-destructive'
-                        : 'text-muted-foreground'
-              }`}
-            />
-            <span className="text-xs font-mono truncate">
-              {STATE_LABEL[connState]}
-              {activeTool && connState === 'thinking' ? ` (${activeTool})` : ''}
-            </span>
-          </div>
-
-          {/* Live reactive audio level bars */}
-          <div className="flex items-center gap-1 h-4" aria-hidden="true">
-            {[0.35, 0.7, 1, 0.75, 0.45].map((scale, idx) => {
-              const barH = Math.max(20, Math.round(combinedLevel * scale * 100));
-              return (
-                <span
-                  key={idx}
-                  className="w-1 rounded-full bg-primary transition-all duration-75"
-                  style={{ height: `${Math.min(100, barH)}%`, opacity: isActive ? 0.9 : 0.25 }}
-                />
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Live Transcripts */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-3 space-y-2.5">
-        {error && (
-          <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-            {error}
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" checked={tapToTalk} onChange={event => setTapToTalk(event.target.checked)} />
+              Tap to talk in noisy places
+            </label>
           </div>
         )}
-
-        {transcripts.length === 0 ? (
-          <div className="py-8 px-3 text-center space-y-2">
-            <p className="text-sm font-medium text-foreground">
-              {mode === 'audit-interview' ? 'Mock Audit Interview Ready' : 'GRCLanker Live Voice'}
+        <div className="space-y-2.5 p-3">
+          {micError && isActive && <p role="alert" className="text-sm text-muted-foreground">{micError} You can also type below.</p>}
+          {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          {!isActive && availability && !ready && (
+            <p className="text-sm text-muted-foreground">
+              {!window.isSecureContext ? 'Open this page over HTTPS to use the microphone.'
+                : offerOpenRouter ? 'Sign in to OpenRouter for Browser Speech with a free model, or connect another provider.'
+                : unsupported ? 'This voice engine is unavailable in this browser. Choose another engine or use Chat.'
+                : provider === 'browser' ? 'Connect a chat provider for spoken replies.'
+                : 'Connect a provider for this voice engine, or choose a configured engine.'}
             </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              {controlTitle
-                ? `Scoped to ${controlTitle} (${frameworkId}). `
-                : frameworkId
-                  ? `Scoped to framework ${frameworkId}. `
-                  : ''}
-              Start a voice session to talk through controls, evidence expectations, or run a mock audit interview.
-            </p>
-          </div>
-        ) : (
-          transcripts.map((entry) => (
-            <div
-              key={entry.id}
-              className={`rounded-lg px-3 py-2 text-xs leading-relaxed ${
-                entry.role === 'user'
-                  ? 'bg-primary/10 text-foreground ml-6'
-                  : 'bg-muted/60 text-foreground mr-6'
-              } ${entry.final ? '' : 'opacity-75 italic'}`}
-            >
-              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">
+          )}
+          {transcripts.length === 0 && ready && !isActive && (
+            <p className="text-sm text-muted-foreground">{controlTitle ? `Ask about ${controlTitle} or how to use myctrl.tools.` : 'Ask about myctrl.tools, controls, or frameworks.'}</p>
+          )}
+          {transcripts.map(entry => (
+            <div key={entry.id} className={`rounded-lg px-3 py-2 text-sm leading-relaxed ${entry.role === 'user'
+              ? 'ml-6 bg-primary/10' : 'mr-6 bg-muted/60'} ${entry.final ? '' : 'italic opacity-75'}`}>
+              <div className="mb-0.5 font-mono text-[10px] uppercase text-muted-foreground">
                 {entry.role === 'user' ? 'You' : 'GRCLanker'}
               </div>
-              <div>{entry.text}</div>
+              {entry.text}
             </div>
-          ))
-        )}
+          ))}
+        </div>
       </div>
-
-      {/* Transport Controls & Text Turn Fallback */}
-      <div className="border-t border-border p-3 space-y-2.5 shrink-0 bg-card">
-        {isActive && (
-          <form onSubmit={handleSendTextTurn} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={textTurn}
-              onChange={(e) => setTextTurn(e.target.value)}
-              placeholder="Send typed note into live voice session..."
-              className="flex-1 h-8 rounded-md border border-input bg-background px-2.5 text-xs outline-none focus:ring-1 focus:ring-primary"
-            />
-            <Button type="submit" size="sm" variant="secondary" className="h-8 px-2.5" disabled={!textTurn.trim()}>
-              <Send className="h-3.5 w-3.5" />
-            </Button>
+      <div className="shrink-0 space-y-2 border-t border-border bg-card px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span role="status" className="flex items-center gap-1.5"><Radio className="size-4" />{status}{activeTool ? ` · ${activeTool}` : ''}</span>
+          {isActive && <meter aria-label="Audio level" min={0} max={1} value={combinedLevel} className="h-2 w-14" />}
+        </div>
+        {retryPlayback && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={retryPlayback}>Enable sound</Button>}
+        {isActive && canControl && (
+          <form onSubmit={handleSendTextTurn} className="flex gap-2">
+            <input type="text" aria-label="Message in voice session" placeholder="Type a message" value={textTurn}
+              onChange={e => setTextTurn(e.target.value)} className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-base" />
+            <Button type="submit" variant="secondary" className="size-11 p-0" aria-label="Send message" disabled={!canSend || !textTurn.trim()}><Send className="size-4" /></Button>
           </form>
         )}
-
-        <div className="flex items-center gap-2">
-          {!isActive ? (
-            <Button
-              type="button"
-              onClick={() => void handleStart()}
-              className="flex-1 gap-2"
-            >
-              <Mic className="h-4 w-4" />
-              <span>Start Voice Session</span>
-            </Button>
-          ) : (
-            <>
-              <Button
-                type="button"
-                variant={muted ? 'secondary' : 'outline'}
-                onClick={handleToggleMute}
-                className="flex-1 gap-1.5"
-              >
-                {muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                <span>{muted ? 'Unmute' : 'Mute'}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleInterrupt}
-                disabled={connState !== 'speaking'}
-                title="Interrupt assistant speech"
-                className="gap-1.5"
-              >
-                <Square className="h-3.5 w-3.5" />
-                <span>Interrupt</span>
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => void handleStop()}
-                className="gap-1.5"
-              >
-                <PhoneOff className="h-4 w-4" />
-                <span>End</span>
-              </Button>
-            </>
-          )}
+        {!isActive && offerOpenRouter && <OpenRouterConnect returnView="voice" />}
+        <div className="flex flex-wrap gap-2">
+          {!isActive ? <>
+            {ready || !availability ? <Button type="button" disabled={!ready} onClick={() => void handleStart()} className="min-h-11 flex-1">
+              <Mic className="size-4" />{error ? 'Try again' : 'Start voice session'}
+            </Button> : !unsupported && <Button type="button" onClick={onOpenSettings} className="min-h-11 flex-1">Connect provider</Button>}
+            {(!ready || error) && <Button type="button" variant="outline" className="min-h-11" onClick={onOpenChat}>Use Chat</Button>}
+          </> : <>
+            {canControl && <>
+              {micError ? <Button type="button" variant="outline" disabled={connState !== 'mic-unavailable'}
+                onClick={() => transportRef.current?.retryMicrophone?.()} className="min-h-11 flex-1 px-2">Retry mic</Button> :
+              <Button type="button" variant={muted ? 'secondary' : 'outline'} onClick={handleToggleMute}
+                aria-pressed={!muted} className="min-h-11 flex-1 px-2">
+                {muted ? <MicOff className="size-4" /> : <Mic className="size-4" />}{micLabel}
+              </Button>}
+              <Button type="button" variant="outline" onClick={handleInterrupt} disabled={connState !== 'speaking'}
+                className="min-h-11 px-2"><Square className="size-4" />Interrupt</Button>
+            </>}
+            <Button type="button" variant="destructive" onClick={() => void handleStop()}
+              className="min-h-11 px-3"><PhoneOff className="size-4" />End</Button>
+          </>}
         </div>
       </div>
     </div>
