@@ -112,6 +112,15 @@ export function registerGrcLankerBootstrap() {
   document.addEventListener(OPEN_AI_CHAT_EVENT, mountChat);
   document.addEventListener(TOGGLE_AI_CHAT_EVENT, mountChat);
 
+  const url = new URL(window.location.href);
+  const resume = url.searchParams.get('myctrl-open');
+  if (resume === 'voice' || resume === 'settings') {
+    url.searchParams.delete('myctrl-open');
+    history.replaceState(history.state, '', url);
+    if (resume === 'voice') requestOpenAIChat({ tab: 'voice' });
+    else requestOpenAISettings();
+  }
+
   if (
     hasPendingAIChatRequest() ||
     hasPendingAIToggleRequest() ||

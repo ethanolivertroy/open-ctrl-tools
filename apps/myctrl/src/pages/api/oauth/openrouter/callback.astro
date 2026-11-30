@@ -1,0 +1,43 @@
+---
+import '../../../../styles/globals.css';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Connect OpenRouter | myctrl.tools</title>
+  </head>
+  <body class="min-h-screen bg-background text-foreground">
+    <main class="mx-auto max-w-md space-y-4 px-5 py-16">
+      <h1 class="text-xl font-semibold">Connect OpenRouter</h1>
+      <p id="connection-status" role="status">Finishing sign-in…</p>
+      <a id="return-link" href="/" class="inline-flex min-h-11 items-center underline">Return to MyCtrl</a>
+    </main>
+    <script>
+      import { connectOpenRouterAccount, takeOpenRouterLogin } from '@/lib/ai/openrouter-auth';
+
+      const query = new URLSearchParams(location.search);
+      history.replaceState(null, '', location.pathname);
+      const message = document.querySelector<HTMLElement>('#connection-status')!;
+      const link = document.querySelector<HTMLAnchorElement>('#return-link')!;
+      try {
+        const login = takeOpenRouterLogin();
+        if (!login) throw new Error('Sign-in expired. Open MyCtrl and start a new connection.');
+        link.href = login.returnTo;
+        const code = query.get('code');
+        if (!code || query.has('error')) throw new Error('Sign-in was canceled. You can return to MyCtrl.');
+        await connectOpenRouterAccount(code, login.verifier);
+        location.replace(login.returnTo);
+      } catch (error) {
+        message.textContent = error instanceof Error ? error.message : 'Could not finish sign-in. Please try again.';
+      }
+    </script>
+  </body>
+</html>

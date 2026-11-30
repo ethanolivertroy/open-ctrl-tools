@@ -1,4 +1,4 @@
-import { isSupportedProviderId, type ProviderId } from '@/lib/ai/providers';
+import type { ProviderId } from '@/lib/ai/providers';
 import { isLocalProvider, resolveProviderExecution } from '@/lib/services/provider-runtime';
 import { getEnabledProviders, migrateApiKeyToProviderConfig } from '@/lib/storage/provider-store';
 import type { VoiceProviderId } from './protocol';
@@ -16,24 +16,11 @@ import { createAbortError, throwIfAborted } from './cancellation';
 
 export async function getVoiceAvailability(signal: AbortSignal) {
   await migrateApiKeyToProviderConfig();
-  const request = new AbortController();
-  const cancel = () => request.abort();
+  const saved = await getEnabledProviders();
   throwIfAborted(signal);
-  signal.addEventListener('abort', cancel, { once: true });
-  const timer = setTimeout(cancel, 5000);
-  const [saved, hosted] = await Promise.all([
-    getEnabledProviders(),
-    fetch('/api/voice/session', { signal: request.signal })
-      .then(async response => response.ok ? (await response.json()).providers : [])
-      .catch(() => [])
-      .finally(() => { clearTimeout(timer); signal.removeEventListener('abort', cancel); }),
-  ]);
   const providers = new Set<ProviderId>(saved.filter(p =>
     isLocalProvider(p.providerId) || p.apiKey?.trim() || (p.providerId === 'grok' && p.oauth?.refreshToken),
   ).map(p => p.providerId));
-  for (const id of Array.isArray(hosted) ? hosted : []) {
-    if (isSupportedProviderId(id)) providers.add(id);
-  }
   const preferred = saved.find(p => p.isDefault)?.providerId;
   const textProvider = preferred && providers.has(preferred) ? preferred : [...providers][0];
   const supported = new Set<VoiceProviderId>();
@@ -94,6 +81,7 @@ async function connectVoiceTransport(
   }
 
   throwIfAborted(options.signal);
+  if (!resolvedApiKey) throw new Error('Connect your own provider to start voice.');
   const resp = await fetch('/api/voice/session', {
     method: 'POST',
     signal: options.signal,

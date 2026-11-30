@@ -25,12 +25,12 @@ it('shows setup before starting a browser-only session without a chat provider',
   expect(state.textProvider).toBeUndefined();
 });
 
-it('can use a server-managed provider without a saved local key', async () => {
+it('never offers a host-funded provider', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ providers: ['gemini'] })));
   const state = await getVoiceAvailability(new AbortController().signal);
-  expect(state.preferred).toBe('gemini');
-  expect([...state.ready]).toEqual(['gemini', 'browser']);
-  expect(state.textProvider).toBe('gemini');
+  expect(state.ready.size).toBe(0);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(state.textProvider).toBeUndefined();
 });
 
 it('preserves configured local text engines when server discovery is offline', async () => {

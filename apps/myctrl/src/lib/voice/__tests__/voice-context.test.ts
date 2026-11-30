@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { executeVoiceTool } from '../voice-tools';
 import { generateTextWithProvider } from '@/lib/services/ai-text-generation';
 
+vi.mock('@/lib/storage/provider-store', () => ({ getLegacyStoredApiKey: vi.fn(async () => null) }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 it('uses the page slug to retrieve the control and its crosswalks', async () => {
@@ -48,4 +50,14 @@ it('includes prior turns when Browser Speech uses a local Ollama provider', asyn
     ...conversation,
     { role: 'user', content: 'How does it work?' },
   ]);
+});
+
+it('stops Browser Speech before a remote text request if the user credential was removed', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  await expect(generateTextWithProvider({
+    provider: 'openrouter', providerConfig: { providerId: 'openrouter', model: 'openrouter/free', updatedAt: 1 },
+    systemPrompt: 'Talk.', prompt: 'Hello', requireUserCredential: true,
+  })).rejects.toThrow('Reconnect your provider');
+  expect(request).not.toHaveBeenCalled();
 });

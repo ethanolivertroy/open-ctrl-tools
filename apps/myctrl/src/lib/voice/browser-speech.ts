@@ -246,7 +246,7 @@ export async function startBrowserSpeechSession(
     generation = abort;
     try {
       const reply = await generateTextWithProvider({
-        provider: replyProvider, prompt: text, systemPrompt,
+        provider: replyProvider, requireUserCredential: true, prompt: text, systemPrompt,
         context: options.frameworkId ? { frameworkId: options.frameworkId, controlId: options.controlSlug } : undefined,
         conversation: history.slice(-8), maxOutputTokens: 320, signal: abort.signal,
       });

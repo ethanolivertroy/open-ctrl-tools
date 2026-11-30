@@ -62,8 +62,9 @@ const SELECTION = {
   },
   openrouter: {
     modelsDevProvider: 'openrouter-live-api',
-    defaultModel: 'anthropic/claude-sonnet-5',
+    defaultModel: 'openrouter/free',
     models: [
+      'openrouter/free',
       'anthropic/claude-sonnet-5',
       'openai/gpt-5.6-terra',
       'google/gemini-3.6-flash',

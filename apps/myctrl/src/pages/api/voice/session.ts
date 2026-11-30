@@ -10,27 +10,14 @@ import {
   OPENAI_REALTIME_MODEL,
   getDefaultVoice,
 } from '@/lib/voice/protocol';
-import { getServerEnvKey } from '@/lib/ai/server-provider-keys';
-import { resolveCredentialWithHostedGuard } from '@/lib/ai/hosted-ai-guard';
 
 export const prerender = false;
 
 const VoiceSessionSchema = z.object({
   provider: z.enum(['openai', 'grok', 'gemini']),
-  apiKey: z.string().max(500).optional(),
+  apiKey: z.string().trim().min(1).max(16384).optional(),
   voice: z.string().max(64).optional(),
 });
-
-function resolveServerOrByokKey(
-  provider: Parameters<typeof getServerEnvKey>[0],
-  userApiKey?: string,
-): { key: string | null; isServerManaged: boolean } {
-  return resolveCredentialWithHostedGuard(
-    userApiKey,
-    getServerEnvKey(provider),
-    import.meta.env.ENABLE_HOSTED_AI,
-  );
-}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -42,12 +29,6 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-export const GET: APIRoute = () => {
-  const providers = (['openai', 'grok', 'gemini', 'anthropic', 'openrouter'] as const)
-    .filter(provider => resolveServerOrByokKey(provider).isServerManaged);
-  return jsonResponse({ providers });
-};
-
 export const POST: APIRoute = async ({ request }) => {
   try {
     const raw = await request.json();
@@ -56,10 +37,9 @@ export const POST: APIRoute = async ({ request }) => {
       return jsonResponse({ error: 'Invalid voice session request', details: parsed.error.issues }, 400);
     }
 
-    const { provider, apiKey: userApiKey, voice: requestedVoice } = parsed.data;
-    const { key, isServerManaged } = resolveServerOrByokKey(provider, userApiKey);
+    const { provider, apiKey: key, voice: requestedVoice } = parsed.data;
     if (!key) {
-      return jsonResponse({ error: `Missing API key for ${provider}` }, 400);
+      return jsonResponse({ error: 'Connect your own provider to start voice.' }, 401);
     }
 
     const voice = getDefaultVoice(provider, requestedVoice);
@@ -164,7 +144,7 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
 
-    // Gemini Live: mint ephemeral auth token; fall back to direct client BYOK only when key wasn't server-managed.
+    // Prefer a short-lived token when the user's Gemini API key supports it.
     const geminiResp = await fetch(`${GEMINI_EPHEMERAL_URL}?key=${encodeURIComponent(key)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -185,21 +165,9 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
 
-    if (!isServerManaged) {
-      return jsonResponse({
-        provider: 'gemini',
-        transport: 'websocket',
-        model: GEMINI_LIVE_MODEL,
-        voice,
-        wsUrl: undefined,
-      });
-    }
-
-    const geminiError = await geminiResp.text().catch(() => '');
-    return jsonResponse(
-      { error: `Gemini Live token request failed (${geminiResp.status})`, details: geminiError.slice(0, 300) },
-      502,
-    );
+    return jsonResponse({
+      provider: 'gemini', transport: 'websocket', model: GEMINI_LIVE_MODEL, voice,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';
     return jsonResponse({ error: message }, 500);

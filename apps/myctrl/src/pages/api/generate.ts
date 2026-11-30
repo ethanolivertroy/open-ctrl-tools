@@ -85,7 +85,8 @@ function createProviderModel(
         apiKey,
         baseURL: baseUrl || getDefaultBaseUrl('openrouter'),
       });
-      return openrouter(model || getDefaultModelId('openrouter'));
+      const modelId = model || getDefaultModelId('openrouter');
+      return modelId === 'openrouter/free' ? openrouter.chat(modelId) : openrouter(modelId);
     }
 
     case 'anthropic':

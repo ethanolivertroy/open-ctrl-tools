@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { OpenRouterConnect } from './OpenRouterConnect';
 import { Button } from '@/components/ui/button';
 import {
   getDefaultVoice,
@@ -353,6 +354,7 @@ export function VoiceSessionView({
   };
 
   const isActive = connState !== 'idle' && connState !== 'error';
+  const offerOpenRouter = availability?.ready.size === 0 && availability.supported.has('browser');
   const voiceList = provider === 'browser' ? [] : VOICE_PRESETS[provider];
   const combinedLevel = Math.max(inputLevel, outputLevel);
 
@@ -402,6 +404,7 @@ export function VoiceSessionView({
           {!isActive && availability && !ready && (
             <p className="text-sm text-muted-foreground">
               {!window.isSecureContext ? 'Open this page over HTTPS to use the microphone.'
+                : offerOpenRouter ? 'Sign in to OpenRouter for Browser Speech with a free model, or connect another provider.'
                 : unsupported ? 'This voice engine is unavailable in this browser. Choose another engine or use Chat.'
                 : provider === 'browser' ? 'Connect a chat provider for spoken replies.'
                 : 'Connect a provider for this voice engine, or choose a configured engine.'}
@@ -434,6 +437,7 @@ export function VoiceSessionView({
             <Button type="submit" variant="secondary" className="size-11 p-0" aria-label="Send message" disabled={!canSend || !textTurn.trim()}><Send className="size-4" /></Button>
           </form>
         )}
+        {!isActive && offerOpenRouter && <OpenRouterConnect returnView="voice" />}
         <div className="flex flex-wrap gap-2">
           {!isActive ? <>
             {ready || !availability ? <Button type="button" disabled={!ready} onClick={() => void handleStart()} className="min-h-11 flex-1">

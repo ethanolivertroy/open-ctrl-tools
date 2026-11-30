@@ -68,7 +68,9 @@ Connect `ethanolivertroy/open-ctrl-tools` in **Cloudflare Dashboard → Workers 
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
 
-Built with Astro, React 19, `@ui-sdk/react` (`@ui-sdk/react/agent` WebMCP tools), Tailwind CSS, Edge SSR control routes, and GRCLanker Chat + Speech-to-Speech voice (OpenAI Realtime WebRTC, xAI Grok Voice WebSocket, Gemini Live WebSocket, and free Browser Web Speech).
+Built with Astro, React 19, `@ui-sdk/react` (`@ui-sdk/react/agent` WebMCP tools), Tailwind CSS, Edge SSR control routes, and GRCLanker Chat + Speech-to-Speech voice (OpenAI Realtime WebRTC, xAI Grok Voice WebSocket, Gemini Live WebSocket, and Browser Speech).
+
+On browsers with speech recognition, open **Voice → Connect OpenRouter** and approve access with your OpenRouter account. MyCtrl returns to the original page with Voice open. New connections use `openrouter/free`. Paid models and realtime providers use the caller’s own credentials.
 
 You can verify Worker bundle sizing and Wrangler configuration locally before pushing with `npx wrangler deploy --dry-run`.
 
