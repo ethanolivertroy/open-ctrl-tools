@@ -11,24 +11,48 @@ export const prerender = true;
   description="Search and compare security frameworks, control baselines, crosswalk matrices, playbooks, and local gap assessments."
   showSidebar={false}
 >
-  {/* Deep-space backdrop: fixed behind the whole page, composed around the hero */}
-  <CosmosBackground client:idle slot="background" />
-
-  {/* Hero; the planet rises beside the copy */}
-  <section
-    data-cosmos-anchor
-    class="relative min-h-[22rem] sm:min-h-[26rem] lg:min-h-[28rem] flex items-center"
-  >
-    <div class="relative z-10 container mx-auto px-4 pt-12 pb-10 sm:py-16 max-w-6xl">
-      <div data-cosmos-copy class="max-w-3xl space-y-6">
-        <h1 class="cosmos-legible max-w-2xl text-4xl sm:text-5xl md:text-6xl font-semibold tracking-tight leading-[1.06] text-foreground">
-          <span class="block">my control tools</span>
-          <span class="block">are now yours</span>
-        </h1>
-
-        <HeroSearch client:load />
-      </div>
+  <section data-cosmos-anchor class="home-hero">
+    <div data-cosmos-copy class="home-copy">
+      <h1>
+        <span>my control tools</span>
+        <span>are now yours</span>
+      </h1>
+      <HeroSearch client:load />
     </div>
+    <CosmosBackground client:idle />
   </section>
-
 </BaseLayout>
+
+<style>
+  .home-hero {
+    position: relative;
+    display: grid;
+    align-items: end;
+    min-height: clamp(21rem, 62svh, 38rem);
+    padding: 2rem clamp(0.25rem, 2vw, 1.5rem) clamp(1.5rem, 5svh, 3.5rem);
+  }
+  .home-copy {
+    position: relative;
+    display: grid;
+    gap: clamp(1.5rem, 3.5vw, 2.25rem);
+    min-width: 0;
+  }
+  h1 {
+    font-size: clamp(2.5rem, 9vw, 4.25rem);
+    font-weight: 600;
+    letter-spacing: -0.06em;
+    line-height: 1.02;
+  }
+  h1 span { display: block; }
+  h1 span + span { color: color-mix(in srgb, var(--ctp-text) 72%, var(--ctp-mauve)); }
+
+  @media (min-width: 48rem) {
+    .home-hero {
+      align-items: center;
+      min-height: clamp(21rem, 66svh, 46rem);
+      padding-block: 3rem;
+    }
+    .home-copy { width: min(55%, 36rem); }
+    h1 { font-size: clamp(3rem, 5.4vw, 4.75rem); }
+  }
+</style>

@@ -72,8 +72,7 @@ export interface CosmosHandle {
 const FOV = (55 * Math.PI) / 180;
 const TAN_HALF_FOV = Math.tan(FOV / 2);
 const BASE_CAMERA_Z = 8;
-const BIRTH_SECONDS = 2.4;
-const TRAIL_SECONDS = 0.13; // e-folding time of the long exposure
+const TRAIL_SECONDS = 0.095; // e-folding time of the long exposure
 const SCROLL_RESPONSE = 4.5;
 const METEOR_POINTS = 96;
 const MAX_PIXELS = 3_400_000;
@@ -205,6 +204,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   const anchor = options.anchor ?? null;
   const copy = options.copy ?? null;
   const isMobile = window.innerWidth < 768;
+  const bloomSpreads = isMobile ? [2.2] : [1, 2.2, 4.5];
   const dustCount = isMobile ? 9000 : 40000;
   const runnerCount = isMobile ? 450 : 1800;
   const starCount = isMobile ? 500 : 1500;
@@ -226,7 +226,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   try {
     sphereProgram = link(gl, SPHERE_VERT, POINTS_FRAG, [
       'uView', 'uProjection', 'uSphereRot', 'uSpherePos', 'uSphereScale', 'uScatterScale', 'uFormation',
-      'uVortexSpin', 'uTime', 'uDisplacement', 'uScatter', 'uVortex', 'uTracks', 'uBirth', 'uKeepFraction',
+      'uVortexSpin', 'uTime', 'uDisplacement', 'uScatter', 'uVortex', 'uTracks', 'uKeepFraction',
       'uSizeScale', 'uPx', 'uRunnerGain', 'uPointer', 'uAspect', 'uGain', 'uLightDir', 'uShadowTint',
       'uDispersedGain',
     ]);
@@ -448,40 +448,30 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     // CSS pixels per world unit on the z = 0 plane at the resting camera.
     const ppu = height / 2 / (BASE_CAMERA_Z * TAN_HALF_FOV);
 
-    let heroTop = 64;
-    heroHeight = Math.min(height * 0.8, 640);
-    if (anchor) {
-      const rect = anchor.getBoundingClientRect();
-      heroTop = rect.top + window.scrollY;
-      heroHeight = rect.height;
-    }
+    const heroRect = anchor?.getBoundingClientRect();
+    const copyRect = copy?.getBoundingClientRect();
+    const heroTop = heroRect ? heroRect.top + window.scrollY : 64;
+    heroHeight = heroRect?.height ?? Math.min(height * 0.8, 640);
 
     // `radius` is the planet's apparent size on screen, breathing shell included.
     let centerX: number;
     let centerY: number;
     let radius: number;
-    if (width >= 1024) {
-      // Desktop: a large planet rising beside the copy. It may run off the
-      // right edge of the viewport, but its limb stays clear of the text.
-      const copyEnd = copy ? copy.getBoundingClientRect().right : width * 0.64;
-      const free = Math.max(width - copyEnd, 0);
-      radius = Math.min(height * 0.36, heroHeight * 0.46, Math.max(free * 0.62, Math.min(height * 0.27, 230)));
-      centerX = Math.max(copyEnd + 28 + radius, width - radius * 0.9);
-      centerY = heroTop + heroHeight * 0.5;
-      sphereDim = 1;
-    } else if (width >= 768) {
-      // Tablets: no free column, so it rises from the top-right corner behind
-      // the copy, dimmed enough that the text stays readable.
-      radius = Math.min(width * 0.34, height * 0.3);
-      centerX = width * 0.9;
-      centerY = heroTop + Math.min(heroHeight * 0.3, radius * 0.9);
-      sphereDim = 0.5;
+    if (width >= 768) {
+      const copyEnd = copyRect?.right ?? width * 0.55;
+      const free = Math.max(1, (heroRect?.right ?? width) - copyEnd);
+      radius = Math.min(heroHeight * 0.43, height * 0.31, free * 0.45);
+      centerX = copyEnd + free * 0.56;
+      centerY = heroTop + heroHeight * 0.48;
+      sphereDim = 0.94;
     } else {
-      // Phones: centred behind the copy, dimmer still.
-      radius = Math.min(width * 0.56, height * 0.32);
-      centerX = width * 0.5;
-      centerY = heroTop + Math.min(heroHeight * 0.4, radius + 56);
-      sphereDim = 0.42;
+      // Compose in the space above the actual headline, including after zoom or font loading.
+      const copyTop = copyRect ? copyRect.top + window.scrollY : heroTop + heroHeight * 0.58;
+      const free = Math.max(1, copyTop - heroTop);
+      radius = Math.min(width * 0.39, free * 0.47);
+      centerX = width * 0.68;
+      centerY = heroTop + free * 0.46;
+      sphereDim = 0.85;
     }
     centerY = Math.max(radius * 0.85, Math.min(centerY, height - radius * 0.5));
 
@@ -489,7 +479,8 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     const shellRadius = radius / 1.15;
     sphereScale = shellRadius / (SPHERE_RADIUS * ppu);
     spherePos = [(centerX - width / 2) / ppu, (height / 2 - centerY) / ppu, 0];
-    maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    // A few pixels of overflow on a short screen shouldn't trigger a full change of formation.
+    maxScroll = Math.max(heroHeight, document.documentElement.scrollHeight - window.innerHeight, 1);
   };
 
   const resize = () => {
@@ -698,10 +689,10 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
    */
   const render = (dt: number, animated: boolean) => {
     if (contextLost || !trailFbo || !nebulaFbo) return;
-    const t = animated ? activeTime : Math.max(activeTime, BIRTH_SECONDS);
-    const scatter = animated ? smoothScatter : 0;
-    const vortex = animated ? smoothVortex : 0;
-    const tracks = animated ? smoothTracks : 0;
+    const t = activeTime;
+    const scatter = smoothScatter;
+    const vortex = smoothVortex;
+    const tracks = smoothTracks;
     const light = theme.light;
     const width = canvas.width;
     const height = canvas.height;
@@ -741,7 +732,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
       gl.uniform3fv(u.uWarmA, theme.nebula.warmA);
       gl.uniform3fv(u.uWarmB, theme.nebula.warmB);
       // Phones show the clouds behind body copy, so they run fainter there.
-      gl.uniform1f(u.uOpacity, (light ? 0.5 : 0.4) * (isMobile ? 0.7 : 1));
+      gl.uniform1f(u.uOpacity, (light ? 0.35 : 0.36) * (isMobile ? 0.7 : 1));
       gl.uniform1f(u.uDetail, isMobile ? 0 : 1);
       gl.uniform1f(u.uSaturation, light ? 1 : 1.7);
     }
@@ -778,19 +769,17 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
       gl.uniform2f(u.uFormation, Math.max(0.42, Math.min(aspect / 1.55, 1.15)), Math.max(1, aspect / 1.6));
       gl.uniform1f(u.uVortexSpin, vortexSpin);
       gl.uniform1f(u.uTime, t);
-      gl.uniform1f(u.uDisplacement, 0.35);
+      gl.uniform1f(u.uDisplacement, 0.20);
       gl.uniform1f(u.uScatter, scatter);
       gl.uniform1f(u.uVortex, vortex);
       gl.uniform1f(u.uTracks, tracks);
-      const birth = animated ? Math.min(t / BIRTH_SECONDS, 1) : 1;
-      gl.uniform1f(u.uBirth, 1 - Math.pow(1 - birth, 3));
       // Light themes: about a tenth of the dust at several times the size —
       // deliberate ink dots instead of speckle.
       gl.uniform1f(u.uKeepFraction, light ? 0.12 : 1);
       gl.uniform1f(u.uSizeScale, light ? 3.4 : 1);
       gl.uniform1f(u.uPx, pointPx);
       // Comets are only bright because their light is spread along a trail.
-      gl.uniform1f(u.uRunnerGain, exposing ? 3.4 : 0.6);
+      gl.uniform1f(u.uRunnerGain, exposing ? 2.4 : 0.6);
       gl.uniform3f(u.uPointer, pointer.x, pointer.y, pointer.wake);
       gl.uniform1f(u.uAspect, aspect);
       gl.uniform3f(u.uLightDir, -0.72, 0.44, 0.53);
@@ -850,7 +839,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
 
       gl.useProgram(blurProgram.program);
       gl.uniform1i(blurProgram.uniforms.uSource, 0);
-      for (const spread of [1, 2.2, 4.5]) {
+      for (const spread of bloomSpreads) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, bloomB.fbo);
         gl.bindTexture(gl.TEXTURE_2D, bloomA.texture);
         gl.uniform2f(blurProgram.uniforms.uStep, spread / bloomWidth, 0);
@@ -949,7 +938,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     smoothVortex += (vortexTarget - smoothVortex) * smoothing;
     smoothTracks += (tracksTarget - smoothTracks) * smoothing;
 
-    rotationY += dt * 0.036 * ((1 - smoothScatter) * 0.85 + 0.15);
+    rotationY += dt * 0.026 * ((1 - smoothScatter) * 0.85 + 0.15);
     vortexSpin += dt * 0.05 * smoothVortex * (1 - smoothTracks);
 
     // Pointer: eased position; the wake rises with movement and settles after.
@@ -987,7 +976,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   };
 
   const renderStill = () => {
-    // A settled portrait: formed planet, frozen clock (without mutating drift state).
+    // Redraw with the clock and formation held at their current values.
     render(0, false);
   };
 
@@ -995,9 +984,9 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     cancelAnimationFrame(rafId);
     rafId = 0;
     lastFrameAt = null;
-    if (destroyed || contextLost) return;
-    if (mode === 'still') renderStill();
-    else if (!document.hidden) rafId = requestAnimationFrame(step);
+    if (destroyed || contextLost || document.hidden) return;
+    if (mode === 'drift') rafId = requestAnimationFrame(step);
+    else if (!firstFrameDone) renderStill();
   };
 
   // ── Events ──
@@ -1010,7 +999,7 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
     if (mode === 'still') renderStill();
   };
   const onPointerMove = (event: PointerEvent) => {
-    if (event.pointerType === 'touch') return;
+    if (mode !== 'drift' || event.pointerType === 'touch') return;
     const x = (event.clientX / Math.max(cssWidth, 1)) * 2 - 1;
     const y = 1 - (event.clientY / Math.max(cssHeight, 1)) * 2;
     const moved = Math.hypot(event.clientX - pointer.lastX, event.clientY - pointer.lastY);
@@ -1059,8 +1048,12 @@ export function createCosmos(canvas: HTMLCanvasElement, options: CosmosOptions =
   const resizeObserver = new ResizeObserver(onResize);
   resizeObserver.observe(canvas);
   // The page grows as fonts and islands settle; keep the scroll range current.
-  const pageObserver = new ResizeObserver(() => layout());
+  const pageObserver = new ResizeObserver(() => {
+    layout();
+    if (mode === 'still') renderStill();
+  });
   pageObserver.observe(document.body);
+  if (copy) pageObserver.observe(copy);
 
   window.addEventListener('scroll', onScroll, { passive: true });
   // Also catches device-pixel-ratio changes, which do not resize the canvas box.

@@ -101,7 +101,6 @@ uniform float uDisplacement;
 uniform float uScatter;        // 0→1: planet → scattered dust
 uniform float uVortex;         // 0→1: scattered → spiral
 uniform float uTracks;         // 0→1: spiral → horizontal tracks
-uniform float uBirth;          // 0→1 while the planet assembles
 uniform float uKeepFraction;   // light themes draw a sparse subset
 uniform float uSizeScale;
 uniform float uPx;             // device pixel scale for point sizes
@@ -150,15 +149,10 @@ void main() {
   vec3 base = isRunner ? rotateAbout(position, aRunner.xyz, uTime * aRunner.w) : position;
   vec3 dir = normalize(base);
 
-  // Breathing shell: noise displacement, stronger while the planet is forming.
-  float birthNoise = mix(1.8, 1.0, uBirth);
+  // A shallow, slowly shifting layer of dust along the surface.
   float breathe = isRunner ? 0.22 : 1.0;
-  float noise = snoise(dir * 2.0 + uTime * 0.08 + aNoisePhase) * uDisplacement * birthNoise * breathe * (1.0 - scatterT);
+  float noise = snoise(dir * 2.0 + uTime * 0.08 + aNoisePhase) * uDisplacement * breathe * (1.0 - scatterT);
   vec3 spherePos = base + dir * noise;
-
-  // Birth: the planet coalesces out of scattered dust in a cascading wave.
-  float birthT = smoothstep(0.0, 1.0, clamp((uBirth - aScatterDelay * 0.5) / (1.0 - aScatterDelay * 0.5), 0.0, 1.0));
-  spherePos = mix(aScatterTarget * 1.7, spherePos, birthT);
 
   float explosionArc = sin(scatterT * 3.14159265) * (1.0 - vortexT);
   float vortexArc = sin(vortexT * 3.14159265) * (1.0 - tracksT);
@@ -221,13 +215,13 @@ void main() {
   opacityScale = mix(opacityScale, uDispersedGain.z, tracksT);
   opacityScale += explosionArc * 0.25;
   float runnerGain = isRunner ? mix(uRunnerGain, 1.0, dispersed) : 1.0;
-  vOpacity = aOpacity * depthFade * opacityScale * runnerGain * min(uBirth * 3.0, 1.0);
+  vOpacity = aOpacity * depthFade * opacityScale * runnerGain;
 
   // The formed planet has a day side and a night side. Comets carry their
   // own light, and scattered dust is lit evenly.
   if (!isRunner) {
     float lit = dot(uSphereRot * dir, uLightDir);
-    float formed = (1.0 - dispersed) * birthT;
+    float formed = 1.0 - dispersed;
     float shade = mix(0.17, 1.65, smoothstep(-0.55, 0.8, lit));
     vOpacity *= mix(1.0, shade, formed);
     float night = (1.0 - smoothstep(-0.65, 0.3, lit)) * formed;
