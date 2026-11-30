@@ -1,26 +1,17 @@
 import * as React from 'react';
 import { PanelLeftClose, Search, X } from 'lucide-react';
-import {
-  getAllFrameworkIds,
-  getBasePath,
-  getFrameworkConfig,
-} from '@/data/framework-configs';
-import { loadFrameworkNav } from '@/lib/client-framework-data';
+import type { FrameworkConfig } from '@/data/types';
+import { loadFrameworkNav, type FrameworkNavPayload } from '@/lib/framework-nav';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 
-export interface SidebarInitialData {
-  frameworkId: string;
-  name: string;
-  version: string;
+export type SidebarFramework = Pick<FrameworkConfig, 'id' | 'name' | 'version' | 'itemLabel' | 'familyLabel'> & {
   basePath: string;
-  loaded: boolean;
-  families: Record<string, string>;
-  controls: Array<{ control_id: string; title: string; family: string }>;
-}
+};
 
 interface SidebarProps {
-  frameworkId?: string;
-  initialData?: SidebarInitialData;
+  config: SidebarFramework;
+  initialData?: FrameworkNavPayload;
+  initialRequest?: ReturnType<typeof loadFrameworkNav>;
   showCollapseToggle?: boolean;
 }
 
@@ -35,25 +26,17 @@ function sortFamilyCodes(codes: string[]): string[] {
 
 type NavLoadState =
   | { status: 'loading' }
-  | { status: 'loaded'; dataset: SidebarInitialData }
-  | { status: 'external'; dataset: SidebarInitialData }
+  | { status: 'loaded'; dataset: FrameworkNavPayload }
+  | { status: 'external'; dataset: FrameworkNavPayload }
   | { status: 'error'; message: string };
 
-export default function Sidebar({ frameworkId, initialData, showCollapseToggle = false }: SidebarProps) {
-  const frameworkIds = React.useMemo(() => getAllFrameworkIds(), []);
-
-  const activeFramework = React.useMemo<string>(() => {
-    if (frameworkId && frameworkIds.includes(frameworkId)) {
-      return frameworkId;
-    }
-    if (typeof window === 'undefined') return 'nist-800-53-r5';
-    const match = window.location.pathname.match(/\/(frameworks|risk-lists)\/([^\/]+)/);
-    if (match && frameworkIds.includes(match[2])) {
-      return match[2];
-    }
-    return 'nist-800-53-r5';
-  }, [frameworkId, frameworkIds]);
-
+export default function Sidebar({
+  config,
+  initialData,
+  initialRequest,
+  showCollapseToggle = false,
+}: SidebarProps) {
+  const activeFramework = config.id;
   const [navState, setNavState] = React.useState<NavLoadState>(() => {
     if (initialData && initialData.frameworkId === activeFramework) {
       return initialData.loaded
@@ -91,17 +74,17 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     setNavState({ status: 'loading' });
     void (async () => {
       try {
-        const nav = await loadFrameworkNav(activeFramework);
+        const request = retryNonce === 0 ? initialRequest : undefined;
+        const nav = await (request ?? loadFrameworkNav(activeFramework));
         if (cancelled) return;
         if (!nav) {
-          const cfg = getFrameworkConfig(activeFramework);
           setNavState({
             status: 'external',
             dataset: {
               frameworkId: activeFramework,
-              name: cfg.name,
-              version: cfg.version,
-              basePath: getBasePath(activeFramework),
+              name: config.name,
+              version: config.version,
+              basePath: config.basePath,
               loaded: false,
               families: {},
               controls: [],
@@ -126,7 +109,7 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     return () => {
       cancelled = true;
     };
-  }, [activeFramework, initialData, retryNonce]);
+  }, [activeFramework, config, initialData, initialRequest, retryNonce]);
 
   const dataset =
     navState.status === 'loaded' || navState.status === 'external' ? navState.dataset : null;
@@ -171,8 +154,7 @@ export default function Sidebar({ frameworkId, initialData, showCollapseToggle =
     target.focus();
   }, [focusState]);
 
-  const config = getFrameworkConfig(activeFramework);
-  const basePath = dataset?.basePath || getBasePath(activeFramework);
+  const basePath = dataset?.basePath || config.basePath;
   const controlsList = dataset?.controls ?? [];
   const familyNames = dataset?.families ?? {};
 

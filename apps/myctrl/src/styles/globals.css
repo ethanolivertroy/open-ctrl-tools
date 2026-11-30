@@ -318,6 +318,26 @@
     color: var(--ctp-mauve);
   }
 
+  .control-row {
+    @apply flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-3.5 py-3 sm:py-2.5 hover:bg-muted/40 transition-colors;
+  }
+
+  .control-row-label {
+    @apply flex items-baseline gap-2.5 sm:gap-3 min-w-0;
+  }
+
+  .control-row-id {
+    @apply font-mono text-[13px] font-medium text-primary shrink-0 sm:min-w-[5.25rem] tabular-nums;
+  }
+
+  .control-row-title {
+    @apply text-sm text-foreground/85 group-hover:text-foreground sm:truncate line-clamp-2 sm:line-clamp-none transition-colors;
+  }
+
+  .control-row-badges {
+    @apply flex items-center flex-wrap gap-1.5 shrink-0 pl-0 sm:pl-2;
+  }
+
   /* Badge variants using Catppuccin colors */
   .badge-low {
     border-color: color-mix(in srgb, var(--ctp-green) 50%, transparent);

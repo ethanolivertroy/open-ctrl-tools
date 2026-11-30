@@ -1,7 +1,9 @@
 ---
 import '../styles/globals.css';
 import Header from '../components/layout/Header';
-import Sidebar, { type SidebarInitialData } from '../components/layout/Sidebar';
+import Sidebar from '../components/layout/Sidebar';
+import { getBasePath, getFrameworkConfig, isValidFramework } from '../data/framework-configs';
+import type { FrameworkNavPayload } from '../lib/framework-nav';
 import { MobileFrameworkDrawer } from '../components/layout/MobileFrameworkDrawer';
 import CommandSearchBootstrap from '../components/search/CommandSearchBootstrap.astro';
 import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShortcutsProvider';
@@ -18,7 +20,7 @@ interface Props {
   controlSlug?: string;
   controlTitle?: string;
   voicePageSummary?: string;
-  sidebarData?: SidebarInitialData;
+  sidebarData?: FrameworkNavPayload;
   markdownUrl?: string;
 }
 
@@ -35,6 +37,16 @@ const {
   sidebarData,
   markdownUrl,
 } = Astro.props;
+
+function resolveSidebarFramework() {
+  const pathId = Astro.url.pathname.match(/^\/(?:frameworks|risk-lists)\/([^/]+)/)?.[1];
+  const id = [frameworkId, pathId].find((value): value is string =>
+    value !== undefined && isValidFramework(value)
+  ) ?? 'nist-800-53-r5';
+  const { name, version, itemLabel, familyLabel } = getFrameworkConfig(id);
+  return { id, name, version, itemLabel, familyLabel, basePath: getBasePath(id) };
+}
+const sidebarFramework = showSidebar ? resolveSidebarFramework() : null;
 
 // Determine the keyboard shortcuts scope based on context
 const scope = controlSlug ? 'control' : frameworkId ? 'framework' : 'global';
@@ -138,10 +150,10 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
 
       <!-- Main content area -->
       <div class="flex-1 flex">
-        {showSidebar && (
+        {sidebarFramework && (
           <aside class="docs-sidebar-aside hidden lg:block w-[var(--sidebar-width)] border-r border-border/60 shrink-0 bg-background transition-[width] duration-200">
             <div class="sticky top-[var(--header-height)] max-h-[calc(100vh-var(--header-height))] overflow-y-auto scrollbar-thin py-5 px-3 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
-              <Sidebar frameworkId={frameworkId} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
+              <Sidebar config={sidebarFramework} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
             </div>
           </aside>
         )}
@@ -166,8 +178,8 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
                 </button>
               </div>
             )}
-            {showSidebar && frameworkId && (
-              <MobileFrameworkDrawer frameworkId={frameworkId} initialData={sidebarData} client:media="(max-width: 1023px)" />
+            {sidebarFramework && frameworkId && (
+              <MobileFrameworkDrawer config={sidebarFramework} initialData={sidebarData} client:media="(max-width: 1023px)" />
             )}
             <slot />
           </div>

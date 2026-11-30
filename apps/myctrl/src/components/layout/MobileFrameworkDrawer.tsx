@@ -7,25 +7,32 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import type { SidebarInitialData } from './Sidebar';
-import { frameworkLabel } from '@/lib/framework-label';
+import type { SidebarFramework } from './Sidebar';
+import { loadFrameworkNav, type FrameworkNavPayload } from '@/lib/framework-nav';
 
 const LazySidebar = React.lazy(() => import('./Sidebar'));
 
 interface MobileFrameworkDrawerProps {
-  frameworkId: string;
-  initialData?: SidebarInitialData;
+  config: SidebarFramework;
+  initialData?: FrameworkNavPayload;
 }
 
 /** Mobile/tablet left-rail drawer so browsing families and controls never requires desktop width. */
-export function MobileFrameworkDrawer({ frameworkId, initialData }: MobileFrameworkDrawerProps) {
+export function MobileFrameworkDrawer({ config, initialData }: MobileFrameworkDrawerProps) {
   const [open, setOpen] = React.useState(false);
   const [hasOpened, setHasOpened] = React.useState(false);
-  const label = initialData?.name ?? frameworkLabel(frameworkId);
+  const [initialRequest, setInitialRequest] = React.useState<ReturnType<typeof loadFrameworkNav>>();
+  const label = initialData?.name ?? config.name;
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (nextOpen) {
+      if (initialData?.frameworkId !== config.id) {
+        const request = loadFrameworkNav(config.id);
+        // The sidebar displays errors once its lazy module has mounted.
+        void request.catch(() => {});
+        setInitialRequest(request);
+      }
       setHasOpened(true);
     }
   };
@@ -54,7 +61,7 @@ export function MobileFrameworkDrawer({ frameworkId, initialData }: MobileFramew
                   <div className="p-4 text-xs text-muted-foreground">Loading controls…</div>
                 }
               >
-                <LazySidebar frameworkId={frameworkId} initialData={initialData} />
+                <LazySidebar config={config} initialData={initialData} initialRequest={initialRequest} />
               </React.Suspense>
             )}
           </div>
