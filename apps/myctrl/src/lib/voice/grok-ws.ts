@@ -24,13 +24,7 @@ export async function startGrokWebSocketSession(
   const ws = new WebSocket(socketUrl, [`xai-client-secret.${ephemeralToken}`]);
 
   const voice = getDefaultVoice('grok', options.voice);
-  const instructions = buildVoiceInstructions({
-    mode: options.mode,
-    frameworkId: options.frameworkId,
-    controlSlug: options.controlSlug,
-    controlTitle: options.controlTitle,
-    assessmentQuestions: options.assessmentQuestions,
-  });
+  const instructions = buildVoiceInstructions(options);
 
   let responseInProgress = false;
   let discardAudio = false;
@@ -68,8 +62,7 @@ export async function startGrokWebSocketSession(
     }
   };
 
-  // Bind message handler before ws.onopen sends session.update / response.create
-  // so early frames are never dropped.
+  // Install the handler before the server acknowledges session.update.
   ws.onmessage = (event) => {
     if (session.closed()) return;
     let parsed: unknown;
@@ -84,7 +77,6 @@ export async function startGrokWebSocketSession(
       if (session.closed()) return;
       if (evt.kind === 'session_ready') {
         if (!session.confirm()) continue;
-        if (options.mode === 'audit-interview') sendJson({ type: 'response.create' });
         options.onStateChange('listening');
       } else if (evt.kind === 'audio_delta') {
         if (!session.ready() || discardAudio) continue;

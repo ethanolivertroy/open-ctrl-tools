@@ -29,7 +29,7 @@ describe.each(['gemini', 'grok'] as const)('%s voice turns', provider => {
       stop: vi.fn(), setMuted: vi.fn(), stopPlayback: vi.fn(), enqueuePcm16: vi.fn(),
       whenPlaybackEnds: (callback: () => void) => { drain = callback; },
     };
-    const o: VoiceSessionStartOptions = { provider, mode: 'audit-interview', initiallyMuted: true, signal,
+    const o: VoiceSessionStartOptions = { provider, initiallyMuted: true, signal,
       onStateChange: vi.fn(), onError: vi.fn(), onTranscript: vi.fn() };
     const audio = duplex as unknown as PcmAudioDuplex;
     const promise = provider === 'gemini' ? startGeminiLiveSession({ wsUrl: 'wss://test.invalid' }, o, audio)
@@ -43,7 +43,7 @@ describe.each(['gemini', 'grok'] as const)('%s voice turns', provider => {
       chunk: () => onChunk(new Int16Array([1]), 0.1), drain: () => drain() };
   }
 
-  it('waits for setup, starts one audit and keeps Interrupt until queued sound finishes', async () => {
+  it('waits for setup, waits for the user to speak and keeps Interrupt until queued sound finishes', async () => {
     const c = start();
     await c.socket.onopen();
     c.chunk();
@@ -52,7 +52,7 @@ describe.each(['gemini', 'grok'] as const)('%s voice turns', provider => {
     expect(c.o.onStateChange).toHaveBeenLastCalledWith('connecting');
     c.socket.receive(c.ack);
     const transport = await c.promise;
-    expect(c.socket.send).toHaveBeenCalledTimes(2);
+    expect(c.socket.send).toHaveBeenCalledTimes(1);
     c.socket.receive(c.ack);
     transport.setMuted(false);
     c.chunk();
@@ -62,7 +62,7 @@ describe.each(['gemini', 'grok'] as const)('%s voice turns', provider => {
     expect(c.o.onStateChange).toHaveBeenLastCalledWith('speaking');
     c.drain();
     expect(c.o.onStateChange).toHaveBeenLastCalledWith('listening');
-    expect(c.socket.send).toHaveBeenCalledTimes(3);
+    expect(c.socket.send).toHaveBeenCalledTimes(2);
     await transport.stop();
   });
 

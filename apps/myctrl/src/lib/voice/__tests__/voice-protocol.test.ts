@@ -19,26 +19,20 @@ describe('voice protocol builders', () => {
     expect(getDefaultVoice('browser')).toBe('default');
   });
 
-  it('builds scoped copilot and mock audit interview instructions', () => {
-    const copilot = buildVoiceInstructions({
-      mode: 'copilot',
+  it('grounds voice conversations in the current control and site tools', () => {
+    const context = {
       frameworkId: 'nist-800-53-r5',
       controlSlug: 'ac-2',
       controlTitle: 'Account Management',
-    });
-    expect(copilot).toContain('nist-800-53-r5');
-    expect(copilot).toContain('Account Management');
-    expect(copilot).toContain('inspect_ui');
-
-    const audit = buildVoiceInstructions({
-      mode: 'audit-interview',
-      frameworkId: 'fedramp-rev5',
-      controlSlug: 'ia-2',
-      controlTitle: 'Identification and Authentication',
-      assessmentQuestions: ['How is phishing-resistant MFA enforced for privileged access?'],
-    });
-    expect(audit).toContain('Mock Audit Interview');
-    expect(audit).toContain('How is phishing-resistant MFA enforced');
+      pageSummary: 'Assign account managers.',
+    };
+    const instructions = buildVoiceInstructions({ ...context, provider: 'openai' });
+    expect(instructions).toContain('nist-800-53-r5');
+    expect(instructions).toContain('Account Management');
+    expect(instructions).toContain('inspect_ui');
+    const browser = buildVoiceInstructions({ ...context, provider: 'browser' });
+    expect(browser).toContain(context.pageSummary);
+    expect(browser).not.toContain('ui_act');
   });
 
   it('places Grok voice top-level in session.update with 24kHz PCM format', () => {

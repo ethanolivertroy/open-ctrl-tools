@@ -11,6 +11,8 @@ import { getLegacyStoredApiKey, getProviderConfig } from '@/lib/storage/provider
 import type { ProviderConfigRecord } from '@/lib/storage-types';
 import { resolveStoredGrokCredential } from './xai-oauth-session';
 
+import type { ConversationTurn } from '@/lib/ai/conversation';
+
 export type LocalProviderId = Extract<ProviderId, 'ollama'>;
 
 export interface ResolvedProviderExecution {
@@ -34,6 +36,7 @@ interface GenerateLocalProviderTextOptions {
   provider: LocalProviderId;
   prompt: string;
   systemPrompt?: string;
+  conversation?: ConversationTurn[];
   signal?: AbortSignal;
   model?: string;
   baseUrl?: string;
@@ -108,6 +111,7 @@ export function getProviderSupportsStructuredOutput(
 export async function generateLocalProviderText({
   prompt,
   systemPrompt = '',
+  conversation,
   signal,
   model,
   baseUrl,
@@ -121,6 +125,7 @@ export async function generateLocalProviderText({
     model: model || getDefaultModelId('ollama'),
     prompt,
     systemPrompt,
+    conversation,
     signal,
     timeoutMs,
     timeoutMessage,
@@ -134,6 +139,7 @@ async function generateOllamaText({
   model,
   prompt,
   systemPrompt,
+  conversation,
   signal,
   timeoutMs,
   timeoutMessage,
@@ -144,6 +150,7 @@ async function generateOllamaText({
   model: string;
   prompt: string;
   systemPrompt: string;
+  conversation?: ConversationTurn[];
   signal?: AbortSignal;
   timeoutMs?: number;
   timeoutMessage?: string;
@@ -184,7 +191,7 @@ async function generateOllamaText({
       },
       onComplete: () => finish(() => resolve(fullText)),
       onError: (error) => finish(() => reject(error)),
-    });
+    }, conversation);
 
     function handleAbort() {
       finish(() => {

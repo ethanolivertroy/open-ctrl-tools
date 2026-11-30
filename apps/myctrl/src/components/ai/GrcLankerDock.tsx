@@ -20,7 +20,6 @@ import {
 import { clipConversationHistory, type ConversationTurn } from '@/lib/ai/conversation';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import type { AIContext } from '@/lib/ai-data-context';
-import type { VoiceMode } from '@/lib/voice/protocol';
 import { useAIProviderState } from './useAIProviderState';
 import { useAITextGeneration } from './useAITextGeneration';
 import { GrcLankerMarkdown } from './GrcLankerMarkdown';
@@ -28,11 +27,9 @@ import { ProviderVault } from './ProviderVault';
 import { VoiceSessionView } from './VoiceSessionView';
 import { FileText, MessageSquare, MessageSquarePlus, Mic, Send, Settings, Sparkles, X } from 'lucide-react';
 
-interface GrcLankerDockProps {
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
+import type { VoicePageContext } from '@/lib/voice/protocol';
+
+interface GrcLankerDockProps extends VoicePageContext {
   initialSettingsOpen?: boolean;
 }
 
@@ -65,13 +62,12 @@ export function GrcLankerDock({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
+  pageSummary,
   initialSettingsOpen = false,
 }: GrcLankerDockProps) {
   const [open, setOpen] = React.useState(false);
   const [isDesktop, setIsDesktop] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<'chat' | 'voice'>('chat');
-  const [voiceMode, setVoiceMode] = React.useState<VoiceMode>('copilot');
   const [ctxOverride, setCtxOverride] = React.useState<OpenAIChatDetail | null>(null);
   const [messages, setMessages] = React.useState<ConversationTurn[]>([]);
   const [draft, setDraft] = React.useState('');
@@ -119,7 +115,6 @@ export function GrcLankerDock({
   const effectiveFrameworkId = ctxOverride?.frameworkId ?? frameworkId;
   const effectiveControlSlug = ctxOverride?.controlSlug ?? controlSlug;
   const effectiveControlTitle = ctxOverride?.controlTitle ?? controlTitle;
-  const effectiveQuestions = ctxOverride?.assessmentQuestions ?? assessmentQuestions;
 
   const aiContext = React.useMemo<AIContext | undefined>(() => {
     if (!effectiveFrameworkId) return undefined;
@@ -172,11 +167,6 @@ export function GrcLankerDock({
         setCtxOverride(detail);
         if (detail.tab) {
           setActiveTab(detail.tab);
-        } else if (detail.voiceMode) {
-          setActiveTab('voice');
-        }
-        if (detail.voiceMode) {
-          setVoiceMode(detail.voiceMode);
         }
         if (detail.newThread) {
           setMessages([]);
@@ -425,13 +415,12 @@ export function GrcLankerDock({
 
       <TabsContent value="voice" className="mt-0 flex-1 flex flex-col min-h-0">
         <VoiceSessionView
-          key={JSON.stringify([effectiveFrameworkId, effectiveControlSlug, voiceMode])}
+          key={JSON.stringify([effectiveFrameworkId, effectiveControlSlug])}
           onOpenChat={() => setActiveTab('chat')}
           frameworkId={effectiveFrameworkId}
           controlSlug={effectiveControlSlug}
           controlTitle={effectiveControlTitle}
-          assessmentQuestions={effectiveQuestions}
-          requestedMode={voiceMode}
+          pageSummary={effectiveFrameworkId === frameworkId && effectiveControlSlug === controlSlug ? pageSummary : undefined}
           onOpenSettings={() => setIsVaultOpen(true)}
         />
       </TabsContent>

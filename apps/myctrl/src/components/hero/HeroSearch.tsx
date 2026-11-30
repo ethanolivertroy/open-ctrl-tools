@@ -1,17 +1,9 @@
 import * as React from 'react';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { Mic, Search } from 'lucide-react';
 
 export function HeroSearch() {
   const openSearchPalette = () => {
     document.dispatchEvent(new CustomEvent('open-search'));
-  };
-
-  const openVoiceCopilot = () => {
-    requestOpenAIChat({
-      tab: 'voice',
-      voiceMode: 'copilot',
-    });
   };
 
   return (
@@ -34,12 +26,13 @@ export function HeroSearch() {
 
       <button
         type="button"
-        onClick={openVoiceCopilot}
+        data-ai-chat-trigger=""
+        data-ai-tab="voice"
         className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border/70 bg-card hover:bg-muted text-foreground text-sm font-medium transition-colors cursor-pointer shrink-0"
-        title="Talk to GRCLanker Voice (BYOK Realtime or Browser Speech)"
+        title="Talk to GRCLanker"
       >
         <Mic className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
-        <span>Ask Voice</span>
+        <span>Voice</span>
       </button>
     </div>
   );

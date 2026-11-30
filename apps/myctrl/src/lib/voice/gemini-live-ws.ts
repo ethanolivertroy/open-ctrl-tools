@@ -39,13 +39,7 @@ export async function startGeminiLiveSession(
   const ws = new WebSocket(url);
 
   const voice = getDefaultVoice('gemini', options.voice);
-  const instructions = buildVoiceInstructions({
-    mode: options.mode,
-    frameworkId: options.frameworkId,
-    controlSlug: options.controlSlug,
-    controlTitle: options.controlTitle,
-    assessmentQuestions: options.assessmentQuestions,
-  });
+  const instructions = buildVoiceInstructions(options);
 
   let responseInProgress = false;
   let discardAudio = false;
@@ -105,19 +99,6 @@ export async function startGeminiLiveSession(
       if (session.closed()) return;
       if (evt.kind === 'session_ready') {
         if (!session.confirm()) continue;
-        if (options.mode === 'audit-interview') {
-          sendJson({
-            clientContent: {
-              turns: [
-                {
-                  role: 'user',
-                  parts: [{ text: 'Please begin the mock audit interview with your first question.' }],
-                },
-              ],
-              turnComplete: true,
-            },
-          });
-        }
         options.onStateChange('listening');
       } else if (evt.kind === 'audio_delta') {
         if (!session.ready() || discardAudio) continue;

@@ -198,7 +198,7 @@ export async function startBrowserSpeechSession(
   }
 
   function speak(text: string) {
-    stopRecognition(); // Keep the phone speaker from answering its own audit question.
+    stopRecognition(); // Keep the phone speaker out of the next recognition result.
     cancelSpeech();
     lastSpeech = text;
     phase = 'speaking';
@@ -261,15 +261,7 @@ export async function startBrowserSpeechSession(
     }
   }
 
-  if (options.mode === 'audit-interview') {
-    const first = options.assessmentQuestions?.[0] ||
-      (options.controlTitle ? 'How do you implement and verify ' + options.controlTitle + '?' : 'Which system are we reviewing today?');
-    history.push({ role: 'assistant', content: first });
-    options.onTranscript({ id: 'audit-intro', role: 'assistant', text: first, final: true, timestamp: Date.now() });
-    speak(first);
-  } else {
-    listen();
-  }
+  listen();
 
   return {
     provider: 'browser',

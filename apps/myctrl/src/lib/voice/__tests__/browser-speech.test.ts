@@ -20,7 +20,7 @@ class Recognition {
 }
 const synthesis = { speak: vi.fn(), cancel: vi.fn() };
 function options(overrides: Partial<VoiceSessionStartOptions> = {}): VoiceSessionStartOptions {
-  return { provider: 'browser', textProvider: 'anthropic', mode: 'copilot', onTranscript: vi.fn(),
+  return { provider: 'browser', textProvider: 'anthropic', onTranscript: vi.fn(),
     onStateChange: vi.fn(), onPlaybackBlocked: vi.fn(), onMicrophoneError: vi.fn(), onError: vi.fn(), ...overrides };
 }
 beforeEach(() => {
@@ -49,15 +49,19 @@ it('waits for audio, finalizes the same row and excludes the assistant from reco
   await transport.stop();
 });
 
-it('keeps the transcript and permits a gesture to replay a failed audit question', async () => {
-  const o = options({ mode: 'audit-interview', initiallyMuted: true, assessmentQuestions: ['Who verifies access?'] });
+it('waits for a user turn and replays the reply when speaker playback fails', async () => {
+  const o = options({ initiallyMuted: true });
   const transport = await startBrowserSpeechSession(o);
+  expect(synthesis.speak).not.toHaveBeenCalled();
+  expect(o.onTranscript).not.toHaveBeenCalled();
+  transport.sendTextTurn?.('Explain this control.');
+  await vi.waitFor(() => expect(synthesis.speak).toHaveBeenCalledOnce());
   synthesis.speak.mock.lastCall![0].onerror();
   const retry = vi.mocked(o.onPlaybackBlocked!).mock.lastCall![0];
   expect(retry).toBeTypeOf('function');
   retry!();
-  expect(synthesis.speak.mock.lastCall![0].text).toBe('Who verifies access?');
-  expect(o.onTranscript).toHaveBeenCalledOnce();
+  expect(synthesis.speak.mock.lastCall![0].text).toBe('A short reply');
+  expect(o.onTranscript).toHaveBeenCalledTimes(2);
   await transport.stop();
   retry!();
   expect(synthesis.speak).toHaveBeenCalledTimes(2);

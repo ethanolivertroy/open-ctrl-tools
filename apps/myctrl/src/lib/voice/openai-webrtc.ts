@@ -181,13 +181,7 @@ async function connect(
   const dc = pc.createDataChannel('oai-events');
   cleanups.push(() => dc.close());
   const voice = getDefaultVoice('openai', options.voice);
-  const instructions = buildVoiceInstructions({
-    mode: options.mode,
-    frameworkId: options.frameworkId,
-    controlSlug: options.controlSlug,
-    controlTitle: options.controlTitle,
-    assessmentQuestions: options.assessmentQuestions,
-  });
+  const instructions = buildVoiceInstructions(options);
 
   const transcripts = new VoiceTranscriptAccumulator();
 
@@ -234,14 +228,6 @@ async function connect(
         clearTimeout(setupTimer);
         setPhase('open');
         updateMicrophone();
-        if (options.mode === 'audit-interview') {
-          sendEvent({
-            type: 'response.create',
-            response: {
-              instructions: 'Greet the candidate concisely and ask the first assessment interview question.',
-            },
-          });
-        }
         report('listening');
       } else if (evt.kind === 'interrupted') {
         transcripts.reset('assistant');

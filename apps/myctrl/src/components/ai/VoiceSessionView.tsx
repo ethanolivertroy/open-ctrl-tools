@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import {
   getDefaultVoice,
   VOICE_PRESETS,
-  type VoiceMode,
+  type VoicePageContext,
   type VoiceProviderId,
 } from '@/lib/voice/protocol';
 import {
@@ -16,14 +16,9 @@ import type {
   VoiceTranscriptEntry,
 } from '@/lib/voice/types';
 import { PROVIDER_CONFIG_CHANGED_EVENT } from '@/lib/storage/provider-store';
-import { Mic, MicOff, PhoneOff, Radio, Send, Settings, Square } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Radio, Send, Square } from 'lucide-react';
 
-interface VoiceSessionViewProps {
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
-  requestedMode?: VoiceMode;
+interface VoiceSessionViewProps extends VoicePageContext {
   onOpenSettings: () => void;
   onOpenChat: () => void;
 }
@@ -127,8 +122,7 @@ export function VoiceSessionView({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
-  requestedMode,
+  pageSummary,
   onOpenSettings,
   onOpenChat,
 }: VoiceSessionViewProps) {
@@ -139,7 +133,6 @@ export function VoiceSessionView({
   const [captureInterrupted, setCaptureInterrupted] = React.useState(false);
   const [micError, setMicError] = React.useState<string | null>(null);
   const [retryPlayback, setRetryPlayback] = React.useState<(() => void) | null>(null);
-  const [mode, setMode] = React.useState<VoiceMode>(requestedMode || 'copilot');
   const [voice, setVoice] = React.useState<string>('marin');
   const [session, dispatch] = React.useReducer(voiceSessionReducer, { phase: 'idle', error: null });
   const [transcripts, setTranscripts] = React.useState<VoiceTranscriptEntry[]>([]);
@@ -166,12 +159,6 @@ export function VoiceSessionView({
   React.useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
-
-  React.useEffect(() => {
-    if (requestedMode) {
-      setMode(requestedMode);
-    }
-  }, [requestedMode]);
 
   React.useEffect(() => {
     let controller: AbortController;
@@ -259,12 +246,11 @@ export function VoiceSessionView({
     try {
       const transport = await startVoiceSession({
         provider,
-        mode,
         voice,
         frameworkId,
         controlSlug,
         controlTitle,
-        assessmentQuestions,
+        pageSummary,
         signal: pending.signal,
         textProvider: availability.textProvider,
         initiallyMuted: tapToTalk,
@@ -386,19 +372,6 @@ export function VoiceSessionView({
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {!isActive && (
           <div className="space-y-3 border-b border-border/70 bg-muted/20 p-3">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <div className="flex rounded-md border border-border bg-background p-0.5">
-                {(['copilot', 'audit-interview'] as const).map(value => (
-                  <button type="button" key={value} aria-pressed={mode === value} onClick={() => setMode(value)}
-                    className={`min-h-11 rounded px-2 text-xs sm:min-h-9 ${mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}`}>
-                    {value === 'copilot' ? 'Copilot' : 'Mock Audit'}
-                  </button>
-                ))}
-              </div>
-              <Button type="button" variant="ghost" onClick={onOpenSettings} aria-label="Voice provider settings" className="size-11 p-0">
-                <Settings className="size-4" />
-              </Button>
-            </div>
             <div className="grid grid-cols-2 gap-2">
               <label className="min-w-0 text-xs text-muted-foreground">Voice engine
                 <select id="voice-provider-select" value={provider} onChange={event => {
@@ -435,8 +408,7 @@ export function VoiceSessionView({
             </p>
           )}
           {transcripts.length === 0 && ready && !isActive && (
-            <p className="text-sm text-muted-foreground">{mode === 'audit-interview'
-              ? 'Practice one audit question at a time' : 'Ask a question about controls and evidence'}{controlTitle ? ` for ${controlTitle}.` : '.'}</p>
+            <p className="text-sm text-muted-foreground">{controlTitle ? `Ask about ${controlTitle} or how to use myctrl.tools.` : 'Ask about myctrl.tools, controls, or frameworks.'}</p>
           )}
           {transcripts.map(entry => (
             <div key={entry.id} className={`rounded-lg px-3 py-2 text-sm leading-relaxed ${entry.role === 'user'

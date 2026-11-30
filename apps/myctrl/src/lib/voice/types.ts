@@ -1,5 +1,5 @@
 import type { ProviderId } from '../ai/providers';
-import type { VoiceMode, VoiceProviderId } from './protocol';
+import type { VoicePageContext, VoiceProviderId } from './protocol';
 
 export type VoiceConnectionState =
   | 'idle'
@@ -19,9 +19,8 @@ export interface VoiceTranscriptEntry {
   timestamp: number;
 }
 
-export interface VoiceSessionStartOptions {
+export interface VoiceSessionStartOptions extends VoicePageContext {
   provider: VoiceProviderId;
-  mode: VoiceMode;
   voice?: string;
   apiKey?: string;
   textProvider?: ProviderId;
@@ -29,10 +28,6 @@ export interface VoiceSessionStartOptions {
   onCaptureInterrupted?: (interrupted: boolean) => void;
   onMicrophoneError?: (message: string | null) => void;
   onPlaybackBlocked?: (retry: (() => void) | null) => void;
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
   /**
    * Aborts a session that is still connecting. Transports release whatever
    * they have acquired (microphone, sockets) and reject with an AbortError.

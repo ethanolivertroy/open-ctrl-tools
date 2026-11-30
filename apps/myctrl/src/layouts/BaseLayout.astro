@@ -17,7 +17,7 @@ interface Props {
   frameworkId?: string;
   controlSlug?: string;
   controlTitle?: string;
-  assessmentQuestions?: string[];
+  voicePageSummary?: string;
   sidebarData?: SidebarInitialData;
   markdownUrl?: string;
 }
@@ -31,7 +31,7 @@ const {
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
+  voicePageSummary,
   sidebarData,
   markdownUrl,
 } = Astro.props;
@@ -209,7 +209,7 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
       frameworkId={frameworkId}
       controlSlug={controlSlug}
       controlTitle={controlTitle}
-      assessmentQuestions={assessmentQuestions}
+      pageSummary={`${title}. ${voicePageSummary || description}`.slice(0, 2400)}
     />
     <script>
       if (typeof navigator !== 'undefined' && 'modelContext' in navigator) {

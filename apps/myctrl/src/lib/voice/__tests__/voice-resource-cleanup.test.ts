@@ -71,7 +71,6 @@ function installBrowser(getUserMedia: () => Promise<unknown>) {
 function options(overrides: Partial<VoiceSessionStartOptions> = {}): VoiceSessionStartOptions {
   return {
     provider: 'openai',
-    mode: 'copilot',
     onStateChange: vi.fn(),
     onTranscript: vi.fn(),
     onError: vi.fn(),

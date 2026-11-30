@@ -531,25 +531,14 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   const paletteCommands = React.useMemo(() => {
     const base = [
       {
-        id: 'voice-copilot',
-        label: 'Voice Copilot — Ask GRCLanker (⌘⇧V)',
+        id: 'open-voice',
+        label: 'Talk to GRCLanker (⌘⇧V)',
         group: 'AI & Voice',
         kind: 'voice' as const,
         run: () => {
           setOpen(false);
           setQuery('');
-          requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' });
-        },
-      },
-      {
-        id: 'voice-audit',
-        label: 'Mock Audit Interview — Voice Practice',
-        group: 'AI & Voice',
-        kind: 'voice' as const,
-        run: () => {
-          setOpen(false);
-          setQuery('');
-          requestOpenAIChat({ tab: 'voice', voiceMode: 'audit-interview' });
+          requestOpenAIChat({ tab: 'voice' });
         },
       },
       {

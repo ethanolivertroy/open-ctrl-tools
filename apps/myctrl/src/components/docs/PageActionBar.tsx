@@ -47,12 +47,11 @@ export interface PageActionBarProps {
   frameworkId?: string;
   controlSlug?: string;
   controlTitle?: string;
-  assessmentQuestions?: string[];
   markdown?: string;
   markdownUrl?: string;
   isExternalOnly?: boolean;
   officialUrl?: string;
-  showMockAudit?: boolean;
+  showVoice?: boolean;
   copyId?: string;
   showCopyPermalink?: boolean;
   exportConfig?: PageActionBarExportConfig;
@@ -101,12 +100,11 @@ export function PageActionBar({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
   markdown,
   markdownUrl,
   isExternalOnly = false,
   officialUrl,
-  showMockAudit = false,
+  showVoice = false,
   copyId,
   showCopyPermalink = false,
   exportConfig,
@@ -501,20 +499,18 @@ export function PageActionBar({
           </DropdownMenu>
         </div>
 
-        {showMockAudit && (
+        {showVoice && (
           <button
             type="button"
             className={cn(SPLIT_SEGMENT_CLASS, 'h-11 rounded-md border border-border/70 bg-card/40')}
             data-ai-chat-trigger=""
             data-ai-tab="voice"
-            data-ai-voice-mode="audit-interview"
             data-ai-framework-id={frameworkId}
             data-ai-control-slug={controlSlug}
             data-ai-control-title={controlTitle}
-            data-ai-assessment-questions={assessmentQuestions && JSON.stringify(assessmentQuestions)}
           >
             <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Mock Audit</span>
+            <span>Voice</span>
           </button>
         )}
       </div>

@@ -59,6 +59,7 @@ export async function generateTextWithProvider({
       provider,
       prompt,
       systemPrompt,
+      conversation,
       signal,
       model: execution.model,
       baseUrl: execution.baseUrl,
