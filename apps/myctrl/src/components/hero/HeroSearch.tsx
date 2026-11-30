@@ -1,5 +1,4 @@
 import { Mic, Search } from 'lucide-react';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
 
 export function HeroSearch() {
   return (
@@ -20,7 +19,8 @@ export function HeroSearch() {
         aria-label="Ask by voice"
         title="Ask by voice"
         className="hero-action inline-flex shrink-0 items-center justify-center gap-2 px-3 text-sm text-muted-foreground"
-        onClick={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}
+        data-ai-chat-trigger=""
+        data-ai-tab="voice"
       >
         <Mic className="size-[1.125rem]" aria-hidden="true" />
         <span className="hidden sm:inline">Voice</span>

@@ -47,13 +47,18 @@ export function isMappingQuestion(text: string): boolean {
   );
 }
 
+// Treat the legal citation spellings as aliases while retaining each published ID in results.
+function mappingId(id: string) {
+  return normalizeControlId(id.replace(/^art(?:icle)?\.?\s+(?=\d)/i, 'Article '));
+}
+
 export function makeMappingCatalog(
   index: CrosswalkIndexPayload,
   published: Record<string, string[]>,
 ) {
   const byCode = new Map<string, Map<string, MappingControl>>();
   function add(frameworkId: string, controlId: string, hasPage: boolean) {
-    const code = normalizeControlId(controlId);
+    const code = mappingId(controlId);
     const candidates = byCode.get(code) ?? new Map<string, MappingControl>();
     if (!hasPage && candidates.has(frameworkId)) return;
     const base = `${getBasePath(frameworkId)}/${frameworkId}`;
@@ -106,7 +111,7 @@ export function loadMappingCatalog(): Promise<MappingCatalog> {
 }
 
 export function findMappingControl(catalog: MappingCatalog, ref: MappingRef) {
-  const exact = catalog.byCode.get(normalizeControlId(ref.controlId))?.get(ref.frameworkId);
+  const exact = catalog.byCode.get(mappingId(ref.controlId))?.get(ref.frameworkId);
   if (exact) return exact;
   // A voice session opened from a document supplies its URL slug.
   for (const candidates of catalog.byCode.values()) {
@@ -142,7 +147,7 @@ export function lookupMappings(
       };
     const includes = (group: CrossFrameworkMapping, ref: MappingControl) =>
       group.frameworkId === ref.frameworkId &&
-      group.controlIds.some((id) => normalizeControlId(id) === normalizeControlId(ref.controlId));
+      group.controlIds.some((id) => mappingId(id) === mappingId(ref.controlId));
     const match =
       groups.find((group) => includes(group, right)) ??
       mappingsFor(right).find((group) => includes(group, left));
@@ -160,7 +165,7 @@ export function lookupMappings(
         left.frameworkId,
         left.controlId,
         right.frameworkId,
-      ).some((id) => normalizeControlId(id) === normalizeControlId(right.controlId));
+      ).some((id) => mappingId(id) === mappingId(right.controlId));
     const derived =
       bridgeMatch ||
       Boolean(
@@ -219,6 +224,9 @@ for (const [name, id] of Object.entries({
   'cmmc 2.0': 'cmmc-v2',
   'cmmc v2': 'cmmc-v2',
   'cis v8': 'cis-controls-v8',
+  'fedramp 20x': 'fedramp-20x-ksi',
+  'iso 42001': 'iso-42001',
+  'iso 23894': 'iso-23894',
   'iso 27001:2022': 'iso-27001-2022',
 }))
   aliases.set(name, id);
@@ -227,7 +235,7 @@ const escapedNames = [...aliases.keys()]
   .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 const frameworkPattern = new RegExp(`(?<![\\w.-])(?:${escapedNames.join('|')})(?![\\w.-])`, 'gi');
 const identifierPattern =
-  /\bart(?:icle)?\.?\s+\d+(?:\([\da-z]+\))*|[a-z\d]+(?:[._/-][a-z\d]+)*(?:\s*\([a-z\d]+\))*/gi;
+  /\bart(?:icle)?\.?\s+\d+(?:\([\da-z]+\))*|(?:§\s*)?[a-z\d]+(?:[._/-][a-z\d]+)*(?:\s*(?:\([a-z\d]+\)|\[[a-z\d]+\]))*/gi;
 
 // Speech recognizers often dictate "AC two" or "PR dot AA zero one".
 // Keep these substitutions inside control-shaped phrases.
@@ -282,9 +290,9 @@ export function answerMappingQuestion(
   const withoutFrameworks = question.replace(frameworkPattern, (name) => ' '.repeat(name.length));
   const refs: MappingControl[] = [];
   for (const match of withoutFrameworks.matchAll(identifierPattern)) {
-    const raw = match[0].trim().replace(/^article\s+/i, 'Art. ');
+    const raw = match[0].trim();
     if (!/\d/.test(raw) && !/^[A-Z][A-Z.]{1,5}$/.test(raw) && !/^KSI-/i.test(raw)) continue;
-    const choices = catalog.byCode.get(normalizeControlId(raw));
+    const choices = catalog.byCode.get(mappingId(raw));
     if (!choices) {
       if (/\d/.test(raw) && /[a-z.(\-]/i.test(raw))
         return {
@@ -306,11 +314,11 @@ export function answerMappingQuestion(
     const fw = (before ?? after)?.id;
     const hinted = hints.find(
       (hint) =>
-        normalizeControlId(hint.controlId) === normalizeControlId(raw) &&
+        mappingId(hint.controlId) === mappingId(raw) &&
         !refs.some(
           (ref) =>
             ref.frameworkId === hint.frameworkId &&
-            normalizeControlId(ref.controlId) === normalizeControlId(raw),
+            mappingId(ref.controlId) === mappingId(raw),
         ),
     );
     const ref = fw

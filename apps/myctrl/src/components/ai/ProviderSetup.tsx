@@ -25,6 +25,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { type ProviderId } from '@/lib/ai/providers';
+import { OpenRouterConnect } from './OpenRouterConnect';
 import { XAI_OAUTH_LOGIN_LABEL } from '@/lib/ai/xai-oauth';
 import { useProviderSetupState } from './useProviderSetupState';
 
@@ -153,6 +154,15 @@ export function ProviderSetup({
               {oauthStatus === 'error' && oauthError ? (
                 <p className="text-xs text-destructive">{oauthError}</p>
               ) : null}
+            </div>
+          )}
+
+          {providerId === 'openrouter' && (
+            <div className="space-y-2">
+              <OpenRouterConnect returnView="settings" />
+              <p className="text-sm text-muted-foreground">
+                New connections use free models. If you select a paid model, OpenRouter bills your account.
+              </p>
             </div>
           )}
 
@@ -339,7 +349,7 @@ export function ProviderSetup({
                     <span className="text-muted-foreground">Context window</span>
                     <span className="text-foreground">{model.contextWindow.toLocaleString()} tokens</span>
                     <span className="text-muted-foreground">Max output</span>
-                    <span className="text-foreground">{model.maxOutputTokens.toLocaleString()} tokens</span>
+                    <span className="text-foreground">{model.maxOutputTokens ? `${model.maxOutputTokens.toLocaleString()} tokens` : 'Varies by model'}</span>
                   </div>
                 </div>
               );

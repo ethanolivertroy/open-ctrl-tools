@@ -31,7 +31,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { FrameworkConfig } from '@/data/types';
 import { useTransientFeedback } from '@/hooks/useTransientFeedback';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { getOfficialDownloadLabel, getOfficialDownloadUrl } from '@/lib/export';
 import { cn } from '@/lib/utils';
 
@@ -48,12 +47,11 @@ export interface PageActionBarProps {
   frameworkId?: string;
   controlSlug?: string;
   controlTitle?: string;
-  assessmentQuestions?: string[];
   markdown?: string;
   markdownUrl?: string;
   isExternalOnly?: boolean;
   officialUrl?: string;
-  showMockAudit?: boolean;
+  showVoice?: boolean;
   showCopyPermalink?: boolean;
   exportConfig?: PageActionBarExportConfig;
   className?: string;
@@ -105,12 +103,11 @@ export function PageActionBar({
   frameworkId,
   controlSlug,
   controlTitle,
-  assessmentQuestions,
   markdown,
   markdownUrl,
   isExternalOnly = false,
   officialUrl,
-  showMockAudit = false,
+  showVoice = false,
   showCopyPermalink = false,
   exportConfig,
   className,
@@ -437,23 +434,18 @@ export function PageActionBar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {showMockAudit && (
+        {showVoice && (
           <button
             type="button"
             className={ACTION_BUTTON_CLASS}
-            onClick={() =>
-              requestOpenAIChat({
-                tab: 'voice',
-                voiceMode: 'audit-interview',
-                frameworkId,
-                controlSlug,
-                controlTitle,
-                assessmentQuestions,
-              })
-            }
+            data-ai-chat-trigger=""
+            data-ai-tab="voice"
+            data-ai-framework-id={frameworkId}
+            data-ai-control-slug={controlSlug}
+            data-ai-control-title={controlTitle}
           >
             <Mic className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Mock Audit</span>
+            <span>Voice</span>
           </button>
         )}
       </div>

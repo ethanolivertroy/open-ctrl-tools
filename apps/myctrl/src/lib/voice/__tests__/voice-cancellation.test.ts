@@ -40,7 +40,6 @@ function fakeTransport(provider: ActiveVoiceTransport['provider'] = 'browser') {
 function options(overrides: Partial<VoiceSessionStartOptions> = {}): VoiceSessionStartOptions {
   return {
     provider: 'browser',
-    mode: 'copilot',
     onStateChange: vi.fn(),
     onTranscript: vi.fn(),
     onError: vi.fn(),

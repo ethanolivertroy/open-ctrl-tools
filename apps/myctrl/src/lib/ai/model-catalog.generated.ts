@@ -5,7 +5,7 @@
  * the OpenRouter live API. Regenerate with: npm run models:generate
  * (see scripts/generate-model-catalog.mjs to add/remove models)
  *
- * Generated: 2026-11-29
+ * Generated: 2026-11-30
  */
 
 import type { ModelConfig } from './providers';
@@ -131,8 +131,15 @@ export const GENERATED_MODEL_CATALOG: Record<
     ]
   },
   "openrouter": {
-    "defaultModel": "anthropic/claude-sonnet-5",
+    "defaultModel": "openrouter/free",
     "models": [
+      {
+        "id": "openrouter/free",
+        "name": "Free Models Router (via OR)",
+        "supportsStructuredOutput": true,
+        "contextWindow": 200000,
+        "maxOutputTokens": 0
+      },
       {
         "id": "anthropic/claude-sonnet-5",
         "name": "Claude Sonnet 5 (via OR)",

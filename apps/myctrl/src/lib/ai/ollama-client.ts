@@ -8,6 +8,8 @@
  * CORS: User must set OLLAMA_ORIGINS=* or OLLAMA_ORIGINS=https://myctrl.tools
  */
 
+import type { ConversationTurn } from './conversation';
+
 export interface OllamaStreamCallbacks {
   onToken: (token: string) => void;
   onComplete: (fullText: string) => void;
@@ -24,6 +26,7 @@ export function streamOllamaResponse(
   systemPrompt: string,
   userMessage: string,
   callbacks: OllamaStreamCallbacks,
+  conversation: ConversationTurn[] = [],
 ): AbortController {
   const controller = new AbortController();
 
@@ -36,6 +39,7 @@ export function streamOllamaResponse(
           model,
           messages: [
             { role: 'system', content: systemPrompt },
+            ...conversation,
             { role: 'user', content: userMessage },
           ],
           stream: true,

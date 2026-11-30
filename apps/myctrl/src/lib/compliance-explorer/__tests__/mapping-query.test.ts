@@ -139,6 +139,24 @@ describe('Explore crosswalks', () => {
     });
   });
 
+  it('keeps published legal and assessment identifiers when parsing mapping requests', () => {
+    const local = makeMappingCatalog({ pairs: [], bridge: [] }, {
+      gdpr: ['Article 5'], 'hipaa-security': ['§ 164.306(a)(1)'], 'nist-800-171a': ['3.1.1', '3.1.1[a]'],
+    });
+    for (const [query, id] of [
+      ['GDPR Art. 5', 'Article 5'], ['GDPR Article 5', 'Article 5'],
+      ['HIPAA § 164.306(a)(1)', '§ 164.306(a)(1)'], ['nist-800-171a 3.1.1[a]', '3.1.1[a]'],
+    ]) {
+      expect(answerMappingQuestion('Crosswalk ' + query, local)).toMatchObject({ kind: 'control', control: { controlId: id } });
+    }
+  });
+
+  it.each([['ISO 42001', 'iso-42001'], ['ISO 23894', 'iso-23894'], ['FedRAMP 20x', 'fedramp-20x-ksi']])(
+    'resolves the whole framework label %s', (label, id) => {
+      expect(ask('Crosswalk AI RMF and ' + label)).toMatchObject({ kind: 'frameworks', to: id });
+    },
+  );
+
   afterEach(() => vi.unstubAllGlobals());
   it('returns the same exact answer through the live voice tool and sends it to Explore', async () => {
     const events = new EventTarget();

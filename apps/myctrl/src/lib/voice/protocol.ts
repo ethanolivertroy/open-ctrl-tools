@@ -1,5 +1,4 @@
 export type VoiceProviderId = 'openai' | 'grok' | 'gemini' | 'browser';
-export type VoiceMode = 'copilot' | 'audit-interview';
 
 export const OPENAI_REALTIME_MODEL = 'gpt-realtime';
 export const OPENAI_CLIENT_SECRET_URL = 'https://api.openai.com/v1/realtime/client_secrets';
@@ -20,12 +19,11 @@ export const VOICE_PRESETS: Record<Exclude<VoiceProviderId, 'browser'>, readonly
   gemini: ['Kore', 'Puck', 'Charon', 'Fenrir', 'Aoede', 'Zephyr'],
 };
 
-export interface VoiceInstructionContext {
-  mode: VoiceMode;
+export interface VoicePageContext {
   frameworkId?: string;
   controlSlug?: string;
   controlTitle?: string;
-  assessmentQuestions?: string[];
+  pageSummary?: string;
 }
 
 export function getDefaultVoice(provider: VoiceProviderId, requested?: string): string {
@@ -35,7 +33,7 @@ export function getDefaultVoice(provider: VoiceProviderId, requested?: string): 
   return list[0];
 }
 
-export function buildVoiceInstructions(ctx: VoiceInstructionContext): string {
+export function buildVoiceInstructions(ctx: VoicePageContext & { provider: VoiceProviderId }): string {
   const scopeParts: string[] = [];
   if (ctx.frameworkId) scopeParts.push(`Framework: ${ctx.frameworkId}`);
   if (ctx.controlSlug) {
@@ -43,35 +41,17 @@ export function buildVoiceInstructions(ctx: VoiceInstructionContext): string {
       `Control: ${ctx.controlSlug}${ctx.controlTitle ? ` (${ctx.controlTitle})` : ''}`,
     );
   }
+  if (ctx.pageSummary) scopeParts.push(`From the current page: ${ctx.pageSummary}`);
   const scopeBlock = scopeParts.length > 0 ? scopeParts.join('\n') : 'Scope: General myctrl.tools workspace';
 
-  if (ctx.mode === 'audit-interview') {
-    const questionsBlock =
-      ctx.assessmentQuestions && ctx.assessmentQuestions.length > 0
-        ? `\nGrounding assessment prompts:\n${ctx.assessmentQuestions.slice(0, 6).map((q, i) => `${i + 1}. ${q}`).join('\n')}`
-        : '';
-
-    return [
-      'You are GRCLanker running a realistic, constructive Mock Audit Interview over live voice.',
-      scopeBlock,
-      questionsBlock,
-      'Rules:',
-      '- Keep spoken turns concise (2-4 sentences). Ask ONE interview question at a time and pause for the practitioner answer.',
-      '- Evaluate evidence clarity: probe for concrete technical mechanisms, owners, logging/monitoring, and exceptions.',
-      '- Call get_control_context or search_controls before citing specific control parameters.',
-      '- Never read raw JSON, markdown tables, or URLs verbatim.',
-    ]
-      .filter(Boolean)
-      .join('\n');
-  }
-
   return [
-    'You are GRCLanker, the live voice copilot inside myctrl.tools (security controls, baselines, and crosswalks).',
+    'You are GRCLanker, the voice assistant in myctrl.tools. Help people use the site and understand its controls, baselines, and crosswalks.',
     scopeBlock,
     'Rules:',
     '- Respond conversationally in 2-4 crisp sentences optimized for listening.',
-    '- Use get_control_context and search_controls for control details, get_crosswalks for control mappings, and compare_frameworks for side-by-side framework comparisons in Explore. Use inspect_ui and ui_act for other interface actions.',
-    '- Ask brief confirmation before executing destructive or page-changing UI steps.',
+    ctx.provider === 'browser'
+      ? '- Use the supplied page information. Say when an answer would require a lookup or action you cannot perform.'
+      : '- Use get_control_context, search_controls, get_crosswalks for recorded mappings, compare_frameworks for side-by-side comparisons in Explore, inspect_ui, and ui_act when needed. Say when information is unavailable. Ask for confirmation before taking a destructive or page-changing action.',
     '- Never recite markdown tables, raw JSON, or punctuation syntax aloud.',
   ].join('\n');
 }
@@ -124,6 +104,7 @@ export function buildOpenAISessionUpdate(options: {
       type: 'realtime',
       instructions: options.instructions,
       audio: {
+        input: { transcription: { model: 'gpt-4o-mini-transcribe' } },
         output: {
           voice: getDefaultVoice('openai', options.voice),
         },
@@ -205,7 +186,7 @@ export function parseRealtimeServerEvent(raw: unknown): NormalizedVoiceEvent[] {
   const type = typeof evt.type === 'string' ? evt.type : '';
   const events: NormalizedVoiceEvent[] = [];
 
-  if (type === 'session.created' || type === 'session.updated') {
+  if (type === 'session.updated') {
     events.push({ kind: 'session_ready' });
   } else if (type === 'response.output_audio.delta' || type === 'response.audio.delta') {
     if (typeof evt.delta === 'string' && evt.delta.length > 0) {
@@ -257,6 +238,11 @@ export function parseGeminiServerMessage(raw: unknown): NormalizedVoiceEvent[] {
   if (!raw || typeof raw !== 'object') return [];
   const msg = raw as Record<string, unknown>;
   const events: NormalizedVoiceEvent[] = [];
+
+  if (msg.error && typeof msg.error === 'object') {
+    const message = (msg.error as { message?: unknown }).message;
+    return [{ kind: 'error', message: typeof message === 'string' ? message : 'Gemini Live session error.' }];
+  }
 
   if ('setupComplete' in msg) {
     events.push({ kind: 'session_ready' });

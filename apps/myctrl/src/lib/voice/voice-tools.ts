@@ -1,5 +1,6 @@
-import { loadFrameworkDataset } from '@/lib/client-framework-data';
+import { getCrossFrameworkMappingsFromIndex, loadFrameworkDataset, type FrameworkDatasetPayload } from '@/lib/client-framework-data';
 import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
+import { slugifyControlId } from '@/lib/slugify';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
 import { frameworkName, loadMappingCatalog, lookupMappings, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
 import { askExplorerToCompare, FRAMEWORK_COMPARISON_URL, isComparisonQuestion } from '@/lib/compliance-explorer/framework-comparison';
@@ -97,6 +98,15 @@ async function fetchControlSearchIndex(): Promise<ControlSearchPayload> {
   return searchPayloadPromise;
 }
 
+function findControl(dataset: FrameworkDatasetPayload, identifier: string) {
+  const target = identifier.trim().toLowerCase();
+  return dataset.controls.find(control =>
+    control.control_id.toLowerCase() === target ||
+    slugifyControlId(control.control_id) === target ||
+    control.url?.toLowerCase().endsWith(`/${target}`),
+  );
+}
+
 export async function executeVoiceTool(
   name: string,
   args: Record<string, unknown>,
@@ -145,25 +155,21 @@ export async function executeVoiceTool(
     }
 
     const payload = await loadFrameworkDataset(frameworkId);
-    const control = payload.controls.find(
-      (c) =>
-        c.control_id.toLowerCase() === target ||
-        (c.url && c.url.toLowerCase().endsWith(`/${target}`)) ||
-        c.control_id.toLowerCase().replace(/[^a-z0-9]+/g, '-') === target,
-    );
+    const control = findControl(payload, target);
 
     if (!control) {
       return { error: `Control ${target} not found in ${frameworkId}` };
     }
 
     const record = control as unknown as Record<string, unknown>;
+    const guidance = record.guidance || record.supplemental_guidance || record.discussion;
     return {
       framework: payload.config.name,
       control_id: control.control_id,
       title: control.title,
       family: control.family,
       description: String(record.description || record.statement || '').slice(0, 900),
-      guidance: String(record.guidance || record.supplemental_guidance || '').slice(0, 700),
+      guidance: typeof guidance === 'string' ? guidance.slice(0, 700) : guidance,
       assessment_questions: record.assessment_questions ?? record.assessment_objectives,
     };
   }
@@ -177,7 +183,22 @@ export async function executeVoiceTool(
       return { error: 'Include each control ID and its framework.' };
     }
     const to = targetControlId ? { frameworkId: targetFrameworkId, controlId: targetControlId } : undefined;
-    const answer = lookupMappings(await loadMappingCatalog(), { frameworkId, controlId }, to, targetFrameworkId || undefined);
+    const catalog = await loadMappingCatalog();
+    let answer = lookupMappings(catalog, { frameworkId, controlId }, to, targetFrameworkId || undefined);
+    if (answer.kind === 'notice' && !to) {
+      const dataset = await loadFrameworkDataset(frameworkId);
+      const control = findControl(dataset, controlId);
+      if (control) answer = lookupMappings(catalog, { frameworkId, controlId: control.control_id }, to, targetFrameworkId || undefined);
+    }
+    if (answer.kind === 'control' && !answer.groups.length && !targetFrameworkId) {
+      const dataset = await loadFrameworkDataset(frameworkId);
+      const originalId = answer.control.controlId;
+      const stigNistMappings = dataset.stigNistMappings?.[originalId];
+      if (stigNistMappings?.length) {
+        const mappings = getCrossFrameworkMappingsFromIndex({ index: catalog.index, frameworkId, controlId: originalId, stigNistMappings });
+        return { control: answer.control, mappings: mappings.slice(0, 12) };
+      }
+    }
     const question = [`Crosswalk ${frameworkName(frameworkId)} ${controlId}`,
       targetFrameworkId && `to ${frameworkName(targetFrameworkId)} ${targetControlId}`].filter(Boolean).join(' ').trim();
     showVoiceMapping(question, answer);

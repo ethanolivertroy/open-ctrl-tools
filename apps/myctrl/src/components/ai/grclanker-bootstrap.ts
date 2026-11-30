@@ -8,6 +8,7 @@ import {
   hasPendingAIToggleRequest,
   requestOpenAIChat,
   requestOpenAISettings,
+  requestToggleAIChat,
   type OpenAIChatDetail,
 } from '@/lib/ai-chat-events';
 
@@ -24,25 +25,13 @@ type BootstrapPhase =
 
 let bootstrapState: BootstrapPhase = { status: 'idle' };
 
-function parseQuestionsAttr(raw: string | undefined | null): string[] | undefined {
-  if (!raw) return undefined;
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? parsed.filter((q): q is string => typeof q === 'string')
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function getChatContext() {
   const root = document.getElementById('myctrl-grclanker-root');
   return {
     frameworkId: root?.dataset.frameworkId || undefined,
     controlSlug: root?.dataset.controlSlug || undefined,
     controlTitle: root?.dataset.controlTitle || undefined,
-    assessmentQuestions: parseQuestionsAttr(root?.dataset.assessmentQuestions),
+    pageSummary: root?.dataset.pageSummary || undefined,
   };
 }
 
@@ -89,27 +78,15 @@ function getChatTriggerDetail(trigger: Element): OpenAIChatDetail | undefined {
   const controlSlug = trigger.getAttribute('data-ai-control-slug') || undefined;
   const controlTitle = trigger.getAttribute('data-ai-control-title') || undefined;
   const tabAttr = trigger.getAttribute('data-ai-tab');
-  const voiceModeAttr = trigger.getAttribute('data-ai-voice-mode');
   const newThreadAttr = trigger.getAttribute('data-ai-new-thread');
   const newThread = newThreadAttr ? newThreadAttr !== 'false' : undefined;
-  const assessmentQuestions = parseQuestionsAttr(
-    trigger.getAttribute('data-ai-assessment-questions'),
-  );
-
   const tab = tabAttr === 'chat' || tabAttr === 'voice' ? tabAttr : undefined;
-  const voiceMode =
-    voiceModeAttr === 'copilot' || voiceModeAttr === 'audit-interview'
-      ? voiceModeAttr
-      : undefined;
-
   if (
     !prompt &&
     !frameworkId &&
     !controlSlug &&
     !controlTitle &&
     !tab &&
-    !voiceMode &&
-    !assessmentQuestions &&
     newThread === undefined
   ) {
     return undefined;
@@ -121,8 +98,6 @@ function getChatTriggerDetail(trigger: Element): OpenAIChatDetail | undefined {
     controlSlug,
     controlTitle,
     tab,
-    voiceMode,
-    assessmentQuestions,
     newThread,
   };
 }
@@ -136,6 +111,15 @@ export function registerGrcLankerBootstrap() {
   document.addEventListener(OPEN_AI_SETTINGS_EVENT, mountChat);
   document.addEventListener(OPEN_AI_CHAT_EVENT, mountChat);
   document.addEventListener(TOGGLE_AI_CHAT_EVENT, mountChat);
+
+  const url = new URL(window.location.href);
+  const resume = url.searchParams.get('myctrl-open');
+  if (resume === 'voice' || resume === 'settings') {
+    url.searchParams.delete('myctrl-open');
+    history.replaceState(history.state, '', url);
+    if (resume === 'voice') requestOpenAIChat({ tab: 'voice' });
+    else requestOpenAISettings();
+  }
 
   if (
     hasPendingAIChatRequest() ||
@@ -158,6 +142,12 @@ export function registerGrcLankerBootstrap() {
         return;
       }
 
+      const toggle = target.closest('[data-ai-toggle-trigger]');
+      if (toggle) {
+        event.preventDefault();
+        requestToggleAIChat(getChatTriggerDetail(toggle));
+        return;
+      }
       const chatTrigger = target.closest('[data-ai-chat-trigger]');
       if (!chatTrigger) return;
 

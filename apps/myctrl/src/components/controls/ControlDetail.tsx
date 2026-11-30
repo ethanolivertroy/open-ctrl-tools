@@ -116,11 +116,6 @@ export function ControlDetail({
     ? (navScope === 'family' ? neighbors.nextFamily?.url : neighbors.next?.url) ?? null
     : null;
 
-  const flatQuestions = useMemo(
-    () => control.assessment_questions?.flatMap((g) => g.questions).slice(0, 12),
-    [control.assessment_questions],
-  );
-
   const controlMarkdown = useMemo(
     () =>
       controlToMarkdown({
@@ -195,11 +190,10 @@ export function ControlDetail({
             frameworkId={frameworkId}
             controlSlug={slugify(control.control_id)}
             controlTitle={control.title}
-            assessmentQuestions={flatQuestions}
             markdown={controlMarkdown}
             markdownUrl={!isTBD ? `${basePath}/${frameworkId}/${slugify(control.control_id)}.md` : undefined}
             showCopyPermalink={true}
-            showMockAudit={true}
+            showVoice
           />
 
           <div className="xl:hidden pt-1">

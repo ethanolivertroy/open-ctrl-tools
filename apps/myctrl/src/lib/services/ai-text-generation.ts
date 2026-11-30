@@ -14,6 +14,7 @@ import {
 interface GenerateProviderTextOptions {
   provider: ProviderId;
   providerConfig?: ProviderConfigRecord | null;
+  requireUserCredential?: boolean;
   prompt: string;
   systemPrompt: string;
   context?: AIContext;
@@ -32,6 +33,7 @@ interface GenerateProviderTextOptions {
 export async function generateTextWithProvider({
   provider,
   providerConfig,
+  requireUserCredential,
   prompt,
   systemPrompt,
   context,
@@ -59,6 +61,7 @@ export async function generateTextWithProvider({
       provider,
       prompt,
       systemPrompt,
+      conversation,
       signal,
       model: execution.model,
       baseUrl: execution.baseUrl,
@@ -71,6 +74,9 @@ export async function generateTextWithProvider({
     });
   }
 
+  if (requireUserCredential && !execution.apiKey?.trim()) {
+    throw new Error('Reconnect your provider to continue this voice conversation.');
+  }
   return streamServerProviderResponse({
     prompt,
     context,

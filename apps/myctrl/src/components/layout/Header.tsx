@@ -13,7 +13,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { requestToggleAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_CONFIGS } from '@/data/framework-configs';
 import { PARENT_PROJECT, REPO_URL } from '@/lib/site-links';
 import {
@@ -379,10 +378,10 @@ export default function Header({ frameworkId, currentPath = '/' }: HeaderProps) 
           <button
             type="button"
             data-ai-toggle-trigger=""
-            onClick={() => requestToggleAIChat(frameworkId ? { frameworkId } : undefined)}
+            data-ai-framework-id={frameworkId}
             title="Toggle AI pane (⌘I)"
             aria-label="Toggle AI assistant"
-            className="inline-flex h-10 sm:h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-card/50 px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-card/80 transition-colors cursor-pointer"
+            className="inline-flex h-11 min-w-11 justify-center sm:h-8 items-center gap-1.5 rounded-lg border border-border/70 bg-card/50 px-2.5 text-xs font-medium text-foreground hover:border-primary/50 hover:bg-card/80 transition-colors cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             <span className="hidden xs:inline sm:inline">Ask AI</span>

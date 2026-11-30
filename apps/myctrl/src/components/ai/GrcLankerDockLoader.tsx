@@ -10,15 +10,10 @@ import {
   TOGGLE_AI_CHAT_EVENT,
 } from '@/lib/ai-chat-events';
 
+import type { VoicePageContext } from '@/lib/voice/protocol';
+
 type DockComponent = typeof import('./GrcLankerDock')['GrcLankerDock'];
 type VaultComponent = typeof import('./ProviderVault')['ProviderVault'];
-
-interface GrcLankerDockLoaderProps {
-  frameworkId?: string;
-  controlSlug?: string;
-  controlTitle?: string;
-  assessmentQuestions?: string[];
-}
 
 type LoaderState =
   | { phase: 'idle' }
@@ -27,12 +22,7 @@ type LoaderState =
   | { phase: 'dock-loading'; openSettingsOnMount: boolean }
   | { phase: 'dock-mounted'; Dock: DockComponent; openSettingsOnMount: boolean };
 
-export function GrcLankerDockLoader({
-  frameworkId,
-  controlSlug,
-  controlTitle,
-  assessmentQuestions,
-}: GrcLankerDockLoaderProps) {
+export function GrcLankerDockLoader(context: VoicePageContext) {
   const [state, setState] = React.useState<LoaderState>({ phase: 'idle' });
   const mountedRef = React.useRef(false);
   const dockPromiseRef = React.useRef<Promise<DockComponent | null> | null>(null);
@@ -171,10 +161,7 @@ export function GrcLankerDockLoader({
     const { Dock, openSettingsOnMount } = state;
     return (
       <Dock
-        frameworkId={frameworkId}
-        controlSlug={controlSlug}
-        controlTitle={controlTitle}
-        assessmentQuestions={assessmentQuestions}
+        {...context}
         initialSettingsOpen={openSettingsOnMount}
       />
     );

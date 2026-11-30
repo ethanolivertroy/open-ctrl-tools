@@ -5,9 +5,10 @@ import {
   parseRealtimeServerEvent,
 } from './protocol';
 import { executeVoiceTool, VOICE_TOOL_DESCRIPTORS } from './voice-tools';
+import { watchMicrophone } from './audio-io';
 import { throwIfAborted } from './cancellation';
 import { VoiceTranscriptAccumulator } from './transcript-accumulator';
-import type { ActiveVoiceTransport, VoiceSessionStartOptions } from './types';
+import type { ActiveVoiceTransport, VoiceConnectionState, VoiceSessionStartOptions } from './types';
 
 type Cleanup = () => void | Promise<void>;
 type WebRtcPhase = 'connecting' | 'open' | 'closed';
@@ -114,45 +115,73 @@ async function connect(
     };
     meterRaf = window.requestAnimationFrame(tick);
   } catch {
-    audioCtx = null;
+    // The meter is optional. Keep any acquired context registered for cleanup.
   }
 
   for (const track of stream.getTracks()) {
     pc.addTrack(track, stream);
   }
 
+  let activity: VoiceConnectionState = 'connecting';
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  let setupTimer: ReturnType<typeof setTimeout> | undefined;
+  let responseGenerating = false;
+  let outputPlaying = false;
+  const report = (state: VoiceConnectionState) => {
+    activity = state;
+    if (!reconnectTimer) options.onStateChange(state);
+  };
+  const fail = (message: string) => {
+    if (getPhase() === 'closed') return;
+    void release();
+    options.onError(message);
+  };
+  cleanups.push(() => {
+    clearTimeout(reconnectTimer);
+    clearTimeout(setupTimer);
+  });
+
+  const play = () => {
+    if (getPhase() === 'closed') return;
+    void remoteAudio.play().then(() => {
+      if (getPhase() !== 'closed') options.onPlaybackBlocked?.(null);
+    }).catch(() => {
+      if (getPhase() !== 'closed') options.onPlaybackBlocked?.(play);
+    });
+  };
   pc.ontrack = (event) => {
     if (getPhase() === 'closed') return;
-    const [remoteStream] = event.streams;
-    if (remoteStream) {
-      remoteAudio.srcObject = remoteStream;
-      void remoteAudio.play().catch(() => {});
-    }
+    remoteAudio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+    play();
   };
+  let muted = options.initiallyMuted ?? false;
+  const updateMicrophone = () => {
+    for (const track of stream.getAudioTracks()) track.enabled = getPhase() === 'open' && !muted;
+  };
+  updateMicrophone();
+  for (const track of stream.getAudioTracks()) {
+    watchMicrophone(track, options.onCaptureInterrupted, () => fail('Microphone disconnected. Reconnect it and start again.'));
+    cleanups.push(() => { track.onmute = track.onunmute = track.onended = null; });
+  }
 
   pc.onconnectionstatechange = () => {
     if (getPhase() === 'closed') return;
-    if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
-      void release();
-      options.onError('OpenAI Realtime WebRTC connection was lost.');
-    } else if (pc.connectionState === 'closed') {
-      void release();
-      options.onInputLevel?.(0);
-      options.onOutputLevel?.(0);
-      options.onStateChange('idle');
+    if (pc.connectionState === 'disconnected' && !reconnectTimer) {
+      options.onStateChange('reconnecting');
+      reconnectTimer = setTimeout(() => fail('Connection lost. Start again when your connection returns.'), 10000);
+    } else if (pc.connectionState === 'connected' && reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
+      report(activity);
+    } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+      fail('Connection lost. Start again when your connection returns.');
     }
   };
 
   const dc = pc.createDataChannel('oai-events');
   cleanups.push(() => dc.close());
   const voice = getDefaultVoice('openai', options.voice);
-  const instructions = buildVoiceInstructions({
-    mode: options.mode,
-    frameworkId: options.frameworkId,
-    controlSlug: options.controlSlug,
-    controlTitle: options.controlTitle,
-    assessmentQuestions: options.assessmentQuestions,
-  });
+  const instructions = buildVoiceInstructions(options);
 
   const transcripts = new VoiceTranscriptAccumulator();
 
@@ -164,7 +193,6 @@ async function connect(
 
   dc.onopen = () => {
     if (getPhase() === 'closed') return;
-    setPhase('open');
     sendEvent(
       buildOpenAISessionUpdate({
         instructions,
@@ -172,17 +200,6 @@ async function connect(
         tools: VOICE_TOOL_DESCRIPTORS,
       }),
     );
-
-    if (options.mode === 'audit-interview') {
-      sendEvent({
-        type: 'response.create',
-        response: {
-          instructions: 'Greet the candidate concisely and ask the first assessment interview question.',
-        },
-      });
-    }
-
-    options.onStateChange('listening');
   };
 
   dc.onmessage = (event) => {
@@ -194,14 +211,27 @@ async function connect(
       return;
     }
 
+    const type = (parsed as { type?: string } | null)?.type;
+    if (type === 'response.created') responseGenerating = true;
+    if (type === 'output_audio_buffer.started') {
+      outputPlaying = true;
+      report('speaking');
+    } else if (type === 'output_audio_buffer.stopped' || type === 'output_audio_buffer.cleared') {
+      outputPlaying = false;
+      report('listening');
+    }
     const events = parseRealtimeServerEvent(parsed);
     for (const evt of events) {
       if (getPhase() === 'closed') return;
       if (evt.kind === 'session_ready') {
-        options.onStateChange('listening');
+        if (getPhase() === 'open') continue;
+        clearTimeout(setupTimer);
+        setPhase('open');
+        updateMicrophone();
+        report('listening');
       } else if (evt.kind === 'interrupted') {
         transcripts.reset('assistant');
-        options.onStateChange('listening');
+        report('listening');
       } else if (evt.kind === 'transcript_delta') {
         if (evt.role === 'user') {
           options.onTranscript({
@@ -212,18 +242,18 @@ async function connect(
             timestamp: Date.now(),
           });
         } else {
-          options.onStateChange('speaking');
           for (const entry of transcripts.pushDelta('assistant', evt.text, evt.final, 'replace-on-final')) {
             options.onTranscript(entry);
           }
         }
       } else if (evt.kind === 'turn_complete') {
         const finalized = transcripts.finalizeActive();
+        responseGenerating = false;
         if (finalized) options.onTranscript(finalized);
-        options.onStateChange('listening');
+        if (!outputPlaying) report('listening');
       } else if (evt.kind === 'tool_call') {
         options.onToolActivity?.(evt.name);
-        options.onStateChange('thinking');
+        report('thinking');
         void executeVoiceTool(evt.name, evt.args, {
           frameworkId: options.frameworkId,
           controlSlug: options.controlSlug,
@@ -252,28 +282,18 @@ async function connect(
               },
             });
             sendEvent({ type: 'response.create' });
-            options.onStateChange('listening');
+            report('listening');
           });
       } else if (evt.kind === 'error') {
-        options.onError(evt.message);
+        const code = (parsed as { error?: { code?: string } }).error?.code;
+        if (code !== 'response_cancel_not_active') fail(evt.message);
       }
     }
   };
 
-  dc.onerror = () => {
-    if (getPhase() === 'closed') return;
-    void release();
-    options.onError('OpenAI Realtime data channel closed unexpectedly.');
-  };
+  dc.onerror = dc.onclose = () => fail('OpenAI voice disconnected. Start again when your connection returns.');
 
-  dc.onclose = () => {
-    if (getPhase() === 'closed') return;
-    void release();
-    options.onInputLevel?.(0);
-    options.onOutputLevel?.(0);
-    options.onStateChange('idle');
-  };
-
+  setupTimer = setTimeout(() => fail('Voice setup timed out. Try starting again.'), 20000);
   const offer = await pc.createOffer();
   await pc.setLocalDescription(offer);
 
@@ -297,20 +317,21 @@ async function connect(
 
   return {
     provider: 'openai',
-    setMuted: (muted: boolean) => {
-      for (const track of stream.getAudioTracks()) {
-        track.enabled = !muted;
-      }
+    setMuted: (value: boolean) => {
+      muted = value;
+      updateMicrophone();
     },
     interrupt: () => {
       if (getPhase() === 'closed') return;
       transcripts.reset('assistant');
-      sendEvent({ type: 'response.cancel' });
-      options.onStateChange('listening');
+      if (responseGenerating) sendEvent({ type: 'response.cancel' });
+      sendEvent({ type: 'output_audio_buffer.clear' });
+      outputPlaying = false;
+      report('listening');
     },
     sendTextTurn: (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed || getPhase() === 'closed' || dc.readyState !== 'open') return;
+      if (!trimmed || getPhase() !== 'open' || reconnectTimer || dc.readyState !== 'open') return false;
       const sent = sendEvent({
         type: 'conversation.item.create',
         item: {
@@ -319,7 +340,7 @@ async function connect(
           content: [{ type: 'input_text', text: trimmed }],
         },
       });
-      if (!sent) return;
+      if (!sent) return false;
       sendEvent({ type: 'response.create' });
       options.onTranscript({
         id: `user-${Date.now()}`,
@@ -328,6 +349,7 @@ async function connect(
         final: true,
         timestamp: Date.now(),
       });
+      return true;
     },
     stop: async () => {
       await release();

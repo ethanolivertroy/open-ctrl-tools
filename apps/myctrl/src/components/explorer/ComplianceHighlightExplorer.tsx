@@ -12,7 +12,6 @@ import {
   VOICE_FRAMEWORK_COMPARISON_EVENT,
   type SpokenFrameworkComparison,
 } from '@/lib/compliance-explorer/framework-comparison';
-import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { Button } from '@/components/ui/button';
 import {
   Popover,
@@ -1356,7 +1355,7 @@ export function ComplianceHighlightExplorer({
             <div className="relative z-10 flex items-center gap-1.5 pb-3 pr-2.5 shrink-0">
               {scope === 'all' && (
                 <Button type="button" variant="ghost" size="icon" aria-label="Ask Explore by voice" title="Ask by voice"
-                  onClick={() => requestOpenAIChat({ tab: 'voice', voiceMode: 'copilot' })}>
+                  data-ai-chat-trigger="" data-ai-tab="voice">
                   <Mic className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
