@@ -8,6 +8,7 @@ import {
   hasPendingAIToggleRequest,
   requestOpenAIChat,
   requestOpenAISettings,
+  requestToggleAIChat,
   type OpenAIChatDetail,
 } from '@/lib/ai-chat-events';
 
@@ -158,6 +159,12 @@ export function registerGrcLankerBootstrap() {
         return;
       }
 
+      const toggle = target.closest('[data-ai-toggle-trigger]');
+      if (toggle) {
+        event.preventDefault();
+        requestToggleAIChat(getChatTriggerDetail(toggle));
+        return;
+      }
       const chatTrigger = target.closest('[data-ai-chat-trigger]');
       if (!chatTrigger) return;
 

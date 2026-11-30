@@ -10,6 +10,7 @@ import {
   OPENAI_REALTIME_MODEL,
   getDefaultVoice,
 } from '@/lib/voice/protocol';
+import { getServerEnvKey } from '@/lib/ai/server-provider-keys';
 import { resolveCredentialWithHostedGuard } from '@/lib/ai/hosted-ai-guard';
 
 export const prerender = false;
@@ -20,24 +21,13 @@ const VoiceSessionSchema = z.object({
   voice: z.string().max(64).optional(),
 });
 
-function getServerEnvVoiceKey(provider: 'openai' | 'grok' | 'gemini'): string | undefined {
-  switch (provider) {
-    case 'openai':
-      return import.meta.env.OPENAI_API_KEY || undefined;
-    case 'grok':
-      return import.meta.env.XAI_API_KEY || undefined;
-    case 'gemini':
-      return import.meta.env.GOOGLE_API_KEY || undefined;
-  }
-}
-
 function resolveServerOrByokKey(
-  provider: 'openai' | 'grok' | 'gemini',
+  provider: Parameters<typeof getServerEnvKey>[0],
   userApiKey?: string,
 ): { key: string | null; isServerManaged: boolean } {
   return resolveCredentialWithHostedGuard(
     userApiKey,
-    getServerEnvVoiceKey(provider),
+    getServerEnvKey(provider),
     import.meta.env.ENABLE_HOSTED_AI,
   );
 }
@@ -51,6 +41,12 @@ function jsonResponse(body: unknown, status = 200): Response {
     },
   });
 }
+
+export const GET: APIRoute = () => {
+  const providers = (['openai', 'grok', 'gemini', 'anthropic', 'openrouter'] as const)
+    .filter(provider => resolveServerOrByokKey(provider).isServerManaged);
+  return jsonResponse({ providers });
+};
 
 export const POST: APIRoute = async ({ request }) => {
   try {

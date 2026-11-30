@@ -7,20 +7,19 @@ import {
   parseRealtimeServerEvent,
 } from './protocol';
 import { executeVoiceTool, VOICE_TOOL_DESCRIPTORS } from './voice-tools';
-import { raceAbort } from './cancellation';
+import { socketSession } from './socket-session';
 import { VoiceTranscriptAccumulator } from './transcript-accumulator';
 import type { ActiveVoiceTransport, VoiceSessionStartOptions } from './types';
 
-type SocketPhase = 'connecting' | 'open' | 'closed';
 
 export async function startGrokWebSocketSession(
   ephemeralToken: string,
   wsUrl: string | undefined,
   options: VoiceSessionStartOptions,
+  duplex = new PcmAudioDuplex(options.onPlaybackBlocked),
 ): Promise<ActiveVoiceTransport> {
   options.onStateChange('connecting');
 
-  const duplex = new PcmAudioDuplex();
   const socketUrl = wsUrl || GROK_REALTIME_WS_URL;
   const ws = new WebSocket(socketUrl, [`xai-client-secret.${ephemeralToken}`]);
 
@@ -33,12 +32,38 @@ export async function startGrokWebSocketSession(
     assessmentQuestions: options.assessmentQuestions,
   });
 
-  let phase: SocketPhase = 'connecting';
-  const isClosed = () => phase === 'closed';
+  let responseInProgress = false;
+  let discardAudio = false;
   const transcripts = new VoiceTranscriptAccumulator();
 
+  const session = socketSession(ws, duplex, options, 'xAI Grok Voice', async () => {
+    await duplex.startCapture({
+      targetSampleRate: 24000,
+      onCaptureInterrupted: options.onCaptureInterrupted,
+      onEnded: () => session.fail('Microphone disconnected. Reconnect it and start again.'),
+      onChunk: (pcm, rms) => {
+        if (!session.ready()) return;
+        options.onInputLevel?.(rms);
+        if (pcm.length > 0 && ws.readyState === WebSocket.OPEN) {
+          sendJson({
+            type: 'input_audio_buffer.append',
+            audio: pcm16ToBase64(pcm),
+          });
+        }
+      },
+    });
+    if (session.closed() || options.signal?.aborted) return;
+    sendJson(
+      buildGrokSessionUpdate({
+        instructions,
+        voice,
+        tools: VOICE_TOOL_DESCRIPTORS,
+      }),
+    );
+  });
+
   const sendJson = (payload: unknown) => {
-    if (!isClosed() && ws.readyState === WebSocket.OPEN) {
+    if (!session.closed() && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify(payload));
     }
   };
@@ -46,7 +71,7 @@ export async function startGrokWebSocketSession(
   // Bind message handler before ws.onopen sends session.update / response.create
   // so early frames are never dropped.
   ws.onmessage = (event) => {
-    if (isClosed()) return;
+    if (session.closed()) return;
     let parsed: unknown;
     try {
       parsed = JSON.parse(String(event.data));
@@ -56,10 +81,14 @@ export async function startGrokWebSocketSession(
 
     const events = parseRealtimeServerEvent(parsed);
     for (const evt of events) {
-      if (isClosed()) return;
+      if (session.closed()) return;
       if (evt.kind === 'session_ready') {
+        if (!session.confirm()) continue;
+        if (options.mode === 'audit-interview') sendJson({ type: 'response.create' });
         options.onStateChange('listening');
       } else if (evt.kind === 'audio_delta') {
+        if (!session.ready() || discardAudio) continue;
+        responseInProgress = true;
         options.onStateChange('speaking');
         duplex.enqueuePcm16(
           base64ToPcm16(evt.base64Pcm),
@@ -67,6 +96,8 @@ export async function startGrokWebSocketSession(
           options.onOutputLevel,
         );
       } else if (evt.kind === 'interrupted') {
+        responseInProgress = false;
+        discardAudio = false;
         duplex.stopPlayback();
         transcripts.reset('assistant');
         options.onOutputLevel?.(0);
@@ -88,7 +119,9 @@ export async function startGrokWebSocketSession(
       } else if (evt.kind === 'turn_complete') {
         const finalized = transcripts.finalizeActive();
         if (finalized) options.onTranscript(finalized);
-        options.onStateChange('listening');
+        responseInProgress = false;
+        discardAudio = false;
+        duplex.whenPlaybackEnds(() => options.onStateChange('listening'));
       } else if (evt.kind === 'tool_call') {
         options.onToolActivity?.(evt.name);
         options.onStateChange('thinking');
@@ -97,7 +130,7 @@ export async function startGrokWebSocketSession(
           controlSlug: options.controlSlug,
         })
           .then((result) => {
-            if (phase === 'closed') return;
+            if (session.closed()) return;
             sendJson({
               type: 'conversation.item.create',
               item: {
@@ -109,7 +142,7 @@ export async function startGrokWebSocketSession(
             sendJson({ type: 'response.create' });
           })
           .catch((err) => {
-            if (phase === 'closed') return;
+            if (session.closed()) return;
             const message = err instanceof Error ? err.message : `Tool ${evt.name} failed.`;
             sendJson({
               type: 'conversation.item.create',
@@ -123,136 +156,32 @@ export async function startGrokWebSocketSession(
             options.onStateChange('listening');
           });
       } else if (evt.kind === 'error') {
-        options.onError(evt.message);
+        session.fail(evt.message);
       }
     }
   };
 
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const clearConnectTimer = () => {
-    if (timer !== null) {
-      clearTimeout(timer);
-      timer = null;
-    }
-  };
-
-  // Until the session is handed back nobody else can stop it, so a failed,
-  // timed-out or cancelled connect has to close the socket and microphone itself.
-  const connected = new Promise<void>((resolve, reject) => {
-    let connectSettled = false;
-    const resolveConnect = () => {
-      if (connectSettled) return;
-      connectSettled = true;
-      clearConnectTimer();
-      resolve();
-    };
-    const rejectConnect = (err: Error) => {
-      if (connectSettled) return;
-      connectSettled = true;
-      clearConnectTimer();
-      reject(err);
-    };
-
-    timer = setTimeout(() => {
-      rejectConnect(new Error('Timed out connecting to xAI Grok Voice socket.'));
-    }, 10000);
-
-    ws.onopen = async () => {
-      clearConnectTimer();
-      if (isClosed()) {
-        rejectConnect(new Error('xAI Grok Voice socket was closed before setup.'));
-        return;
-      }
-      try {
-        await duplex.startCapture({
-          targetSampleRate: 24000,
-          onChunk: (pcm, rms) => {
-            if (isClosed()) return;
-            options.onInputLevel?.(rms);
-            if (pcm.length > 0 && ws.readyState === WebSocket.OPEN) {
-              sendJson({
-                type: 'input_audio_buffer.append',
-                audio: pcm16ToBase64(pcm),
-              });
-            }
-          },
-        });
-
-        if (isClosed() || options.signal?.aborted) {
-          rejectConnect(new Error('xAI Grok Voice connection was cancelled.'));
-          return;
-        }
-
-        phase = 'open';
-        sendJson(
-          buildGrokSessionUpdate({
-            instructions,
-            voice,
-            tools: VOICE_TOOL_DESCRIPTORS,
-          }),
-        );
-
-        if (options.mode === 'audit-interview') {
-          sendJson({
-            type: 'response.create',
-            response: {
-              modalities: ['audio', 'text'],
-            },
-          });
-        }
-
-        options.onStateChange('listening');
-        resolveConnect();
-      } catch (err) {
-        rejectConnect(err instanceof Error ? err : new Error('Failed to start microphone capture'));
-      }
-    };
-
-    ws.onerror = () => {
-      if (phase === 'connecting') {
-        rejectConnect(new Error('Could not open xAI Grok Voice WebSocket connection.'));
-      } else if (phase === 'open') {
-        options.onError('xAI Grok Voice WebSocket encountered a connection error.');
-      }
-    };
-
-    ws.onclose = () => {
-      if (phase === 'connecting') {
-        rejectConnect(new Error('xAI Grok Voice WebSocket closed before connecting.'));
-      } else if (phase === 'open') {
-        phase = 'closed';
-        void duplex.stop();
-        options.onInputLevel?.(0);
-        options.onOutputLevel?.(0);
-        options.onStateChange('idle');
-      }
-    };
-  });
-
-  try {
-    await raceAbort(connected, options.signal);
-  } catch (err) {
-    clearConnectTimer();
-    phase = 'closed';
-    ws.close();
-    await duplex.stop();
-    throw err;
-  }
+  await session.wait();
 
   return {
     provider: 'grok',
-    setMuted: (muted: boolean) => duplex.setMuted(muted),
+    setMuted: (muted: boolean) => {
+      duplex.setMuted(muted);
+      // Give server-side voice detection an end to the last phrase when capture pauses.
+      if (muted && session.ready()) sendJson({ type: 'input_audio_buffer.append', audio: pcm16ToBase64(new Int16Array(24000)) });
+    },
     interrupt: () => {
-      if (phase === 'closed') return;
+      if (session.closed()) return;
+      discardAudio = responseInProgress;
       duplex.stopPlayback();
       transcripts.reset('assistant');
-      sendJson({ type: 'response.cancel' });
+      if (responseInProgress) sendJson({ type: 'response.cancel' });
       options.onOutputLevel?.(0);
       options.onStateChange('listening');
     },
     sendTextTurn: (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed || phase !== 'open') return;
+      if (!trimmed || !session.ready()) return false;
       sendJson({
         type: 'conversation.item.create',
         item: {
@@ -269,13 +198,11 @@ export async function startGrokWebSocketSession(
         final: true,
         timestamp: Date.now(),
       });
+      return true;
     },
     stop: async () => {
-      if (phase === 'closed') return;
-      clearConnectTimer();
-      phase = 'closed';
-      ws.close();
-      await duplex.stop();
+      if (session.closed()) return;
+      await session.close();
       options.onInputLevel?.(0);
       options.onOutputLevel?.(0);
       options.onStateChange('idle');

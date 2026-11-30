@@ -67,6 +67,13 @@ export function computeRms(input: Float32Array): number {
   return Math.min(1, Math.sqrt(sum / Math.max(1, input.length)) * 3.5);
 }
 
+export function watchMicrophone(track: MediaStreamTrack, onMute?: (muted: boolean) => void, onEnd?: () => void) {
+  track.onmute = () => onMute?.(true);
+  track.onunmute = () => onMute?.(false);
+  track.onended = () => onEnd?.();
+  if (track.muted) onMute?.(true);
+}
+
 type DuplexPhase = 'idle' | 'acquiring' | 'resuming' | 'capturing' | 'released';
 
 export class PcmAudioDuplex {
@@ -80,10 +87,41 @@ export class PcmAudioDuplex {
   private activeSources = new Set<AudioBufferSourceNode>();
   private muted = false;
 
+  private onDrained: (() => void) | null = null;
+
+  constructor(private readonly onPlaybackBlocked?: (retry: (() => void) | null) => void) {}
+
+  // Call from the Start button while mobile browsers still grant audio activation.
+  prepareAudio() {
+    if (this.context) return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    this.context = new AudioCtx();
+    const ctx = this.context;
+    const resume = () => {
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {
+        if (this.context === ctx) this.onPlaybackBlocked?.(resume);
+      });
+    };
+    ctx.onstatechange = () => {
+      if (this.context !== ctx) return;
+      this.onPlaybackBlocked?.(ctx.state === 'running' ? null : resume);
+    };
+    if (ctx.state !== 'running') {
+      this.onPlaybackBlocked?.(resume);
+      resume();
+    }
+  }
+
+  whenPlaybackEnds(callback: () => void) {
+    if (this.activeSources.size) this.onDrained = callback;
+    else callback();
+  }
+
   async startCapture(options: {
     targetSampleRate: number;
     onChunk: (pcm: Int16Array, rms: number) => void;
-    onOutputActivity?: (active: boolean) => void;
+    onCaptureInterrupted?: (interrupted: boolean) => void;
+    onEnded?: () => void;
   }): Promise<void> {
     if (this.phase === 'released') {
       throw new Error('Microphone capture was cancelled.');
@@ -122,11 +160,13 @@ export class PcmAudioDuplex {
     this.stream = stream;
     this.phase = 'resuming';
 
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.context = new AudioCtx();
-    if (this.context.state === 'suspended') {
-      await this.context.resume();
+    for (const track of stream.getAudioTracks()) {
+      track.enabled = !this.muted;
+      watchMicrophone(track, options.onCaptureInterrupted, options.onEnded);
     }
+    this.prepareAudio();
+    const context = this.context!;
+    if (context.state !== 'running') await context.resume();
     if (this.phase !== 'resuming' || !this.context) {
       await this.stop();
       throw new Error('Microphone capture was cancelled.');
@@ -159,6 +199,7 @@ export class PcmAudioDuplex {
 
   setMuted(muted: boolean) {
     this.muted = muted;
+    for (const track of this.stream?.getAudioTracks() ?? []) track.enabled = !muted;
   }
 
   enqueuePcm16(pcm: Int16Array, sampleRate = 24000, onLevel?: (level: number) => void): void {
@@ -184,17 +225,22 @@ export class PcmAudioDuplex {
     const startAt = Math.max(now + 0.01, this.nextPlaybackTime);
     this.nextPlaybackTime = startAt + buffer.duration;
 
+    this.onDrained = null;
     this.activeSources.add(source);
     source.onended = () => {
-      this.activeSources.delete(source);
-      if (this.activeSources.size === 0 && onLevel) {
-        onLevel(0);
+      if (!this.activeSources.delete(source)) return;
+      if (this.activeSources.size === 0) {
+        onLevel?.(0);
+        const callback = this.onDrained;
+        this.onDrained = null;
+        callback?.();
       }
     };
     source.start(startAt);
   }
 
   stopPlayback(): void {
+    this.onDrained = null;
     for (const source of this.activeSources) {
       try {
         source.stop();
@@ -226,6 +272,7 @@ export class PcmAudioDuplex {
     }
     if (this.stream) {
       for (const track of this.stream.getTracks()) {
+        track.onmute = track.onunmute = track.onended = null;
         track.stop();
       }
       this.stream = null;
@@ -233,6 +280,7 @@ export class PcmAudioDuplex {
     const ctx = this.context;
     this.context = null;
     if (ctx) {
+      ctx.onstatechange = null;
       await ctx.close().catch(() => {});
     }
   }

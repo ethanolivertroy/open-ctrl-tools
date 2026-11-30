@@ -124,6 +124,7 @@ export function buildOpenAISessionUpdate(options: {
       type: 'realtime',
       instructions: options.instructions,
       audio: {
+        input: { transcription: { model: 'gpt-4o-mini-transcribe' } },
         output: {
           voice: getDefaultVoice('openai', options.voice),
         },
@@ -205,7 +206,7 @@ export function parseRealtimeServerEvent(raw: unknown): NormalizedVoiceEvent[] {
   const type = typeof evt.type === 'string' ? evt.type : '';
   const events: NormalizedVoiceEvent[] = [];
 
-  if (type === 'session.created' || type === 'session.updated') {
+  if (type === 'session.updated') {
     events.push({ kind: 'session_ready' });
   } else if (type === 'response.output_audio.delta' || type === 'response.audio.delta') {
     if (typeof evt.delta === 'string' && evt.delta.length > 0) {
@@ -257,6 +258,11 @@ export function parseGeminiServerMessage(raw: unknown): NormalizedVoiceEvent[] {
   if (!raw || typeof raw !== 'object') return [];
   const msg = raw as Record<string, unknown>;
   const events: NormalizedVoiceEvent[] = [];
+
+  if (msg.error && typeof msg.error === 'object') {
+    const message = (msg.error as { message?: unknown }).message;
+    return [{ kind: 'error', message: typeof message === 'string' ? message : 'Gemini Live session error.' }];
+  }
 
   if ('setupComplete' in msg) {
     events.push({ kind: 'session_ready' });

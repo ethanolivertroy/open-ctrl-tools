@@ -176,3 +176,64 @@ describe('PcmAudioDuplex', () => {
     expect(FakeAudioContext.instances).toHaveLength(0);
   });
 });
+
+describe('mobile WebRTC recovery', () => {
+  async function connect() {
+    const { stream, track } = fakeStream();
+    const { remoteAudio } = installBrowser(async () => stream);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('answer')));
+    const onPlaybackBlocked = vi.fn();
+    const callbacks = options({ onPlaybackBlocked });
+    const transport = await startOpenAIWebRtcSession('token', callbacks);
+    const pc = FakePeerConnection.instances[0] as unknown as RTCPeerConnection;
+    const channel = FakePeerConnection.instances[0].channel;
+    channel.readyState = 'open';
+    const send = (type: string) => (channel as unknown as RTCDataChannel).onmessage?.call(
+      channel as unknown as RTCDataChannel, new MessageEvent('message', { data: JSON.stringify({ type }) }),
+    );
+    const network = (state: RTCPeerConnectionState) => {
+      Object.assign(pc, { connectionState: state });
+      pc.onconnectionstatechange?.call(pc, new Event('connectionstatechange'));
+    };
+    return { track, stream, pc, transport, callbacks, remoteAudio, onPlaybackBlocked, send, network };
+  }
+
+  it('offers playback recovery, gates the mic on setup, and drains output after generation', async () => {
+    const c = await connect();
+    expect(c.track.enabled).toBe(false);
+    c.send('session.updated');
+    expect(c.track.enabled).toBe(true);
+    c.remoteAudio.play.mockRejectedValueOnce(new DOMException('blocked', 'NotAllowedError'));
+    c.pc.ontrack?.call(c.pc, { streams: [c.stream] } as unknown as RTCTrackEvent);
+    await vi.waitFor(() => expect(c.onPlaybackBlocked).toHaveBeenCalledWith(expect.any(Function)));
+    c.onPlaybackBlocked.mock.lastCall![0]();
+    await vi.waitFor(() => expect(c.onPlaybackBlocked).toHaveBeenLastCalledWith(null));
+    c.send('output_audio_buffer.started');
+    c.send('response.done');
+    expect(c.callbacks.onStateChange).toHaveBeenLastCalledWith('speaking');
+    c.send('output_audio_buffer.stopped');
+    expect(c.callbacks.onStateChange).toHaveBeenLastCalledWith('listening');
+    await c.transport.stop();
+  });
+
+  it('keeps the same call on transient disconnect and releases it after sustained loss', async () => {
+    vi.useFakeTimers();
+    try {
+      const c = await connect();
+      c.send('session.updated');
+      c.network('disconnected');
+      expect(c.callbacks.onStateChange).toHaveBeenLastCalledWith('reconnecting');
+      expect(c.transport.sendTextTurn?.('test')).toBe(false);
+      c.network('connected');
+      await vi.advanceTimersByTimeAsync(12000);
+      expect(c.track.stop).not.toHaveBeenCalled();
+      expect(c.callbacks.onStateChange).toHaveBeenLastCalledWith('listening');
+      c.network('disconnected');
+      await vi.advanceTimersByTimeAsync(12000);
+      expect(c.callbacks.onError).toHaveBeenCalledOnce();
+      expect(c.track.stop).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

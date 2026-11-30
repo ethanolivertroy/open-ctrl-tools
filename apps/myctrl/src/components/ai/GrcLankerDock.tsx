@@ -98,6 +98,24 @@ export function GrcLankerDock({
     };
   }, [open, isDesktop]);
 
+  const [sheetBounds, setSheetBounds] = React.useState<React.CSSProperties>();
+  React.useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || isDesktop || !viewport) return;
+    // iOS shrinks the visual viewport when typing while fixed containers keep their layout height.
+    const fitKeyboard = () => {
+      setSheetBounds({ maxHeight: viewport.height, top: viewport.offsetTop });
+    };
+    fitKeyboard();
+    viewport.addEventListener('resize', fitKeyboard);
+    viewport.addEventListener('scroll', fitKeyboard);
+    return () => {
+      viewport.removeEventListener('resize', fitKeyboard);
+      viewport.removeEventListener('scroll', fitKeyboard);
+      setSheetBounds(undefined);
+    };
+  }, [open, isDesktop]);
+
   const effectiveFrameworkId = ctxOverride?.frameworkId ?? frameworkId;
   const effectiveControlSlug = ctxOverride?.controlSlug ?? controlSlug;
   const effectiveControlTitle = ctxOverride?.controlTitle ?? controlTitle;
@@ -272,12 +290,12 @@ export function GrcLankerDock({
       className="flex flex-col flex-1 min-h-0"
     >
       <div className="px-4 py-2 border-b border-border/60 shrink-0 bg-muted/20">
-        <TabsList className="grid w-full grid-cols-2 h-9">
-          <TabsTrigger value="chat" className="text-xs gap-1.5 py-1">
+        <TabsList className="grid w-full grid-cols-2 h-12 sm:h-9">
+          <TabsTrigger value="chat" className="min-h-11 text-xs gap-1.5 py-1 sm:min-h-0">
             <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Chat</span>
           </TabsTrigger>
-          <TabsTrigger value="voice" className="text-xs gap-1.5 py-1">
+          <TabsTrigger value="voice" className="min-h-11 text-xs gap-1.5 py-1 sm:min-h-0">
             <Mic className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Voice</span>
           </TabsTrigger>
@@ -407,6 +425,8 @@ export function GrcLankerDock({
 
       <TabsContent value="voice" className="mt-0 flex-1 flex flex-col min-h-0">
         <VoiceSessionView
+          key={JSON.stringify([effectiveFrameworkId, effectiveControlSlug, voiceMode])}
+          onOpenChat={() => setActiveTab('chat')}
           frameworkId={effectiveFrameworkId}
           controlSlug={effectiveControlSlug}
           controlTitle={effectiveControlTitle}
@@ -483,6 +503,7 @@ export function GrcLankerDock({
       {!isDesktop && (
         <Sheet side="right" open={open} onOpenChange={setOpen}>
           <SheetContent
+            style={sheetBounds}
             side="right"
             showCloseButton={true}
             className="w-full sm:max-w-lg p-0 flex flex-col bg-background"

@@ -1,5 +1,6 @@
-import { resolveProviderExecution } from '@/lib/services/provider-runtime';
-import { getDefaultProvider, getEnabledProviders } from '@/lib/storage/provider-store';
+import { isSupportedProviderId, type ProviderId } from '@/lib/ai/providers';
+import { isLocalProvider, resolveProviderExecution } from '@/lib/services/provider-runtime';
+import { getEnabledProviders, migrateApiKeyToProviderConfig } from '@/lib/storage/provider-store';
 import type { VoiceProviderId } from './protocol';
 import type {
   ActiveVoiceTransport,
@@ -9,43 +10,73 @@ import type {
 import { startOpenAIWebRtcSession } from './openai-webrtc';
 import { startGrokWebSocketSession } from './grok-ws';
 import { startGeminiLiveSession } from './gemini-live-ws';
-import { startBrowserSpeechSession } from './browser-speech';
+import { isBrowserSpeechSupported, startBrowserSpeechSession } from './browser-speech';
+import { PcmAudioDuplex } from './audio-io';
 import { createAbortError, throwIfAborted } from './cancellation';
 
-export const VOICE_PROVIDER_PRIORITY: VoiceProviderId[] = ['openai', 'grok', 'gemini', 'browser'];
-
-export async function selectPreferredVoiceProvider(): Promise<VoiceProviderId> {
-  const defaultProvider = await getDefaultProvider();
-  if (defaultProvider === 'openai' || defaultProvider === 'grok' || defaultProvider === 'gemini') {
-    return defaultProvider;
+export async function getVoiceAvailability(signal: AbortSignal) {
+  await migrateApiKeyToProviderConfig();
+  const request = new AbortController();
+  const cancel = () => request.abort();
+  throwIfAborted(signal);
+  signal.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(cancel, 5000);
+  const [saved, hosted] = await Promise.all([
+    getEnabledProviders(),
+    fetch('/api/voice/session', { signal: request.signal })
+      .then(async response => response.ok ? (await response.json()).providers : [])
+      .catch(() => [])
+      .finally(() => { clearTimeout(timer); signal.removeEventListener('abort', cancel); }),
+  ]);
+  const providers = new Set<ProviderId>(saved.filter(p =>
+    isLocalProvider(p.providerId) || p.apiKey?.trim() || (p.providerId === 'grok' && p.oauth?.refreshToken),
+  ).map(p => p.providerId));
+  for (const id of Array.isArray(hosted) ? hosted : []) {
+    if (isSupportedProviderId(id)) providers.add(id);
   }
-
-  const enabled = await getEnabledProviders();
-  for (const id of ['openai', 'grok', 'gemini'] as const) {
-    if (enabled.some((p) => p.providerId === id && (p.apiKey || p.oauth?.refreshToken))) {
-      return id;
+  const preferred = saved.find(p => p.isDefault)?.providerId;
+  const textProvider = preferred && providers.has(preferred) ? preferred : [...providers][0];
+  const supported = new Set<VoiceProviderId>();
+  if (typeof navigator.mediaDevices?.getUserMedia === 'function') {
+    if (typeof RTCPeerConnection !== 'undefined') supported.add('openai');
+    for (const id of ['grok', 'gemini'] as const) {
+      if (typeof AudioContext !== 'undefined' && typeof WebSocket !== 'undefined') supported.add(id);
     }
   }
-
-  return 'browser';
+  if (window.isSecureContext && isBrowserSpeechSupported()) supported.add('browser');
+  const ready = new Set([...supported].filter(id => id === 'browser' ? !!textProvider : providers.has(id)));
+  const preferredVoice = preferred === 'openai' || preferred === 'grok' || preferred === 'gemini'
+    ? preferred : [...ready][0];
+  return { ready, supported, textProvider, preferred: preferredVoice && ready.has(preferredVoice) ? preferredVoice : [...ready][0] ?? [...supported][0] ?? 'browser' };
 }
 
 export async function startVoiceSession(
   options: VoiceSessionStartOptions,
 ): Promise<ActiveVoiceTransport> {
-  const transport = await connectVoiceTransport(options);
-
-  // Cancelled while it was connecting: the caller never received this
-  // transport, so nothing else can stop it (or its microphone). Stop it here.
-  if (options.signal?.aborted) {
-    await transport.stop().catch(() => {});
-    throw createAbortError();
+  throwIfAborted(options.signal);
+  const duplex = options.provider === 'grok' || options.provider === 'gemini'
+    ? new PcmAudioDuplex(options.onPlaybackBlocked) : undefined;
+  const cancelAudio = () => { void duplex?.stop(); };
+  options.signal?.addEventListener('abort', cancelAudio, { once: true });
+  try {
+    duplex?.prepareAudio();
+    const transport = await connectVoiceTransport(options, duplex);
+    if (options.signal?.aborted) {
+      await transport.stop();
+      throw createAbortError();
+    }
+    return transport;
+  } catch (error) {
+    await duplex?.stop();
+    throw error;
+  } finally {
+    options.signal?.removeEventListener('abort', cancelAudio);
   }
-  return transport;
 }
 
 async function connectVoiceTransport(
   options: VoiceSessionStartOptions,
+  duplex?: PcmAudioDuplex,
 ): Promise<ActiveVoiceTransport> {
   throwIfAborted(options.signal);
 
@@ -93,7 +124,7 @@ async function connectVoiceTransport(
     if (!session.ephemeralToken) {
       throw new Error('xAI Grok voice session missing ephemeral token.');
     }
-    return startGrokWebSocketSession(session.ephemeralToken, session.wsUrl, options);
+    return startGrokWebSocketSession(session.ephemeralToken, session.wsUrl, options, duplex);
   }
 
   return startGeminiLiveSession(
@@ -103,5 +134,6 @@ async function connectVoiceTransport(
       directApiKey: session.wsUrl ? undefined : resolvedApiKey,
     },
     options,
+    duplex,
   );
 }
