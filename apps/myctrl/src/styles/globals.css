@@ -276,11 +276,18 @@
     }
   }
 
-  /* Static atmosphere while the first frame loads, and on devices without WebGL. */
+  .cosmos-playback {
+    top: calc(var(--header-height) + 0.75rem);
+  }
+
+  /* The same low horizon is visible before hydration and without WebGL. */
   .cosmos-fallback {
     background:
-      radial-gradient(ellipse 40% 36% at 73% 33%, color-mix(in srgb, var(--ctp-teal) 14%, transparent), transparent),
-      radial-gradient(ellipse 60% 48% at 82% 66%, color-mix(in srgb, var(--ctp-mauve) 10%, transparent), transparent);
+      radial-gradient(ellipse 88% 32% at 52% 103%,
+        var(--ctp-crust) 96%, var(--ctp-overlay2) 98%, transparent 99%),
+      radial-gradient(ellipse 28% 12% at 72% 73%,
+        color-mix(in srgb, var(--ctp-peach) 55%, var(--ctp-crust)), transparent),
+      linear-gradient(var(--ctp-crust) 38%, var(--ctp-base) 75%, var(--ctp-crust));
   }
 
   /* Subtle accent on hover */

@@ -2,6 +2,8 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { CosmosBackground } from '../components/hero/CosmosBackground';
 import { HeroSearch } from '../components/hero/HeroSearch';
+import { FRAMEWORK_COMPARISON_URL } from '../lib/compliance-explorer/framework-comparison';
+import { MAPPING_BROWSER_URL } from '../lib/compliance-explorer/mapping-links';
 
 export const prerender = true;
 ---
@@ -11,48 +13,111 @@ export const prerender = true;
   description="Search and compare security frameworks, control baselines, crosswalk matrices, playbooks, and local gap assessments."
   showSidebar={false}
 >
-  <section data-cosmos-anchor class="home-hero">
-    <div data-cosmos-copy class="home-copy">
-      <h1>
-        <span>my control tools</span>
-        <span>are now yours</span>
-      </h1>
-      <HeroSearch client:load />
-    </div>
+  <div class="home-flight">
     <CosmosBackground client:idle />
-  </section>
+
+    <section class="chapter home-hero" aria-labelledby="home-title">
+      <div class="home-copy">
+        <hgroup>
+          <h1 id="home-title">
+            <span>my control tools</span>
+            <span>are now yours</span>
+          </h1>
+          <p>An open-source reference for security controls.</p>
+        </hgroup>
+        <HeroSearch client:load />
+      </div>
+      <a class="scroll-link" href="#compare-frameworks" aria-label="Scroll to framework comparisons">
+        <span aria-hidden="true">↓</span>
+      </a>
+    </section>
+
+    <section id="compare-frameworks" class="chapter" aria-labelledby="compare-title">
+      <div class="chapter-copy">
+        <h2 id="compare-title">See where frameworks overlap.</h2>
+        <p>Compare control families side by side, or trace a control from one standard to another.</p>
+        <div class="chapter-links">
+          <a href={FRAMEWORK_COMPARISON_URL}>Compare frameworks <span aria-hidden="true">→</span></a>
+          <a href={MAPPING_BROWSER_URL}>Browse crosswalks <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="assess-readiness" class="chapter" aria-labelledby="assess-title">
+      <div class="chapter-copy">
+        <h2 id="assess-title">Find the gaps.</h2>
+        <p>Track which requirements you meet and which still need work. Your assessment is saved in this browser.</p>
+        <div class="chapter-links">
+          <a href="/assess">Start an assessment <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </section>
+  </div>
 </BaseLayout>
 
 <style>
+  .chapter {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: max(28rem, 84svh);
+    padding: 5rem clamp(0.25rem, 2vw, 1.5rem);
+    scroll-margin-top: var(--header-height);
+  }
   .home-hero {
-    position: relative;
-    display: grid;
-    align-items: end;
-    min-height: clamp(21rem, 62svh, 38rem);
-    padding: 2rem clamp(0.25rem, 2vw, 1.5rem) clamp(1.5rem, 5svh, 3.5rem);
+    min-height: max(23rem, calc(90svh - var(--header-height)));
+    padding-bottom: max(6.5rem, 16svh);
   }
-  .home-copy {
-    position: relative;
+  .home-copy, .chapter-copy {
     display: grid;
-    gap: clamp(1.5rem, 3.5vw, 2.25rem);
+    width: min(100%, 36rem);
     min-width: 0;
+    gap: clamp(1.5rem, 3.5vw, 2.25rem);
   }
-  h1 {
-    font-size: clamp(2.5rem, 9vw, 4.25rem);
+  h1, h2 {
     font-weight: 600;
     letter-spacing: -0.06em;
     line-height: 1.02;
+    text-wrap: balance;
   }
+  h1 { font-size: clamp(2.5rem, 7.5vw, 4.75rem); }
   h1 span { display: block; }
   h1 span + span { color: color-mix(in srgb, var(--ctp-text) 72%, var(--ctp-mauve)); }
+  hgroup p { margin-top: 1rem; color: var(--ctp-subtext1); text-wrap: pretty; }
+  h2 { font-size: clamp(2.3rem, 5vw, 4rem); }
+  .chapter-copy { max-width: 31rem; gap: 1.25rem; }
+  .chapter-copy p { max-width: 40ch; color: var(--ctp-subtext1); line-height: 1.6; }
+  .chapter-links { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  .chapter-links a, .scroll-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: .45em;
+    color: var(--ctp-text);
+  }
+  .chapter-links a {
+    font-weight: 550;
+    font-size: .9375rem;
+    text-decoration: underline;
+    text-decoration-color: var(--ctp-overlay0);
+    text-underline-offset: .32em;
+  }
+  .chapter-links a:hover { text-decoration-color: currentColor; }
+  .scroll-link {
+    position: absolute;
+    bottom: 1rem;
+    left: clamp(0.25rem, 2vw, 1.5rem);
+    width: 44px;
+    justify-content: center;
+    border: 1px solid var(--ctp-surface2);
+    border-radius: 50%;
+    font-size: 1.25rem;
+  }
+  .scroll-link:hover { background: var(--ctp-mantle); }
+  .chapter a:focus-visible { outline: 2px solid var(--ctp-mauve); outline-offset: 4px; }
 
   @media (min-width: 48rem) {
-    .home-hero {
-      align-items: center;
-      min-height: clamp(21rem, 66svh, 46rem);
-      padding-block: 3rem;
-    }
-    .home-copy { width: min(55%, 36rem); }
-    h1 { font-size: clamp(3rem, 5.4vw, 4.75rem); }
+    .home-copy { width: min(68%, 36rem); }
+    .chapter-copy { width: min(52%, 31rem); }
   }
 </style>
