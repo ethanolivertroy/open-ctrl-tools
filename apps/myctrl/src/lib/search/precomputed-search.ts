@@ -1,5 +1,5 @@
 import Fuse from 'fuse.js';
-import type { FuseIndexRecords, IFuseOptions } from 'fuse.js';
+import type { IFuseOptions } from 'fuse.js';
 import type {
   FrameworkSearchEntry,
   SearchEntry,
@@ -17,12 +17,13 @@ import {
   trackSearchIndexLoaded,
   trackSearchIndexLoadFailed,
 } from './analytics';
+import { CONTROL_SEARCH_ENDPOINT, UNIFIED_SEARCH_ENDPOINT } from '@/lib/search-constants';
+import { restoreIndex, type CompactPayload } from './compact-index';
 import type {
   ControlSearchPayload,
   FrameworkOption,
   SerializedControlSearchEntry,
   SerializedFrameworkSearchEntry,
-  SerializedFuseIndex,
   SerializedUnifiedSearchEntry,
   UnifiedSearchPayload,
 } from './build-artifacts';
@@ -39,9 +40,6 @@ export interface UnifiedSearchResources {
   fuse: Fuse<UnifiedSearchEntry>;
   frameworkOptions: FrameworkOption[];
 }
-
-const CONTROL_SEARCH_ENDPOINT = '/api/search/control-index.json';
-const UNIFIED_SEARCH_ENDPOINT = '/api/search/unified-index.json';
 
 let controlSearchPromise: Promise<ControlSearchResources> | null = null;
 let unifiedSearchPromise: Promise<UnifiedSearchResources> | null = null;
@@ -69,13 +67,6 @@ async function fetchJson<T>(url: string): Promise<T> {
   }
 
   return response.json() as Promise<T>;
-}
-
-function parseFuseIndex<T>(index: SerializedFuseIndex) {
-  return Fuse.parseIndex<T>({
-    keys: index.keys,
-    records: index.records as FuseIndexRecords,
-  });
 }
 
 const controlSearchFuseOptions: IFuseOptions<SearchEntry> = {
@@ -190,7 +181,7 @@ export function loadControlSearchResources(): Promise<ControlSearchResources> {
   if (!controlSearchPromise) {
     const startedAt = now();
 
-    controlSearchPromise = fetchJson<ControlSearchPayload>(CONTROL_SEARCH_ENDPOINT)
+    controlSearchPromise = fetchJson<CompactPayload<ControlSearchPayload>>(CONTROL_SEARCH_ENDPOINT)
       .then((payload) => {
         const entries = inflateControlSearchEntries(payload.entries);
         const frameworkEntries = inflateFrameworkSearchEntries(payload.frameworkEntries);
@@ -199,13 +190,13 @@ export function loadControlSearchResources(): Promise<ControlSearchResources> {
           fuse: new Fuse(
             entries,
             controlSearchFuseOptions,
-            parseFuseIndex<SearchEntry>(payload.index),
+            Fuse.parseIndex<SearchEntry>(restoreIndex(payload.index, payload.entries)),
           ),
           frameworkEntries,
           frameworkFuse: new Fuse(
             frameworkEntries,
             frameworkSearchFuseOptions,
-            parseFuseIndex<FrameworkSearchEntry>(payload.frameworkIndex),
+            Fuse.parseIndex<FrameworkSearchEntry>(payload.frameworkIndex),
           ),
         };
 
@@ -242,7 +233,7 @@ export function loadUnifiedSearchResources(): Promise<UnifiedSearchResources> {
   if (!unifiedSearchPromise) {
     const startedAt = now();
 
-    unifiedSearchPromise = fetchJson<UnifiedSearchPayload>(UNIFIED_SEARCH_ENDPOINT)
+    unifiedSearchPromise = fetchJson<CompactPayload<UnifiedSearchPayload>>(UNIFIED_SEARCH_ENDPOINT)
       .then((payload) => {
         const entries = inflateUnifiedSearchEntries(payload.entries);
         const resources = {
@@ -250,7 +241,7 @@ export function loadUnifiedSearchResources(): Promise<UnifiedSearchResources> {
           fuse: new Fuse(
             entries,
             unifiedSearchFuseOptions,
-            parseFuseIndex<UnifiedSearchEntry>(payload.index),
+            Fuse.parseIndex<UnifiedSearchEntry>(restoreIndex(payload.index, payload.entries)),
           ),
           frameworkOptions: payload.frameworkOptions,
         };

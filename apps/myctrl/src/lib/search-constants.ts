@@ -3,6 +3,9 @@
  * CommandSearch (Cmd+K modal) and FullPageSearch (/search page).
  */
 
+export const CONTROL_SEARCH_ENDPOINT = '/api/search/control-v1.json';
+export const UNIFIED_SEARCH_ENDPOINT = '/api/search/unified-v1.json';
+
 // Single framework prefixes
 export const PREFIX_MAP: Record<string, string> = {
   'nist': 'nist-800-53-r5',

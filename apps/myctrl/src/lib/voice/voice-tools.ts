@@ -1,5 +1,6 @@
 import { getCrossFrameworkMappingsFromIndex, loadFrameworkDataset, type FrameworkDatasetPayload } from '@/lib/client-framework-data';
-import type { ControlSearchPayload } from '@/lib/search/build-artifacts';
+import type { ControlSearchPayload } from '@/lib/api-static-data';
+import { CONTROL_SEARCH_ENDPOINT } from '@/lib/search-constants';
 import { slugifyControlId } from '@/lib/slugify';
 import { getUiAgent, type AgentStep } from '@/lib/ui-agent';
 import { frameworkName, loadMappingCatalog, lookupMappings, showVoiceMapping } from '@/lib/compliance-explorer/mapping-query';
@@ -81,7 +82,7 @@ let searchPayloadPromise: Promise<ControlSearchPayload> | null = null;
 
 async function fetchControlSearchIndex(): Promise<ControlSearchPayload> {
   if (!searchPayloadPromise) {
-    searchPayloadPromise = fetch('/api/search/control-index.json', {
+    searchPayloadPromise = fetch(CONTROL_SEARCH_ENDPOINT, {
       headers: { accept: 'application/json' },
     })
       .then(async (resp) => {

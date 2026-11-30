@@ -1,4 +1,5 @@
 import type { APIContext } from 'astro';
+import { CONTROL_SEARCH_ENDPOINT } from './search-constants';
 import type { Control, FrameworkConfig } from '@/data/types';
 import type { CloudImplementation } from '@/data/cloud-implementations';
 
@@ -110,7 +111,7 @@ async function fetchStaticJson<T>(context: APIContext, path: string): Promise<T>
 export function getControlSearchPayload(context: APIContext): Promise<ControlSearchPayload> {
   controlSearchPayloadPromise ??= fetchStaticJson<ControlSearchPayload>(
     context,
-    '/api/search/control-index.json',
+    CONTROL_SEARCH_ENDPOINT,
   );
   return controlSearchPayloadPromise;
 }
