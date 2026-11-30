@@ -37,6 +37,7 @@ jobs:
     outputs:
       trust_me_bro_center: ${{ steps.filter.outputs.trust_me_bro_center }}
       myctrl: ${{ steps.filter.outputs.myctrl }}
+      selfgap: ${{ steps.filter.outputs.selfgap }}
       goog_sec: ${{ steps.filter.outputs.goog_sec }}
       github_security_audit: ${{ steps.filter.outputs.github_security_audit }}
       gws_inspector_py: ${{ steps.filter.outputs.gws_inspector_py }}
@@ -85,6 +86,7 @@ jobs:
 
           echo "trust_me_bro_center=$(has_match '^apps/trust-me-bro-center/')" >> "$GITHUB_OUTPUT"
           echo "myctrl=$(has_match '^apps/myctrl/')" >> "$GITHUB_OUTPUT"
+          echo "selfgap=$(has_match '^apps/selfgap/')" >> "$GITHUB_OUTPUT"
           echo "goog_sec=$(has_match '^apps/goog-sec/')" >> "$GITHUB_OUTPUT"
           echo "github_security_audit=$(has_match '^auditors/github-security-audit/')" >> "$GITHUB_OUTPUT"
           echo "gws_inspector_py=$(has_match '^auditors/gws-inspector-py/')" >> "$GITHUB_OUTPUT"
@@ -170,6 +172,30 @@ jobs:
       - run: python3 scripts/validate_mappings.py
       - run: npm run build
       - run: node scripts/qa_static_routes.mjs && node scripts/qa_internal_links.mjs
+      - run: npx wrangler deploy --dry-run
+
+  selfgap:
+    name: apps/selfgap
+    needs: changes
+    if: needs.changes.outputs.selfgap == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/selfgap
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/selfgap/package-lock.json
+      - run: npm ci --onnxruntime-node-install-cuda=skip
+      - run: npm test
+      - run: npm run validate:local
+      - run: npm run build
+      - run: node scripts/qa_internal_links.mjs
+      - run: npm audit --omit=dev --audit-level=high
       - run: npx wrangler deploy --dry-run
 
   github-security-audit:

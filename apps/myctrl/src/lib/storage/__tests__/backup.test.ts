@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ASSESSMENT_BACKUP_TABLES,
   BACKUP_TABLE_LABELS,
+  countStoredAssessments,
+  exportAssessmentBackup,
   exportBackupTables,
   importBackupPayload,
   type BackupDbLike,
@@ -121,5 +124,81 @@ describe('browser backup and restore', () => {
     expect(await importBackupPayload(db, { version: 1, data: {} })).toBe('v1');
     expect(await importBackupPayload(db, { version: 99 })).toBe('invalid');
     expect(await importBackupPayload(db, null)).toBe('invalid');
+  });
+});
+
+describe('assessment handoff backup for selfgap', () => {
+  const seeded = {
+    favorites: [{ id: 'fav-1' }],
+    settings: [
+      { key: 'theme', value: 'mocha' },
+      { key: 'api-key', value: 'sk-secret-value' },
+    ],
+    projects: [{ id: '_default-project', name: 'General' }],
+    assessments: [{ id: 'assess-1', projectId: '_default-project', name: 'FedRAMP Moderate' }],
+    controlStatuses: [{ id: 'assess-1:fedramp-rev5:AC-1', assessmentId: 'assess-1', status: 'implemented' }],
+    assessmentCryptoModules: [{ id: 'assess-1:5203', assessmentId: 'assess-1', moduleId: '5203' }],
+    providerConfigs: [{ providerId: 'openai', apiKey: 'sk-should-not-export' }],
+  };
+
+  it('exports only the assessment workspace tables as a version 2 backup', async () => {
+    const { db } = createFakeBackupDb(seeded);
+    const backup = await exportAssessmentBackup(db, new Date('2026-11-30T00:00:00Z'));
+
+    expect(backup.version).toBe(2);
+    expect(backup.source).toBe('myctrl.tools');
+    expect(backup.exportedAt).toBe('2026-11-30T00:00:00.000Z');
+    expect(Object.keys(backup.data).sort()).toEqual([...ASSESSMENT_BACKUP_TABLES].sort());
+    expect(backup.data.projects).toEqual(seeded.projects);
+    expect(backup.data.assessments).toEqual(seeded.assessments);
+    expect(backup.data.controlStatuses).toEqual(seeded.controlStatuses);
+    expect(backup.data.assessmentCryptoModules).toEqual(seeded.assessmentCryptoModules);
+    // Nothing outside the assessment workspace leaves the browser, least of all keys.
+    expect(JSON.stringify(backup)).not.toContain('sk-');
+  });
+
+  it('round-trips through the shared version 2 restore path', async () => {
+    const { db } = createFakeBackupDb(seeded);
+    const backup = await exportAssessmentBackup(db);
+
+    const { db: target, tables } = createFakeBackupDb();
+    expect(await importBackupPayload(target, JSON.parse(JSON.stringify(backup)))).toBe('v2');
+    expect(tables.assessments).toEqual(seeded.assessments);
+    expect(tables.controlStatuses).toEqual(seeded.controlStatuses);
+    expect(tables.projects).toEqual(seeded.projects);
+    expect(tables.favorites).toEqual([]);
+    expect(tables.settings).toEqual([]);
+  });
+
+  it('treats an unreadable table as empty instead of failing the export', async () => {
+    const { db } = createFakeBackupDb(seeded);
+    const flaky: BackupDbLike = {
+      table(name: string) {
+        if (name === 'assessmentCryptoModules') {
+          return {
+            count: async () => { throw new Error('no such table'); },
+            toArray: async () => { throw new Error('no such table'); },
+            bulkPut: async () => undefined,
+          };
+        }
+        return db.table(name);
+      },
+    };
+
+    const backup = await exportAssessmentBackup(flaky);
+    expect(backup.data.assessmentCryptoModules).toEqual([]);
+    expect(backup.data.assessments).toHaveLength(1);
+  });
+
+  it('counts stored assessments and reports zero when the table is unavailable', async () => {
+    const { db } = createFakeBackupDb(seeded);
+    expect(await countStoredAssessments(db)).toBe(1);
+    expect(await countStoredAssessments({
+      table: () => ({
+        count: async () => { throw new Error('blocked'); },
+        toArray: async () => [],
+        bulkPut: async () => undefined,
+      }),
+    })).toBe(0);
   });
 });

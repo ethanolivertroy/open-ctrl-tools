@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getStats, getByTag } from '../data/controls';
+import FrameworkCard from '../components/cards/FrameworkCard.astro';
+
+const metaConfigs = getByTag('Meta-Framework');
+const metaContent = metaConfigs.map(config => ({
+  config,
+  stats: getStats(config.id),
+  isTBD: config.tags?.includes('TBD') ?? false,
+}));
+
+// Sort so fully developed frameworks come first
+metaContent.sort((a, b) => {
+  if (a.isTBD && !b.isTBD) return 1;
+  if (!a.isTBD && b.isTBD) return -1;
+  return 0;
+});
+
+const totalItems = metaContent.reduce((sum, { stats }) => sum + stats.total, 0);
+const loadedCount = metaContent.filter(c => c.stats.total > 0).length;
+const externalCount = metaContent.filter(c => !c.isTBD && c.stats.total === 0).length;
+const tbdCount = metaContent.filter(c => c.isTBD).length;
+---
+
+<BaseLayout title="Meta Frameworks" showSidebar={false}>
+  <div class="max-w-4xl mx-auto space-y-12 py-12">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-foreground">Meta Frameworks</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="badge-meta px-3 py-1.5 text-sm font-mono rounded border">
+          Meta
+        </span>
+        <h1 class="text-3xl font-bold tracking-tight">
+          Meta Frameworks
+        </h1>
+      </div>
+
+      <p class="text-muted-foreground max-w-2xl">
+        Unified control frameworks that map across multiple compliance standards, acting as a "Rosetta Stone" for compliance.
+        {loadedCount} built-in dataset{loadedCount !== 1 ? 's' : ''}{externalCount > 0 ? `, ${externalCount} external reference${externalCount !== 1 ? 's' : ''}` : ''}{tbdCount > 0 ? `, ${tbdCount} planned` : ''}.
+      </p>
+    </header>
+
+    <!-- Meta Content Cards -->
+    <section class="space-y-6">
+      <div class="grid gap-6">
+        {metaContent.map(({ config, stats }, i) => (
+          <FrameworkCard config={config} stats={stats} index={i} />
+        ))}
+      </div>
+
+      {metaContent.length === 0 && (
+        <p class="text-center text-muted-foreground py-8">
+          No meta frameworks available yet.
+        </p>
+      )}
+
+      <div class="border border-border rounded-lg p-6 bg-card/50">
+        <h3 class="text-lg font-semibold mb-3">What are Meta Frameworks?</h3>
+        <p class="text-muted-foreground text-sm leading-relaxed">
+          Meta frameworks serve as unified control catalogs that map across multiple compliance standards.
+          Instead of managing controls for NIST, PCI, HIPAA, and SOC 2 separately, a meta framework
+          provides a single control set with mappings to all these standards. This enables:
+        </p>
+        <ul class="mt-4 space-y-2 text-sm text-muted-foreground">
+          <li class="flex items-start gap-2">
+            <span class="text-primary mt-1">&bull;</span>
+            <span><strong class="text-foreground">Cross-standard mapping</strong> - See how controls relate across frameworks</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-primary mt-1">&bull;</span>
+            <span><strong class="text-foreground">Reduced duplication</strong> - Implement once, satisfy multiple requirements</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-primary mt-1">&bull;</span>
+            <span><strong class="text-foreground">Gap analysis</strong> - Identify missing controls across compliance programs</span>
+          </li>
+          <li class="flex items-start gap-2">
+            <span class="text-primary mt-1">&bull;</span>
+            <span><strong class="text-foreground">Unified evidence</strong> - Map evidence collection to multiple requirements</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

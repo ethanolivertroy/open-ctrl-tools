@@ -1,0 +1,167 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { trustCenterProfile } from '../data/trust-center-profile';
+import { isTrustCenterConfigured } from '../lib/trust-center';
+
+const profile = trustCenterProfile;
+const configured = isTrustCenterConfigured(profile);
+const statusLabels = {
+  available: 'Available',
+  'in-progress': 'In progress',
+  planned: 'Planned',
+  'not-applicable': 'Not applicable',
+};
+const statusClasses = {
+  available: 'border-green-500/30 bg-green-500/10 text-green-300',
+  'in-progress': 'border-blue-500/30 bg-blue-500/10 text-blue-300',
+  planned: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  'not-applicable': 'border-border bg-muted text-muted-foreground',
+};
+const documentLabels = {
+  public: 'Public',
+  request: 'Available on request',
+  'coming-soon': 'Coming soon',
+};
+---
+
+<BaseLayout
+  title={configured ? `${profile.organization.name} Trust Center` : 'Trust Center Setup'}
+  description={profile.organization.summary}
+  showSidebar={false}
+>
+  <div class="mx-auto max-w-5xl space-y-10 px-4 py-10 sm:py-16">
+    <header class="space-y-6 border-b border-border/60 pb-10">
+      <div class="flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        <span>Trust Center</span>
+        <span class="h-1 w-1 rounded-full bg-primary"></span>
+        <span>Last updated {profile.updatedAt}</span>
+      </div>
+      <div class="max-w-3xl space-y-4">
+        <h1 class="text-3xl font-semibold tracking-tight sm:text-5xl">{profile.organization.name}</h1>
+        <p class="text-base leading-7 text-muted-foreground sm:text-lg">
+          {profile.organization.summary}
+        </p>
+      </div>
+      {configured && (
+        <div class="flex flex-wrap gap-3">
+          {profile.organization.securityContact && (
+            <a
+              href={`mailto:${profile.organization.securityContact}`}
+              class="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Contact security
+            </a>
+          )}
+          {profile.organization.website && (
+            <a
+              href={profile.organization.website}
+              class="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
+            >
+              Organization website
+            </a>
+          )}
+        </div>
+      )}
+    </header>
+
+    {!configured && (
+      <section class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 sm:p-8">
+        <div class="max-w-3xl space-y-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-amber-300">Setup required</p>
+          <h2 class="text-2xl font-semibold">Publish only reviewed public claims</h2>
+          <p class="leading-7 text-muted-foreground">
+            Configure <code class="rounded bg-background/60 px-1.5 py-0.5 text-sm text-foreground">src/data/trust-center-profile.ts</code>, run the release checks, and redeploy. The profile schema rejects private assessment records and unsafe document links.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-1">
+            <a href="/assess" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+              Open gap assessments
+            </a>
+            <a href="/about/user-data" class="rounded-lg border border-border bg-background/40 px-4 py-2 text-sm font-medium hover:bg-background/70">
+              Review the data boundary
+            </a>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Assurance</p>
+          <h2 class="mt-2 text-2xl font-semibold">Compliance programs</h2>
+        </div>
+        <span class="text-sm text-muted-foreground">{profile.programs.length} published</span>
+      </div>
+
+      {profile.programs.length > 0 ? (
+        <div class="grid gap-4 md:grid-cols-2">
+          {profile.programs.map((program) => (
+            <article class="rounded-2xl border border-border/70 bg-card/60 p-5">
+              <div class="flex items-start justify-between gap-4">
+                <h3 class="font-semibold">{program.name}</h3>
+                <span class={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${statusClasses[program.status]}`}>
+                  {statusLabels[program.status]}
+                </span>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-muted-foreground">{program.summary}</p>
+              {program.href && (
+                <a href={program.href} class="mt-4 inline-flex text-sm font-medium text-primary hover:underline">
+                  View details
+                </a>
+              )}
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="rounded-2xl border border-dashed border-border p-8 text-sm text-muted-foreground">
+          No public compliance programs have been configured.
+        </div>
+      )}
+    </section>
+
+    <section class="space-y-5">
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Resources</p>
+          <h2 class="mt-2 text-2xl font-semibold">Security documents</h2>
+        </div>
+        <span class="text-sm text-muted-foreground">{profile.documents.length} published</span>
+      </div>
+
+      {profile.documents.length > 0 ? (
+        <div class="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border/70 bg-card/60">
+          {profile.documents.map((document) => (
+            <article class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 class="font-semibold">{document.name}</h3>
+                <p class="mt-1 text-sm leading-6 text-muted-foreground">{document.description}</p>
+              </div>
+              <div class="shrink-0">
+                {document.url ? (
+                  <a href={document.url} class="inline-flex rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-muted">
+                    {documentLabels[document.availability]}
+                  </a>
+                ) : (
+                  <span class="inline-flex rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
+                    {documentLabels[document.availability]}
+                  </span>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div class="rounded-2xl border border-dashed border-border p-8 text-sm text-muted-foreground">
+          No public security documents have been configured.
+        </div>
+      )}
+    </section>
+
+    {profile.disclosure && (
+      <section class="rounded-2xl border border-border/70 bg-muted/20 p-6">
+        <h2 class="font-semibold">Information boundary</h2>
+        <p class="mt-2 text-sm leading-6 text-muted-foreground">{profile.disclosure}</p>
+      </section>
+    )}
+  </div>
+</BaseLayout>

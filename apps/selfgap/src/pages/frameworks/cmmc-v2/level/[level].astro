@@ -1,0 +1,180 @@
+---
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { ControlCardCompact } from '../../../../components/controls/ControlCard';
+import { ExportButton } from '../../../../components/export/ExportButton';
+import { getControlsByCMMCLevel, getStats, getFamilyName, getFrameworkConfig } from '../../../../data/controls';
+import type { CMMCLevel } from '../../../../data/types';
+
+const FRAMEWORK_ID = 'cmmc-v2';
+
+export function getStaticPaths() {
+  return [
+    { params: { level: '1' } },
+    { params: { level: '2' } },
+    { params: { level: '3' } },
+  ];
+}
+
+const { level } = Astro.params;
+const cmmcLevel = parseInt(level) as CMMCLevel;
+const stats = getStats(FRAMEWORK_ID);
+
+// Get filtered controls
+const allControls = getControlsByCMMCLevel(FRAMEWORK_ID, cmmcLevel);
+const config = getFrameworkConfig(FRAMEWORK_ID);
+
+// Group by family (domain)
+const familyGroups = new Map<string, typeof allControls>();
+for (const control of allControls) {
+  const group = familyGroups.get(control.family) || [];
+  group.push(control);
+  familyGroups.set(control.family, group);
+}
+const families = Array.from(familyGroups.keys()).sort();
+
+// Color mapping for CMMC levels
+const levelColors: Record<number, string> = {
+  1: 'var(--ctp-green)',
+  2: 'var(--ctp-yellow)',
+  3: 'var(--ctp-red)',
+};
+
+// Level descriptions
+const levelDescriptions: Record<number, string> = {
+  1: 'Foundational - Basic safeguarding of Federal Contract Information (FCI)',
+  2: 'Advanced - Protection of Controlled Unclassified Information (CUI)',
+  3: 'Expert - Enhanced protection against Advanced Persistent Threats (APTs)',
+};
+
+// Level labels
+const levelLabels: Record<number, string> = {
+  1: 'Level 1 (FCI)',
+  2: 'Level 2 (CUI)',
+  3: 'Level 3 (Enhanced)',
+};
+---
+
+<BaseLayout title={`CMMC - Level ${level}`} showSidebar={true} frameworkId={FRAMEWORK_ID}>
+  <div class="space-y-8">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span>Frameworks</span>
+        <span>/</span>
+        <a href={`/frameworks/${FRAMEWORK_ID}`} class="hover:text-foreground transition-colors">CMMC</a>
+        <span>/</span>
+        <span class="text-foreground">Level {level}</span>
+      </div>
+
+      <div class="flex items-center justify-between gap-4">
+        <h1 class="text-3xl font-bold tracking-tight">
+          CMMC <span class="text-primary">v2.0</span>
+        </h1>
+        <ExportButton
+          client:load
+          controls={allControls}
+          config={config}
+          filters={{ level: level }}
+        />
+      </div>
+
+      <p class="text-muted-foreground">
+        Cybersecurity Maturity Model Certification for DoD contractors
+      </p>
+
+      <!-- Quick stats / Filter badges -->
+      <div class="flex flex-wrap gap-3 text-sm pt-2">
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}`}
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-muted border-transparent text-muted-foreground hover:border-muted-foreground/30"
+        >
+          <span class="font-mono">{stats.total}</span>
+          <span>All</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/level/1`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            cmmcLevel === 1
+              ? "badge-low"
+              : "badge-low opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.level1}</span>
+          <span>Level 1</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/level/2`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            cmmcLevel === 2
+              ? "badge-moderate"
+              : "badge-moderate opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.level2}</span>
+          <span>Level 2</span>
+        </a>
+        {stats.level3 !== undefined && stats.level3 > 0 && (
+          <a
+            href={`/frameworks/${FRAMEWORK_ID}/level/3`}
+            class:list={[
+              "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+              cmmcLevel === 3
+                ? "badge-high"
+                : "badge-high opacity-70 hover:opacity-100"
+            ]}
+          >
+            <span class="font-mono">{stats.level3}</span>
+            <span>Level 3</span>
+          </a>
+        )}
+      </div>
+
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <span>Showing {allControls.length} practices in</span>
+        <span class="font-semibold" style={`color: ${levelColors[cmmcLevel]}`}>{levelLabels[cmmcLevel]}</span>
+      </div>
+
+      <p class="text-sm text-muted-foreground italic">
+        {levelDescriptions[cmmcLevel]}
+      </p>
+    </header>
+
+    <!-- Control Families (Domains) -->
+    <section class="space-y-8">
+      {families.map((family) => {
+        const controls = familyGroups.get(family) || [];
+        const familyName = getFamilyName(FRAMEWORK_ID, family);
+
+        return (
+          <div class="space-y-4" id={`domain-${family.toLowerCase()}`}>
+            <h2 class="text-xl font-semibold flex items-center gap-3 sticky top-16 bg-background py-2 z-10">
+              <span class="font-mono text-primary">{family}</span>
+              <span class="text-muted-foreground">—</span>
+              <span>{familyName}</span>
+              <span class="text-sm text-muted-foreground font-normal">
+                ({controls.length} practices)
+              </span>
+            </h2>
+
+            <div class="space-y-2">
+              {controls.map((control) => (
+                <ControlCardCompact control={control} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+
+    {allControls.length === 0 && (
+      <div class="text-center py-12 text-muted-foreground">
+        <p>No practices found for Level {level}.</p>
+        <p class="text-sm mt-2">Level 3 practices from NIST 800-172 are not yet available in this data set.</p>
+      </div>
+    )}
+  </div>
+</BaseLayout>

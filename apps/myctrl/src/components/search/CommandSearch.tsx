@@ -581,7 +581,7 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       })),
       {
         id: 'nav-assess',
-        label: 'Open Assessment Workbench',
+        label: 'Open Gap Analysis Demo',
         group: 'Navigation',
         kind: 'nav' as const,
         run: () => handleSelect('/assess'),

@@ -1,0 +1,91 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getStats, getFrameworkConfig } from '../data/controls';
+import FrameworkCard from '../components/cards/FrameworkCard.astro';
+
+// International frameworks grouped by region
+const regions = {
+  'Americas': ['canada-itsp', 'canada-osfi-b13'],
+  'Asia-Pacific': ['au-essential-8', 'au-ism', 'china-csl', 'india-dpdpa', 'india-sebi', 'nz-hisf', 'nz-hisf-suppliers', 'apec-privacy'],
+  'Europe': ['spain-ens', 'uk-caf', 'uk-defstan', 'oecd-privacy'],
+  'Middle East': ['sa-iot', 'sa-pdpl', 'uae-niaf'],
+  'Global Standards': ['iec-60601', 'imo-maritime', 'sparta'],
+};
+
+// Build content for all regions
+const regionContent = Object.entries(regions).map(([region, ids]) => ({
+  region,
+  frameworks: ids.map(id => {
+    try {
+      return {
+        config: getFrameworkConfig(id),
+        stats: getStats(id),
+      };
+    } catch {
+      return null;
+    }
+  }).filter(Boolean),
+})).filter(r => r.frameworks.length > 0);
+
+const totalItems = regionContent.flatMap(r => r.frameworks).reduce((sum, fw) => sum + (fw?.stats?.total || 0), 0);
+const totalFrameworks = regionContent.flatMap(r => r.frameworks).length;
+---
+
+<BaseLayout title="International Frameworks" showSidebar={false}>
+  <div class="max-w-4xl mx-auto space-y-12 py-12">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span class="text-foreground">International</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="px-3 py-1.5 text-sm font-mono rounded border bg-cyan-500/10 border-cyan-500/30 text-cyan-700 dark:text-cyan-400">
+          International
+        </span>
+        <h1 class="text-3xl font-bold tracking-tight">
+          International Frameworks
+        </h1>
+      </div>
+
+      <p class="text-muted-foreground max-w-2xl">
+        Security and privacy frameworks from regulatory bodies around the world.
+        {totalItems.toLocaleString()} items across {totalFrameworks} framework{totalFrameworks !== 1 ? 's' : ''}.
+      </p>
+    </header>
+
+    <!-- Info Section -->
+    <section class="p-4 rounded-lg border border-border bg-card/50">
+      <div class="flex gap-3">
+        <svg class="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <div class="text-sm text-muted-foreground">
+          <p>
+            These frameworks represent cybersecurity and data protection requirements from various countries and international organizations.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Frameworks by Region -->
+    {regionContent.map(({ region, frameworks }, sectionIndex) => (
+      <section class="space-y-6">
+        <div class="section-number">
+          <span class="section-number-text">{String(sectionIndex + 1).padStart(2, '0')}</span>
+          <span class="section-number-divider">&mdash;</span>
+          <span class="section-number-label">{region}</span>
+          <span class="text-sm font-normal text-muted-foreground ml-2">({frameworks.length})</span>
+        </div>
+
+        <div class="grid gap-6">
+          {frameworks.map(({ config, stats }, i) => (
+            config && <FrameworkCard config={config} stats={stats} index={i} />
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+</BaseLayout>

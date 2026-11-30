@@ -1,5 +1,22 @@
 import type { ProviderId } from './ai/providers';
-import type { AssessmentTargetBaseline } from './assessment-frameworks';
+/**
+ * Baseline or scope an assessment record was created against. /assess is now
+ * a stateless demo and full assessments live in selfgap (`apps/selfgap`); the
+ * record types stay so assessments saved by the earlier workbench remain
+ * readable and exportable.
+ */
+export type AssessmentTargetBaseline =
+  | 'low'
+  | 'moderate'
+  | 'high'
+  | 'li_saas'
+  | 'level-1'
+  | 'level-2'
+  | 'level-3'
+  | 'il4-mod'
+  | 'il4-high'
+  | 'il5'
+  | 'il6';
 
 export interface LegacyAssessmentCryptoModuleRecord {
   id: string;

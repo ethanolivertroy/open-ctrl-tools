@@ -1,0 +1,167 @@
+---
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { ControlCardCompact } from '../../../../components/controls/ControlCard';
+import { getControlsByDoDImpactLevel, getStats, getFamilyName } from '../../../../data/controls';
+import type { DoDImpactLevel } from '../../../../data/types';
+
+const FRAMEWORK_ID = 'dod-srg';
+
+export function getStaticPaths() {
+  return [
+    { params: { level: 'il4-mod' } },
+    { params: { level: 'il4-high' } },
+    { params: { level: 'il5' } },
+    { params: { level: 'il6' } },
+  ];
+}
+
+const { level } = Astro.params;
+// Convert URL slug to DoDImpactLevel (il4-mod -> IL4_MOD)
+const impactLevel = level!.toUpperCase().replace('-', '_') as DoDImpactLevel;
+const stats = getStats(FRAMEWORK_ID);
+
+// Get filtered controls
+const allControls = getControlsByDoDImpactLevel(FRAMEWORK_ID, impactLevel);
+
+// Group by family
+const familyGroups = new Map<string, typeof allControls>();
+for (const control of allControls) {
+  const group = familyGroups.get(control.family) || [];
+  group.push(control);
+  familyGroups.set(control.family, group);
+}
+const families = Array.from(familyGroups.keys()).sort();
+
+// Color mapping for impact levels
+const levelColors: Record<string, string> = {
+  'IL4_MOD': 'var(--ctp-blue)',
+  'IL4_HIGH': 'var(--ctp-lavender)',
+  'IL5': 'var(--ctp-mauve)',
+  'IL6': 'var(--ctp-red)',
+};
+
+// Display names for impact levels
+const levelDisplayNames: Record<string, string> = {
+  'IL4_MOD': 'IL4 Mod',
+  'IL4_HIGH': 'IL4 High',
+  'IL5': 'IL5',
+  'IL6': 'IL6',
+};
+---
+
+<BaseLayout title={`DoD SRG - ${levelDisplayNames[impactLevel]}`} showSidebar={true} frameworkId={FRAMEWORK_ID}>
+  <div class="space-y-8">
+    <!-- Header -->
+    <header class="space-y-4">
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <a href="/" class="hover:text-foreground transition-colors">Home</a>
+        <span>/</span>
+        <span>Frameworks</span>
+        <span>/</span>
+        <a href={`/frameworks/${FRAMEWORK_ID}`} class="hover:text-foreground transition-colors">DoD SRG</a>
+        <span>/</span>
+        <span class="text-foreground">{levelDisplayNames[impactLevel]}</span>
+      </div>
+
+      <h1 class="text-3xl font-bold tracking-tight">
+        DoD SRG <span class="text-primary">Rev 5</span>
+      </h1>
+
+      <p class="text-muted-foreground">
+        DoD Cloud Computing Security Requirements Guide - FedRAMP+ controls by Impact Level
+      </p>
+
+      <!-- Quick stats / Filter badges -->
+      <div class="flex flex-wrap gap-3 text-sm pt-2">
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}`}
+          class="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200 bg-muted border-transparent text-muted-foreground hover:border-muted-foreground/30"
+        >
+          <span class="font-mono">{stats.total}</span>
+          <span>All</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact-level/il4-mod`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'IL4_MOD'
+              ? "bg-blue-500/20 border-blue-500/50 text-blue-700 dark:text-blue-400"
+              : "bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-400 opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.il4_mod}</span>
+          <span>IL4 Mod</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact-level/il4-high`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'IL4_HIGH'
+              ? "bg-indigo-500/20 border-indigo-500/50 text-indigo-700 dark:text-indigo-400"
+              : "bg-indigo-500/10 border-indigo-500/30 text-indigo-700 dark:text-indigo-400 opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.il4_high}</span>
+          <span>IL4 High</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact-level/il5`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'IL5'
+              ? "bg-purple-500/20 border-purple-500/50 text-purple-700 dark:text-purple-400"
+              : "bg-purple-500/10 border-purple-500/30 text-purple-700 dark:text-purple-400 opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.il5}</span>
+          <span>IL5</span>
+        </a>
+        <a
+          href={`/frameworks/${FRAMEWORK_ID}/impact-level/il6`}
+          class:list={[
+            "flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200",
+            impactLevel === 'IL6'
+              ? "bg-rose-500/20 border-rose-500/50 text-rose-700 dark:text-rose-400"
+              : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400 opacity-70 hover:opacity-100"
+          ]}
+        >
+          <span class="font-mono">{stats.il6}</span>
+          <span>IL6</span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-2 text-sm text-muted-foreground">
+        <span>Showing {allControls.length} controls at</span>
+        <span class="font-semibold" style={`color: ${levelColors[impactLevel]}`}>{levelDisplayNames[impactLevel]}</span>
+        <span>impact level</span>
+      </div>
+    </header>
+
+    <!-- Control Families -->
+    <section class="space-y-8">
+      {families.map((family) => {
+        const controls = familyGroups.get(family) || [];
+        const familyName = getFamilyName(FRAMEWORK_ID, family);
+
+        return (
+          <div class="space-y-4" id={family.toLowerCase()}>
+            <h2 class="text-xl font-semibold flex items-center gap-3 sticky top-16 bg-background py-2 z-10">
+              <span class="font-mono text-primary">{family}</span>
+              <span class="text-muted-foreground">-</span>
+              <span>{familyName}</span>
+              <span class="text-sm text-muted-foreground font-normal">
+                ({controls.length} controls)
+              </span>
+            </h2>
+
+            <div class="space-y-2">
+              {controls.map((control) => (
+                <ControlCardCompact control={control} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  </div>
+</BaseLayout>
