@@ -59,6 +59,7 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | [`flue-grc-engineer-demo`](./demos/flue-grc-engineer-demo) | TypeScript / Cloudflare Workers | Flue demo GRC engineering agent running inside Cloudflare Container sandboxes. |
 | [`gcp-assured-workload-demo`](./demos/gcp-assured-workload-demo) | Terraform / Bash | Reference Terraform and validation scripts for GCP Assured Workloads FedRAMP High environments. |
 | [`mellea-for-grc`](./demos/mellea-for-grc) | Jupyter / Python | Tutorial notebook exploring Mellea generative validation pipelines for SOC 2 and ISO 27001 checks. |
+| [`myctrl-new-ui-demo`](./demos/myctrl-new-ui-demo) | HTML / Playwright / FFmpeg | Polished 1080p 60fps launch video and deterministic renderer showcasing the new `myctrl.tools` UI, command search, GRC Explorer, live Grok Voice, and four themes. |
 | [`nist-cybersecurity-mlx-pipeline`](./demos/nist-cybersecurity-mlx-pipeline) | Python / Bash | Reproducible scripts for downloading NIST publications, extracting text, and fine-tuning Qwen models with MLX LoRA. |
 | [`pcidss-mcp-training`](./demos/pcidss-mcp-training) | Jupyter / Python | Training notebook on building MCP servers over compliance workbooks using TypeScript and Zod. |
 
