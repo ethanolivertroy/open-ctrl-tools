@@ -1,4 +1,4 @@
-import Fuse from 'fuse.js';
+import Fuse, { type FuseIndexObjectRecord } from 'fuse.js';
 import {
   generateAllSearchIndex,
   generateFrameworkSearchIndex,
@@ -24,7 +24,7 @@ import {
 
 export interface SerializedFuseIndex {
   keys: ReadonlyArray<string>;
-  records: unknown[];
+  records: FuseIndexObjectRecord[];
 }
 
 export interface FrameworkOption {

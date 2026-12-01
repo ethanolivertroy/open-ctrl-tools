@@ -1,8 +1,8 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../components/controls/ControlCard';
-import { FavoriteButton } from '../../../components/ui/FavoriteButton';
-import { PageActionBar } from '../../../components/docs/PageActionBar';
+import FavoriteButton from '../../../components/ui/FavoriteButton.astro';
+import PageActionBar from '../../../components/docs/PageActionBar.astro';
 import FrameworkLicenseNotice from '../../../components/frameworks/FrameworkLicenseNotice.astro';
 import FrameworkFilterBadges from '../../../components/frameworks/FrameworkFilterBadges.astro';
 import { ComplianceHighlightExplorer } from '../../../components/explorer/ComplianceHighlightExplorer';
@@ -66,7 +66,7 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
           {config.name}
           <span class="ml-2 font-mono text-lg sm:text-xl font-normal text-muted-foreground">v{config.version}</span>
         </h1>
-        <FavoriteButton client:idle frameworkId={frameworkId} />
+        <FavoriteButton frameworkId={frameworkId} />
       </div>
 
       <p class="text-sm sm:text-base text-muted-foreground leading-relaxed max-w-2xl">
@@ -75,7 +75,6 @@ const crosswalkTargets = getFrameworkCrosswalkTargets(frameworkId);
 
       {!isTBD && (
         <PageActionBar
-          client:load
           pageTitle={`${config.name} v${config.version}`}
           frameworkId={frameworkId}
           markdownUrl={`/frameworks/${frameworkId}.md`}

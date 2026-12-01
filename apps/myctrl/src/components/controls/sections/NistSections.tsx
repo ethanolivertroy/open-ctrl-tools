@@ -1,13 +1,19 @@
 import { slugifyControlId as slugify } from '@/lib/slugify';
-import { naturalSortIds } from '@/lib/control-markdown';
-import { getBasePath } from '@/data/framework-configs';
+import { naturalSortIds } from '@/lib/natural-sort';
 import type { NistControl } from '@/data/types';
 import { ControlSection, ProseSection } from './ControlSection';
 
 // Control Enhancements (NIST only)
-export function NistEnhancements({ control, frameworkId }: { control: NistControl; frameworkId: string }) {
+export function NistEnhancements({
+  control,
+  frameworkId,
+  basePath = '/frameworks',
+}: {
+  control: NistControl;
+  frameworkId: string;
+  basePath?: string;
+}) {
   if (!control.enhancements || control.enhancements.length === 0) return null;
-  const basePath = getBasePath(frameworkId);
   const sortedEnhancements = naturalSortIds(control.enhancements);
 
   return (

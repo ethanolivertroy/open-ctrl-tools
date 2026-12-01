@@ -2,8 +2,9 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StaticCodeBlock from '@/components/playbooks/StaticCodeBlock.astro';
 import { GoodBadComparison } from '@/components/playbooks/GoodBadComparison';
-import { OnThisPageToc, type TocItem } from '@/components/docs/OnThisPageToc';
-import { PageActionBar } from '@/components/docs/PageActionBar';
+import OnThisPageToc from '@/components/docs/OnThisPageToc.astro';
+import type { TocItem } from '@/components/docs/OnThisPageToc';
+import PageActionBar from '@/components/docs/PageActionBar.astro';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
 import PlaybookGrcLanker from '@/components/playbooks/PlaybookGrcLanker';
 import { getFrameworkConfig } from '@/data/frameworks';
@@ -201,14 +202,13 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
       </div>
 
       <PageActionBar
-        client:load
         pageTitle={`${tech.name} Hardening Playbook`}
         markdownUrl={markdownUrl}
       />
 
       {hardeningTocItems.length >= 2 && (
         <div class="xl:hidden pt-1">
-          <OnThisPageToc items={hardeningTocItems} variant="mobile" client:idle />
+          <OnThisPageToc items={hardeningTocItems} variant="mobile" />
         </div>
       )}
     </header>
@@ -241,8 +241,14 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
         )}
 
         <div class="space-y-8">
-          {sectionViews.map((section) => (
-            <section id={section.id} class="scroll-mt-32 border-t border-border/50 pt-8 space-y-5">
+          {sectionViews.map((section, sectionIndex) => (
+            <section
+              id={section.id}
+              class:list={[
+                'scroll-mt-32 border-t border-border/50 pt-8 space-y-5',
+                sectionIndex > 0 && 'playbook-section-deferred',
+              ]}
+            >
               <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class={`inline-flex rounded border px-2 py-0.5 text-[11px] font-mono font-semibold uppercase tracking-wide ${PRIORITY_STYLES[section.priority]}`}>
@@ -528,11 +534,11 @@ function getCommandBlockLabel(commandType: keyof typeof COMMAND_TYPES) {
 
       <aside class="space-y-6 xl:sticky xl:top-[calc(var(--header-height)+1.5rem)]">
         <div class="docs-toc-rail hidden xl:block">
-          <OnThisPageToc items={hardeningTocItems} client:idle />
+          <OnThisPageToc items={hardeningTocItems} />
         </div>
 
         <PlaybookGrcLanker
-          client:idle
+          client:visible
           guideId={tech.id}
           guideName={tech.name}
           intro={playbook.intro}

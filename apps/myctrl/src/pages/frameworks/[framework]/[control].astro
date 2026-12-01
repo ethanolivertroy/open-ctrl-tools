@@ -2,8 +2,9 @@
 export const prerender = false;
 
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getKsiDetailData } from '@/data/ksi-detail-data';
 import { ControlDetail } from '../../../components/controls/ControlDetail';
-import { getFrameworkConfig, isValidFramework } from '@/data/framework-configs';
+import { getBasePath, getFrameworkConfig, isValidFramework } from '@/data/framework-configs';
 import {
   getCrosswalkIndexPayload,
   getFrameworkJsonPayload,
@@ -97,7 +98,14 @@ const description = control
   {control && config ? (
     <ControlDetail
       control={control}
+      ksiReferences={getKsiDetailData(control)}
       frameworkId={frameworkId}
+      frameworkMeta={{
+        name: config.name,
+        familyLabel: config.familyLabel,
+        basePath: getBasePath(frameworkId),
+        isTBD: Boolean(config.tags?.includes('TBD')),
+      }}
       neighbors={neighbors}
       familyName={familyName}
       crosswalkMappings={crosswalkMappings}

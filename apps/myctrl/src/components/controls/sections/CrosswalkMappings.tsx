@@ -2,12 +2,7 @@ import { useEffect, useState } from 'react';
 import { CompareButton } from '@/components/controls/CompareButton';
 import { mappingLookupUrl } from '@/lib/compliance-explorer/mapping-links';
 import { mappingSource } from '@/lib/compliance-explorer/mapping-sources';
-import {
-  getCrossFrameworkMappingsFromIndex,
-  loadCrosswalkIndex,
-  loadFrameworkManifest,
-  type CrossFrameworkMapping,
-} from '@/lib/client-framework-data';
+import type { CrossFrameworkMapping } from '@/lib/client-framework-data';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { Control } from '@/data/types';
 import { ControlSection } from './ControlSection';
@@ -50,6 +45,12 @@ export function CrosswalkMappings({
     let cancelled = false;
     void (async () => {
       try {
+        const {
+          getCrossFrameworkMappingsFromIndex,
+          loadCrosswalkIndex,
+          loadFrameworkManifest,
+        } = await import('@/lib/client-framework-data');
+        if (cancelled) return;
         if (initialMappings) {
           const manifest = await loadFrameworkManifest();
           if (cancelled) return;

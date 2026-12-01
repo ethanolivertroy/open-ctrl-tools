@@ -1,0 +1,428 @@
+---
+import type { FrameworkConfig } from '@/data/types';
+import { getOfficialDownloadLabel, getOfficialDownloadUrl } from '@/lib/export';
+
+export interface PageActionBarExportConfig {
+  config: FrameworkConfig;
+  controlCount?: number;
+  filters?: Record<string, string>;
+}
+
+interface Props {
+  pageTitle: string;
+  frameworkId?: string;
+  controlSlug?: string;
+  controlTitle?: string;
+  markdownUrl?: string;
+  isExternalOnly?: boolean;
+  officialUrl?: string;
+  showVoice?: boolean;
+  showCopyPermalink?: boolean;
+  exportConfig?: PageActionBarExportConfig;
+  className?: string;
+}
+
+const SITE_ORIGIN = 'https://myctrl.tools';
+
+const AI_DESTINATIONS = [
+  { name: 'Grok', url: 'https://grok.com/?q=' },
+  { name: 'Claude', url: 'https://claude.ai/new?q=' },
+  { name: 'ChatGPT', url: 'https://chatgpt.com/?q=' },
+  { name: 'Perplexity', url: 'https://www.perplexity.ai/search?q=' },
+];
+
+const {
+  pageTitle,
+  frameworkId,
+  controlSlug,
+  controlTitle,
+  markdownUrl,
+  isExternalOnly = false,
+  officialUrl,
+  showVoice = false,
+  showCopyPermalink = false,
+  exportConfig,
+  className = '',
+} = Astro.props;
+
+const resolvedMarkdownAbsoluteUrl = markdownUrl
+  ? markdownUrl.startsWith('http')
+    ? markdownUrl
+    : `${SITE_ORIGIN}${markdownUrl}`
+  : null;
+
+const exportOfficialUrl = exportConfig
+  ? getOfficialDownloadUrl(exportConfig.config.id, exportConfig.config)
+  : null;
+const exportOfficialLabel = exportConfig && exportOfficialUrl
+  ? getOfficialDownloadLabel(exportConfig.config.id, exportConfig.config)
+  : null;
+const exportFilterLabel = exportConfig?.filters
+  ? Object.values(exportConfig.filters).filter(Boolean).join(', ')
+  : null;
+
+const externalPrompt = isExternalOnly
+  ? [
+      `Help me work with ${pageTitle}${frameworkId ? ` (${frameworkId})` : ''}.`,
+      'Note: verbatim standard prose is not redistributed on myctrl.tools due to publisher licensing.',
+      officialUrl ? `Official publisher source: ${officialUrl}` : null,
+      frameworkId
+        ? `Published public-domain crosswalk & reference metadata: ${SITE_ORIGIN}/frameworks/${frameworkId}`
+        : null,
+      resolvedMarkdownAbsoluteUrl ? `Reference summary: ${resolvedMarkdownAbsoluteUrl}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  : [
+      `Read ${resolvedMarkdownAbsoluteUrl || `${SITE_ORIGIN}/llms.txt`} first before answering.`,
+      `Summarize key requirements, implementation checks, and audit evidence for ${pageTitle}.`,
+    ].join('\n');
+
+const encodedPrompt = encodeURIComponent(externalPrompt);
+const showAgentApiLink = markdownUrl !== '/agent-api.md';
+
+const ACTION_BUTTON_CLASS =
+  'inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-md border border-border/70 bg-card/40 px-2.5 text-xs font-medium text-foreground/90 hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer whitespace-nowrap';
+const ITEM_CLASS =
+  'flex w-full items-center rounded-sm px-2 py-2 text-left text-xs text-popover-foreground hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none cursor-pointer transition-colors';
+---
+
+<div
+  class={`flex flex-wrap items-center gap-2 pt-0.5 text-xs ${className}`.trim()}
+  data-page-action-bar=""
+  data-page-title={pageTitle}
+  data-markdown-url={markdownUrl ?? ''}
+  data-prompt={externalPrompt}
+  data-export-config={exportConfig && !exportOfficialUrl ? JSON.stringify(exportConfig) : ''}
+>
+  <div class="relative">
+    <button
+      type="button"
+      data-pab-trigger=""
+      aria-haspopup="menu"
+      aria-expanded="false"
+      class={ACTION_BUTTON_CLASS}
+    >
+      <span>{controlSlug ? 'Control actions' : 'Page actions'}</span>
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-muted-foreground">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+
+    <div
+      data-pab-menu=""
+      role="menu"
+      hidden
+      class="absolute left-0 top-full mt-1.5 z-50 w-60 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+    >
+      <div class="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
+        Page &amp; Markdown
+      </div>
+
+      {markdownUrl && (
+        <a href={markdownUrl} role="menuitem" class={ITEM_CLASS}>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0">
+            <path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4" />
+            <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+            <path d="m5 12-3 3 3 3" /><path d="m9 18 3-3-3-3" />
+          </svg>
+          <span>View as Markdown</span>
+        </a>
+      )}
+
+      {!isExternalOnly && markdownUrl && (
+        <button type="button" role="menuitem" data-pab-copy-markdown="" class={ITEM_CLASS}>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0">
+            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+          </svg>
+          <span data-label="">Copy Markdown</span>
+        </button>
+      )}
+
+      <button type="button" role="menuitem" data-pab-copy-prompt="" class={ITEM_CLASS}>
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0">
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </svg>
+        <span data-label="">Copy AI prompt</span>
+      </button>
+
+      {showCopyPermalink && (
+        <button type="button" role="menuitem" data-pab-copy-permalink="" class={ITEM_CLASS}>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+          </svg>
+          <span data-label="">Copy permalink</span>
+        </button>
+      )}
+
+      <div class="my-1 h-px bg-border/60" role="separator" />
+
+      {exportConfig && (
+        <>
+          <div class="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
+            Export Controls
+            {exportConfig.controlCount !== undefined && (
+              <span class="ml-1 font-mono font-normal">
+                ({exportConfig.controlCount}{exportFilterLabel ? ` · ${exportFilterLabel}` : ''})
+              </span>
+            )}
+          </div>
+          {exportOfficialUrl ? (
+            <a
+              href={exportOfficialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              role="menuitem"
+              class={ITEM_CLASS}
+            >
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-muted-foreground shrink-0">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
+              </svg>
+              <span>{exportOfficialLabel}</span>
+              <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3 ml-auto text-muted-foreground shrink-0">
+                <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              </svg>
+            </a>
+          ) : (
+            <>
+              <button type="button" role="menuitem" data-pab-export="csv" class={ITEM_CLASS}>
+                <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                  <path d="M8 13h2" /><path d="M14 13h2" /><path d="M8 17h2" /><path d="M14 17h2" />
+                </svg>
+                <span data-label="">Export CSV</span>
+                <span class="ml-auto text-[11px] text-muted-foreground">Sheets</span>
+              </button>
+              <button type="button" role="menuitem" data-pab-export="json" class={ITEM_CLASS}>
+                <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-blue-600 dark:text-blue-400 shrink-0">
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                  <path d="M10 12a1 1 0 0 0-1 1v1a1 1 0 0 1-1 1 1 1 0 0 1 1 1v1a1 1 0 0 0 1 1" />
+                  <path d="M14 18a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1 1 1 0 0 1-1-1v-1a1 1 0 0 0-1-1" />
+                </svg>
+                <span data-label="">Export JSON</span>
+                <span class="ml-auto text-[11px] text-muted-foreground">API / GRC</span>
+              </button>
+              <div data-pab-export-error="" class="px-2 py-1.5 text-[11px] text-destructive" role="alert" hidden />
+            </>
+          )}
+          <div class="my-1 h-px bg-border/60" role="separator" />
+        </>
+      )}
+
+      <div class="px-2 py-1.5 text-[11px] font-medium text-muted-foreground">
+        Open in AI
+      </div>
+      {AI_DESTINATIONS.map(({ name, url }) => (
+        <a
+          href={url + encodedPrompt}
+          target="_blank"
+          rel="noopener noreferrer"
+          role="menuitem"
+          class={ITEM_CLASS}
+        >
+          <span>Open in {name}</span>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3 ml-auto text-muted-foreground shrink-0">
+            <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
+        </a>
+      ))}
+
+      <div class="my-1 h-px bg-border/60" role="separator" />
+
+      <button type="button" role="menuitem" data-pab-agent-open="" class={ITEM_CLASS}>
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 mr-2 text-primary shrink-0">
+          <path d="M12 8V4H8" />
+          <rect width="16" height="12" x="4" y="8" rx="2" />
+          <path d="M2 14h2" /><path d="M20 14h2" /><path d="M15 13v2" /><path d="M9 13v2" />
+        </svg>
+        <span>Connect agent / MCP…</span>
+      </button>
+
+      {showAgentApiLink && (
+        <a href="/agent-api" role="menuitem" class={ITEM_CLASS}>
+          <span>Agent API &amp; SKILL.md</span>
+          <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3 w-3 ml-auto text-muted-foreground shrink-0">
+            <path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
+        </a>
+      )}
+    </div>
+  </div>
+
+  {showVoice && (
+    <button
+      type="button"
+      class={ACTION_BUTTON_CLASS}
+      data-ai-chat-trigger=""
+      data-ai-tab="voice"
+      data-ai-framework-id={frameworkId}
+      data-ai-control-slug={controlSlug}
+      data-ai-control-title={controlTitle}
+    >
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 text-muted-foreground">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" x2="12" y1="19" y2="22" />
+      </svg>
+      <span>Voice</span>
+    </button>
+  )}
+</div>
+
+<script>
+  import type { PageActionBarExportConfig } from './PageActionBar.astro';
+
+  async function copyText(text: string): Promise<boolean> {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fallback below.
+    }
+    try {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(area);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function flashLabel(btn: Element, tempText: string, defaultText: string) {
+    const label = btn.querySelector('[data-label]');
+    if (!label) return;
+    label.textContent = tempText;
+    window.setTimeout(() => {
+      label.textContent = defaultText;
+    }, 1800);
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-page-action-bar]').forEach((root) => {
+    const trigger = root.querySelector<HTMLButtonElement>('[data-pab-trigger]');
+    const menu = root.querySelector<HTMLElement>('[data-pab-menu]');
+    if (!trigger || !menu) return;
+
+    const markdownUrl = root.dataset.markdownUrl || '';
+    const promptText = root.dataset.prompt || '';
+    const exportConfigRaw = root.dataset.exportConfig || '';
+
+    let open = false;
+    const setOpen = (next: boolean) => {
+      if (open === next) return;
+      open = next;
+      menu.hidden = !next;
+      trigger.setAttribute('aria-expanded', String(next));
+    };
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(!open);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (open && !root.contains(e.target as Node)) setOpen(false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (open && e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        trigger.focus();
+      }
+    });
+
+    menu.querySelector('[data-pab-copy-markdown]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      let text = '';
+      if (markdownUrl) {
+        try {
+          const res = await fetch(markdownUrl);
+          if (res.ok) text = await res.text();
+        } catch {
+          // Fallback below.
+        }
+      }
+      if (!text) text = window.location.href;
+      if (await copyText(text)) {
+        flashLabel(btn, 'Markdown copied', 'Copy Markdown');
+      }
+    });
+
+    menu.querySelector('[data-pab-copy-prompt]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      if (await copyText(promptText)) {
+        flashLabel(btn, 'Prompt copied', 'Copy AI prompt');
+      }
+    });
+
+    menu.querySelector('[data-pab-copy-permalink]')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      if (await copyText(window.location.href)) {
+        flashLabel(btn, 'Copied permalink', 'Copy permalink');
+      }
+    });
+
+    menu.querySelector('[data-pab-agent-open]')?.addEventListener('click', () => {
+      setOpen(false);
+      void import('./PageActionBarAgentDialog').then((mod) => {
+        mod.openPageActionAgentDialog(markdownUrl || undefined);
+      });
+    });
+
+    let exporting = false;
+    const errorBox = menu.querySelector<HTMLElement>('[data-pab-export-error]');
+    menu.querySelectorAll<HTMLButtonElement>('[data-pab-export]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (exporting || !exportConfigRaw) return;
+        const format = btn.dataset.pabExport as 'csv' | 'json';
+        exporting = true;
+        if (errorBox) errorBox.hidden = true;
+        const label = btn.querySelector('[data-label]');
+        const defaultLabel = format === 'csv' ? 'Export CSV' : 'Export JSON';
+        if (label) label.textContent = format === 'csv' ? 'Exporting CSV…' : 'Exporting JSON…';
+        try {
+          const exportConfig = JSON.parse(exportConfigRaw) as PageActionBarExportConfig;
+          const [{ loadFrameworkDataset }, { filterControlsForExport }, { exportControls }] =
+            await Promise.all([
+              import('@/lib/client-framework-data'),
+              import('@/lib/export-filter'),
+              import('@/lib/export'),
+            ]);
+          const dataset = await loadFrameworkDataset(exportConfig.config.id);
+          const resolvedControls = filterControlsForExport(
+            dataset.controls,
+            exportConfig.config,
+            exportConfig.filters,
+          );
+          exportControls(resolvedControls, exportConfig.config, format, exportConfig.filters);
+          setOpen(false);
+        } catch (err) {
+          if (errorBox) {
+            errorBox.textContent =
+              err instanceof Error ? err.message : 'Export failed. Please try again.';
+            errorBox.hidden = false;
+          }
+        } finally {
+          exporting = false;
+          if (label) label.textContent = defaultLabel;
+        }
+      });
+    });
+  });
+</script>

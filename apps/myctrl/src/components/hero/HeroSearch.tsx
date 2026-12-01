@@ -7,7 +7,7 @@ export function HeroSearch() {
         type="button"
         aria-haspopup="dialog"
         className="hero-action flex min-w-0 flex-1 items-center gap-3 px-3 text-left"
-        onClick={() => document.dispatchEvent(new CustomEvent('open-search'))}
+        data-command-search-trigger=""
       >
         <Search className="size-[1.125rem] shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="text-[0.9375rem] font-medium">Search controls</span>

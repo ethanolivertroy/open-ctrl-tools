@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { slugifyControlId as slugify } from '@/lib/slugify';
-import { getFrameworkConfig } from '@/data/framework-configs';
+import { frameworkLabel, isKnownFramework } from '@/lib/framework-label';
 import type { AdobeCCFControl } from '@/data/types';
 import { ControlSection } from './ControlSection';
 
@@ -111,14 +111,12 @@ export function AdobeCcfSections({ control }: { control: AdobeCCFControl }) {
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(control.mappings).map(([fwId, refs]) => {
-              // Safely get framework config - may not exist for all mapped frameworks
-              let fwConfig;
-              try { fwConfig = getFrameworkConfig(fwId); } catch { fwConfig = null; }
-              const fwName = fwConfig?.name || fwId;
+              const hasFrameworkPage = isKnownFramework(fwId);
+              const fwName = frameworkLabel(fwId);
               return (
                 <div key={fwId} className="rounded-lg border border-border bg-card p-3 space-y-2">
                   <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    {fwConfig ? (
+                    {hasFrameworkPage ? (
                       <a
                         href={`/frameworks/${fwId}`}
                         className="hover:text-primary hover:underline"
@@ -134,7 +132,7 @@ export function AdobeCcfSections({ control }: { control: AdobeCCFControl }) {
                   </h3>
                   <div className="flex flex-wrap gap-1">
                     {refs.slice(0, 6).map((ref) => {
-                      const href = fwConfig ? `/frameworks/${fwId}/${slugify(ref)}` : null;
+                      const href = hasFrameworkPage ? `/frameworks/${fwId}/${slugify(ref)}` : null;
                       const badge = (
                         <Badge
                           key={ref}

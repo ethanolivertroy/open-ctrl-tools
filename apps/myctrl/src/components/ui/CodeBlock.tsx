@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FileOptions } from '@pierre/diffs/react';
 import type { FileContents } from '@pierre/diffs';
 import {
@@ -58,13 +58,36 @@ export function CodeBlock({
   className = '',
   unsafeCSS,
 }: CodeBlockProps) {
+  const containerRef = useRef<HTMLPreElement>(null);
+  const [nearViewport, setNearViewport] = useState(() => Boolean(getCachedPierreDiffsReact()?.File));
   const [loader, setLoader] = useState<CodeBlockLoaderState>(() => {
     const cached = getCachedPierreDiffsReact()?.File;
     return cached ? { status: 'ready', component: cached } : { status: 'loading' };
   });
 
   useEffect(() => {
-    if (loader.status !== 'loading') return;
+    if (nearViewport || loader.status !== 'loading') return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearViewport(true);
+      return;
+    }
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nearViewport, loader.status]);
+
+  useEffect(() => {
+    if (!nearViewport || loader.status !== 'loading') return;
     let cancelled = false;
     void loadPierreDiffsReact()
       .then((mod) => {
@@ -80,7 +103,7 @@ export function CodeBlock({
     return () => {
       cancelled = true;
     };
-  }, [loader.status]);
+  }, [nearViewport, loader.status]);
 
   const siteTheme = useSiteTheme();
 
@@ -109,8 +132,9 @@ export function CodeBlock({
   if (loader.status !== 'ready') {
     return (
       <pre
+        ref={containerRef}
         className={cn(
-          'rounded-md bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground overflow-x-auto',
+          'bg-[var(--ctp-mantle)] px-3 py-2.5 font-mono text-[12px] leading-[18px] text-foreground overflow-x-auto',
           wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre',
           className,
         )}

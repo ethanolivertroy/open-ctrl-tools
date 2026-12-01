@@ -1,10 +1,12 @@
 ---
 import '../styles/globals.css';
-import Header from '../components/layout/Header';
-import Sidebar, { type SidebarInitialData } from '../components/layout/Sidebar';
-import { MobileFrameworkDrawer } from '../components/layout/MobileFrameworkDrawer';
+import Header from '../components/layout/Header.astro';
+import Sidebar from '../components/layout/Sidebar';
+import { getBasePath, getFrameworkConfig, isValidFramework } from '../data/framework-configs';
+import type { FrameworkNavPayload } from '../lib/framework-nav';
+import MobileFrameworkDrawerBootstrap from '../components/layout/MobileFrameworkDrawerBootstrap.astro';
 import CommandSearchBootstrap from '../components/search/CommandSearchBootstrap.astro';
-import { KeyboardShortcutsProvider } from '../components/shortcuts/KeyboardShortcutsProvider';
+import KeyboardShortcutsBootstrap from '../components/shortcuts/KeyboardShortcutsBootstrap.astro';
 import GrcLankerBootstrap from '../components/ai/GrcLankerBootstrap.astro';
 import StructuredData from '../components/seo/StructuredData.astro';
 import { REPO_URL } from '../lib/site-links';
@@ -18,7 +20,7 @@ interface Props {
   controlSlug?: string;
   controlTitle?: string;
   voicePageSummary?: string;
-  sidebarData?: SidebarInitialData;
+  sidebarData?: FrameworkNavPayload;
   markdownUrl?: string;
 }
 
@@ -36,6 +38,16 @@ const {
   markdownUrl,
 } = Astro.props;
 
+function resolveSidebarFramework() {
+  const pathId = Astro.url.pathname.match(/^\/(?:frameworks|risk-lists)\/([^/]+)/)?.[1];
+  const id = [frameworkId, pathId].find((value): value is string =>
+    value !== undefined && isValidFramework(value)
+  ) ?? 'nist-800-53-r5';
+  const { name, version, itemLabel, familyLabel } = getFrameworkConfig(id);
+  return { id, name, version, itemLabel, familyLabel, basePath: getBasePath(id) };
+}
+const sidebarFramework = showSidebar ? resolveSidebarFramework() : null;
+
 // Determine the keyboard shortcuts scope based on context
 const scope = controlSlug ? 'control' : frameworkId ? 'framework' : 'global';
 
@@ -43,6 +55,12 @@ const lastUpdated = __BUILD_LAST_UPDATED__;
 const validThemes = Array.from(VALID_THEMES);
 const lightThemes = Array.from(LIGHT_THEMES);
 const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
+const preloadMonoFont =
+  Astro.url.pathname.startsWith('/frameworks/') ||
+  Astro.url.pathname.startsWith('/risk-lists/') ||
+  Astro.url.pathname.startsWith('/compare/') ||
+  Astro.url.pathname.startsWith('/agent-api') ||
+  (Astro.url.pathname.startsWith('/playbooks/') && Astro.url.pathname !== '/playbooks/');
 ---
 
 <!DOCTYPE html>
@@ -54,7 +72,12 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="preload" href="/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
+    {/* Only preload GeistMono where monospace control IDs or code appear above the fold on mobile. */}
+    {preloadMonoFont ? (
+      <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
+    ) : (
+      <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin media="(min-width: 40rem)" />
+    )}
     <link rel="canonical" href={Astro.url} />
     {markdownUrl && <link rel="alternate" type="text/markdown" href={markdownUrl} />}
 
@@ -130,16 +153,22 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
     {/* Full-viewport backdrops (the homepage sky) sit behind all page content */}
     <slot name="background" />
 
+    <svg aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden">
+      <symbol id="myctrl-star-icon" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+      </symbol>
+    </svg>
+
     <div class="app-shell relative z-10 flex min-h-screen flex-col">
       <!-- Header -->
-      <Header frameworkId={frameworkId} lastUpdated={lastUpdated} currentPath={Astro.url.pathname} client:load />
+      <Header frameworkId={frameworkId} lastUpdated={lastUpdated} currentPath={Astro.url.pathname} />
 
       <!-- Main content area -->
       <div class="flex-1 flex">
-        {showSidebar && (
+        {sidebarFramework && (
           <aside class="docs-sidebar-aside hidden lg:block w-[var(--sidebar-width)] border-r border-border/60 shrink-0 bg-background transition-[width] duration-200">
             <div class="sticky top-[var(--header-height)] max-h-[calc(100vh-var(--header-height))] overflow-y-auto scrollbar-thin py-5 px-3 overscroll-contain" style="-webkit-overflow-scrolling: touch;">
-              <Sidebar frameworkId={frameworkId} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
+              <Sidebar config={sidebarFramework} initialData={sidebarData} showCollapseToggle={true} client:media="(min-width: 1024px)" />
             </div>
           </aside>
         )}
@@ -164,8 +193,8 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
                 </button>
               </div>
             )}
-            {showSidebar && frameworkId && (
-              <MobileFrameworkDrawer frameworkId={frameworkId} initialData={sidebarData} client:media="(max-width: 1023px)" />
+            {sidebarFramework && frameworkId && (
+              <MobileFrameworkDrawerBootstrap config={sidebarFramework} initialData={sidebarData} />
             )}
             <slot />
           </div>
@@ -208,26 +237,20 @@ const legacyLightThemes = Array.from(LEGACY_LIGHT_THEMES);
       controlTitle={controlTitle}
       pageSummary={`${title}. ${voicePageSummary || description}`.slice(0, 2400)}
     />
-    <script>
-      if (typeof navigator !== 'undefined' && 'modelContext' in navigator) {
-        void import('../lib/ui-agent').then(({ initUiAgent }) => initUiAgent());
-      }
-    </script>
 
     <!-- Lazy-mounted command palette search - handles Cmd+K, /, and Search buttons -->
     <CommandSearchBootstrap frameworkId={frameworkId} />
 
-    <!-- Keyboard shortcuts provider - handles chord navigation, help modal -->
-    <KeyboardShortcutsProvider
+    <!-- Lazy-mounted keyboard shortcuts - handles chord navigation, loads help modal on ? -->
+    <KeyboardShortcutsBootstrap
       scope={scope}
       frameworkId={frameworkId}
-      client:idle
     />
 
-    <!-- One-time localStorage → Dexie migration -->
+    <!-- Single consolidated shell bootstrap (header, search, AI pane, shortcuts, storage) -->
     <script>
-      import { initClientStorage } from '../lib/client-storage-init';
-      void initClientStorage();
+      import { initShellBootstrap } from '../lib/shell-bootstrap';
+      initShellBootstrap();
     </script>
 
     <!-- Service Worker Registration -->

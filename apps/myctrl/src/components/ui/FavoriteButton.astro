@@ -1,0 +1,133 @@
+---
+interface Props {
+  frameworkId: string;
+}
+
+const { frameworkId } = Astro.props;
+---
+
+<button
+  type="button"
+  class="fav-btn min-h-[40px] min-w-[40px] inline-flex items-center justify-center p-1.5 rounded-md hover:bg-muted transition-[transform,background-color,opacity] duration-[160ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95 cursor-pointer"
+  data-favorite-framework={frameworkId}
+  title="Add to favorites"
+  aria-label="Add to favorites"
+>
+  <svg aria-hidden="true" class="w-5 h-5 transition-colors text-muted-foreground hover:text-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <use href="#myctrl-star-icon" />
+  </svg>
+</button>
+
+<script>
+  import { hasLegacyLocalStorageKeys, initClientStorage } from '@/lib/client-storage-init';
+  import {
+    hasMyCtrlDatabase,
+    readCachedFavorites,
+    writeCachedFavorites,
+  } from '@/lib/storage/local-cache';
+
+  const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-favorite-framework]'));
+  const frameworkIds = new Set(buttons.map(button => button.dataset.favoriteFramework!));
+  const toggling = new Set<string>();
+  let changedDuringRead: Set<string> | undefined;
+
+  async function favoritesStore() {
+    const [store] = await Promise.all([
+      import('@/lib/storage/favorites-store'),
+      initClientStorage(),
+    ]);
+    return store;
+  }
+
+  function setFavorite(button: HTMLButtonElement, favorited: boolean) {
+    if (button.hasAttribute('data-favorited') === favorited) return;
+    button.toggleAttribute('data-favorited', favorited);
+    button.title = favorited ? 'Remove from favorites' : 'Add to favorites';
+    button.setAttribute('aria-label', button.title);
+    const icon = button.querySelector('svg')!;
+    icon.setAttribute('fill', favorited ? 'currentColor' : 'none');
+    icon.classList.toggle('text-yellow-500', favorited);
+    icon.classList.toggle('fill-yellow-500', favorited);
+    icon.classList.toggle('text-muted-foreground', !favorited);
+    icon.classList.toggle('hover:text-foreground', !favorited);
+  }
+
+  function applyFavoriteSet(favorites: ReadonlySet<string>, skip?: ReadonlySet<string>) {
+    for (const button of buttons) {
+      const id = button.dataset.favoriteFramework!;
+      if (!skip?.has(id)) setFavorite(button, favorites.has(id));
+    }
+  }
+
+  async function refresh() {
+    const changed = new Set<string>();
+    changedDuringRead = changed;
+    try {
+      const legacyPending = hasLegacyLocalStorageKeys();
+      if (!legacyPending) {
+        const cached = readCachedFavorites();
+        if (cached !== null) {
+          applyFavoriteSet(new Set(cached), changed);
+          return;
+        }
+        if (!(await hasMyCtrlDatabase())) {
+          writeCachedFavorites([]);
+          if (changedDuringRead !== changed) return;
+          applyFavoriteSet(new Set(), changed);
+          return;
+        }
+      }
+      const { readFavoriteKeys } = await favoritesStore();
+      const favorites = new Set(await readFavoriteKeys());
+      if (changedDuringRead !== changed) return;
+      applyFavoriteSet(favorites, changed);
+    } catch {
+      // Retain the displayed state when storage is unavailable.
+    } finally {
+      if (changedDuringRead === changed) changedDuringRead = undefined;
+    }
+  }
+
+  async function toggle(frameworkId: string) {
+    if (!frameworkIds.has(frameworkId) || toggling.has(frameworkId)) return;
+    toggling.add(frameworkId);
+    try {
+      const { toggleFavorite } = await favoritesStore();
+      const favorited = await toggleFavorite(frameworkId);
+      document.dispatchEvent(new CustomEvent('myctrl:favorites-changed', { detail: { frameworkId, favorited } }));
+    } catch {
+      // A failed write leaves the star in its previous state.
+    } finally {
+      toggling.delete(frameworkId);
+    }
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+      void toggle(button.dataset.favoriteFramework!);
+    });
+  }
+
+  document.addEventListener('toggle-favorite', event => {
+    void toggle((event as CustomEvent<{ frameworkId: string }>).detail.frameworkId);
+  });
+  document.addEventListener('myctrl:favorites-changed', event => {
+    const { frameworkId, favorited } = (event as CustomEvent<{ frameworkId: string; favorited: boolean }>).detail;
+    changedDuringRead?.add(frameworkId);
+    for (const button of buttons) {
+      if (button.dataset.favoriteFramework === frameworkId) setFavorite(button, favorited);
+    }
+  });
+
+  if (buttons.length) {
+    void refresh();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void refresh();
+    });
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) void refresh();
+    });
+  }
+</script>

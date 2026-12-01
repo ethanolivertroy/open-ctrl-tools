@@ -2,8 +2,9 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import RscSectionContent from './RscSectionContent.astro';
 import StaticCode from '@/components/ui/StaticCode.astro';
-import { OnThisPageToc, type TocItem } from '@/components/docs/OnThisPageToc';
-import { PageActionBar } from '@/components/docs/PageActionBar';
+import OnThisPageToc from '@/components/docs/OnThisPageToc.astro';
+import type { TocItem } from '@/components/docs/OnThisPageToc';
+import PageActionBar from '@/components/docs/PageActionBar.astro';
 import { techCommandLanguage } from '@/components/playbooks/tech-command-language';
 import { AuthoritativeSourceCard } from '@/components/playbooks/AuthoritativeSourceCard';
 import { GitHubRepoCard } from '@/components/playbooks/GitHubRepoCard';
@@ -116,14 +117,13 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
       </div>
 
       <PageActionBar
-        client:load
         pageTitle={isAwsRsc ? `${rscServiceName} Secure Configuration` : `${tech.name} — ${section.title}`}
         markdownUrl={markdownUrl}
       />
 
       {tocItems.length >= 2 && (
         <div class="xl:hidden pt-1">
-          <OnThisPageToc items={tocItems} variant="mobile" client:idle />
+          <OnThisPageToc items={tocItems} variant="mobile" />
         </div>
       )}
     </header>
@@ -140,9 +140,13 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
           <section id="sources" class="space-y-4">
             <h2 class="text-lg font-semibold tracking-tight">Authoritative Sources</h2>
             <div class="grid gap-3 min-w-0">
-              {content.sources.map((source) => (
-                <AuthoritativeSourceCard source={source} client:load />
-              ))}
+              {content.sources.map((source) =>
+                source.configExamples?.length ? (
+                  <AuthoritativeSourceCard source={source} client:visible />
+                ) : (
+                  <AuthoritativeSourceCard source={source} />
+                )
+              )}
             </div>
           </section>
         )}
@@ -152,7 +156,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
             <h2 class="text-lg font-semibold tracking-tight">Open Source Tools</h2>
             <div class="grid gap-3 sm:grid-cols-2">
               {githubRepoData.map((repo) => (
-                <GitHubRepoCard {...repo} client:load />
+                <GitHubRepoCard {...repo} />
               ))}
             </div>
           </section>
@@ -345,7 +349,7 @@ if (content && content.controlMappings.length > 0) tocItems.push({ id: 'related-
 
       {tocItems.length >= 2 && (
         <aside class="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
-          <OnThisPageToc items={tocItems} client:idle />
+          <OnThisPageToc items={tocItems} />
         </aside>
       )}
     </div>

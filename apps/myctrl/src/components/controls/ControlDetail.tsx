@@ -1,10 +1,9 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { OnThisPageToc } from '@/components/docs/OnThisPageToc';
 import { PageActionBar } from '@/components/docs/PageActionBar';
 import { CloudImplementation } from './CloudImplementation';
 import { FormattedDescription } from './FormattedDescription';
-import { getFrameworkConfig, getBasePath } from '@/data/framework-configs';
-import { controlToMarkdown } from '@/lib/control-markdown';
+import { frameworkLabel } from '@/lib/framework-label';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { ControlNeighbors, CrossFrameworkMapping } from '@/lib/client-framework-data';
 import { ControlNavFooter } from './ControlNavFooter';
@@ -17,6 +16,7 @@ import {
 import { substituteParameters, getBestBaselineParams } from '@/lib/fedramp-param-substitution';
 import type { CloudImplementation as CloudImplementationType } from '@/data/cloud-implementations';
 import type { Control } from '@/data/types';
+import type { KsiDetailData } from '@/data/ksi-detail-data';
 import {
   isNistControl,
   isPciControl,
@@ -34,9 +34,18 @@ interface RelevantTechnology {
   path: string;
 }
 
+interface FrameworkDetailMeta {
+  name: string;
+  familyLabel: string;
+  basePath: string;
+  isTBD?: boolean;
+}
+
 interface ControlDetailProps {
   control: Control;
+  ksiReferences?: KsiDetailData;
   frameworkId: string;
+  frameworkMeta?: FrameworkDetailMeta;
   neighbors?: ControlNeighbors;
   familyName?: string;
   crosswalkMappings?: CrossFrameworkMapping[];
@@ -47,7 +56,9 @@ interface ControlDetailProps {
 
 export function ControlDetail({
   control,
+  ksiReferences,
   frameworkId,
+  frameworkMeta,
   neighbors,
   familyName,
   crosswalkMappings,
@@ -55,9 +66,10 @@ export function ControlDetail({
   cloudImplementation,
   relevantTechnologies,
 }: ControlDetailProps) {
-  const config = getFrameworkConfig(frameworkId);
-  const basePath = getBasePath(frameworkId);
-  const isTBD = Boolean(config.tags?.includes('TBD'));
+  const frameworkName = frameworkMeta?.name ?? frameworkLabel(frameworkId);
+  const familyLabel = frameworkMeta?.familyLabel ?? 'Family';
+  const basePath = frameworkMeta?.basePath ?? '/frameworks';
+  const isTBD = Boolean(frameworkMeta?.isTBD);
 
   // Swipe navigation — scope is shared with ControlNavFooter
   const [navScope, setNavScope] = useState<'all' | 'family'>('all');
@@ -116,29 +128,56 @@ export function ControlDetail({
     ? (navScope === 'family' ? neighbors.nextFamily?.url : neighbors.next?.url) ?? null
     : null;
 
-  const controlMarkdown = useMemo(
-    () =>
-      controlToMarkdown({
-        control,
-        frameworkName: config.name,
-        frameworkId,
-        familyName,
-        basePath,
-        crosswalkMappings,
-        cloudImplementation,
-        relevantTechnologies,
-      }),
-    [
-      basePath,
-      cloudImplementation,
-      config.name,
+  const getControlMarkdown = useCallback(async () => {
+    const { controlToMarkdown } = await import('@/lib/control-markdown');
+    return controlToMarkdown({
       control,
-      crosswalkMappings,
-      familyName,
+      frameworkName,
       frameworkId,
+      familyName,
+      basePath,
+      crosswalkMappings,
+      cloudImplementation,
       relevantTechnologies,
-    ],
-  );
+    });
+  }, [
+    basePath,
+    cloudImplementation,
+    frameworkName,
+    control,
+    crosswalkMappings,
+    familyName,
+    frameworkId,
+    relevantTechnologies,
+  ]);
+
+  const initialTocItems = useMemo(() => {
+    const items: Array<{ id: string; label: string }> = [
+      { id: 'description', label: 'Description' },
+    ];
+    if (crosswalkMappings && crosswalkMappings.length > 0) {
+      items.push({ id: 'crosswalk-mappings', label: 'Crosswalks' });
+    }
+    if (
+      (isNistControl(control) || isFedRAMPControl(control) || isDoDSRGControl(control)) &&
+      cloudImplementation
+    ) {
+      items.push({ id: 'programmatic-queries', label: 'Programmatic Queries' });
+    }
+    if (relevantTechnologies && relevantTechnologies.length > 0) {
+      items.push({ id: 'relevant-technologies', label: 'Playbooks' });
+    }
+    if (control.related_controls && control.related_controls.length > 0) {
+      items.push({ id: 'related-controls', label: 'Related Controls' });
+    }
+    if (control.assessment_questions && control.assessment_questions.length > 0) {
+      items.push({
+        id: 'assessment-topics',
+        label: isFedRampKSIControl(control) ? '20x Assessment' : 'Assessment Topics',
+      });
+    }
+    return items;
+  }, [cloudImplementation, control, crosswalkMappings, relevantTechnologies]);
 
   return (
     <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_13.5rem] xl:gap-10 items-start">
@@ -152,7 +191,7 @@ export function ControlDetail({
             <a href="/" className="hover:text-foreground transition-colors">Home</a>
             <span>/</span>
             <a href={`${basePath}/${frameworkId}`} className="hover:text-foreground transition-colors">
-              {config.name}
+              {frameworkName}
             </a>
             <span>/</span>
             <a
@@ -190,7 +229,7 @@ export function ControlDetail({
             frameworkId={frameworkId}
             controlSlug={slugify(control.control_id)}
             controlTitle={control.title}
-            markdown={controlMarkdown}
+            getMarkdown={getControlMarkdown}
             markdownUrl={!isTBD ? `${basePath}/${frameworkId}/${slugify(control.control_id)}.md` : undefined}
             showCopyPermalink={true}
             showVoice
@@ -199,6 +238,7 @@ export function ControlDetail({
           <div className="xl:hidden pt-1">
             <OnThisPageToc
               variant="mobile"
+              initialItems={initialTocItems}
               containerSelector="[data-toc-container]"
               resetKey={control.control_id}
             />
@@ -216,7 +256,7 @@ export function ControlDetail({
         >
           <div className="flex items-center justify-between gap-4">
             <SectionHeading>
-              {config.id === 'pci-dss-v4' ? 'Requirement Description' : 'Control Description'}
+              {frameworkId === 'pci-dss-v4' ? 'Requirement Description' : 'Control Description'}
             </SectionHeading>
             {isFedRAMPControl(control) && (() => {
               const bestBaseline = getBestBaselineParams(control.baselines);
@@ -270,7 +310,7 @@ export function ControlDetail({
         </section>
 
         {/* Defined Terms (FedRAMP 20x KSI only) */}
-        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-description" />
+        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-description" ksiReferences={ksiReferences} />
 
         {/* Framework-specific sections (guidance, baseline tabs, discussions, ...) */}
         <FrameworkSections control={control} frameworkId={frameworkId} slot="main" />
@@ -304,7 +344,7 @@ export function ControlDetail({
         )}
 
         {/* SSDF references, OWASP sections, NIST enhancements */}
-        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-kubernetes" />
+        <FrameworkSections control={control} frameworkId={frameworkId} basePath={basePath} slot="after-kubernetes" />
 
         {/* Cross-Framework Mappings */}
         <CrosswalkMappings
@@ -370,7 +410,7 @@ export function ControlDetail({
             tocLabel="Related Controls"
             title={frameworkId === 'fedramp-20x-ksi'
               ? 'NIST 800-53 Controls'
-              : `Related ${config.id === 'pci-dss-v4' ? 'Requirements' : 'Controls'}`}
+              : `Related ${frameworkId === 'pci-dss-v4' ? 'Requirements' : 'Controls'}`}
           >
             <div className="flex flex-wrap gap-2">
               {control.related_controls.map((relatedId) => {
@@ -393,7 +433,7 @@ export function ControlDetail({
         )}
 
         {/* FRMR requirements, Trust Center, and programmatic queries (FedRAMP 20x KSI only) */}
-        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-related" />
+        <FrameworkSections control={control} frameworkId={frameworkId} slot="after-related" ksiReferences={ksiReferences} />
 
         {/* Assessment Interview Topics */}
         {control.assessment_questions && control.assessment_questions.length > 0 && (
@@ -436,9 +476,9 @@ export function ControlDetail({
             neighbors={neighbors}
             frameworkId={frameworkId}
             family={control.family}
-            familyLabel={config.familyLabel}
+            familyLabel={familyLabel}
             basePath={basePath}
-            controlTerm={config.id === 'pci-dss-v4' ? 'requirements' : 'controls'}
+            controlTerm={frameworkId === 'pci-dss-v4' ? 'requirements' : 'controls'}
             scope={navScope}
             onScopeChange={handleScopeChange}
           />
@@ -450,10 +490,10 @@ export function ControlDetail({
                 className="text-muted-foreground hover:text-foreground transition-colors flex items-center gap-2"
               >
                 <span>←</span>
-                <span>Back to all {config.id === 'pci-dss-v4' ? 'requirements' : 'controls'}</span>
+                <span>Back to all {frameworkId === 'pci-dss-v4' ? 'requirements' : 'controls'}</span>
               </a>
               <span className="text-muted-foreground font-mono text-xs">
-                {config.familyLabel} {control.family}
+                {familyLabel} {control.family}
               </span>
             </div>
           </footer>

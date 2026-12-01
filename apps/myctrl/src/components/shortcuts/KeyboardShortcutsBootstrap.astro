@@ -1,0 +1,14 @@
+---
+interface Props {
+  scope?: 'global' | 'framework' | 'control';
+  frameworkId?: string;
+}
+
+const { scope = 'global', frameworkId } = Astro.props;
+---
+
+<div
+  id="myctrl-keyboard-shortcuts-root"
+  data-scope={scope}
+  data-framework-id={frameworkId ?? ''}
+></div>

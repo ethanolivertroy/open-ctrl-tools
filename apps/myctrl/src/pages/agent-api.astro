@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { PageActionBar } from '../components/docs/PageActionBar';
-import { OnThisPageToc, type TocItem } from '../components/docs/OnThisPageToc';
+import PageActionBar from '../components/docs/PageActionBar.astro';
+import OnThisPageToc from '../components/docs/OnThisPageToc.astro';
+import type { TocItem } from '../components/docs/OnThisPageToc';
 import { AGENT_API_MARKDOC_SOURCE } from '../lib/agent-api-doc';
 import { renderMarkdocHighlighted } from '../lib/markdoc';
 
@@ -36,14 +37,13 @@ const tocItems: TocItem[] = rendered.headings.map((heading) => ({
       </h1>
 
       <PageActionBar
-        client:load
         pageTitle={pageTitle}
         markdownUrl="/agent-api.md"
       />
 
       {tocItems.length > 0 && (
         <div class="xl:hidden pt-1">
-          <OnThisPageToc items={tocItems} title="On this page" variant="mobile" client:idle />
+          <OnThisPageToc items={tocItems} title="On this page" variant="mobile" />
         </div>
       )}
     </header>
@@ -53,7 +53,7 @@ const tocItems: TocItem[] = rendered.headings.map((heading) => ({
 
       {tocItems.length > 0 && (
         <aside class="docs-toc-rail hidden xl:block sticky top-[calc(var(--header-height)+1.5rem)]">
-          <OnThisPageToc items={tocItems} title="On this page" client:idle />
+          <OnThisPageToc items={tocItems} title="On this page" />
         </aside>
       )}
     </div>
