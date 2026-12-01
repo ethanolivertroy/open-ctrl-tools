@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>myctrl.tools — Social Launch v5</title>
+<style>
+@font-face {
+  font-family: 'Geist';
+  src: url('assets/GeistVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('assets/GeistMonoVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 1920px; height: 1080px; overflow: hidden;
+  background: #11111b; color: #cdd6f4;
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+#stage {
+  position: relative; width: 1920px; height: 1080px; overflow: hidden;
+  background: #11111b;
+}
+
+/* Authentic dithered cosmic sky canvas behind interstitials & intro/outro */
+#skyWrap {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+}
+#skyCanvas {
+  position: absolute; inset: 0; width: 1920px; height: 1080px;
+  image-rendering: pixelated;
+}
+#skyVignette {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 74% 70% at 50% 50%, rgba(17,17,27,0.35) 0%, rgba(17,17,27,0.88) 74%, #11111b 100%),
+    linear-gradient(180deg, rgba(17,17,27,0.5) 0%, rgba(17,17,27,0.15) 45%, rgba(17,17,27,0.65) 100%);
+}
+
+/* Subtle studio bounce light behind precision bezel (especially for light/dark theme flips) */
+#ambientGlow {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 68% 62% at 50% 50%, rgba(203,166,247,0.16), transparent 72%);
+}
+
+/* Dual viewport slots (exact 16:9 studio bezel: 1824x1026 centered via 27px/48px inset) */
+.vp-slot {
+  position: absolute; inset: 27px 48px; z-index: 10; display: none; overflow: hidden;
+  border-radius: 14px;
+  background: #181825;
+  border: 1px solid rgba(205,214,244,0.14);
+  box-shadow: 0 32px 84px rgba(0,0,0,0.68);
+}
+.vp-slot.fullbleed {
+  inset: 0; border-radius: 0; border-color: transparent; box-shadow: none;
+}
+.vp-img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  object-fit: cover; transform-origin: 0 0; will-change: transform;
+}
+
+/* Voice left editorial scrim + companion stack (strictly x: 72..830, clear of right drawer >= 1085) */
+#voiceScrim {
+  position: absolute; inset: 0; z-index: 14; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, #11111b 0%, #11111b 43%, rgba(17,17,27,0.92) 48%, rgba(17,17,27,0) 55.5%);
+}
+#voicePanel {
+  position: absolute; left: 72px; top: 0; bottom: 0; width: 748px; z-index: 16;
+  display: none; flex-direction: column; justify-content: center; gap: 28px;
+  pointer-events: none;
+}
+.live-pill {
+  display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(30,30,46,0.88);
+  border: 1px solid rgba(203,166,247,0.32);
+  font-family: 'Geist Mono', monospace; font-size: 15px; font-weight: 500;
+  letter-spacing: 0.08em; color: #cdd6f4;
+}
+.live-dot {
+  width: 9px; height: 9px; border-radius: 999px; background: #a6e3a1;
+  box-shadow: 0 0 0 4px rgba(166,227,161,0.18);
+}
+.mini-eq { display: inline-flex; align-items: center; gap: 3px; height: 16px; margin-left: 4px; }
+.mini-eq span { width: 3px; border-radius: 2px; background: #cba6f7; display: block; }
+#voiceQueryWrap { overflow: hidden; }
+#voiceQuery {
+  font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1.14;
+  color: #cdd6f4;
+}
+#voiceQuery .quote-mark { color: #cba6f7; }
+#voiceToolPill {
+  display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
+  padding: 12px 20px; border-radius: 12px;
+  background: #181825; border: 1px solid rgba(166,227,161,0.34);
+  font-family: 'Geist Mono', monospace; font-size: 18px; color: #cdd6f4;
+}
+.tool-dot { width: 8px; height: 8px; border-radius: 999px; background: #a6e3a1; }
+.tool-fn { color: #a6e3a1; }
+.tool-arg { color: #cba6f7; }
+#voiceGrounding {
+  font-size: 22px; font-weight: 400; color: #a6adc8; letter-spacing: -0.015em;
+}
+
+/* Search Keystroke HUD */
+#searchHud {
+  position: absolute; left: 72px; bottom: 52px; z-index: 18;
+  display: none; align-items: center; gap: 7px;
+  padding: 9px 12px; border-radius: 12px;
+  background: rgba(17,17,27,0.90);
+  border: 1px solid rgba(205,214,244,0.16);
+  backdrop-filter: blur(12px);
+}
+.kcap {
+  min-width: 34px; height: 34px; padding: 0 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px;
+  background: #1e1e2e; border: 1px solid #45475a;
+  box-shadow: 0 3px 0 #11111b;
+  font-family: 'Geist Mono', monospace; font-size: 16px; font-weight: 600;
+  color: #a6adc8;
+}
+.kcap.active {
+  background: rgba(203,166,247,0.16);
+  border-color: #cba6f7;
+  color: #cdd6f4;
+  box-shadow: 0 1px 0 #11111b;
+}
+.kcap.done {
+  background: #252538;
+  border-color: rgba(203,166,247,0.45);
+  color: #cdd6f4;
+}
+.ksep { width: 1px; height: 22px; background: rgba(205,214,244,0.14); margin: 0 2px; }
+
+/* Minimal floating corner badge for live UI scenes */
+.scene-badge {
+  position: absolute; left: 72px; bottom: 52px; z-index: 18;
+  display: none; align-items: center; gap: 10px;
+  padding: 10px 18px; border-radius: 999px;
+  background: rgba(17,17,27,0.86);
+  border: 1px solid rgba(205,214,244,0.14);
+  backdrop-filter: blur(12px);
+  font-size: 17px; font-weight: 500; letter-spacing: -0.015em; color: #cdd6f4;
+}
+.scene-badge .b-dot { width: 8px; height: 8px; border-radius: 999px; background: #cba6f7; }
+.scene-badge .b-muted { color: #a6adc8; font-weight: 400; }
+
+/* Themes Curtain Wipes + 2x2 Mosaic Layer */
+#themeScene {
+  position: absolute; inset: 0; z-index: 20; display: none;
+}
+#themeSingleWrap {
+  position: absolute; inset: 27px 48px; border-radius: 14px; overflow: hidden;
+  border: 1px solid rgba(205,214,244,0.15);
+  box-shadow: 0 32px 84px rgba(0,0,0,0.68);
+  background: #181825;
+}
+.th-slide {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  display: none;
+}
+#wipeDivider {
+  position: absolute; z-index: 25; display: none;
+  background: #cba6f7;
+  box-shadow: 0 0 18px rgba(203,166,247,0.55);
+}
+#themePill {
+  position: absolute; left: 72px; bottom: 52px; z-index: 26;
+  display: none; align-items: center; gap: 12px;
+  padding: 11px 20px; border-radius: 999px;
+  background: rgba(17,17,27,0.9);
+  border: 1px solid rgba(205,214,244,0.16);
+  backdrop-filter: blur(12px);
+  font-size: 19px; font-weight: 500; color: #cdd6f4;
+}
+.swatch-mini {
+  width: 18px; height: 18px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.28);
+}
+
+#themeGrid {
+  position: absolute; inset: 0; z-index: 22; display: none;
+  padding: 36px 56px;
+  align-items: center; justify-content: center;
+}
+.quad-grid {
+  display: grid; grid-template-columns: repeat(2, 876px); grid-template-rows: repeat(2, 493px);
+  gap: 22px;
+}
+.quad-card {
+  position: relative; width: 876px; height: 493px; border-radius: 14px; overflow: hidden;
+  border: 1px solid rgba(205,214,244,0.16);
+  box-shadow: 0 20px 52px rgba(0,0,0,0.55);
+  background: #181825;
+}
+.quad-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.quad-label {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 7px 15px; border-radius: 999px;
+  background: rgba(17,17,27,0.90); border: 1px solid rgba(205,214,244,0.18);
+  font-size: 15px; font-weight: 500; color: #cdd6f4;
+  white-space: nowrap;
+}
+
+/* Title / Interstitial Cards */
+.card-layer {
+  position: absolute; inset: 0; z-index: 30;
+  display: none; flex-direction: column; align-items: center; justify-content: center;
+  padding: 0 120px; text-align: center;
+}
+.mask-line { overflow: hidden; display: inline-block; vertical-align: bottom; padding: 4px 2px; }
+.mask-inner { display: inline-block; will-change: transform, opacity; }
+
+.hero-brand-row {
+  display: flex; align-items: center; justify-content: center; gap: 30px;
+}
+.toggle-wrap {
+  position: relative; width: 120px; height: 68px; flex-shrink: 0;
+}
+.toggle-ring {
+  position: absolute; inset: -4px; border-radius: 999px;
+  border: 2px solid #cba6f7; opacity: 0; pointer-events: none;
+}
+.card-h1 {
+  font-size: 86px; font-weight: 600; letter-spacing: -0.05em; line-height: 1.04; color: #cdd6f4;
+}
+.card-h1 .accent { color: #cba6f7; }
+.card-sub {
+  margin-top: 24px; font-size: 31px; font-weight: 400; letter-spacing: -0.02em; color: #a6adc8;
+}
+
+/* Slash Keycap Prop (Interstitial 1) */
+.slash-prop {
+  position: relative; margin-bottom: 34px;
+  width: 84px; height: 84px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  background: #1e1e2e; border: 1.5px solid #45475a;
+  box-shadow: 0 8px 0 #181825, 0 18px 40px rgba(0,0,0,0.45);
+  font-family: 'Geist Mono', monospace; font-size: 40px; font-weight: 600; color: #cdd6f4;
+}
+.prop-ring {
+  position: absolute; inset: -6px; border-radius: 22px;
+  border: 2px solid #cba6f7; opacity: 0; pointer-events: none;
+}
+
+/* Framework Pills Row (Interstitial 2) */
+.fw-pills {
+  margin-top: 34px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+}
+.fw-pill {
+  padding: 11px 22px; border-radius: 999px;
+  background: #1e1e2e; border: 1px solid #313244;
+  font-size: 20px; font-weight: 500; letter-spacing: -0.015em; color: #bac2de;
+}
+.fw-pill.hi {
+  background: rgba(203,166,247,0.15); border-color: rgba(203,166,247,0.65); color: #cdd6f4;
+}
+
+/* Split Architecture Graphic (Interstitial 3) */
+.split-graphic {
+  margin-top: 38px; position: relative; height: 76px; width: 620px;
+  display: flex; align-items: center; justify-content: center;
+}
+.split-divider {
+  position: absolute; left: 50%; top: 0; width: 2px; height: 76px;
+  margin-left: -1px; background: #cba6f7; transform-origin: top center;
+}
+.split-badge {
+  position: absolute; top: 10px;
+  padding: 14px 28px; border-radius: 12px;
+  background: #1e1e2e; border: 1px solid #45475a;
+  font-size: 24px; font-weight: 600; letter-spacing: -0.025em; color: #cdd6f4;
+  white-space: nowrap;
+}
+.split-badge.left { right: calc(50% + 28px); border-color: rgba(203,166,247,0.55); }
+.split-badge.right { left: calc(50% + 28px); border-color: rgba(137,180,250,0.55); }
+
+/* Voice Prop + 12-Bar Reactive Waveform (Interstitial 4) */
+.voice-hook-prop {
+  display: flex; align-items: center; gap: 22px; margin-bottom: 34px;
+}
+.voice-btn-replica {
+  position: relative; display: inline-flex; align-items: center; gap: 12px;
+  padding: 14px 26px; border-radius: 14px;
+  background: #1e1e2e; border: 1.5px solid #45475a;
+  box-shadow: 0 6px 0 #181825, 0 16px 36px rgba(0,0,0,0.45);
+  font-size: 24px; font-weight: 500; color: #cdd6f4;
+}
+.waveform-12 {
+  display: flex; align-items: center; gap: 6px; height: 52px; padding: 0 8px;
+}
+.waveform-12 span {
+  width: 5px; border-radius: 3px; background: #cba6f7; display: block;
+}
+
+/* Theme Swatch Row (Interstitial 5) */
+.swatch-row {
+  display: flex; align-items: center; gap: 20px; margin-bottom: 34px;
+}
+.swatch-orb {
+  width: 52px; height: 52px; border-radius: 999px;
+  border: 2px solid rgba(205,214,244,0.22);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+}
+
+/* Outro Feature Pills */
+.outro-pills {
+  margin-top: 34px; display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+.outro-pill {
+  padding: 9px 18px; border-radius: 999px;
+  background: rgba(30,30,46,0.86); border: 1px solid rgba(205,214,244,0.14);
+  font-family: 'Geist Mono', monospace; font-size: 16px; color: #bac2de;
+}
+
+/* Final fade curtain */
+#fadeCurtain {
+  position: absolute; inset: 0; z-index: 60; background: #11111b;
+  opacity: 0; pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="skyWrap"><canvas id="skyCanvas"></canvas><div id="skyVignette"></div></div>
+  <div id="ambientGlow"></div>
+
+  <!-- Dual Viewport Slots for Seamless Transitions -->
+  <div id="vpA" class="vp-slot"><img id="imgA" class="vp-img" alt=""></div>
+  <div id="vpB" class="vp-slot"><img id="imgB" class="vp-img" alt=""></div>
+
+  <!-- Voice Editorial Scrim & Companion Callouts -->
+  <div id="voiceScrim"></div>
+  <div id="voicePanel">
+    <div class="live-pill" id="voiceStatusPill">
+      <span class="live-dot"></span>
+      <span>LIVE · GROK VOICE</span>
+      <span class="mini-eq" id="voiceEq">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </span>
+    </div>
+    <div id="voiceQueryWrap">
+      <div id="voiceQuery"><span class="quote-mark">“</span>What does account management require?<span class="quote-mark">”</span></div>
+    </div>
+    <div id="voiceToolPill">
+      <span class="tool-dot"></span>
+      <span><span class="tool-fn">get_control_context</span>(<span class="tool-arg">"AC-2"</span>)</span>
+    </div>
+    <div id="voiceGrounding">Grounded in NIST SP 800-53 Rev 5</div>
+  </div>
+
+  <!-- Search Keystroke HUD -->
+  <div id="searchHud">
+    <div class="kcap" data-key="/">/</div>
+    <div class="ksep"></div>
+    <div class="kcap" data-key="A">A</div>
+    <div class="kcap" data-key="C">C</div>
+    <div class="kcap" data-key="-">-</div>
+    <div class="kcap" data-key="2">2</div>
+    <div class="ksep"></div>
+    <div class="kcap" data-key="enter">↵</div>
+  </div>
+
+  <!-- Minimal Corner Context Badge -->
+  <div id="sceneBadge" class="scene-badge">
+    <span class="b-dot"></span>
+    <span id="badgeMain"></span>
+    <span class="b-muted" id="badgeSub"></span>
+  </div>
+
+  <!-- Scene 6: Theme Curtain Wipes & 2x2 Quad Mosaic -->
+  <div id="themeScene">
+    <div id="themeSingleWrap">
+      <img id="th0" class="th-slide" src="assets/themes/Catppuccin_Mocha.png" alt="">
+      <img id="th1" class="th-slide" src="assets/themes/Clean_Light.png" alt="">
+      <img id="th2" class="th-slide" src="assets/themes/Dark_Monochrome.png" alt="">
+      <img id="th3" class="th-slide" src="assets/themes/Black_White.png" alt="">
+      <div id="wipeDivider"></div>
+    </div>
+    <div id="themePill">
+      <span class="swatch-mini" id="themePillSwatch"></span>
+      <span id="themePillName">Catppuccin Mocha</span>
+    </div>
+    <div id="themeGrid">
+      <div class="quad-grid" id="quadGrid">
+        <div class="quad-card" data-q="0">
+          <img src="assets/themes/Catppuccin_Mocha.png" alt="">
+          <div class="quad-label"><span class="swatch-mini" style="background:linear-gradient(135deg,#1e1e2e 50%,#cba6f7 50%)"></span>Catppuccin Mocha</div>
+        </div>
+        <div class="quad-card" data-q="1">
+          <img src="assets/themes/Clean_Light.png" alt="">
+          <div class="quad-label"><span class="swatch-mini" style="background:linear-gradient(135deg,#ffffff 50%,#1d4ed8 50%)"></span>Clean Light</div>
+        </div>
+        <div class="quad-card" data-q="2">
+          <img src="assets/themes/Dark_Monochrome.png" alt="">
+          <div class="quad-label"><span class="swatch-mini" style="background:linear-gradient(135deg,#09090b 50%,#fafafa 50%)"></span>Dark Monochrome</div>
+        </div>
+        <div class="quad-card" data-q="3">
+          <img src="assets/themes/Black_White.png" alt="">
+          <div class="quad-label"><span class="swatch-mini" style="background:linear-gradient(135deg,#ffffff 50%,#111113 50%)"></span>Black &amp; White</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title / Interstitial Cards -->
+  <div id="cardLayer" class="card-layer"></div>
+
+  <div id="fadeCurtain"></div>
+</div>
+
+<script>
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const mix = (a, b, u) => a + (b - a) * u;
+
+function bez(x1, y1, x2, y2) {
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0, hi = 1, u = 0.5;
+    for (let i = 0; i < 36; i++) {
+      u = (lo + hi) * 0.5;
+      const cx = 3 * u * (1 - u) ** 2 * x1 + 3 * u * u * (1 - u) * x2 + u ** 3;
+      if (cx < x) lo = u;
+      else hi = u;
+    }
+    return 3 * u * (1 - u) ** 2 * y1 + 3 * u * u * (1 - u) * y2 + u ** 3;
+  };
+}
+const easeOut = bez(0.23, 1, 0.32, 1);
+const easeInOut = bez(0.77, 0, 0.175, 1);
+const easeDrawer = bez(0.32, 0.72, 0, 1);
+
+function spring(dt, { stiffness = 320, damping = 22, mass = 1 } = {}) {
+  if (dt <= 0) return 0;
+  if (dt > 1.8) return 1;
+  const w0 = Math.sqrt(stiffness / mass);
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  if (zeta < 1) {
+    const wd = w0 * Math.sqrt(1 - zeta * zeta);
+    return 1 - Math.exp(-zeta * w0 * dt) * (Math.cos(wd * dt) + (zeta / Math.sqrt(1 - zeta * zeta)) * Math.sin(wd * dt));
+  }
+  return 1 - Math.exp(-w0 * dt) * (1 + w0 * dt);
+}
+
+function mixHex(h1, h2, u) {
+  const c1 = parseInt(h1.slice(1), 16), c2 = parseInt(h2.slice(1), 16);
+  const r = Math.round(mix((c1 >> 16) & 255, (c2 >> 16) & 255, u));
+  const g = Math.round(mix((c1 >> 8) & 255, (c2 >> 8) & 255, u));
+  const b = Math.round(mix(c1 & 255, c2 & 255, u));
+  return `rgb(${r},${g},${b})`;
+}
+
+// Musical timing constants (152 BPM, drop at 3.00s)
+const BEAT = 0.3947392;
+const BAR = 4 * BEAT; // 1.5789568s
+const DROP = 3.0;
+const bar = (n) => DROP + n * BAR;
+const DURATION = bar(27); // 45.6318s
+
+const CLIPS = {};
+const SKIES = {};
+let AUDIO_ENV = null;
+
+function envAt(t) {
+  if (!AUDIO_ENV) return { bass: 0, energy: 0 };
+  const idx = clamp(t * AUDIO_ENV.fps, 0, AUDIO_ENV.bass.length - 1);
+  const i0 = Math.floor(idx), i1 = Math.min(AUDIO_ENV.bass.length - 1, i0 + 1);
+  const f = idx - i0;
+  return {
+    bass: mix(AUDIO_ENV.bass[i0], AUDIO_ENV.bass[i1], f),
+    energy: mix(AUDIO_ENV.energy[i0], AUDIO_ENV.energy[i1], f),
+  };
+}
+
+function frameFromMap(clipName, mapPoints, localT) {
+  const clip = CLIPS[clipName];
+  let srcT = mapPoints[mapPoints.length - 1][1];
+  if (localT <= mapPoints[0][0]) srcT = mapPoints[0][1];
+  else {
+    for (let i = 1; i < mapPoints.length; i++) {
+      const [la, sa] = mapPoints[i - 1], [lb, sb] = mapPoints[i];
+      if (localT <= lb) {
+        srcT = sa + ((sb - sa) * (localT - la)) / (lb - la);
+        break;
+      }
+    }
+  }
+  const frames = clip.frames;
+  let lo = 0, hi = frames.length - 1;
+  while (lo < hi) {
+    const m = (lo + hi + 1) >> 1;
+    if (frames[m][1] <= srcT) lo = m;
+    else hi = m - 1;
+  }
+  return { src: 'assets/' + frames[lo][0], srcT };
+}
+
+async function setImgCached(imgEl, src) {
+  if (imgEl.dataset.src === src) return;
+  imgEl.dataset.src = src;
+  imgEl.src = src;
+  try { await imgEl.decode(); } catch {}
+}
+
+// Dithered Sky Renderer
+let skyOff = null, skyOffCtx = null, skyMainCtx = null, lastSkyKey = '';
+function renderSky(sheetName, t, opacity, boost = 0) {
+  const wrap = document.getElementById('skyWrap');
+  if (opacity <= 0.005 || !SKIES[sheetName]) {
+    wrap.style.opacity = '0';
+    return;
+  }
+  wrap.style.opacity = String(opacity);
+  const sheet = SKIES[sheetName];
+  const cols = 8, rows = 9, cw = sheet.naturalWidth / cols, ch = sheet.naturalHeight / rows;
+  const frame = Math.floor(t * 14) % 72;
+  const key = `${sheetName}:${frame}`;
+  if (key === lastSkyKey) return;
+  lastSkyKey = key;
+
+  if (!skyOff || skyOff.width !== cw || skyOff.height !== ch) {
+    skyOff = document.createElement('canvas');
+    skyOff.width = cw;
+    skyOff.height = ch;
+    skyOffCtx = skyOff.getContext('2d');
+  }
+  const main = document.getElementById('skyCanvas');
+  if (!skyMainCtx) {
+    main.width = 1920;
+    main.height = 1080;
+    skyMainCtx = main.getContext('2d');
+  }
+
+  const sx = (frame % cols) * cw;
+  const sy = Math.floor(frame / cols) * ch;
+  skyOffCtx.globalCompositeOperation = 'copy';
+  skyOffCtx.drawImage(sheet, sx, sy, cw, ch, 0, 0, cw, ch);
+  skyOffCtx.globalCompositeOperation = 'source-in';
+  skyOffCtx.fillStyle = boost > 0.35 ? '#d8b9ff' : '#cba6f7';
+  skyOffCtx.fillRect(0, 0, cw, ch);
+
+  skyMainCtx.clearRect(0, 0, 1920, 1080);
+  skyMainCtx.imageSmoothingEnabled = false;
+  // Cover-fit canvas maintaining aspect ratio anchored at 50% 65%
+  const scale = Math.max(1920 / cw, 1080 / ch);
+  const dw = cw * scale, dh = ch * scale;
+  const dx = (1920 - dw) * 0.5, dy = (1080 - dh) * 0.65;
+  skyMainCtx.drawImage(skyOff, dx, dy, dw, dh);
+}
+
+function toggleSvgHtml(uid, flipProgress, ringProgress) {
+  const trackColor = mixHex('#313244', '#cba6f7', clamp(flipProgress, 0, 1));
+  const thumbColor = mixHex('#cdd6f4', '#1e1e2e', clamp(flipProgress, 0, 1));
+  const cx = mix(34, 86, flipProgress);
+  const ringScale = 1 + ringProgress * 0.45;
+  const ringOpacity = ringProgress > 0 && ringProgress < 1 ? (1 - ringProgress) * 0.65 : 0;
+  return `
+    <div class="toggle-wrap">
+      <div class="toggle-ring" style="transform:scale(${ringScale});opacity:${ringOpacity}"></div>
+      <svg width="120" height="68" viewBox="0 0 120 68" fill="none">
+        <rect x="2" y="2" width="116" height="64" rx="32" fill="${trackColor}" stroke="rgba(205,214,244,0.16)" stroke-width="2"/>
+        <circle cx="${cx.toFixed(2)}" cy="34" r="22" fill="${thumbColor}"/>
+      </svg>
+    </div>
+  `;
+}
+
+function maskedWordsHtml(words, localT, baseDelay, stepGap, duration = 0.48, pxY = 108) {
+  return words.map((w, i) => {
+    // shrinking-gap stagger
+    const delay = baseDelay + i * stepGap * Math.pow(0.84, i);
+    const u = easeOut(prog(localT, delay, delay + duration));
+    const ty = (1 - u) * pxY;
+    const htmlWord = w === 'myctrl.tools' ? 'myctrl<span class="accent">.tools</span>' : w;
+    return `<span class="mask-line"><span class="mask-inner" style="transform:translateY(${ty.toFixed(2)}%);opacity:${clamp(u * 1.4)}">${htmlWord}</span></span>`;
+  }).join(' ');
+}
+
+function transformOriginScale(imgEl, sc, fx = 0.5, fy = 0.5, w = 1872, h = 1032) {
+  const ox = fx * w, oy = fy * h;
+  imgEl.style.transform = `translate(${(ox - ox * sc).toFixed(2)}px, ${(oy - oy * sc).toFixed(2)}px) scale(${sc.toFixed(4)})`;
+}
+
+// Scene maps calibrated from QA capture audits
+const HERO_MAP = [[0, 0.25], [2.4, 2.95], [4.74, 5.26]];
+const SEARCH_MAP = [[0, 1.50], [0.70, 2.38], [1.55, 3.10], [2.00, 3.47], [2.60, 4.10], [3.05, 4.42], [4.74, 5.50]];
+const CONTROL_MAP = [[0, 0.25], [3.16, 4.20]];
+const EXPLORE_MAP = [[0, 0.25], [4.74, 4.95]];
+const VOICE_MAP = [
+  [0, 2.30],
+  [1.90, 4.40],
+  [3.10, 6.65],
+  [3.90, 7.55],
+  [4.50, 8.05],
+  [5.40, 8.95],
+  [6.10, 9.54],
+  [9.47, 12.70],
+];
+
+const THEME_META = [
+  { name: 'Catppuccin Mocha', swatch: 'linear-gradient(135deg,#1e1e2e 50%,#cba6f7 50%)', glow: 'rgba(203,166,247,0.18)', accent: '#cba6f7' },
+  { name: 'Clean Light', swatch: 'linear-gradient(135deg,#ffffff 50%,#1d4ed8 50%)', glow: 'rgba(137,180,250,0.22)', accent: '#1d4ed8' },
+  { name: 'Dark Monochrome', swatch: 'linear-gradient(135deg,#09090b 50%,#fafafa 50%)', glow: 'rgba(250,250,250,0.12)', accent: '#fafafa' },
+  { name: 'Black & White', swatch: 'linear-gradient(135deg,#ffffff 50%,#111113 50%)', glow: 'rgba(205,214,244,0.20)', accent: '#111113' },
+];
+
+async function renderAt(t) {
+  const vpA = document.getElementById('vpA');
+  const vpB = document.getElementById('vpB');
+  const imgA = document.getElementById('imgA');
+  const imgB = document.getElementById('imgB');
+  const cardLayer = document.getElementById('cardLayer');
+  const voiceScrim = document.getElementById('voiceScrim');
+  const voicePanel = document.getElementById('voicePanel');
+  const searchHud = document.getElementById('searchHud');
+  const sceneBadge = document.getElementById('sceneBadge');
+  const themeScene = document.getElementById('themeScene');
+  const ambientGlow = document.getElementById('ambientGlow');
+  const fadeCurtain = document.getElementById('fadeCurtain');
+
+  // Reset per-frame layer visibility
+  vpA.style.display = 'none'; vpA.className = 'vp-slot'; vpA.style.clipPath = ''; vpA.style.transform = ''; vpA.style.opacity = '1'; vpA.style.zIndex = '10';
+  vpB.style.display = 'none'; vpB.className = 'vp-slot'; vpB.style.clipPath = ''; vpB.style.transform = ''; vpB.style.opacity = '1'; vpB.style.zIndex = '11';
+  cardLayer.style.display = 'none'; cardLayer.style.clipPath = ''; cardLayer.style.transform = ''; cardLayer.style.opacity = '1'; cardLayer.style.zIndex = '30'; cardLayer.style.background = 'transparent';
+  voiceScrim.style.opacity = '0';
+  voicePanel.style.display = 'none';
+  searchHud.style.display = 'none';
+  sceneBadge.style.display = 'none';
+  themeScene.style.display = 'none';
+  ambientGlow.style.opacity = '0';
+  fadeCurtain.style.opacity = '0';
+
+  const env = envAt(t);
+  let skySheet = null, skyOpacity = 0;
+  const decodeWait = [];
+
+  // Helper to configure Scene 1 Hero on a slot
+  const drawHero = (slot, img, localT, fullbleedAmount) => {
+    slot.style.display = 'block';
+    const insV = (1 - fullbleedAmount) * 27;
+    const insH = (1 - fullbleedAmount) * 48;
+    const rad = (1 - fullbleedAmount) * 14;
+    slot.style.inset = `${insV.toFixed(2)}px ${insH.toFixed(2)}px`;
+    slot.style.borderRadius = `${rad.toFixed(2)}px`;
+    slot.style.borderColor = `rgba(205,214,244,${((1 - fullbleedAmount) * 0.14).toFixed(3)})`;
+    const { src } = frameFromMap('hero', HERO_MAP, localT);
+    decodeWait.push(setImgCached(img, src));
+    const sc = mix(1.0, 1.04, prog(localT, 0, bar(3) - bar(0)));
+    transformOriginScale(img, sc, 0.5, 0.45, 1920 - insH * 2, 1080 - insV * 2);
+  };
+
+  // ------------------------------------------------------------------
+  // 0. COLD OPEN (0.00s .. 3.00s) + DROP IRIS INTO SCENE 1
+  // ------------------------------------------------------------------
+  if (t < bar(0)) {
+    skySheet = 'nebula-veil';
+    skyOpacity = 0.20 + env.energy * 0.04;
+    cardLayer.style.display = 'flex';
+
+    const enterS = spring(t - 0.18, { stiffness: 300, damping: 22 });
+    const flipS = spring(t - 1.08, { stiffness: 360, damping: 20 });
+    const ringP = prog(t, 1.08, 1.52);
+    const shiftU = easeOut(prog(t, 1.12, 1.46));
+    const compU = easeInOut(prog(t, 2.66, 2.94));
+    const scaleCard = mix(0.90, 1.0, clamp(enterS, 0, 1.06)) * mix(1.0, 0.975, compU);
+
+    const headHtml = maskedWordsHtml(['The', 'new', 'myctrl.tools'], t, 1.36, 0.065, 0.45);
+    const subU = easeOut(prog(t, 1.62, 2.08));
+    const subTy = (1 - subU) * 14;
+
+    // Smoothly translate toggle from centered to beside headline
+    const toggleShiftX = (1 - shiftU) * 395;
+    const textOpacity = easeOut(prog(t, 1.34, 1.48));
+
+    cardLayer.innerHTML = `
+      <div style="transform:scale(${scaleCard.toFixed(4)})">
+        <div class="hero-brand-row">
+          <div style="transform:translateX(${toggleShiftX.toFixed(1)}px)">
+            ${toggleSvgHtml('intro', flipS, ringP)}
+          </div>
+          <div class="card-h1" style="opacity:${textOpacity.toFixed(3)}">${headHtml}</div>
+        </div>
+        <div class="card-sub" style="opacity:${subU.toFixed(3)};transform:translateY(${subTy.toFixed(1)}px)">
+          An open-source reference for security controls.
+        </div>
+      </div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 1. SCENE 1: HOMEPAGE + SKY SWITCH + SCROLL (bar(0) 3.00s .. bar(3) 7.74s)
+  // ------------------------------------------------------------------
+  else if (t < bar(3)) {
+    const local = t - bar(0);
+    const irisU = easeOut(prog(local, 0, 0.34));
+    const settleU = easeInOut(prog(local, 0.58, 1.25));
+    const fullbleedAmt = 1 - settleU;
+
+    drawHero(vpA, imgA, local, fullbleedAmt);
+
+    if (irisU < 1) {
+      // Underlying intro lingers cleanly behind iris expansion
+      skySheet = 'nebula-veil'; skyOpacity = 0.2;
+      cardLayer.style.display = 'flex';
+      cardLayer.style.zIndex = '5';
+      cardLayer.innerHTML = `
+        <div class="hero-brand-row">
+          ${toggleSvgHtml('intro', 1, 0)}
+          <div class="card-h1">The new myctrl<span class="accent">.tools</span></div>
+        </div>
+        <div class="card-sub">An open-source reference for security controls.</div>
+      `;
+      const ix = mix(10, 0, irisU);
+      const iy = mix(38, 0, irisU);
+      const ir = mix(24, 0, irisU);
+      vpA.style.clipPath = `inset(${iy.toFixed(2)}% ${ix.toFixed(2)}% ${iy.toFixed(2)}% ${ix.toFixed(2)}% round ${ir.toFixed(1)}px)`;
+    }
+
+    // Minimal context badge enters cleanly after frame settles
+    const bU = easeOut(prog(local, 0.85, 1.25));
+    if (bU > 0.01) {
+      sceneBadge.style.display = 'inline-flex';
+      sceneBadge.style.opacity = String(bU);
+      sceneBadge.style.transform = `translateY(${((1 - bU) * 10).toFixed(1)}px)`;
+      document.getElementById('badgeMain').textContent = 'myctrl.tools';
+      document.getElementById('badgeSub').textContent = '· Live cosmic sky & new UI';
+    }
+  }
+  // ------------------------------------------------------------------
+  // 2. INTERSTITIAL 1: SEARCH (bar(3) 7.74s .. bar(4) 9.32s)
+  // ------------------------------------------------------------------
+  else if (t < bar(4)) {
+    const local = t - bar(3);
+    skySheet = 'nebula-veil';
+    skyOpacity = 0.16 + env.energy * 0.04;
+
+    const wipeIn = easeDrawer(prog(local, 0, 0.28));
+    if (wipeIn < 1) {
+      drawHero(vpA, imgA, bar(3) - bar(0), 0);
+    }
+
+    cardLayer.style.display = 'flex';
+    cardLayer.style.background = '#11111b';
+    cardLayer.style.clipPath = wipeIn < 1 ? `inset(${((1 - wipeIn) * 100).toFixed(2)}% 0 0 0)` : '';
+
+    // Tactile "/" keycap pops in and depresses on beat 2 (0.395s)
+    const popS = spring(local - 0.08, { stiffness: 340, damping: 21 });
+    const pressDown = prog(local, 0.36, 0.45) * (1 - prog(local, 0.56, 0.72));
+    const keyTy = pressDown * 5;
+    const keySc = mix(0.9, 1.0, clamp(popS, 0, 1.06)) * (1 - pressDown * 0.06);
+    const keyGlow = pressDown > 0.15;
+    const ringP = prog(local, 0.38, 0.78);
+    const ringOp = ringP > 0 && ringP < 1 ? (1 - ringP) * 0.7 : 0;
+
+    const headHtml = maskedWordsHtml(['Search', 'every', 'framework'], local, 0.14, 0.055, 0.42);
+    const subU = easeOut(prog(local, 0.28, 0.68));
+
+    cardLayer.innerHTML = `
+      <div class="slash-prop" style="transform:translateY(${keyTy.toFixed(1)}px) scale(${keySc.toFixed(4)});opacity:${clamp(popS * 1.5)};border-color:${keyGlow ? '#cba6f7' : '#45475a'};color:${keyGlow ? '#cba6f7' : '#cdd6f4'}">
+        <div class="prop-ring" style="transform:scale(${(1 + ringP * 0.45).toFixed(3)});opacity:${ringOp.toFixed(3)}"></div>
+        /
+      </div>
+      <div class="card-h1">${headHtml}</div>
+      <div class="card-sub" style="opacity:${subU.toFixed(3)};transform:translateY(${((1 - subU) * 10).toFixed(1)}px)">
+        80+ security standards, indexed locally
+      </div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 3. SCENE 2: COMMAND SEARCH + KEYSTROKE HUD (bar(4) 9.32s .. bar(7) 14.05s)
+  // ------------------------------------------------------------------
+  else if (t < bar(7)) {
+    const local = t - bar(4);
+    const wipeU = easeDrawer(prog(local, 0, 0.24));
+
+    if (wipeU < 1) {
+      cardLayer.style.display = 'flex';
+      cardLayer.style.background = '#11111b';
+      cardLayer.style.zIndex = '8';
+      cardLayer.innerHTML = `
+        <div class="slash-prop">/</div>
+        <div class="card-h1">Search every framework</div>
+        <div class="card-sub">80+ security standards, indexed locally</div>
+      `;
+    }
+
+    vpA.style.display = 'block';
+    vpA.style.inset = '27px 48px';
+    if (wipeU < 1) {
+      vpA.style.clipPath = `inset(${((1 - wipeU) * 100).toFixed(2)}% 0 0 0 round 14px)`;
+    }
+    const { src } = frameFromMap('search', SEARCH_MAP, local);
+    decodeWait.push(setImgCached(imgA, src));
+
+    // Smooth camera zoom onto command dialog (keeps search input + AC-2 results cleanly framed)
+    const zoomU = easeInOut(prog(local, 0.65, 1.35));
+    const sc = 1 + 0.34 * zoomU;
+    transformOriginScale(imgA, sc, 0.50, 0.16, 1824, 1026);
+
+    // Tactile Keystroke HUD synced with SEARCH_MAP timestamps
+    const hudU = easeOut(prog(local, 0.35, 0.72));
+    if (hudU > 0.01) {
+      searchHud.style.display = 'flex';
+      searchHud.style.opacity = String(hudU);
+      searchHud.style.transform = `translateY(${((1 - hudU) * 12).toFixed(1)}px)`;
+
+      const keySchedule = {
+        '/': [0.50, 0.85],
+        'A': [1.52, 1.85],
+        'C': [1.98, 2.30],
+        '-': [2.58, 2.90],
+        '2': [3.03, 3.38],
+        'enter': [3.75, 4.35],
+      };
+      searchHud.querySelectorAll('.kcap').forEach((el) => {
+        const [a, b] = keySchedule[el.dataset.key];
+        const isActive = local >= a && local < b;
+        const isDone = local >= b;
+        el.className = 'kcap' + (isActive ? ' active' : isDone ? ' done' : '');
+        el.style.transform = isActive ? 'translateY(2px) scale(0.93)' : 'none';
+      });
+    }
+  }
+  // ------------------------------------------------------------------
+  // 4. INTERSTITIAL 2: CONTROL REFERENCE + STAGGERED PILLS (bar(7) 14.05s .. bar(8) 15.63s)
+  // ------------------------------------------------------------------
+  else if (t < bar(8)) {
+    const local = t - bar(7);
+    skySheet = 'nebula-veil';
+    skyOpacity = 0.15;
+
+    const wipeU = easeDrawer(prog(local, 0, 0.24));
+    if (wipeU < 1) {
+      vpA.style.display = 'block';
+      vpA.style.inset = '27px 48px';
+      const { src } = frameFromMap('search', SEARCH_MAP, bar(7) - bar(4));
+      decodeWait.push(setImgCached(imgA, src));
+      transformOriginScale(imgA, 1.34, 0.50, 0.16, 1824, 1026);
+      searchHud.style.display = 'flex';
+      searchHud.style.opacity = String(1 - wipeU);
+    }
+
+    cardLayer.style.display = 'flex';
+    cardLayer.style.background = '#11111b';
+    cardLayer.style.clipPath = wipeU < 1 ? `inset(0 0 0 ${((1 - wipeU) * 100).toFixed(2)}%)` : '';
+
+    const headHtml = maskedWordsHtml(['Read', 'any', 'control'], local, 0.08, 0.055, 0.42);
+    const pills = [
+      { label: 'NIST 800-53', hi: true },
+      { label: 'FedRAMP 20x', hi: false },
+      { label: 'CMMC v2', hi: false },
+      { label: 'NIST CSF 2.0', hi: false },
+      { label: 'OWASP', hi: false },
+      { label: 'EU AI Act', hi: false },
+    ];
+    const delays = [0.20, 0.245, 0.28, 0.31, 0.335, 0.355];
+    const pillsHtml = pills.map((p, i) => {
+      const u = easeOut(prog(local, delays[i], delays[i] + 0.32));
+      const sc = mix(0.92, 1.0, u);
+      const ty = (1 - u) * 12;
+      return `<div class="fw-pill ${p.hi ? 'hi' : ''}" style="opacity:${u.toFixed(3)};transform:translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})">${p.label}</div>`;
+    }).join('');
+
+    cardLayer.innerHTML = `
+      <div class="card-h1">${headHtml}</div>
+      <div class="fw-pills">${pillsHtml}</div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 5. SCENE 3: CONTROL DETAIL AC-2 (bar(8) 15.63s .. bar(10) 18.79s)
+  // ------------------------------------------------------------------
+  else if (t < bar(10)) {
+    const local = t - bar(8);
+    const wipeU = easeDrawer(prog(local, 0, 0.25));
+    if (wipeU < 1) {
+      cardLayer.style.display = 'flex';
+      cardLayer.style.background = '#11111b';
+      cardLayer.style.zIndex = '8';
+      cardLayer.innerHTML = `
+        <div class="card-h1">Read any control</div>
+        <div class="fw-pills">
+          <div class="fw-pill hi">NIST 800-53</div>
+          <div class="fw-pill">FedRAMP 20x</div>
+          <div class="fw-pill">CMMC v2</div>
+          <div class="fw-pill">NIST CSF 2.0</div>
+          <div class="fw-pill">OWASP</div>
+          <div class="fw-pill">EU AI Act</div>
+        </div>
+      `;
+    }
+
+    vpA.style.display = 'block';
+    vpA.style.inset = '27px 48px';
+    if (wipeU < 1) {
+      vpA.style.clipPath = `inset(0 0 0 ${((1 - wipeU) * 100).toFixed(2)}% round 14px)`;
+    }
+    const { src } = frameFromMap('control', CONTROL_MAP, local);
+    decodeWait.push(setImgCached(imgA, src));
+    const sc = mix(1.0, 1.05, prog(local, 0, bar(10) - bar(8)));
+    transformOriginScale(imgA, sc, 0.45, 0.38, 1824, 1026);
+
+    const bU = easeOut(prog(local, 0.35, 0.72));
+    if (bU > 0.01) {
+      sceneBadge.style.display = 'inline-flex';
+      sceneBadge.style.opacity = String(bU);
+      sceneBadge.style.transform = `translateY(${((1 - bU) * 10).toFixed(1)}px)`;
+      document.getElementById('badgeMain').textContent = 'NIST SP 800-53 · AC-2';
+      document.getElementById('badgeSub').textContent = 'Account Management';
+    }
+  }
+  // ------------------------------------------------------------------
+  // 6. INTERSTITIAL 3: COMPARE SPLIT + DOUBLE-DOOR PREP (bar(10) 18.79s .. bar(11) 20.37s)
+  // ------------------------------------------------------------------
+  else if (t < bar(11)) {
+    const local = t - bar(10);
+    const total = bar(11) - bar(10);
+    skySheet = 'nebula-veil';
+    skyOpacity = 0.14;
+
+    const wipeU = easeDrawer(prog(local, 0, 0.22));
+    if (wipeU < 1) {
+      vpA.style.display = 'block';
+      vpA.style.inset = '27px 48px';
+      const { src } = frameFromMap('control', CONTROL_MAP, bar(10) - bar(8));
+      decodeWait.push(setImgCached(imgA, src));
+      transformOriginScale(imgA, 1.05, 0.45, 0.38, 1824, 1026);
+    }
+
+    cardLayer.style.display = 'flex';
+    cardLayer.style.background = '#11111b';
+    cardLayer.style.clipPath = wipeU < 1 ? `inset(0 ${((1 - wipeU) * 100).toFixed(2)}% 0 0)` : '';
+
+    const headHtml = maskedWordsHtml(['Compare', 'side', 'by', 'side'], local, 0.06, 0.048, 0.38);
+    const divU = easeOut(prog(local, 0.20, 0.44));
+    const pillU = easeOut(prog(local, 0.30, 0.66));
+    const slidePx = (1 - pillU) * 44;
+
+    // Double-door split reveal starting right before bar(11) (last 0.28s)
+    const doorU = easeInOut(prog(local, total - 0.28, total));
+    if (doorU > 0.005) {
+      vpB.style.display = 'block';
+      vpB.style.inset = '27px 48px';
+      vpB.style.zIndex = '40';
+      const { src } = frameFromMap('explore', EXPLORE_MAP, 0);
+      decodeWait.push(setImgCached(imgB, src));
+      const pad = ((1 - doorU) * 50).toFixed(2);
+      vpB.style.clipPath = `inset(0 ${pad}% 0 ${pad}% round 14px)`;
+    }
+
+    cardLayer.innerHTML = `
+      <div class="card-h1">${headHtml}</div>
+      <div class="split-graphic">
+        <div class="split-divider" style="transform:scaleY(${divU.toFixed(4)})"></div>
+        <div class="split-badge left" style="opacity:${pillU.toFixed(3)};transform:translateX(${slidePx.toFixed(1)}px)">NIST 800-53</div>
+        <div class="split-badge right" style="opacity:${pillU.toFixed(3)};transform:translateX(${(-slidePx).toFixed(1)}px)">FedRAMP</div>
+      </div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 7. SCENE 4: FRAMEWORK COMPARISON — GRC EXPLORER (bar(11) 20.37s .. bar(14) 25.11s)
+  // ------------------------------------------------------------------
+  else if (t < bar(14)) {
+    const local = t - bar(11);
+    vpA.style.display = 'block';
+    vpA.style.inset = '27px 48px';
+    const { src } = frameFromMap('explore', EXPLORE_MAP, local);
+    decodeWait.push(setImgCached(imgA, src));
+    const sc = mix(1.0, 1.065, prog(local, 0, bar(14) - bar(11)));
+    transformOriginScale(imgA, sc, 0.50, 0.42, 1824, 1026);
+
+    const bU = easeOut(prog(local, 0.35, 0.72));
+    if (bU > 0.01) {
+      sceneBadge.style.display = 'inline-flex';
+      sceneBadge.style.opacity = String(bU);
+      sceneBadge.style.transform = `translateY(${((1 - bU) * 10).toFixed(1)}px)`;
+      document.getElementById('badgeMain').textContent = 'GRC Explorer';
+      document.getElementById('badgeSub').textContent = '· Side-by-side overlap & crosswalks';
+    }
+  }
+  // ------------------------------------------------------------------
+  // 8. INTERSTITIAL 4: VOICE MODE HOOK + WAVEFORM (bar(14) 25.11s .. bar(15) 26.68s)
+  // ------------------------------------------------------------------
+  else if (t < bar(15)) {
+    const local = t - bar(14);
+    skySheet = 'whirlpool';
+    skyOpacity = 0.18 + env.energy * 0.05;
+
+    const wipeU = easeDrawer(prog(local, 0, 0.24));
+    if (wipeU < 1) {
+      vpA.style.display = 'block';
+      vpA.style.inset = '27px 48px';
+      const { src } = frameFromMap('explore', EXPLORE_MAP, bar(14) - bar(11));
+      decodeWait.push(setImgCached(imgA, src));
+      transformOriginScale(imgA, 1.065, 0.50, 0.42, 1824, 1026);
+    }
+
+    cardLayer.style.display = 'flex';
+    cardLayer.style.background = '#11111b';
+    cardLayer.style.clipPath = wipeU < 1 ? `inset(${((1 - wipeU) * 100).toFixed(2)}% 0 0 0)` : '';
+
+    const btnS = spring(local - 0.08, { stiffness: 340, damping: 21 });
+    const clickP = prog(local, 0.36, 0.45) * (1 - prog(local, 0.55, 0.70));
+    const ringP = prog(local, 0.38, 0.80);
+    const ringOp = ringP > 0 && ringP < 1 ? (1 - ringP) * 0.75 : 0;
+    const waveOpen = easeOut(prog(local, 0.36, 0.65));
+
+    const barsHtml = Array.from({ length: 12 }, (_, idx) => {
+      const h = (10 + 38 * Math.abs(Math.sin(t * 7.5 + idx * 0.65)) * (0.45 + 0.55 * env.bass)) * waveOpen;
+      return `<span style="height:${Math.max(4, h).toFixed(1)}px;opacity:${(0.45 + 0.55 * waveOpen).toFixed(2)}"></span>`;
+    }).join('');
+
+    const headHtml = maskedWordsHtml(['Ask', 'out', 'loud'], local, 0.14, 0.055, 0.42);
+    const subU = easeOut(prog(local, 0.30, 0.72));
+
+    cardLayer.innerHTML = `
+      <div class="voice-hook-prop">
+        <div class="voice-btn-replica" style="transform:translateY(${(clickP * 4).toFixed(1)}px) scale(${(mix(0.9, 1, clamp(btnS, 0, 1.06)) * (1 - clickP * 0.05)).toFixed(4)});opacity:${clamp(btnS * 1.4)};border-color:${clickP > 0.1 ? '#cba6f7' : '#45475a'}">
+          <div class="prop-ring" style="border-radius:16px;transform:scale(${(1 + ringP * 0.45).toFixed(3)});opacity:${ringOp.toFixed(3)}"></div>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#cba6f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+          <span>Voice</span>
+        </div>
+        <div class="waveform-12" style="opacity:${waveOpen.toFixed(3)}">${barsHtml}</div>
+      </div>
+      <div class="card-h1">${headHtml}</div>
+      <div class="card-sub" style="opacity:${subU.toFixed(3)};transform:translateY(${((1 - subU) * 10).toFixed(1)}px)">
+        Grok Voice · OpenAI Realtime · Gemini Live
+      </div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 9. SCENE 5: LIVE GROK VOICE SESSION CLIMAX (bar(15) 26.68s .. bar(21) 36.16s)
+  // ------------------------------------------------------------------
+  else if (t < bar(21)) {
+    const local = t - bar(15);
+    const wipeU = easeDrawer(prog(local, 0, 0.25));
+    if (wipeU < 1) {
+      cardLayer.style.display = 'flex';
+      cardLayer.style.background = '#11111b';
+      cardLayer.style.zIndex = '8';
+      const barsHtml = Array.from({ length: 12 }, (_, idx) => {
+        const h = 10 + 38 * Math.abs(Math.sin(t * 7.5 + idx * 0.65)) * (0.45 + 0.55 * env.bass);
+        return `<span style="height:${Math.max(4, h).toFixed(1)}px"></span>`;
+      }).join('');
+      cardLayer.innerHTML = `
+        <div class="voice-hook-prop">
+          <div class="voice-btn-replica">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#cba6f7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <span>Voice</span>
+          </div>
+          <div class="waveform-12">${barsHtml}</div>
+        </div>
+        <div class="card-h1">Ask out loud</div>
+        <div class="card-sub">Grok Voice · OpenAI Realtime · Gemini Live</div>
+      `;
+    }
+
+    vpA.style.display = 'block';
+    vpA.style.inset = '27px 48px';
+    if (wipeU < 1) {
+      vpA.style.clipPath = `inset(${((1 - wipeU) * 100).toFixed(2)}% 0 0 0 round 14px)`;
+    }
+
+    const { src } = frameFromMap('voice', VOICE_MAP, local);
+    decodeWait.push(setImgCached(imgA, src));
+
+    // Smooth camera zoom anchoring on right edge so full 3200x1800 drawer header-to-footer fits crisply
+    const z = easeInOut(prog(local, 3.15, 4.05));
+    const sc = 1 + 0.38 * z;
+    transformOriginScale(imgA, sc, 1.0, 0.48, 1824, 1026);
+
+    // Left editorial scrim + synced companion callouts (x: 72..820, strictly clear of drawer >= 1085!)
+    const scrimU = easeOut(prog(local, 3.25, 3.95));
+    voiceScrim.style.opacity = String(scrimU);
+
+    if (local >= 3.35) {
+      voicePanel.style.display = 'flex';
+
+      const pillU = easeOut(prog(local, 3.38, 3.82));
+      const pillEl = document.getElementById('voiceStatusPill');
+      pillEl.style.opacity = String(pillU);
+      pillEl.style.transform = `translateY(${((1 - pillU) * 12).toFixed(1)}px)`;
+
+      // Mini equalizer animates live while user speaks / model responds
+      const eqSpans = document.querySelectorAll('#voiceEq span');
+      eqSpans.forEach((sp, idx) => {
+        const amp = local >= 6.05 ? 0.55 + 0.45 * env.bass : 0.35;
+        const h = 4 + 12 * Math.abs(Math.sin(t * 9.0 + idx * 0.9)) * amp;
+        sp.style.height = `${h.toFixed(1)}px`;
+      });
+
+      const qU = easeOut(prog(local, 4.45, 4.95));
+      const qEl = document.getElementById('voiceQuery');
+      qEl.style.opacity = String(qU);
+      qEl.style.transform = `translateY(${((1 - qU) * 28).toFixed(1)}px)`;
+
+      const toolU = easeOut(prog(local, 5.35, 5.75));
+      const toolEl = document.getElementById('voiceToolPill');
+      toolEl.style.opacity = String(toolU);
+      toolEl.style.transform = `translateY(${((1 - toolU) * 14).toFixed(1)}px)`;
+
+      const gU = easeOut(prog(local, 6.05, 6.48));
+      const gEl = document.getElementById('voiceGrounding');
+      gEl.style.opacity = String(gU);
+      gEl.style.transform = `translateY(${((1 - gU) * 10).toFixed(1)}px)`;
+    }
+  }
+  // ------------------------------------------------------------------
+  // 10. INTERSTITIAL 5: FOUR THEMES (bar(21) 36.16s .. bar(22) 37.74s)
+  // ------------------------------------------------------------------
+  else if (t < bar(22)) {
+    const local = t - bar(21);
+    skySheet = 'nebula-veil';
+    skyOpacity = 0.14;
+
+    cardLayer.style.display = 'flex';
+    cardLayer.style.background = '#11111b';
+
+    const swatches = THEME_META.map((tm, i) => {
+      const s = spring(local - i * (BEAT * 0.5), { stiffness: 360, damping: 20 });
+      const sc = mix(0.82, 1.0, clamp(s, 0, 1.08));
+      return `<div class="swatch-orb" style="background:${tm.swatch};transform:scale(${sc.toFixed(4)});opacity:${clamp(s * 1.5)}"></div>`;
+    }).join('');
+
+    const headHtml = maskedWordsHtml(['Four', 'themes'], local, 0.12, 0.06, 0.42);
+    const subU = easeOut(prog(local, 0.28, 0.70));
+
+    cardLayer.innerHTML = `
+      <div class="swatch-row">${swatches}</div>
+      <div class="card-h1">${headHtml}</div>
+      <div class="card-sub" style="opacity:${subU.toFixed(3)};transform:translateY(${((1 - subU) * 10).toFixed(1)}px)">
+        Built for high contrast, day or night
+      </div>
+    `;
+  }
+  // ------------------------------------------------------------------
+  // 11. SCENE 6: ANIMATED THEME CURTAIN WIPES + 2x2 MOSAIC (bar(22) 37.74s .. bar(25) 42.47s)
+  // ------------------------------------------------------------------
+  else if (t < bar(25)) {
+    const local = t - bar(22);
+    const phaseADur = 2 * BAR; // 3.1579s = 4 hits of 2 beats (0.7895s each)
+    themeScene.style.display = 'block';
+
+    const singleWrap = document.getElementById('themeSingleWrap');
+    const divider = document.getElementById('wipeDivider');
+    const themePill = document.getElementById('themePill');
+    const themeGrid = document.getElementById('themeGrid');
+    const slides = [0, 1, 2, 3].map((i) => document.getElementById(`th${i}`));
+    slides.forEach((el) => { el.style.display = 'none'; el.style.clipPath = ''; el.style.zIndex = '1'; });
+    divider.style.display = 'none';
+
+    if (local < phaseADur) {
+      singleWrap.style.display = 'block';
+      themeGrid.style.display = 'none';
+
+      const stepDur = BEAT * 2; // 0.7895s
+      const idx = Math.min(3, Math.floor(local / stepDur));
+      const hitLocal = local - idx * stepDur;
+      const wipeDur = 0.36;
+      const w = easeDrawer(prog(hitLocal, 0, wipeDur));
+
+      // Reflected studio ambiance behind bezel
+      ambientGlow.style.opacity = '0.95';
+      ambientGlow.style.background = `radial-gradient(ellipse 70% 64% at 50% 50%, ${THEME_META[idx].glow}, transparent 72%)`;
+
+      if (idx === 0) {
+        slides[0].style.display = 'block';
+        const enterU = easeOut(prog(hitLocal, 0, 0.22));
+        if (enterU < 1) {
+          cardLayer.style.display = 'flex';
+          cardLayer.style.background = '#11111b';
+          cardLayer.style.zIndex = '8';
+          const swatches = THEME_META.map((tm) => `<div class="swatch-orb" style="background:${tm.swatch}"></div>`).join('');
+          cardLayer.innerHTML = `<div class="swatch-row">${swatches}</div><div class="card-h1">Four themes</div><div class="card-sub">Built for high contrast, day or night</div>`;
+        }
+        singleWrap.style.clipPath = enterU < 1 ? `inset(${((1 - enterU) * 100).toFixed(2)}% 0 0 0 round 14px)` : '';
+      } else {
+        const prev = slides[idx - 1];
+        const curr = slides[idx];
+        prev.style.display = 'block'; prev.style.zIndex = '1';
+        curr.style.display = 'block'; curr.style.zIndex = '2';
+
+        if (w < 1) {
+          divider.style.display = 'block';
+          divider.style.background = THEME_META[idx].accent;
+          divider.style.boxShadow = `0 0 18px ${THEME_META[idx].glow}`;
+          if (idx === 1) {
+            // Right-to-left wipe -> Clean Light
+            const leftPct = (1 - w) * 100;
+            curr.style.clipPath = `inset(0 0 0 ${leftPct.toFixed(2)}%)`;
+            divider.style.left = `${leftPct.toFixed(2)}%`; divider.style.top = '0'; divider.style.bottom = '0'; divider.style.right = 'auto';
+            divider.style.width = '3px'; divider.style.height = '100%';
+          } else if (idx === 2) {
+            // Left-to-right wipe -> Dark Monochrome
+            const rightPct = (1 - w) * 100;
+            curr.style.clipPath = `inset(0 ${rightPct.toFixed(2)}% 0 0)`;
+            divider.style.left = `${(w * 100).toFixed(2)}%`; divider.style.top = '0'; divider.style.bottom = '0'; divider.style.right = 'auto';
+            divider.style.width = '3px'; divider.style.height = '100%';
+          } else if (idx === 3) {
+            // Bottom-to-top wipe -> Black & White
+            const topPct = (1 - w) * 100;
+            curr.style.clipPath = `inset(${topPct.toFixed(2)}% 0 0 0)`;
+            divider.style.left = '0'; divider.style.right = '0'; divider.style.top = `${topPct.toFixed(2)}%`; divider.style.bottom = 'auto';
+            divider.style.width = '100%'; divider.style.height = '3px';
+          }
+        }
+      }
+
+      // Floating theme pill with subtle 2px blur crossfade right on switch
+      themePill.style.display = 'inline-flex';
+      const blurAmt = hitLocal < 0.14 ? Math.sin((hitLocal / 0.14) * Math.PI) * 2.2 : 0;
+      themePill.style.filter = blurAmt > 0.05 ? `blur(${blurAmt.toFixed(2)}px)` : '';
+      document.getElementById('themePillSwatch').style.background = THEME_META[idx].swatch;
+      document.getElementById('themePillName').textContent = THEME_META[idx].name;
+    } else {
+      // Phase B: 2x2 Quad-Grid Mosaic (bar(24) .. bar(25), 1.58s)
+      const gLocal = local - phaseADur;
+      const gDur = BAR;
+      singleWrap.style.display = 'none';
+      themePill.style.display = 'none';
+      themeGrid.style.display = 'flex';
+      ambientGlow.style.opacity = '0.7';
+      ambientGlow.style.background = 'radial-gradient(ellipse 76% 70% at 50% 50%, rgba(203,166,247,0.12), transparent 72%)';
+
+      const inS = spring(gLocal, { stiffness: 310, damping: 22 });
+      const outU = easeInOut(prog(gLocal, gDur - 0.24, gDur));
+      const driftSc = mix(1.0, 1.022, prog(gLocal, 0.25, gDur));
+      const baseSc = mix(1.08, 1.0, clamp(inS, 0, 1.04)) * driftSc * mix(1.0, 0.90, outU);
+
+      document.getElementById('quadGrid').style.transform = `scale(${baseSc.toFixed(4)})`;
+      document.getElementById('quadGrid').style.opacity = String(1 - outU);
+
+      document.querySelectorAll('.quad-card').forEach((card, i) => {
+        const s = spring(gLocal - i * 0.045, { stiffness: 330, damping: 22 });
+        const cardSc = mix(0.92, 1.0, clamp(s, 0, 1.05));
+        card.style.transform = `scale(${cardSc.toFixed(4)})`;
+        card.style.opacity = String(clamp(s * 1.4));
+      });
+    }
+  }
+  // ------------------------------------------------------------------
+  // 12. OUTRO / FINALE (bar(25) 42.47s .. bar(27) 45.63s)
+  // ------------------------------------------------------------------
+  else {
+    const local = t - bar(25);
+    skySheet = 'orbital-horizon';
+    skyOpacity = 0.20 + env.energy * 0.04;
+
+    cardLayer.style.display = 'flex';
+
+    const enterS = spring(local - 0.06, { stiffness: 300, damping: 22 });
+    const flipS = spring(local - 0.34, { stiffness: 360, damping: 20 });
+    const ringP = prog(local, 0.34, 0.78);
+
+    const markHtml = maskedWordsHtml(['myctrl.tools'], local, 0.14, 0.05, 0.45);
+    const subU = easeOut(prog(local, 0.36, 0.78));
+
+    const pillLabels = ['80+ Frameworks', 'Crosswalks', 'Live Voice', 'MIT Licensed'];
+    const pillDelays = [0.52, 0.565, 0.60, 0.63];
+    const pillsHtml = pillLabels.map((lbl, i) => {
+      const u = easeOut(prog(local, pillDelays[i], pillDelays[i] + 0.32));
+      return `<div class="outro-pill" style="opacity:${u.toFixed(3)};transform:translateY(${((1 - u) * 10).toFixed(1)}px)">${lbl}</div>`;
+    }).join('');
+
+    cardLayer.innerHTML = `
+      <div style="transform:scale(${mix(0.92, 1.0, clamp(enterS, 0, 1.05)).toFixed(4)})">
+        <div class="hero-brand-row">
+          ${toggleSvgHtml('outro', flipS, ringP)}
+          <div class="card-h1" style="font-size:108px">${markHtml}</div>
+        </div>
+        <div class="card-sub" style="opacity:${subU.toFixed(3)};transform:translateY(${((1 - subU) * 10).toFixed(1)}px);font-size:34px">
+          Free and open source
+        </div>
+        <div class="outro-pills">${pillsHtml}</div>
+      </div>
+    `;
+
+    // Graceful fade to #11111b over final 0.85s synchronized with music fade
+    const fadeU = easeInOut(prog(t, DURATION - 0.85, DURATION));
+    fadeCurtain.style.opacity = String(fadeU);
+  }
+
+  renderSky(skySheet, t, skyOpacity, env.bass);
+  if (decodeWait.length) await Promise.all(decodeWait);
+}
+
+window.renderAt = renderAt;
+window.DURATION = DURATION;
+window.QA_TIMES = {
+  times: [
+    0.45, 1.15, 1.80, 2.95,
+    3.08, 4.80, 7.20, 8.15,
+    10.00, 11.40, 12.40, 13.70,
+    14.55, 16.40, 19.35, 20.23,
+    22.50, 25.52, 27.60, 30.00,
+    31.50, 32.30, 33.80, 35.60,
+    36.85, 38.05, 38.67, 39.46,
+    40.25, 41.45, 43.30, DURATION - 0.25,
+  ],
+  labels: [
+    'intro-off', 'intro-flip', 'intro-title', 'pre-drop',
+    'drop-iris', 'hero-sky', 'hero-scroll', 'key-slash',
+    'search-open', 'search-type', 'search-AC2', 'search-res',
+    'ctrl-pills', 'ctrl-AC2', 'split-card', 'double-door',
+    'explore', 'voice-hook', 'voice-open', 'voice-zoom',
+    'voice-q', 'voice-tool', 'voice-ans', 'voice-hold',
+    'theme-dots', 'mocha', 'wipe-light', 'wipe-dark',
+    'wipe-bw', 'quad-grid', 'outro', 'outro-fade',
+  ],
+  stills: {
+    intro: 1.85,
+    search: 12.45,
+    voice: 33.80,
+    wipe: 38.67,
+    grid: 41.45,
+    outro: 43.45,
+  },
+};
+
+window.ready = (async () => {
+  const clipNames = ['hero', 'search', 'control', 'explore', 'voice'];
+  const skyNames = ['nebula-veil', 'whirlpool', 'orbital-horizon'];
+  const [envData, ...clipsAndSkies] = await Promise.all([
+    fetch('assets/audio_env.json').then((r) => r.json()),
+    ...clipNames.map((n) => fetch(`assets/clips/${n}.json`).then((r) => r.json())),
+    ...skyNames.map(
+      (n) =>
+        new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = `assets/motion/${n}.webp`;
+        }),
+    ),
+  ]);
+  AUDIO_ENV = envData;
+  clipNames.forEach((n, i) => { CLIPS[n] = clipsAndSkies[i]; });
+  skyNames.forEach((n, i) => { SKIES[n] = clipsAndSkies[clipNames.length + i]; });
+
+  // Pre-decode all 4 theme stills + preload fonts
+  await Promise.all([
+    document.fonts.ready,
+    document.fonts.load('600 86px Geist'),
+    document.fonts.load('500 20px Geist'),
+    document.fonts.load('600 18px "Geist Mono"'),
+    ...[0, 1, 2, 3].map((i) => document.getElementById(`th${i}`).decode().catch(() => {})),
+  ]);
+  return true;
+})();
+</script>
+</body>
+</html>
