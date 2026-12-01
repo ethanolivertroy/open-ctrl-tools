@@ -10,6 +10,8 @@ import {
   XAI_OAUTH_CLIENT_ID,
   XAI_OAUTH_SCOPE,
   XAI_TOKEN_URL,
+  XAI_WEB_CALLBACK_PATH,
+  XAI_WEB_CLIENT_ID,
 } from '@/lib/ai/xai-oauth-protocol';
 
 const RequestSchema = z.discriminatedUnion('action', [
@@ -19,8 +21,14 @@ const RequestSchema = z.discriminatedUnion('action', [
     deviceCode: z.string().min(1).max(2048),
   }),
   z.object({
+    action: z.literal('exchange'),
+    code: z.string().min(1).max(8192),
+    verifier: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  }),
+  z.object({
     action: z.literal('refresh'),
     refreshToken: z.string().min(1).max(8192),
+    client: z.literal('web').optional(),
   }),
 ]);
 
@@ -56,7 +64,7 @@ async function postForm(url: string, fields: Record<string, string>): Promise<{
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
 }
 
@@ -123,17 +131,28 @@ export const POST: APIRoute = async ({ request }) => {
       });
     }
 
-    const response = await postForm(XAI_TOKEN_URL, {
-      grant_type: 'refresh_token',
-      client_id: XAI_OAUTH_CLIENT_ID,
-      refresh_token: input.refreshToken,
-    });
+    const webClient = input.action === 'exchange' || input.client === 'web';
+    const clientId = webClient ? XAI_WEB_CLIENT_ID : XAI_OAUTH_CLIENT_ID;
+    if (!clientId) return json({ error: 'MyCtrl’s xAI web sign-in is not configured.' }, 503);
+    const response = await postForm(XAI_TOKEN_URL, input.action === 'exchange'
+      ? {
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          code: input.code,
+          code_verifier: input.verifier,
+          redirect_uri: new URL(XAI_WEB_CALLBACK_PATH, request.url).href,
+        }
+      : {
+          grant_type: 'refresh_token',
+          client_id: clientId,
+          refresh_token: input.refreshToken,
+        });
     if (!response.ok) {
-      return json({ error: oauthErrorDetail(response.body, response.status, 'token refresh') }, 401);
+      return json({ error: oauthErrorDetail(response.body, response.status, input.action) }, 401);
     }
-    return json({
-      tokens: credentialsFromTokenResponse(response.body, input.refreshToken),
-    });
+    const tokens = credentialsFromTokenResponse(response.body, input.action === 'refresh' ? input.refreshToken : undefined);
+    if (webClient) tokens.client = 'web';
+    return json({ tokens });
   } catch (error) {
     console.error('xAI OAuth proxy error:', error);
     return json({ error: 'xAI OAuth proxy failed' }, 500);

@@ -232,6 +232,8 @@ export interface ProviderOAuthTokens {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
+  /** Older xAI sessions use the device client for token refresh. */
+  client?: 'web';
 }
 
 export interface ProviderConfigRecord {

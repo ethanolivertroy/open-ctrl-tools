@@ -1,0 +1,13 @@
+function base64url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export function randomOAuthValue(): string {
+  return base64url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export async function createPkcePair() {
+  const verifier = randomOAuthValue();
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64url(new Uint8Array(digest)) };
+}

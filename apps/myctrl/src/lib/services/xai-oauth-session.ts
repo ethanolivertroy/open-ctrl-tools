@@ -33,7 +33,7 @@ export async function ensureFreshXaiAccessToken(
       return currentOAuth.accessToken;
     }
 
-    const tokens = await refreshXaiOAuth(currentOAuth.refreshToken);
+    const tokens = await refreshXaiOAuth(currentOAuth);
     const latestAfter = await getProviderConfig(config.providerId);
     // Do not resurrect OAuth if the user disconnected while refresh was in flight.
     if (latestAfter && latestAfter.oauth?.refreshToken) {

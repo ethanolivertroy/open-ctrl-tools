@@ -68,6 +68,7 @@ export function ProviderSetup({
     handleTest,
     handleSave,
     handleDelete,
+    handleClose,
     handleXaiOAuthStart,
     handleXaiOAuthCancel,
     handleXaiOAuthDisconnect,
@@ -81,7 +82,7 @@ export function ProviderSetup({
   const isBusy = busyAction !== 'idle';
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Sheet open={isOpen} onOpenChange={(open) => !open && handleClose()}>
       <SheetContent side="right" className="w-full sm:max-w-lg overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
@@ -102,7 +103,7 @@ export function ProviderSetup({
 
               {oauthStatus === 'connected' && hasOAuth ? (
                 <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 text-sm text-green-500">
+                  <span role="status" className="inline-flex items-center gap-1.5 text-sm text-green-500">
                     <CheckCircle className="h-4 w-4" />
                     Subscription connected
                   </span>
@@ -117,9 +118,7 @@ export function ProviderSetup({
                 </div>
               ) : oauthStatus === 'waiting' && oauthDevice ? (
                 <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    Approve access at xAI, then return here. Code:
-                  </p>
+                  <p className="text-sm text-muted-foreground">Use this code to approve access at xAI.</p>
                   <p className="rounded-md bg-background px-3 py-2 font-mono text-lg tracking-widest">
                     {oauthDevice.userCode}
                   </p>
@@ -127,11 +126,14 @@ export function ProviderSetup({
                     href={oauthDevice.verificationUriComplete || oauthDevice.verificationUri}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                   >
-                    Open verification page
-                    <ExternalLink className="h-3 w-3" />
+                    Continue to xAI
+                    <ExternalLink className="h-4 w-4" />
                   </a>
+                  <p className="text-xs text-muted-foreground">
+                    After approval, close the xAI tab to finish connecting in MyCtrl.
+                  </p>
                   <button
                     type="button"
                     onClick={handleXaiOAuthCancel}
@@ -152,7 +154,7 @@ export function ProviderSetup({
               )}
 
               {oauthStatus === 'error' && oauthError ? (
-                <p className="text-xs text-destructive">{oauthError}</p>
+                <p role="alert" className="text-xs text-destructive">{oauthError}</p>
               ) : null}
             </div>
           )}

@@ -1,0 +1,42 @@
+---
+import '../../../../styles/globals.css';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Connect Grok | MyCtrl</title>
+  </head>
+  <body class="min-h-screen bg-background text-foreground">
+    <main class="mx-auto max-w-md space-y-4 px-5 py-16">
+      <h1 class="text-xl font-semibold">Connect Grok</h1>
+      <p id="connection-status" role="status">Finishing sign-in…</p>
+      <a id="return-link" href="/" class="inline-flex min-h-11 items-center underline">Return to MyCtrl</a>
+    </main>
+    <script>
+      import { finishXaiWebLogin, takeXaiWebLogin } from '@/lib/ai/xai-web-login';
+
+      const query = new URLSearchParams(location.search);
+      history.replaceState(null, '', location.pathname);
+      try {
+        const login = takeXaiWebLogin(query.get('state'));
+        if (!login) throw new Error('This sign-in has expired or belongs to another tab. Start again in MyCtrl.');
+        document.querySelector<HTMLAnchorElement>('#return-link')!.href = login.returnTo;
+        const code = query.get('code');
+        if (!code || query.has('error')) throw new Error('xAI sign-in was canceled. Return to MyCtrl to try again.');
+        await finishXaiWebLogin(login, code);
+        location.replace(login.returnTo);
+      } catch (error) {
+        document.querySelector('#connection-status')!.textContent =
+          error instanceof Error ? error.message : 'Could not connect Grok. Return to MyCtrl to try again.';
+      }
+    </script>
+  </body>
+</html>

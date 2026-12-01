@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { PROVIDERS, resolveStoredModelId, type ProviderId } from '@/lib/ai/providers';
+import { clearPendingXaiLogin, readPendingXaiLogin } from '@/lib/ai/xai-pending-login';
+import { cancelXaiWebLogin } from '@/lib/ai/xai-web-login';
 import { resolveStoredGrokCredential } from '@/lib/services/xai-oauth-session';
 import { streamServerProviderResponse } from '@/lib/services/server-provider-client';
 import {
@@ -8,11 +10,11 @@ import {
   setProviderConfig,
 } from '@/lib/storage/provider-store';
 import type { ProviderOAuthTokens } from '@/lib/storage-types';
-import { useXaiDeviceOAuth } from './useXaiDeviceOAuth';
+import { useXaiOAuth } from './useXaiOAuth';
 
 export type ProviderSetupTestStatus = 'idle' | 'testing' | 'success' | 'error';
 export type ProviderSetupBusyAction = 'idle' | 'saving' | 'deleting' | 'disconnecting';
-export type { XaiOAuthUiStatus } from './useXaiDeviceOAuth';
+export type { XaiOAuthUiStatus } from './useXaiOAuth';
 
 type TestState =
   | { status: 'idle'; error: null }
@@ -120,7 +122,7 @@ export function useProviderSetupState({
     reset: resetOauthFlow,
     invalidate: invalidateOauthFlow,
     markConnected: markOauthConnected,
-  } = useXaiDeviceOAuth({ persistTokens: persistGrokOAuth });
+  } = useXaiOAuth({ persistTokens: persistGrokOAuth });
 
   const clearMaskedApiKey = useCallback(() => {
     setApiKey('');
@@ -159,6 +161,7 @@ export function useProviderSetupState({
     setOllamaModels([]);
     resetOauthFlow();
 
+    const pendingLogin = providerId === 'grok' ? readPendingXaiLogin() : null;
     let cancelled = false;
 
     void (async () => {
@@ -167,7 +170,10 @@ export function useProviderSetupState({
 
       const oauthConnected = !!config?.oauth?.refreshToken;
       setHasOAuth(oauthConnected);
-      if (oauthConnected) markOauthConnected();
+      if (oauthConnected) {
+        if (pendingLogin) clearPendingXaiLogin();
+        markOauthConnected();
+      }
 
       if (config) {
         setHasExisting(true);
@@ -180,6 +186,11 @@ export function useProviderSetupState({
           setMaskedKey(false);
           setApiKey('');
         }
+      }
+
+      if (pendingLogin && !oauthConnected) {
+        if (pendingLogin.model) setSelectedModelState(resolveStoredModelId('grok', pendingLogin.model));
+        void startOauthFlow({ pending: pendingLogin });
       }
 
       if (providerId === 'ollama') {
@@ -208,6 +219,7 @@ export function useProviderSetupState({
     providerId,
     resetOauthFlow,
     resetTestStatus,
+    startOauthFlow,
   ]);
 
   const handleInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
@@ -290,12 +302,21 @@ export function useProviderSetupState({
 
   const handleXaiOAuthStart = useCallback(async () => {
     if (providerId !== 'grok' || busyAction !== 'idle') return;
-    await startOauthFlow();
-  }, [busyAction, providerId, startOauthFlow]);
+    await startOauthFlow({ model: selectedModel });
+  }, [busyAction, providerId, selectedModel, startOauthFlow]);
 
   const handleXaiOAuthCancel = useCallback(() => {
+    if (providerId === 'grok') {
+      clearPendingXaiLogin();
+      cancelXaiWebLogin();
+    }
     resetOauthFlow(hasOAuth ? 'connected' : 'idle');
-  }, [hasOAuth, resetOauthFlow]);
+  }, [hasOAuth, providerId, resetOauthFlow]);
+
+  const handleClose = useCallback(() => {
+    handleXaiOAuthCancel();
+    onClose();
+  }, [handleXaiOAuthCancel, onClose]);
 
   const handleXaiOAuthDisconnect = useCallback(async () => {
     if (busyAction !== 'idle') return;
@@ -376,7 +397,7 @@ export function useProviderSetupState({
       });
 
       onConfigured?.();
-      onClose();
+      handleClose();
     } finally {
       if (mountedRef.current) {
         setBusyAction('idle');
@@ -387,7 +408,7 @@ export function useProviderSetupState({
     baseUrl,
     busyAction,
     maskedKey,
-    onClose,
+    handleClose,
     onConfigured,
     provider.isLocal,
     provider.keyOptional,
@@ -398,7 +419,7 @@ export function useProviderSetupState({
   const handleDelete = useCallback(async () => {
     if (busyAction !== 'idle') return;
     setBusyAction('deleting');
-    resetOauthFlow();
+    handleXaiOAuthCancel();
     resetTestStatus();
 
     try {
@@ -419,10 +440,10 @@ export function useProviderSetupState({
   }, [
     busyAction,
     clearMaskedApiKey,
+    handleXaiOAuthCancel,
     onConfigured,
     provider.defaultModel,
     providerId,
-    resetOauthFlow,
     resetTestStatus,
   ]);
 
@@ -459,6 +480,7 @@ export function useProviderSetupState({
     handleTest,
     handleSave,
     handleDelete,
+    handleClose,
     handleXaiOAuthStart,
     handleXaiOAuthCancel,
     handleXaiOAuthDisconnect,

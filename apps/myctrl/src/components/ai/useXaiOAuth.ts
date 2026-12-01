@@ -3,6 +3,9 @@ import {
   runXaiDeviceLoginFlow,
   type XaiDeviceAuthorization,
 } from '@/lib/ai/xai-oauth';
+import { XAI_WEB_CLIENT_ID } from '@/lib/ai/xai-oauth-protocol';
+import { clearPendingXaiLogin, type PendingXaiLogin } from '@/lib/ai/xai-pending-login';
+import { beginXaiWebLogin } from '@/lib/ai/xai-web-login';
 import type { ProviderOAuthTokens } from '@/lib/storage-types';
 
 export type XaiOAuthUiStatus = 'idle' | 'starting' | 'waiting' | 'connected' | 'error';
@@ -14,21 +17,23 @@ type XaiOAuthState =
   | { status: 'connected'; device: null; error: null }
   | { status: 'error'; device: null; error: string };
 
-interface UseXaiDeviceOAuthOptions {
+interface UseXaiOAuthOptions {
   /** Persist the tokens; the hook flips to `connected` only after this resolves. */
   persistTokens: (tokens: ProviderOAuthTokens) => Promise<void>;
 }
 
 /**
- * Explicit UI state machine for the xAI device-code sign-in flow.
+ * UI state for xAI web and device-code sign-in.
  * Uses a generation counter + AbortController (cleaned up on unmount) so closing
  * the setup sheet or cancelling immediately stops network polling and timers.
  */
-export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
+export function useXaiOAuth({ persistTokens }: UseXaiOAuthOptions) {
   const [state, setState] = useState<XaiOAuthState>({ status: 'idle', device: null, error: null });
   const generation = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(false);
+  const persistRef = useRef(persistTokens);
+  persistRef.current = persistTokens;
 
   const abortActiveFlow = useCallback(() => {
     generation.current += 1;
@@ -67,7 +72,7 @@ export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
     setState({ status: 'connected', device: null, error: null });
   }, [abortActiveFlow]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async ({ pending, model }: { pending?: PendingXaiLogin; model?: string } = {}) => {
     abortActiveFlow();
     const gen = generation.current;
     const controller = new AbortController();
@@ -77,24 +82,26 @@ export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
     setState({ status: 'starting', device: null, error: null });
 
     try {
+      if (!pending && XAI_WEB_CLIENT_ID) {
+        await beginXaiWebLogin(XAI_WEB_CLIENT_ID, model, controller.signal);
+        // Back from the consent screen may restore this document from Safari's page cache.
+        if (isLive()) setState({ status: 'idle', device: null, error: null });
+        return;
+      }
       const result = await runXaiDeviceLoginFlow({
         signal: controller.signal,
-        isCancelled: () => !isLive(),
+        pending,
+        model,
         onDevice: (nextDevice) => {
           if (!isLive()) return;
           setState({ status: 'waiting', device: nextDevice, error: null });
-          window.open(
-            nextDevice.verificationUriComplete || nextDevice.verificationUri,
-            '_blank',
-            'noopener,noreferrer',
-          );
         },
       });
 
       if (!isLive() || result.status === 'cancelled') return;
 
       if (result.status === 'complete') {
-        await persistTokens(result.tokens);
+        await persistRef.current(result.tokens);
         if (!isLive()) return;
         setState({ status: 'connected', device: null, error: null });
         return;
@@ -110,10 +117,11 @@ export function useXaiDeviceOAuth({ persistTokens }: UseXaiDeviceOAuthOptions) {
       });
     } finally {
       if (abortRef.current === controller) {
+        clearPendingXaiLogin();
         abortRef.current = null;
       }
     }
-  }, [abortActiveFlow, persistTokens]);
+  }, [abortActiveFlow]);
 
   return {
     status: state.status as XaiOAuthUiStatus,
