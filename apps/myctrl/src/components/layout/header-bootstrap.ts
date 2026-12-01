@@ -152,6 +152,36 @@ export function registerHeaderBootstrap() {
     }
   }
 
+  const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  let inertElements: HTMLElement[] = [];
+
+  function setBackgroundInert(makeInert: boolean) {
+    if (!drawer) return;
+    if (makeInert) {
+      inertElements = [];
+      const parent = drawer.parentElement;
+      if (!parent) return;
+      for (const child of Array.from(parent.children)) {
+        if (child === drawer || !(child instanceof HTMLElement) || child.inert) continue;
+        child.inert = true;
+        inertElements.push(child);
+      }
+      return;
+    }
+    for (const el of inertElements) {
+      el.inert = false;
+    }
+    inertElements = [];
+  }
+
+  function getDrawerFocusables(): HTMLElement[] {
+    if (!drawer) return [];
+    return Array.from(drawer.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (el) => !el.closest('[hidden]') && el.tabIndex >= 0,
+    );
+  }
+
   function openDrawer() {
     if (!drawer || !menuTrigger || drawerOpen) return;
     window.clearTimeout(closeTimer);
@@ -159,6 +189,7 @@ export function registerHeaderBootstrap() {
     drawer.hidden = false;
     menuTrigger.setAttribute('aria-expanded', 'true');
     document.body.style.overflow = 'hidden';
+    setBackgroundInert(true);
     requestAnimationFrame(() => {
       backdrop?.classList.remove('opacity-0');
       panel?.classList.remove('-translate-x-full');
@@ -172,6 +203,7 @@ export function registerHeaderBootstrap() {
     drawerOpen = false;
     menuTrigger.setAttribute('aria-expanded', 'false');
     document.body.style.overflow = '';
+    setBackgroundInert(false);
     backdrop?.classList.add('opacity-0');
     panel?.classList.add('-translate-x-full');
     closeTimer = window.setTimeout(() => {
@@ -195,9 +227,27 @@ export function registerHeaderBootstrap() {
       link.addEventListener('click', () => closeDrawer(false));
     });
     document.addEventListener('keydown', (e) => {
-      if (drawerOpen && e.key === 'Escape') {
+      if (!drawerOpen) return;
+      if (e.key === 'Escape') {
         e.preventDefault();
         closeDrawer();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const focusables = getDrawerFocusables();
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || !drawer.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !drawer.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     });
   }
