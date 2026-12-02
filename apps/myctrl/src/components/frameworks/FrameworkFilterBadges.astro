@@ -12,6 +12,7 @@
  */
 import type { FrameworkConfig } from '@/data/types';
 import { getStats } from '@/data/controls';
+import { getFedRamp20xBadgeTooltip } from '@/data/fedramp-20x-class-guidance';
 
 type FrameworkStats = ReturnType<typeof getStats>;
 
@@ -102,13 +103,21 @@ const cardSpan =
     )}
     {hasImpactLevels && frameworkId !== 'dod-srg' && (
       <>
-        <a href={impactUrl('low')} class={`${pagePill} badge-low opacity-85 hover:opacity-100`}>
+        <a
+          href={impactUrl('low')}
+          title={frameworkId === 'fedramp-20x-ksi' ? getFedRamp20xBadgeTooltip('LOW') : undefined}
+          class={`${pagePill} badge-low opacity-85 hover:opacity-100`}
+        >
           <span class="font-mono">{stats.low}</span>
-          <span>Low</span>
+          <span>{frameworkId === 'fedramp-20x-ksi' ? 'Class B (Low)' : 'Low'}</span>
         </a>
-        <a href={impactUrl('moderate')} class={`${pagePill} badge-moderate opacity-85 hover:opacity-100`}>
+        <a
+          href={impactUrl('moderate')}
+          title={frameworkId === 'fedramp-20x-ksi' ? getFedRamp20xBadgeTooltip('MODERATE') : undefined}
+          class={`${pagePill} badge-moderate opacity-85 hover:opacity-100`}
+        >
           <span class="font-mono">{stats.moderate}</span>
-          <span>Moderate</span>
+          <span>{frameworkId === 'fedramp-20x-ksi' ? 'Class C (Moderate)' : 'Moderate'}</span>
         </a>
       </>
     )}
@@ -267,15 +276,27 @@ const cardSpan =
     {hasImpactLevels && (
       <div class="flex flex-wrap items-center gap-1.5">
         {stats.low !== undefined && stats.low > 0 && (
-          <a href={impactUrl('low')} class={cardChip}>
+          <a
+            href={impactUrl('low')}
+            title={frameworkId === 'fedramp-20x-ksi' ? getFedRamp20xBadgeTooltip('LOW') : undefined}
+            class={cardChip}
+          >
             <span>{stats.low}</span>
-            <span class="text-muted-foreground/80">Low</span>
+            <span class="text-muted-foreground/80">
+              {frameworkId === 'fedramp-20x-ksi' ? 'Class B (Low)' : 'Low'}
+            </span>
           </a>
         )}
         {stats.moderate !== undefined && stats.moderate > 0 && (
-          <a href={impactUrl('moderate')} class={cardChip}>
+          <a
+            href={impactUrl('moderate')}
+            title={frameworkId === 'fedramp-20x-ksi' ? getFedRamp20xBadgeTooltip('MODERATE') : undefined}
+            class={cardChip}
+          >
             <span>{stats.moderate}</span>
-            <span class="text-muted-foreground/80">Mod</span>
+            <span class="text-muted-foreground/80">
+              {frameworkId === 'fedramp-20x-ksi' ? 'Class C (Mod)' : 'Mod'}
+            </span>
           </a>
         )}
       </div>

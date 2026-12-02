@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FedRamp20xClassBanner } from '@/components/controls/FedRamp20xClassClarification';
 import { STATUS_COLORS, STATUS_LABELS, type ImplementationStatus } from '@/lib/storage-types';
 import {
   DEMO_STATUS_ORDER,
@@ -102,6 +103,12 @@ export function GapAnalysisDemo({ scopes }: GapAnalysisDemoProps) {
       </div>
 
       <div role="tabpanel" aria-label={scope.label} className="grid gap-4 sm:gap-6">
+        {scope.frameworkId === 'fedramp-20x-ksi' && (
+          <FedRamp20xClassBanner
+            highlightLevel={scope.id === 'fedramp-20x-low' ? 'low' : 'moderate'}
+          />
+        )}
+
         <section
           aria-label={`${scope.label} readiness`}
           className="grid gap-4 rounded-xl border border-border bg-card/50 p-4 sm:p-6"

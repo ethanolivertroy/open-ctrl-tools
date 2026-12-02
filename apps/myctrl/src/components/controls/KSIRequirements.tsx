@@ -89,7 +89,8 @@ function VariesByLevelNote({ variesByLevel, currentKeyword }: {
 
   return (
     <div className="text-xs px-2 py-1 rounded bg-muted/50 text-muted-foreground border border-border/50">
-      <span className="font-medium">Varies by level:</span>{' '}
+      <span className="font-medium">Varies by legacy FRMR level</span>{' '}
+      <span className="text-muted-foreground/80">(2026 Consolidated Rules use Certification Classes A–D):</span>{' '}
       {keywords.map((k, i) => (
         <span key={k.level}>
           {i > 0 && ' · '}

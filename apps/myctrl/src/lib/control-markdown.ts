@@ -19,6 +19,10 @@ import {
   isTXRAMPControl,
 } from '@/data/types';
 import type { CrossFrameworkMapping } from '@/lib/client-framework-data';
+import {
+  formatFedRamp20xClassScope,
+  getFedRamp20xMarkdownNotice,
+} from '@/data/fedramp-20x-class-guidance';
 import { naturalSortIds } from '@/lib/natural-sort';
 import { slugifyControlId } from '@/lib/slugify';
 
@@ -55,10 +59,10 @@ function getControlClassificationMeta(control: Control): Array<[string, string]>
     if (control.baselines.high?.included) levels.push('High');
     if (levels.length > 0) meta.push(['Baselines', levels.join(', ')]);
   } else if (isFedRampKSIControl(control)) {
-    const levels: string[] = [];
-    if (control.impact_low) levels.push('Low');
-    if (control.impact_moderate) levels.push('Moderate');
-    if (levels.length > 0) meta.push(['Impact Levels', levels.join(', ')]);
+    meta.push([
+      'Certification Class Scope',
+      formatFedRamp20xClassScope(control.impact_low, control.impact_moderate),
+    ]);
     if (control.fka) meta.push(['Formerly', control.fka]);
   } else if (isDoDSRGControl(control)) {
     const levels: string[] = [];
@@ -159,6 +163,7 @@ export function controlToMarkdown({
     ...getControlClassificationMeta(control).map(([k, v]) => `- **${k}:** ${v}`),
     `- **Canonical URL:** ${canonicalUrl}`,
     `- **Framework Markdown:** ${frameworkMarkdownUrl}`,
+    ...(isFedRampKSIControl(control) ? ['', getFedRamp20xMarkdownNotice()] : []),
     '',
     '## Description',
     '',

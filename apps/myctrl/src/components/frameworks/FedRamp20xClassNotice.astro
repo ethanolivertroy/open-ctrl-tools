@@ -1,0 +1,174 @@
+---
+/**
+ * FedRamp20xClassNotice — Theme-adaptive warning banner & expandable guide
+ * explaining that FedRAMP Certification Classes (A, B, C, D) do not
+ * correlate 1:1 to FIPS 199 impact levels (Low, Moderate, High), grounded in
+ * official FedRAMP 2026 agency and provider guidance.
+ */
+import { FEDRAMP_20X_CLASS_GUIDANCE } from '@/data/fedramp-20x-class-guidance';
+
+interface Props {
+  variant?: 'full' | 'compact';
+  highlightLevel?: 'low' | 'moderate';
+}
+
+const { variant = 'full', highlightLevel } = Astro.props;
+const g = FEDRAMP_20X_CLASS_GUIDANCE;
+const filterNote = highlightLevel ? g.filterNotes[highlightLevel] : undefined;
+---
+
+<aside
+  id={variant === 'full' ? g.anchorId : undefined}
+  aria-label="FedRAMP 20x Certification Classes vs. Impact Levels"
+  class:list={[
+    'warning-banner rounded-lg scroll-mt-24',
+    variant === 'compact' ? 'p-3.5 space-y-2.5' : 'p-4 sm:p-5 space-y-3',
+  ]}
+>
+  <div class="flex items-start gap-3">
+    <svg
+      class="warning-banner-icon w-4 h-4 sm:w-5 sm:h-5 shrink-0 mt-0.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+    <div class="space-y-1.5 min-w-0 flex-1">
+      <p class="warning-banner-text text-sm font-semibold leading-snug">
+        {g.headline}
+      </p>
+      <p class="text-xs sm:text-sm text-foreground/85 leading-relaxed">
+        {g.summary}
+      </p>
+      {filterNote && (
+        <p class="text-xs text-foreground/80 leading-relaxed pt-0.5">
+          <span class="font-semibold text-foreground">About this filter:</span> {filterNote}
+        </p>
+      )}
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
+        <a
+          href={g.officialLinks[0].href}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-medium text-primary hover:underline"
+        >
+          Official FedRAMP Agency Class Guidance ↗
+        </a>
+        <a
+          href={g.officialLinks[1].href}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="font-medium text-primary hover:underline"
+        >
+          Official Provider Class Guidance ↗
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <details class="group border-t border-border/50 pt-2.5">
+    <summary class="flex items-center gap-1.5 cursor-pointer select-none list-none text-xs font-medium warning-banner-text hover:underline [&::-webkit-details-marker]:hidden">
+      <svg
+        class="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-open:rotate-90"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m9 18 6-6-6-6" />
+      </svg>
+      <span>{g.expandLabel}</span>
+    </summary>
+
+    <div class="mt-3.5 space-y-4 text-xs sm:text-sm text-foreground/85">
+      <div class="overflow-x-auto rounded-md border border-border/60 bg-background/70">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-border/60 bg-muted/40">
+              <th class="px-3 py-2 font-mono font-semibold text-foreground">Concept</th>
+              <th class="px-3 py-2 font-mono font-semibold text-foreground">Applies To</th>
+              <th class="px-3 py-2 font-mono font-semibold text-foreground">Answers</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/50">
+            {g.comparisonRows.map((row) => (
+              <tr>
+                <td class="px-3 py-2 font-medium text-foreground align-top">{row.concept}</td>
+                <td class="px-3 py-2 text-muted-foreground align-top">{row.appliesTo}</td>
+                <td class="px-3 py-2 text-muted-foreground align-top">{row.answers}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid gap-2.5 sm:grid-cols-3">
+        {g.distinctions.map((item) => (
+          <div class="rounded-md border border-border/60 bg-background/70 p-3 space-y-1">
+            <h3 class="text-xs font-semibold text-foreground leading-snug">{item.title}</h3>
+            <p class="text-xs text-muted-foreground leading-relaxed">{item.body}</p>
+          </div>
+        ))}
+      </div>
+
+      <div class="space-y-2">
+        <h3 class="text-xs font-mono uppercase tracking-wider text-muted-foreground">
+          FedRAMP Certification Classes — Official Presumption of Adequacy
+        </h3>
+        <div class="grid gap-2.5 sm:grid-cols-2">
+          {g.classes.map((cls) => (
+            <div class="rounded-md border border-border/60 bg-background/70 p-3 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded font-mono text-xs font-semibold border border-border bg-muted/60 text-foreground">
+                    {cls.label}
+                  </span>
+                  <span class="text-xs font-medium text-foreground">{cls.role}</span>
+                </div>
+                {cls.shorthandTag && (
+                  <span class="text-[11px] font-mono text-muted-foreground">
+                    {cls.shorthandTag}
+                  </span>
+                )}
+              </div>
+              <p class="text-xs text-muted-foreground leading-relaxed">{cls.summary}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <p class="text-xs text-muted-foreground leading-relaxed rounded-md border border-border/50 bg-background/50 px-3 py-2.5">
+        {g.shorthandNote}
+      </p>
+
+      <div class="rounded-md border border-border/60 bg-background/70 px-3 py-2.5 space-y-2 text-xs">
+        <p class="text-foreground/90 leading-relaxed">
+          <span class="font-semibold text-foreground">Follow official FedRAMP guidance:</span>{' '}
+          {g.officialGuidanceCallout}
+        </p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          {g.officialLinks.map((link) => (
+            <a
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-primary hover:underline font-medium"
+            >
+              {link.label} ↗
+            </a>
+          ))}
+        </div>
+      </div>
+    </div>
+  </details>
+</aside>

@@ -42,11 +42,11 @@ function buildFedRamp20xScope(impact: 'low' | 'moderate'): DemoScope {
   );
   return {
     id: impact === 'low' ? 'fedramp-20x-low' : 'fedramp-20x-moderate',
-    label: impact === 'low' ? 'FedRAMP 20x Low' : 'FedRAMP 20x Moderate',
+    label: impact === 'low' ? 'FedRAMP 20x Class B (Low)' : 'FedRAMP 20x Class C (Moderate)',
     noun: 'KSIs',
     frameworkId,
     frameworkHref: `/frameworks/${frameworkId}`,
-    sourceNote: `Key Security Indicators from the FedRAMP Consolidated Rules, release ${version}.`,
+    sourceNote: `Key Security Indicators required for ${impact === 'low' ? 'Class B' : 'Class C'} in the FedRAMP Consolidated Rules, release ${version} (“${impact === 'low' ? 'Low' : 'Moderate'}” is legacy shorthand, not a FIPS 199 impact level).`,
     families: toFamilies(frameworkId, controls, (control) => ({
       id: control.control_id,
       title: control.title,

@@ -2,6 +2,10 @@ import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { isFedRampKSIControl, isDoDSRGControl } from '@/data/types';
 import type { ImpactLevel, DoDImpactLevel, Control } from '@/data/types';
+import {
+  getFedRamp20xBadgeLabel,
+  getFedRamp20xBadgeTooltip,
+} from '@/data/fedramp-20x-class-guidance';
 
 interface ImpactBadgeProps {
   level: ImpactLevel;
@@ -12,8 +16,12 @@ export function ImpactBadge({ level, className }: ImpactBadgeProps) {
   const variant = level.toLowerCase() as 'low' | 'moderate';
 
   return (
-    <Badge variant={variant} className={className}>
-      {level}
+    <Badge
+      variant={variant}
+      title={getFedRamp20xBadgeTooltip(level)}
+      className={className}
+    >
+      {getFedRamp20xBadgeLabel(level, 'full')}
     </Badge>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { controlToMarkdown, naturalSortIds } from '../control-markdown';
-import type { NistControl } from '@/data/types';
+import type { FedRampKSIControl, NistControl } from '@/data/types';
 
 describe('naturalSortIds', () => {
   it('orders parenthesized enhancement numbers numerically instead of lexicographically', () => {
@@ -81,5 +81,32 @@ describe('controlToMarkdown', () => {
     expect(md).toContain('aws iam list-users');
     expect(md).toContain('https://myctrl.tools/frameworks/nist-800-53-r5/ac-2');
     expect(md).toContain('https://myctrl.tools/frameworks/nist-800-53-r5.md');
+  });
+
+  it('clarifies FedRAMP 20x Certification Classes vs. FIPS 199 impact levels in KSI markdown', () => {
+    const ksi: FedRampKSIControl = {
+      control_id: 'KSI-IAM-APM',
+      title: 'Adopting Passwordless Methods',
+      family: 'IAM',
+      description: 'Use phishing-resistant authentication for all interactive users.',
+      impact_low: false,
+      impact_moderate: true,
+      fka: 'KSI-IAM-02',
+    };
+
+    const md = controlToMarkdown({
+      control: ksi,
+      frameworkId: 'fedramp-20x-ksi',
+      frameworkName: 'FedRAMP 20x KSI',
+      familyName: 'Identity and Access Management',
+      basePath: '/frameworks',
+    });
+
+    expect(md).toContain(
+      '- **Certification Class Scope:** Class C required · optional at Class B (legacy Moderate shorthand)',
+    );
+    expect(md).toContain('- **Formerly:** KSI-IAM-02');
+    expect(md).toContain('Certification Classes (A, B, C, and D)');
+    expect(md).toContain('do **not** map 1:1 to Low, Moderate, or High');
   });
 });

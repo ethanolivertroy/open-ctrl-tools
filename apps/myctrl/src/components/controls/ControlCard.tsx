@@ -3,6 +3,10 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/com
 import { BaselineBadges } from './BaselineBadge';
 import { ImpactBadges } from './ImpactBadges';
 import {
+  getFedRamp20xBadgeLabel,
+  getFedRamp20xBadgeTooltip,
+} from '@/data/fedramp-20x-class-guidance';
+import {
   isDoDSRGControl,
   isFedRAMPControl,
   isFedRampKSIControl,
@@ -49,7 +53,7 @@ interface ControlCardCompactProps {
 }
 
 function CompactRowBadges({ control }: { control: Control }) {
-  const badges: Array<{ label: string; cls: string }> = [];
+  const badges: Array<{ label: string; cls: string; title?: string }> = [];
 
   if (isNistControl(control)) {
     if (control.baseline_low) badges.push({ label: 'LOW', cls: 'ctrl-badge badge-low' });
@@ -62,8 +66,20 @@ function CompactRowBadges({ control }: { control: Control }) {
     if (control.baselines.moderate?.included) badges.push({ label: 'MODERATE', cls: 'ctrl-badge badge-moderate' });
     if (control.baselines.high?.included) badges.push({ label: 'HIGH', cls: 'ctrl-badge badge-high' });
   } else if (isFedRampKSIControl(control)) {
-    if (control.impact_low) badges.push({ label: 'LOW', cls: 'ctrl-badge badge-low' });
-    if (control.impact_moderate) badges.push({ label: 'MODERATE', cls: 'ctrl-badge badge-moderate' });
+    if (control.impact_low) {
+      badges.push({
+        label: getFedRamp20xBadgeLabel('LOW', 'short'),
+        cls: 'ctrl-badge badge-low',
+        title: getFedRamp20xBadgeTooltip('LOW'),
+      });
+    }
+    if (control.impact_moderate) {
+      badges.push({
+        label: getFedRamp20xBadgeLabel('MODERATE', 'short'),
+        cls: 'ctrl-badge badge-moderate',
+        title: getFedRamp20xBadgeTooltip('MODERATE'),
+      });
+    }
   } else if (isDoDSRGControl(control)) {
     if (control.impact_levels.il4_mod?.included) badges.push({ label: 'IL4 Mod', cls: 'ctrl-badge ctrl-badge-il4-mod' });
     if (control.impact_levels.il4_high?.included) badges.push({ label: 'IL4 High', cls: 'ctrl-badge ctrl-badge-il4-high' });
@@ -76,7 +92,7 @@ function CompactRowBadges({ control }: { control: Control }) {
   return (
     <div className="control-row-badges">
       {badges.map((b) => (
-        <span key={b.label} className={b.cls}>
+        <span key={b.label} className={b.cls} title={b.title}>
           {b.label}
         </span>
       ))}
