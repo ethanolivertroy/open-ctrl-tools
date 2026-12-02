@@ -1,6 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { BaselineBadges } from '../BaselineBadge';
 import { ImpactBadges } from '../ImpactBadges';
+import { FedRamp20xClassPopover } from '../FedRamp20xClassClarification';
 import { slugifyControlId as slugify } from '@/lib/slugify';
 import type { Control } from '@/data/types';
 import {
@@ -32,8 +33,16 @@ export function FrameworkHeaderBadges({ control }: { control: Control }) {
       {/* Only show baselines for NIST controls */}
       {isNistControl(control) && <BaselineBadges control={control} />}
 
-      {/* Only show impact levels for FedRAMP KSI indicators */}
-      {isFedRampKSIControl(control) && <ImpactBadges control={control} />}
+      {/* FedRAMP 20x KSI class scope badges + Classes A–D clarification popover */}
+      {isFedRampKSIControl(control) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ImpactBadges control={control} />
+          <FedRamp20xClassPopover
+            impactLow={control.impact_low}
+            impactModerate={control.impact_moderate}
+          />
+        </div>
+      )}
 
       {/* Former ID for FedRAMP 20x KSI */}
       {isFedRampKSIControl(control) && control.fka && (

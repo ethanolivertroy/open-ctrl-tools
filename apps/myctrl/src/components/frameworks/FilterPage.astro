@@ -10,6 +10,7 @@ import { ControlCardCompact } from '@/components/controls/ControlCard';
 import { ExportButton } from '@/components/export/ExportButton';
 import { getStats, getFamilyName, getFrameworkConfig } from '@/data/controls';
 import { FILTER_CONFIGS } from './filter-config';
+import FedRamp20xClassNotice from './FedRamp20xClassNotice.astro';
 
 interface Props {
   frameworkId: string;
@@ -121,6 +122,13 @@ const statValue = (key: (typeof level)['statKey']) => stats[key];
         <p class="text-xs text-muted-foreground">
           {level.description}
         </p>
+      )}
+
+      {frameworkId === 'fedramp-20x-ksi' && (
+        <FedRamp20xClassNotice
+          variant="full"
+          highlightLevel={param === 'low' || param === 'moderate' ? param : undefined}
+        />
       )}
     </header>
 

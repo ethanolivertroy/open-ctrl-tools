@@ -1,5 +1,6 @@
 import type { TokenInputValue } from '@ui-sdk/core/token-input';
 import type { GlossaryTerm } from '@/data/fedramp-20x-glossary';
+import { formatFedRamp20xClassScope } from '@/data/fedramp-20x-class-guidance';
 import { slugifyControlId } from '@/lib/slugify';
 import { createCommandToken, createEntityToken } from './matcher';
 import type {
@@ -310,9 +311,9 @@ function getEntityMetricsSummary(entity: ExplorerEntity): {
 } {
   if (entity.kind === 'ksi') {
     const levels =
-      [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
+      [entity.impactLow ? 'Class B (Low)' : null, entity.impactModerate ? 'Class C (Mod)' : null]
         .filter(Boolean)
-        .join(' · ') || 'Moderate';
+        .join(' · ') || 'Class C (Mod)';
     return {
       impactOrScope: levels,
       requirementsCount: `${entity.assessmentQuestions.reduce((acc, g) => acc + g.questions.length, 0)} interview prompts`,
@@ -1107,12 +1108,9 @@ export function buildDeterministicBrief(
 
   for (const entity of targetEntities) {
     if (entity.kind === 'ksi') {
-      const impact =
-        [entity.impactLow ? 'Low' : null, entity.impactModerate ? 'Moderate' : null]
-          .filter(Boolean)
-          .join(' & ') || 'Moderate';
+      const scopeLabel = formatFedRamp20xClassScope(entity.impactLow, entity.impactModerate);
       summaryPoints.push(
-        `${entity.code} (${entity.title}, ${impact} impact): ${entity.description}`,
+        `${entity.code} (${entity.title} — ${scopeLabel}): ${entity.description}`,
       );
       if (entity.implementationInsight) {
         summaryPoints.push(`Mature 20x pattern (${entity.code}): ${entity.implementationInsight}`);

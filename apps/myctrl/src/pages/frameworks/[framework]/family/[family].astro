@@ -2,6 +2,7 @@
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import { ControlCardCompact } from '../../../../components/controls/ControlCard';
 import PageActionBar from '../../../../components/docs/PageActionBar.astro';
+import FedRamp20xClassNotice from '../../../../components/frameworks/FedRamp20xClassNotice.astro';
 import {
   getAllFamilies,
   getControlsByFamily,
@@ -78,6 +79,8 @@ const familyMarkdownUrl = !isTBD ? `/frameworks/${frameworkId}/family/${familyAb
           exportConfig={controls.length > 0 ? { config, controlCount: controls.length, filters: { family: familyAbbr } } : undefined}
         />
       )}
+
+      {frameworkId === 'fedramp-20x-ksi' && <FedRamp20xClassNotice variant="compact" />}
     </header>
 
     <!-- Controls List -->

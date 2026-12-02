@@ -4,6 +4,7 @@
  */
 
 import { FRAMEWORK_COMPARISON_URL } from './compliance-explorer/framework-comparison';
+import { getFedRamp20xMarkdownNotice } from '@/data/fedramp-20x-class-guidance';
 import {
   getAllFrameworkIds,
   getFrameworkConfig,
@@ -108,6 +109,11 @@ export function renderFrameworkMarkdown(frameworkId: string): string {
   }
   lines.push(`- **Browse:** ${SITE_URL}${basePath}/${frameworkId}`);
   lines.push('');
+
+  if (frameworkId === 'fedramp-20x-ksi') {
+    lines.push(getFedRamp20xMarkdownNotice());
+    lines.push('');
+  }
 
   // Families with control tables
   if (loaded && families.length > 0) {

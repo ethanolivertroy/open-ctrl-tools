@@ -5,6 +5,11 @@ import { Badge } from '@/components/ui/badge';
 import { CommandBlock } from '@/components/ui/CommandBlock';
 import { TermPopover } from '@/components/ui/term-popover';
 import { Toolbar, ToolbarButton } from '@/components/ui/toolbar';
+import { FedRamp20xClassPopover } from '@/components/controls/FedRamp20xClassClarification';
+import {
+  getFedRamp20xBadgeLabel,
+  getFedRamp20xBadgeTooltip,
+} from '@/data/fedramp-20x-class-guidance';
 import { slugifyControlId } from '@/lib/slugify';
 import { frameworkComparisonUrl, MAX_COMPARISON_FRAMEWORKS } from '@/lib/compliance-explorer/framework-comparison';
 import {
@@ -247,17 +252,30 @@ function KSIDetailCards({
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Key Security Indicator
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {entity.impactLow && (
-                <Badge variant="outline" className="text-[10px] font-mono border-emerald-500/40 text-emerald-700 dark:text-emerald-300">
-                  Low
+                <Badge
+                  variant="outline"
+                  title={getFedRamp20xBadgeTooltip('LOW')}
+                  className="text-[10px] font-mono border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                >
+                  {getFedRamp20xBadgeLabel('LOW', 'full')}
                 </Badge>
               )}
               {entity.impactModerate && (
-                <Badge variant="outline" className="text-[10px] font-mono border-amber-500/40 text-amber-700 dark:text-amber-300">
-                  Moderate
+                <Badge
+                  variant="outline"
+                  title={getFedRamp20xBadgeTooltip('MODERATE')}
+                  className="text-[10px] font-mono border-amber-500/40 text-amber-700 dark:text-amber-300"
+                >
+                  {getFedRamp20xBadgeLabel('MODERATE', 'full')}
                 </Badge>
               )}
+              <FedRamp20xClassPopover
+                impactLow={entity.impactLow}
+                impactModerate={entity.impactModerate}
+                align="right"
+              />
               {entity.updated[0] && (
                 <span className="font-mono text-[11px] text-muted-foreground">
                   Updated {entity.updated[0].date}
