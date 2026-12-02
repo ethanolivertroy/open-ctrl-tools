@@ -46,7 +46,7 @@ function buildFedRamp20xScope(impact: 'low' | 'moderate'): DemoScope {
     noun: 'KSIs',
     frameworkId,
     frameworkHref: `/frameworks/${frameworkId}`,
-    sourceNote: `Key Security Indicators required for ${impact === 'low' ? 'Class B' : 'Class C'} in the FedRAMP Consolidated Rules, release ${version} (“${impact === 'low' ? 'Low' : 'Moderate'}” is legacy shorthand, not a FIPS 199 impact level).`,
+    sourceNote: `Key Security Indicators required for ${impact === 'low' ? 'Class B' : 'Class C'} in the FedRAMP Consolidated Rules, release ${version} (Certification Classes A–D are not FIPS 199 impact levels).`,
     families: toFamilies(frameworkId, controls, (control) => ({
       id: control.control_id,
       title: control.title,

@@ -103,7 +103,7 @@ describe('controlToMarkdown', () => {
     });
 
     expect(md).toContain(
-      '- **Certification Class Scope:** Class C required · optional at Class B (legacy Moderate shorthand)',
+      '- **Certification Class Scope:** Required at Class C · optional at Class B',
     );
     expect(md).toContain('- **Formerly:** KSI-IAM-02');
     expect(md).toContain('Certification Classes (A, B, C, and D)');

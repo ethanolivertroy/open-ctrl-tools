@@ -560,9 +560,9 @@ export const FILTER_CONFIGS: Record<string, FilterConfig> = {
     levels: [
       {
         param: 'low',
-        pageTitle: 'FedRAMP 20x KSI - Class B (Low shorthand)',
+        pageTitle: 'FedRAMP 20x KSI - Class B (Low)',
         breadcrumbLabel: 'Class B (Low)',
-        displayName: 'Class B (Low shorthand)',
+        displayName: 'Class B (Low)',
         color: 'var(--ctp-green)',
         badgeLabel: 'Class B (Low)',
         badgeActiveClass: 'badge-low',
@@ -571,9 +571,9 @@ export const FILTER_CONFIGS: Record<string, FilterConfig> = {
       },
       {
         param: 'moderate',
-        pageTitle: 'FedRAMP 20x KSI - Class C (Moderate shorthand)',
+        pageTitle: 'FedRAMP 20x KSI - Class C (Moderate)',
         breadcrumbLabel: 'Class C (Moderate)',
-        displayName: 'Class C (Moderate shorthand)',
+        displayName: 'Class C (Moderate)',
         color: 'var(--ctp-yellow)',
         badgeLabel: 'Class C (Moderate)',
         badgeActiveClass: 'badge-moderate',

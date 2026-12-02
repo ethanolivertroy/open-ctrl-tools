@@ -43,7 +43,7 @@ export const FEDRAMP_20X_CLASS_GUIDANCE = {
   expandLabel: 'Double-click: official FedRAMP guidance on Classes A–D vs. Low, Moderate, and High',
   compactTriggerLabel: 'Classes A–D ≠ Impact levels',
   shorthandNote:
-    'Why you still see “Low” and “Moderate” alongside Class B and Class C here: many cloud providers, sales teams, and buyers still search using legacy Rev 5 terminology. In the 2026 Consolidated Rules, 5 of the 46 KSIs are marked optional at Class B and required at Class C. On myctrl.tools, Class B (Low) filters the 41 KSIs required at Class B and Class C (Moderate) shows all 46 KSIs required at Class C — navigation shorthand only, not FIPS 199 impact determinations.',
+    'Why you still see “Low” and “Moderate” alongside Class B and Class C here: many cloud providers, sales teams, and buyers still search using legacy Rev 5 terminology. In the 2026 Consolidated Rules, 5 of the 46 KSIs are marked optional at Class B and required at Class C. On myctrl.tools, Class B (Low) filters the 41 KSIs required at Class B and Class C (Moderate) shows all 46 KSIs required at Class C — familiar navigation labels only, not FIPS 199 impact determinations.',
   comparisonRows: [
     {
       concept: 'Security Category / Impact Level (FIPS 199 / 200)',
@@ -103,9 +103,9 @@ export const FEDRAMP_20X_CLASS_GUIDANCE = {
     },
   ] satisfies CertificationClassInfo[],
   filterNotes: {
-    low: 'Showing the KSIs required at Class B in the 2026 Consolidated Rules (excluding the 5 indicators marked optional at Class B). “Low” is kept only as legacy Rev 5 search shorthand — Class B is not a FIPS 199 Low impact determination. Follow official FedRAMP guidance to determine agency suitability.',
+    low: 'Showing the 41 KSIs required at Class B in the 2026 Consolidated Rules (excluding the 5 indicators marked optional at Class B). “Low” is shown alongside Class B only because many teams still search with legacy Rev 5 terms — Class B is not a FIPS 199 Low impact determination. Follow official FedRAMP guidance to determine agency suitability.',
     moderate:
-      'Showing all KSIs required at Class C in the 2026 Consolidated Rules (including indicators optional at Class B). “Moderate” is kept only as legacy Rev 5 search shorthand — Class C is not a FIPS 199 Moderate impact determination. Follow official FedRAMP guidance to determine agency suitability.',
+      'Showing all 46 KSIs required at Class C in the 2026 Consolidated Rules (including the 5 indicators optional at Class B). “Moderate” is shown alongside Class C only because many teams still search with legacy Rev 5 terms — Class C is not a FIPS 199 Moderate impact determination. Follow official FedRAMP guidance to determine agency suitability.',
   },
   officialLinks: [
     {
@@ -139,9 +139,9 @@ export function getFedRamp20xBadgeLabel(
 
 export function getFedRamp20xBadgeTooltip(level: 'LOW' | 'MODERATE'): string {
   if (level === 'LOW') {
-    return 'Required for Class B in the 2026 Consolidated Rules (legacy “Low” shorthand). FedRAMP Certification Classes A–D do not map 1:1 to FIPS 199 impact levels — follow official fedramp.gov guidance.';
+    return 'Required for Class B in the 2026 Consolidated Rules (“Low” is shown only as a legacy Rev 5 search label). FedRAMP Certification Classes A–D do not map 1:1 to FIPS 199 impact levels — follow official fedramp.gov guidance.';
   }
-  return 'Required for Class C in the 2026 Consolidated Rules (legacy “Moderate” shorthand). FedRAMP Certification Classes A–D do not map 1:1 to FIPS 199 impact levels — follow official fedramp.gov guidance.';
+  return 'Required for Class C in the 2026 Consolidated Rules (“Moderate” is shown only as a legacy Rev 5 search label). FedRAMP Certification Classes A–D do not map 1:1 to FIPS 199 impact levels — follow official fedramp.gov guidance.';
 }
 
 export function formatFedRamp20xClassScope(
@@ -149,19 +149,19 @@ export function formatFedRamp20xClassScope(
   impactModerate: boolean,
 ): string {
   if (impactLow && impactModerate) {
-    return 'Class B & Class C (legacy Low / Moderate shorthand)';
+    return 'Required at Class B & Class C';
   }
   if (impactModerate) {
-    return 'Class C required · optional at Class B (legacy Moderate shorthand)';
+    return 'Required at Class C · optional at Class B';
   }
   if (impactLow) {
-    return 'Class B (legacy Low shorthand)';
+    return 'Required at Class B';
   }
   return 'See 2026 Consolidated Rules for class applicability';
 }
 
 export function getFedRamp20xMarkdownNotice(): string {
   return [
-    '> **Note — Certification Classes (A–D) vs. Impact Levels:** FedRAMP 20x uses **Certification Classes (A, B, C, and D)** rather than FIPS 199 impact levels (Low, Moderate, High). Certification Classes indicate the level of assurance information a provider commits to supplying — not how secure a cloud service is — and they do **not** map 1:1 to Low, Moderate, or High. A FedRAMP Certification is not an Agency ATO: agencies categorize their own information systems first under FIPS 199/200 and determine suitability through their own NIST RMF risk assessment and compensating controls. Always follow the official FedRAMP guidance at https://www.fedramp.gov/2026/agencies/use/classes/ and https://www.fedramp.gov/2026/providers/start/class/. Any “Low” / “Moderate” labels shown alongside Class B / Class C reflect legacy Rev 5 search shorthand for KSI applicability in the 2026 Consolidated Rules.',
+    '> **Note — Certification Classes (A–D) vs. Impact Levels:** FedRAMP 20x uses **Certification Classes (A, B, C, and D)** rather than FIPS 199 impact levels (Low, Moderate, High). Certification Classes indicate the level of assurance information a provider commits to supplying — not how secure a cloud service is — and they do **not** map 1:1 to Low, Moderate, or High. A FedRAMP Certification is not an Agency ATO: agencies categorize their own information systems first under FIPS 199/200 and determine suitability through their own NIST RMF risk assessment and compensating controls. Always follow the official FedRAMP guidance at https://www.fedramp.gov/2026/agencies/use/classes/ and https://www.fedramp.gov/2026/providers/start/class/. Any “Low” / “Moderate” labels shown alongside Class B / Class C are included only for teams still searching with legacy Rev 5 terminology and reflect KSI applicability in the 2026 Consolidated Rules.',
   ].join('\n');
 }
