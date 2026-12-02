@@ -72,7 +72,44 @@ const SELECTION = {
       'deepseek/deepseek-v3.2',
     ],
   },
+  opencode: {
+    modelsDevProvider: 'opencode',
+    defaultModel: 'deepseek-v4.1-flash-free',
+    models: [
+      'deepseek-v4.1-flash-free',
+      'kimi-k3.1-pro',
+      'glm-5.3',
+      'claude-sonnet-5-5',
+      'gpt-6.2-sol',
+      'gemini-3.8-flash',
+    ],
+  },
 };
+
+/**
+ * OpenCode Zen serves each model family on its own wire protocol. models.dev
+ * records which AI SDK package to use per model; map it to the endpoint the
+ * /api/generate route should call. Models without an override use the
+ * OpenAI-compatible chat/completions endpoint.
+ */
+const OPENCODE_API_BY_NPM = {
+  '@ai-sdk/openai': 'responses',
+  '@ai-sdk/anthropic': 'anthropic',
+  '@ai-sdk/google': 'google',
+  '@ai-sdk/openai-compatible': 'chat',
+};
+
+function opencodeApiFor(model) {
+  const npm = model.provider?.npm ?? '@ai-sdk/openai-compatible';
+  const api = OPENCODE_API_BY_NPM[npm];
+  if (!api) {
+    throw new Error(
+      `OpenCode model "${model.id}" needs unsupported SDK "${npm}". ` +
+      'Pick another model in scripts/generate-model-catalog.mjs.',
+    );
+  }
+  return api;
+}
 
 async function fetchJson(url) {
   const response = await fetch(url);
@@ -90,12 +127,19 @@ function fromModelsDev(providerData, providerLabel, modelId) {
       'It may have been retired — update SELECTION in scripts/generate-model-catalog.mjs.',
     );
   }
+  if (model.status === 'deprecated') {
+    throw new Error(
+      `Model "${modelId}" is deprecated in models.dev provider "${providerLabel}". ` +
+      'Replace it in SELECTION in scripts/generate-model-catalog.mjs.',
+    );
+  }
   return {
     id: model.id,
     name: model.name,
     supportsStructuredOutput: model.structured_output === true,
     contextWindow: model.limit?.context ?? 0,
     maxOutputTokens: model.limit?.output ?? 0,
+    ...(providerLabel === 'opencode' ? { api: opencodeApiFor(model) } : {}),
   };
 }
 
@@ -169,7 +213,7 @@ export interface GeneratedProviderModels {
 }
 
 export const GENERATED_MODEL_CATALOG: Record<
-  'anthropic' | 'openai' | 'grok' | 'gemini' | 'openrouter',
+  'anthropic' | 'openai' | 'grok' | 'gemini' | 'openrouter' | 'opencode',
   GeneratedProviderModels
 > = ${JSON.stringify(catalog, null, 2)};
 `;

@@ -12,6 +12,8 @@ export function getServerEnvKey(provider: ProviderId): string | undefined {
       return import.meta.env.GOOGLE_API_KEY || undefined;
     case 'openrouter':
       return import.meta.env.OPENROUTER_API_KEY || undefined;
+    case 'opencode':
+      return import.meta.env.OPENCODE_API_KEY || undefined;
     default:
       return undefined;
   }

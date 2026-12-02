@@ -13,6 +13,7 @@ import {
   Circle,
   Star,
   ChevronRight,
+  Code,
 } from 'lucide-react';
 import { isOllamaCloud } from '@/lib/ai/ollama-utils';
 import { getAllProviders, type ProviderConfig, type ProviderId } from '@/lib/ai/providers';
@@ -30,6 +31,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   Globe,
   Sparkles,
   MousePointer2,
+  Code,
 };
 
 interface ProviderCatalogListProps {
