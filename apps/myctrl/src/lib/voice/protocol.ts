@@ -1,6 +1,6 @@
 export type VoiceProviderId = 'openai' | 'grok' | 'gemini' | 'browser';
 
-export const OPENAI_REALTIME_MODEL = 'gpt-realtime';
+export const OPENAI_REALTIME_MODEL = 'gpt-realtime-2.1';
 export const OPENAI_CLIENT_SECRET_URL = 'https://api.openai.com/v1/realtime/client_secrets';
 export const OPENAI_LEGACY_SESSION_URL = 'https://api.openai.com/v1/realtime/sessions';
 export const OPENAI_REALTIME_CALLS_URL = 'https://api.openai.com/v1/realtime/calls';
@@ -8,7 +8,7 @@ export const OPENAI_REALTIME_CALLS_URL = 'https://api.openai.com/v1/realtime/cal
 export const GROK_REALTIME_WS_URL = 'wss://api.x.ai/v1/realtime';
 export const GROK_CLIENT_SECRET_URL = 'https://api.x.ai/v1/realtime/client_secrets';
 
-export const GEMINI_LIVE_MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+export const GEMINI_LIVE_MODEL = 'models/gemini-3.8-live';
 export const GEMINI_EPHEMERAL_URL = 'https://generativelanguage.googleapis.com/v1beta/auth_tokens';
 export const GEMINI_LIVE_WS_URL =
   'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
@@ -104,7 +104,7 @@ export function buildOpenAISessionUpdate(options: {
       type: 'realtime',
       instructions: options.instructions,
       audio: {
-        input: { transcription: { model: 'gpt-4o-mini-transcribe' } },
+        input: { transcription: { model: 'gpt-live-transcribe' } },
         output: {
           voice: getDefaultVoice('openai', options.voice),
         },

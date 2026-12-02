@@ -5,7 +5,7 @@
  * the OpenRouter live API. Regenerate with: npm run models:generate
  * (see scripts/generate-model-catalog.mjs to add/remove models)
  *
- * Generated: 2026-11-30
+ * Generated: 2026-12-01
  */
 
 import type { ModelConfig } from './providers';
@@ -16,7 +16,7 @@ export interface GeneratedProviderModels {
 }
 
 export const GENERATED_MODEL_CATALOG: Record<
-  'anthropic' | 'openai' | 'grok' | 'gemini' | 'openrouter',
+  'anthropic' | 'openai' | 'grok' | 'gemini' | 'openrouter' | 'opencode',
   GeneratedProviderModels
 > = {
   "anthropic": {
@@ -174,6 +174,59 @@ export const GENERATED_MODEL_CATALOG: Record<
         "supportsStructuredOutput": true,
         "contextWindow": 163840,
         "maxOutputTokens": 147456
+      }
+    ]
+  },
+  "opencode": {
+    "defaultModel": "deepseek-v4.1-flash-free",
+    "models": [
+      {
+        "id": "deepseek-v4.1-flash-free",
+        "name": "DeepSeek V4.1 Flash Free",
+        "supportsStructuredOutput": true,
+        "contextWindow": 200000,
+        "maxOutputTokens": 32000,
+        "api": "chat"
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "name": "Kimi K3.1 Pro",
+        "supportsStructuredOutput": true,
+        "contextWindow": 1048576,
+        "maxOutputTokens": 1048576,
+        "api": "chat"
+      },
+      {
+        "id": "glm-5.3",
+        "name": "GLM-5.3",
+        "supportsStructuredOutput": true,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 131072,
+        "api": "chat"
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5.5",
+        "supportsStructuredOutput": false,
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "api": "anthropic"
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "name": "GPT-6.2 Sol",
+        "supportsStructuredOutput": true,
+        "contextWindow": 1050000,
+        "maxOutputTokens": 128000,
+        "api": "responses"
+      },
+      {
+        "id": "gemini-3.8-flash",
+        "name": "Gemini 3.8 Flash",
+        "supportsStructuredOutput": true,
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "api": "google"
       }
     ]
   }

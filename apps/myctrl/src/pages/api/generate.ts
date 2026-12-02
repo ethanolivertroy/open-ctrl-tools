@@ -16,6 +16,7 @@ import {
   getDefaultBaseUrl,
   getDefaultModelId,
   getGenerationDefaults,
+  PROVIDERS,
   type ProviderId,
 } from '@/lib/ai/providers';
 import { resolveSafeBaseUrl } from '@/lib/ai/base-url-guard';
@@ -36,7 +37,7 @@ const RequestSchema = z.object({
   // User-provided API key (BYOK)
   apiKey: z.string().optional(),
   // Multi-provider fields
-  provider: z.enum(['anthropic', 'openai', 'grok', 'gemini', 'openrouter']).default('anthropic'),
+  provider: z.enum(['anthropic', 'openai', 'grok', 'gemini', 'openrouter', 'opencode']).default('anthropic'),
   model: z.string().optional(),
   baseUrl: z.string().url().optional(),
   maxOutputTokens: z.number().int().min(1).max(32768).optional(),
@@ -87,6 +88,24 @@ function createProviderModel(
       });
       const modelId = model || getDefaultModelId('openrouter');
       return modelId === 'openrouter/free' ? openrouter.chat(modelId) : openrouter(modelId);
+    }
+
+    case 'opencode': {
+      // OpenCode Zen serves each model family on its own protocol under one key.
+      const root = getDefaultBaseUrl('opencode');
+      const modelId = model || getDefaultModelId('opencode');
+      const api = PROVIDERS.opencode.models.find((m) => m.id === modelId)?.api ?? 'chat';
+      switch (api) {
+        case 'anthropic':
+          return createAnthropic({ apiKey, baseURL: `${root}/anthropic/v1` })(modelId);
+        case 'google':
+          return createGoogleGenerativeAI({ apiKey, baseURL: `${root}/google/v1beta` })(modelId);
+        case 'responses':
+          return createOpenAI({ apiKey, baseURL: `${root}/openai/v1` }).responses(modelId);
+        case 'chat':
+        default:
+          return createOpenAI({ apiKey, baseURL: `${root}/openai/v1` }).chat(modelId);
+      }
     }
 
     case 'anthropic':

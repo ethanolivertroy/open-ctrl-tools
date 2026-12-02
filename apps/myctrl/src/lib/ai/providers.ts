@@ -23,6 +23,8 @@ export interface ModelConfig {
   maxOutputTokens: number;
   /** Whether this model runs on a cloud service (e.g., Ollama Cloud) */
   isCloud?: boolean;
+  /** Wire protocol for gateways that serve model families on different endpoints (OpenCode Zen) */
+  api?: 'chat' | 'responses' | 'anthropic' | 'google';
 }
 
 export interface ProviderConfig {
@@ -64,6 +66,7 @@ export type ProviderId =
   | 'grok'
   | 'gemini'
   | 'openrouter'
+  | 'opencode'
   | 'ollama';
 
 // Server-side provider model lists are generated from models.dev and the
@@ -136,6 +139,17 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
     supportsBaseUrl: true,
     defaultBaseUrl: 'https://openrouter.ai/api/v1',
     ...GENERATED_MODEL_CATALOG.openrouter,
+  },
+
+  opencode: {
+    id: 'opencode',
+    name: 'OpenCode Zen',
+    description: 'Use your OpenCode API key — free and paid models',
+    docsUrl: 'https://opencode.ai/auth',
+    keyPlaceholder: 'Your OpenCode API key',
+    icon: 'Code',
+    defaultBaseUrl: 'https://opencode.ai/inference',
+    ...GENERATED_MODEL_CATALOG.opencode,
   },
 
   ollama: {
