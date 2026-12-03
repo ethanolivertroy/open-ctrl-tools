@@ -15,7 +15,8 @@ Environment Variables:
     NIST_SEARCH_PATH: Override the search path (default: /all)
                       Example: export NIST_SEARCH_PATH="/all"
     SKIP_ALGORITHMS: Set to "1" to skip algorithm extraction (faster scraping)
-    ALGORITHM_SOURCE: Override algorithm extraction source: crawl4ai, security_policy_pdf, database, none
+    ALGORITHM_SOURCE: auto (prefer Firecrawl Local), firecrawl_local, crawl4ai, security_policy_pdf, database, none
+    FIRECRAWL_LOCAL_URL: Firecrawl Local server origin (default: http://127.0.0.1:3002)
     CMVP_DB_PATH: Path to existing cmvp.db from NIST-CMVP-ReportGen project
                   If set, algorithm data will be imported from this database
     CERT_FETCH_CONCURRENCY: Concurrent certificate detail page fetches (default: 8)
@@ -88,12 +89,15 @@ REPO_URL = (
 OFFICIAL_CMVP_URL = "https://csrc.nist.gov/projects/cryptographic-module-validation-program"
 DETAIL_DIR = Path("api/certificates")
 CRAWL4AI_ALGORITHM_SOURCE = "crawl4ai"
+FIRECRAWL_LOCAL_SOURCE = "firecrawl_local"
+FIRECRAWL_LOCAL_URL = os.getenv("FIRECRAWL_LOCAL_URL", "http://127.0.0.1:3002").rstrip("/")
 SECURITY_POLICY_ALGORITHM_SOURCE = "security_policy_pdf"
 ALGORITHM_CACHE_VERSION = "2026-04-15-legacy-v1"
 ALGORITHM_EXTRACTION_SCHEMA_VERSION = "1.0"
 CHANGE_FEED_MAX_RUNS = 26
 CACHEABLE_ALGORITHM_SOURCES = {
     CRAWL4AI_ALGORITHM_SOURCE,
+    FIRECRAWL_LOCAL_SOURCE,
     SECURITY_POLICY_ALGORITHM_SOURCE,
     # Reuse the currently published algorithm payloads during extractor
     # migrations so unchanged certificates preserve existing API quality.
@@ -189,6 +193,12 @@ LEGACY_SECTION_STOP_PATTERNS = (
 LEGACY_SECTION_STOP_RE = re.compile("|".join(LEGACY_SECTION_STOP_PATTERNS), re.IGNORECASE)
 LEGACY_CERT_REFERENCE_RE = re.compile(
     r"\b(?:Cert\.?|Certificate)\s*#\s*[A-Za-z0-9-]+",
+    re.IGNORECASE,
+)
+# A named table row can identify an algorithm before it has a category in our index.
+CAVP_CERT_ID = r"[AC]\d+(?:\s*\([^|()\n]+\))?"
+CAVP_TABLE_ROW_RE = re.compile(
+    rf"^[^|\n]+ \| (?:{CAVP_CERT_ID}(?:(?:,\s*|\s+){CAVP_CERT_ID})*|vendor[ -]affirmed)(?: \||$)",
     re.IGNORECASE,
 )
 PDF_NOISE_PREFIXES = (
@@ -327,6 +337,7 @@ PROCESSING_STAT_KEYS = (
     "algorithm_successes",
     "algorithm_fallbacks",
     "algorithm_source_crawl4ai",
+    "algorithm_source_firecrawl_local",
     "algorithm_source_security_policy_pdf",
     "algorithm_source_database",
     "algorithm_source_none",
@@ -549,7 +560,7 @@ def sanitize_algorithm_details(detailed: Optional[List[str]]) -> List[str]:
         cleaned = format_algorithm_entry([str(entry)])
         if not cleaned:
             continue
-        if not any(pattern.search(cleaned) for _, pattern in ALGORITHM_CATEGORY_PATTERNS):
+        if not CAVP_TABLE_ROW_RE.match(cleaned) and not any(pattern.search(cleaned) for _, pattern in ALGORITHM_CATEGORY_PATTERNS):
             continue
         cleaned_entries.append(cleaned)
     return normalize_string_list(cleaned_entries)
@@ -1083,7 +1094,11 @@ def should_reuse_cached_algorithms(
         return False
 
     previous_cache_version = previous_metadata.get("algorithm_cache_version")
-    if previous_cache_version == ALGORITHM_CACHE_VERSION:
+    trying_firecrawl = (
+        algorithm_source == FIRECRAWL_LOCAL_SOURCE
+        and previous_metadata["algorithm_source"] != algorithm_source
+    )
+    if previous_cache_version == ALGORITHM_CACHE_VERSION and not trying_firecrawl:
         return True
 
     categories, detailed = cached_algorithm_fields(previous_module, previous_detail)
@@ -1155,7 +1170,7 @@ def extract_algorithm_section(policy_text: str) -> str:
     start = matches[-1].start()
     tail = policy_text[start:]
     end_match = re.search(
-        r"\n2\.(?:6|7)\s+[A-Za-z]|\n3\s+Cryptographic Module Interfaces\b",
+        r"\n[ \t]*(?:#{1,6}[ \t]+)?(?:2\.(?:6|7)\s+[A-Za-z]|3\s+Cryptographic Module Interfaces\b)",
         tail,
         flags=re.IGNORECASE,
     )
@@ -1385,6 +1400,11 @@ def parse_algorithms_from_policy_text(policy_text: str) -> Tuple[List[str], List
             parse_categories_from_legacy_section(legacy_section),
         )
 
+    return parse_algorithm_rows_from_text(section)
+
+
+def parse_algorithm_rows_from_text(section: str) -> Tuple[List[str], List[str]]:
+    """Parse line-wrapped algorithm rows from an identified section."""
     entries: List[str] = []
     categories: Set[str] = set()
     current_parts: List[str] = []
@@ -1420,40 +1440,81 @@ def is_markdown_table_separator(cells: List[str]) -> bool:
     return bool(cells) and all(cell and set(cell) <= {"-", ":", " "} for cell in cells)
 
 
-def parse_algorithms_from_policy_markdown(markdown: str) -> Tuple[List[str], List[str]]:
-    """Parse algorithm rows from markdown output for a Security Policy PDF."""
+def extract_approved_markdown_section(markdown: str) -> str:
+    """Bound the table data by headings in the policy body."""
+    markdown = re.sub(r"</?u>", "", markdown, flags=re.IGNORECASE)
+    markdown = re.sub(r"(?<![\w*])(\*{1,3})([^*\n]+?)\1(?![\w*])", r"\2", markdown)
     section = extract_algorithm_section(markdown)
-    if not section:
-        return [], []
+    if "|" not in section:
+        # A table of contents may be the only intact "2.5 Algorithms" heading.
+        # Some body headings are prose or share a table cell with the preceding sentence.
+        approved = re.search(
+            r"(?im)^[ \t]*(?:#{1,6}[ \t]+)?(?:(?:(?:the module implements the following|\d+(?:\.\d+)*\.?)[ \t]+)?"
+            r"(?:FIPS[ -])?approved (?:cryptographic )?algorithms[ \t]*:?[ \t]*"
+            r"|the table below lists (?:all |the )?approved or vendor[ -]affirmed security functions\b[^\n]*"
+            r"|\|(?:[^\n]*[.|])?[ \t]*approved algorithms[ \t]*\|[^\n]*)$",
+            markdown,
+        )
+        if approved:
+            section = markdown[approved.end():]
+            section = re.split(
+                r"(?m)^[ \t]*(?:#{1,6}[ \t]+\d+(?:\.\d+)*\.?|\d+(?:\.\d+)+)[ \t]+[A-Za-z]",
+                section, maxsplit=1,
+            )[0]
+        elif not section:
+            return ""
 
+    # A converted heading can itself be split across Markdown table cells.
+    return re.split(
+        r"(?im)^[ \t|]*(?:#{1,6}[ \t]+)?(?:table[ \t]+\d+[ \t:–-]+|(?:the module implements the following|the following are"
+        r"|the table below lists?|\d+(?:\.\d+)*\.?)[ \t|]+)?"
+        r"(?:FIPS[ -])?"
+        r"(?:vendor[ -]affirmed|non[ -]?(?:FIPS[ -]+)?approved(?:(?:,[ \t|]*|[ \t|]+but[ \t|]+)(?:not[ \t|]+)?allowed)?|allowed)"
+        r"[ \t|]+(?:(?:cryptographic|security)[ \t|]+)?(?:algorithms?|functions)\b",
+        section, maxsplit=1,
+    )[0]
+
+
+def parse_algorithms_from_policy_markdown(markdown: str) -> Tuple[List[str], List[str]]:
+    """Read named columns in the approved tables, including repeated headers after page breaks."""
+    section = extract_approved_markdown_section(markdown)
     entries: List[str] = []
     categories: Set[str] = set()
-
+    algorithm_column = None
+    has_header = False
     for raw_line in section.splitlines():
         line = normalize_whitespace(raw_line)
         if not line.startswith("|") or line.count("|") < 2:
+            has_header = False
             continue
 
-        cells = [
-            normalize_whitespace(cell)
-            for cell in line.strip().strip("|").split("|")
-        ]
-        if not any(cells) or is_markdown_table_separator(cells):
+        cells = [cell.strip() for cell in line.removeprefix("|").removesuffix("|").split("|")]
+        labels = [cell.lower() for cell in cells]
+        header = next((i for i, label in enumerate(labels) if label in {"algorithm", "algorithm and standard"}), None)
+        if header is not None:
+            algorithm_column = header
+            has_header = True
             continue
-        if cells[0].lower() == "algorithm" or not cells[0]:
+        if is_markdown_table_separator(cells):
             continue
-
-        entry = format_algorithm_entry(cells)
-        if not is_algorithm_entry_start(entry) or entry in entries:
+        name = cells.pop(algorithm_column) if algorithm_column is not None and algorithm_column < len(cells) else ""
+        entry = format_algorithm_entry([name, *cells])
+        # A PDF page break can shift a name/certificate pair into later columns
+        # or put it before the repeated header. Skip unlabelled continuations.
+        if not CAVP_TABLE_ROW_RE.match(entry) and not (has_header and name and is_algorithm_entry_start(entry)):
+            continue
+        if entry in entries:
             continue
 
         entries.append(entry)
-        categories.update(categorize_algorithm_entry(entry))
+        # Inline PDF footnotes can name protocols that the certificate explicitly excludes.
+        without_footnotes = re.sub(r"(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]+|<sup>\d+</sup>)\s+\d+\s+[^|]*", "", entry)
+        categories.update(categorize_algorithm_entry(without_footnotes))
 
-    if entries:
+    if entries or "|" in section:
         return normalize_string_list(entries), sorted(categories)
 
-    return parse_algorithms_from_policy_text(section)
+    return parse_algorithm_rows_from_text(section)
 
 
 # Backward-compatible name for tests and old callers from the Firecrawl era.
@@ -1591,6 +1652,34 @@ async def fetch_policy_pdf_bytes(
     return result if isinstance(result, bytes) else None, cache_hit
 
 
+async def scrape_firecrawl_local(client: httpx.AsyncClient, url: str, output_format: str) -> Optional[str]:
+    """Fetch certificate HTML or policy Markdown from the local v2 scrape API."""
+    try:
+        response = await client.post(
+            f"{FIRECRAWL_LOCAL_URL}/v2/scrape",
+            json={"url": url, "formats": [output_format]},
+            follow_redirects=False,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            raise ValueError("unsuccessful scrape")
+        data = payload.get("data")
+        if not isinstance(data, dict) or data.get("source") != "local" or data.get("blocked"):
+            raise ValueError("missing, blocked, or non-local document")
+        metadata = data.get("metadata")
+        status = metadata.get("statusCode") if isinstance(metadata, dict) else None
+        if not isinstance(status, int) or not 200 <= status < 300:
+            raise ValueError(f"upstream HTTP status {status}")
+        if output_format == "markdown" and metadata.get("engine") != "local-pdf":
+            raise ValueError("expected a locally parsed PDF")
+        content = data.get(output_format)
+        return content.strip() if isinstance(content, str) else ""
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as exc:
+        print(f"Warning: Firecrawl Local could not scrape {url}: {exc}", file=sys.stderr)
+        return None
+
+
 async def fetch_crawl4ai_policy_text(
     url: str,
     retries: int = 1,
@@ -1678,45 +1767,50 @@ async def fetch_certificate_algorithms(
     """Fetch and parse a certificate's Security Policy using the configured source."""
     attempts: List[Dict[str, str]] = []
     pdf_cache_hits = 0
+    use_firecrawl = algorithm_source == FIRECRAWL_LOCAL_SOURCE
+    use_primary = use_firecrawl or (algorithm_source == CRAWL4AI_ALGORITHM_SOURCE and CRAWL4AI_AVAILABLE)
 
     for candidate in normalize_string_list([security_policy_url, fallback_url]):
-        if algorithm_source == CRAWL4AI_ALGORITHM_SOURCE and CRAWL4AI_AVAILABLE:
+        if use_primary:
             attempt = {
-                "source": CRAWL4AI_ALGORITHM_SOURCE,
+                "source": algorithm_source,
                 "url": candidate,
                 "status": "started",
             }
+            attempts.append(attempt)
             async with pdf_semaphore:
-                policy_text = await fetch_crawl4ai_policy_text(candidate)
+                if use_firecrawl:
+                    policy_text = await scrape_firecrawl_local(client, candidate, "markdown")
+                else:
+                    policy_text = await fetch_crawl4ai_policy_text(candidate)
             if policy_text:
                 try:
-                    detailed, categories = parse_algorithms_from_policy_text(policy_text)
+                    if use_firecrawl:
+                        detailed, categories = parse_algorithms_from_policy_markdown(policy_text)
+                    else:
+                        detailed, categories = parse_algorithms_from_policy_text(policy_text)
                     if detailed or categories:
                         attempt["status"] = "parsed"
-                        attempts.append(attempt)
                         return AlgorithmExtractionResult(
                             detailed=detailed,
                             categories=categories,
                             parsed=True,
-                            source=CRAWL4AI_ALGORITHM_SOURCE,
+                            source=algorithm_source,
                             source_url=candidate,
                             attempts=attempts,
                         )
                     attempt["status"] = "no_algorithms"
-                    attempts.append(attempt)
                     print(
-                        f"Warning: Crawl4AI returned policy text for {candidate} but no algorithm rows were found; "
+                        f"Warning: {algorithm_source} returned policy text for {candidate} but no algorithm rows were found; "
                         "falling back to local PDF parsing.",
                         file=sys.stderr,
                     )
                 except Exception as exc:
                     attempt["status"] = "parse_error"
                     attempt["error"] = str(exc)[:200]
-                    attempts.append(attempt)
-                    print(f"Warning: Failed to parse Crawl4AI policy text for {candidate}: {exc}", file=sys.stderr)
+                    print(f"Warning: Failed to parse {algorithm_source} policy text for {candidate}: {exc}", file=sys.stderr)
             else:
-                attempt["status"] = "no_text"
-                attempts.append(attempt)
+                attempt["status"] = "fetch_failed" if use_firecrawl and policy_text is None else "no_text"
 
         local_attempt = {
             "source": SECURITY_POLICY_ALGORITHM_SOURCE,
@@ -1749,10 +1843,7 @@ async def fetch_certificate_algorithms(
                     parsed=True,
                     source=SECURITY_POLICY_ALGORITHM_SOURCE,
                     source_url=candidate,
-                    fallback_used=any(
-                        attempt.get("source") == CRAWL4AI_ALGORITHM_SOURCE
-                        for attempt in attempts
-                    ),
+                    fallback_used=use_primary,
                     pdf_cache_hits=pdf_cache_hits,
                     attempts=attempts,
                 )
@@ -1769,10 +1860,7 @@ async def fetch_certificate_algorithms(
         categories=[],
         parsed=False,
         source="none",
-        fallback_used=any(
-            attempt.get("source") == CRAWL4AI_ALGORITHM_SOURCE
-            for attempt in attempts
-        ),
+        fallback_used=use_primary and bool(attempts),
         pdf_cache_hits=pdf_cache_hits,
         attempts=attempts,
     )
@@ -1836,8 +1924,13 @@ async def process_certificate_record(
         )
         stats["html_reused"] += 1
     else:
+        url = get_certificate_detail_url(cert_number)
         async with cert_semaphore:
-            html = await fetch_with_retry(client, get_certificate_detail_url(cert_number))
+            html = None
+            if algorithm_source == FIRECRAWL_LOCAL_SOURCE:
+                html = await scrape_firecrawl_local(client, url, "rawHtml")
+            if not html:
+                html = await fetch_with_retry(client, url)
         if html:
             try:
                 detail_payload = parse_certificate_detail_page(
@@ -1978,10 +2071,7 @@ async def process_certificate_record(
             if extraction_result.parsed:
                 stats["pdf_refreshed"] += 1
                 stats["algorithm_successes"] += 1
-                if extraction_result.source == CRAWL4AI_ALGORITHM_SOURCE:
-                    stats["algorithm_source_crawl4ai"] += 1
-                elif extraction_result.source == SECURITY_POLICY_ALGORITHM_SOURCE:
-                    stats["algorithm_source_security_policy_pdf"] += 1
+                stats[f"algorithm_source_{extraction_result.source}"] += 1
                 if extraction_result.fallback_used:
                     stats["algorithm_fallbacks"] += 1
             elif can_fallback_to_cached_algorithms(
@@ -5249,6 +5339,18 @@ def generate_openapi_spec(
     return spec
 
 
+def firecrawl_local_is_ready() -> bool:
+    """Identify a running Firecrawl Local server before selecting it for this run."""
+    try:
+        response = httpx.get(f"{FIRECRAWL_LOCAL_URL}/health", timeout=2.0, follow_redirects=False)
+        if not response.is_success:
+            return False
+        health = response.json()
+        return isinstance(health, dict) and health.get("engine") == "firecrawl-local" and health.get("status") == "ok"
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+        return False
+
+
 def select_algorithm_source(
     requested_source: str = "",
     skip_algorithms: bool = False,
@@ -5266,11 +5368,14 @@ def select_algorithm_source(
         raise ValueError("ALGORITHM_SOURCE=database requires CMVP_DB_PATH.")
     if normalized in {"security_policy_pdf", "local_pdf", "pdf"}:
         return SECURITY_POLICY_ALGORITHM_SOURCE
-    if normalized in {CRAWL4AI_ALGORITHM_SOURCE, "firecrawl"}:
-        return CRAWL4AI_ALGORITHM_SOURCE if crawl4ai_available else SECURITY_POLICY_ALGORITHM_SOURCE
-    if normalized:
+    if normalized == FIRECRAWL_LOCAL_SOURCE:
+        return FIRECRAWL_LOCAL_SOURCE
+    if normalized in {"", "auto"}:
+        if firecrawl_local_is_ready():
+            return FIRECRAWL_LOCAL_SOURCE
+    elif normalized not in {CRAWL4AI_ALGORITHM_SOURCE, "firecrawl"}:
         raise ValueError(
-            "Unsupported ALGORITHM_SOURCE. Use crawl4ai, security_policy_pdf, database, or none."
+            "Unsupported ALGORITHM_SOURCE. Use auto, firecrawl_local, crawl4ai, security_policy_pdf, database, or none."
         )
     return CRAWL4AI_ALGORITHM_SOURCE if crawl4ai_available else SECURITY_POLICY_ALGORITHM_SOURCE
 
@@ -5298,9 +5403,11 @@ def main():
 
     if CMVP_DB_PATH:
         print(f"Note: Will import algorithms from database: {CMVP_DB_PATH}")
+    elif algorithm_source == FIRECRAWL_LOCAL_SOURCE:
+        print("Note: Will fetch certificate pages and Security Policy PDFs with Firecrawl Local (PyMuPDF fallback)")
     elif algorithm_source == CRAWL4AI_ALGORITHM_SOURCE:
         if ALGORITHM_SOURCE_OVERRIDE == "firecrawl":
-            print("Note: ALGORITHM_SOURCE=firecrawl is no longer supported; using Crawl4AI instead.")
+            print("Note: The legacy firecrawl setting selects Crawl4AI. Use firecrawl_local for Firecrawl Local.")
         print("Note: Will extract algorithms with Crawl4AI (local PDF parsing remains a fallback)")
     elif algorithm_source == SECURITY_POLICY_ALGORITHM_SOURCE:
         if ALGORITHM_SOURCE_OVERRIDE in {CRAWL4AI_ALGORITHM_SOURCE, "firecrawl"} and not CRAWL4AI_AVAILABLE:

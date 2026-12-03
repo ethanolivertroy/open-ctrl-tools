@@ -9,11 +9,15 @@ Self-hosted Python scraper, validator, Modal sharded runner, GitHub Actions work
 ## Features
 
 - Scrapes active FIPS 140-2/140-3 validated modules, historical/revoked modules, and modules in process from `csrc.nist.gov`
-- Extracts Security Policy PDF links and per-certificate `algorithm_extraction` metadata (using Crawl4AI with a PyMuPDF local PDF parser fallback, or optional `cmvp.db` import)
+- Prefers Firecrawl Local for certificate pages and Security Policy PDFs. The generated API records which extractor supplied each certificate's algorithm data.
 - Generates per-certificate detail records (`api/certificates/{certificate}.json`), discovery indexes (`api/certificates/index.json`, `api/indexes/*.json`), OpenAPI 3.0.3 (`openapi.json`), JSON Schemas (`api/schemas/*.schema.json`), `llms.txt` / `llms-full.txt`, `api/docs.md`, `api/examples.json`, `api/data-quality.json`, and `api/changes.json`
 - Includes reusable GitHub Actions workflow templates (`workflows/`) and an Agent Skill (`skills/nist-cmvp-pipeline/SKILL.md`) so coding agents can stand up and refresh a mirror automatically
 
 ## Agent Skill
+
+From this package directory or the root of a standalone mirror, give your coding agent this prompt.
+
+> Follow `skills/nist-cmvp-pipeline/SKILL.md` to build a local NIST CMVP mirror with Firecrawl Local. Validate the output, show me where the certificate JSON files are, and tell me which extractor read the security policies.
 
 Install or point your coding agent (Pi, Claude Code, Codex, OpenCode, Cursor) at [`skills/nist-cmvp-pipeline/SKILL.md`](skills/nist-cmvp-pipeline/SKILL.md) for end-to-end instructions covering:
 
@@ -84,41 +88,59 @@ uv pip compile requirements-dev.txt --python-version 3.12 --python-platform x86_
 
 ## Self-Hosting & Live Scraping
 
-Point generated metadata and documentation at your mirror origin, run `scraper.py`, and validate the generated tree:
+Start the Firecrawl service in a separate terminal first. In the scraper terminal, set your mirror URLs and run the first build with the Python environment active. [Firecrawl Local setup](#firecrawl-local)
 
 ```bash
 export CMVP_PUBLIC_BASE_URL="https://<your-org>.github.io/<your-cmvp-repo>"
 export CMVP_REPO_URL="https://github.com/<your-org>/<your-cmvp-repo>"
 
-# Full scraper (Crawl4AI preferred, local PDF parser fallback)
+# Full scraper (automatically selects the available backend)
 python -u scraper.py
 
-# Or force the local PyMuPDF PDF parser
-ALGORITHM_SOURCE=security_policy_pdf python -u scraper.py
-
-# Or fast catalog-only smoke scrape (skips algorithm extraction)
-SKIP_ALGORITHMS=1 python -u scraper.py
-
-# Validate generated artifacts strictly
-python validate_api.py \
-  --root . \
-  --require-current-schema \
-  --require-supported-algorithm-source \
-  --require-data-quality-pass
+# Validate the first build
+python validate_api.py --root . --require-current-schema --require-supported-algorithm-source
 ```
+
+Before publishing, validate the cached refresh with `--require-data-quality-pass`. The agent guide covers the initial cache-reuse warning and how to inspect extraction results. [Validate the output and check the extractor](skills/nist-cmvp-pipeline/SKILL.md#4-validate-the-output-and-check-the-extractor)
+
+### Firecrawl Local
+
+Firecrawl Local is the preferred backend. The scraper checks its health endpoint once at startup and selects it when ready. If the service is unavailable, the scraper uses Crawl4AI if installed and PyMuPDF otherwise. Explicit source settings, database imports and catalog-only runs skip the health check.
+
+Firecrawl fetches certificate detail pages as raw HTML and turns linked Security Policy PDFs into Markdown tables. The scraper reads the approved-algorithm columns, including older policies that put the CAVP certificate number first. The CMVP catalog supplies the URLs, so each run fetches only the records that need refreshing.
+
+With Rust and a C compiler installed, start the local service in a separate terminal. Set `FIRECRAWL_CLOUD=off` **on the server** to disable cloud fallback. Local requests work without an API key. See the [Firecrawl Local installation guide](https://github.com/firecrawl/firecrawl/tree/main/apps/local#install).
+
+```bash
+cargo install --locked --version 0.1.1 firecrawl-local
+FIRECRAWL_CLOUD=off firecrawl-local serve
+```
+
+Leave the service running. Return to the scraper terminal where the Python environment is active and the mirror URLs are set.
+
+```bash
+python -u scraper.py
+```
+
+If Firecrawl cannot read a certificate page, the scraper fetches it directly from NIST. If a PDF scrape fails or yields no usable rows, PyMuPDF gets the next attempt. The certificate's `algorithm_extraction` records the source that supplied the data and the attempts made during a refresh. Routine runs reuse successful cached extractions and retry empty results when switching to Firecrawl Local. For a fresh comparison, run in a separate output directory with `FULL_REFRESH=1`.
 
 ### Automated GitHub Pages Mirror
 
 To schedule automated weekly refreshes in your own standalone mirror repository:
 
-1. Copy the pipeline files (`scraper.py`, `validate_api.py`, `modal_scrape_helpers.py`, `requirements.txt`, `requirements.lock`, `README.md`, `LICENSE`) into a dedicated repository.
+1. Copy the tracked contents of `tools/nist-cmvp-api/` into the root of a dedicated mirror repository, including `skills/nist-cmvp-pipeline/` and `workflows/`.
 2. Remove the generated-artifact ignores (`api/`, `index.html`, `llms.txt`, `llms-full.txt`, `openapi.json`) from that repository's `.gitignore`.
 3. Copy [`workflows/update-cmvp-api.yml.example`](workflows/update-cmvp-api.yml.example) to `.github/workflows/update-cmvp-api.yml` and [`workflows/data-freshness.yml.example`](workflows/data-freshness.yml.example) to `.github/workflows/data-freshness.yml`.
-4. Enable GitHub Actions write permissions and GitHub Pages (deploy from `main` root).
+4. Include the strictly validated `api/`, `openapi.json`, `llms.txt`, `llms-full.txt`, and `index.html` for your mirror URL in the initial commit. The refresh workflow checks certificate cache reuse and needs this initial snapshot.
+5. Enable GitHub Actions write permissions and GitHub Pages (deploy from `main` root).
+
+The mirror's Actions workflow installs and starts Firecrawl Local with cloud fallback disabled by default. If setup fails, automatic selection uses an available Python extractor. To pin another backend, set the repository variable `CMVP_ALGORITHM_SOURCE`, for example to `crawl4ai` or `security_policy_pdf`.
 
 ## Modal Remote Runs
 
 Use [Modal](https://modal.com/) for faster parallel sharded scrapes and cache reuse across thousands of certificates:
+
+New Modal runs use the same automatic selection. The stock image includes Crawl4AI and PyMuPDF. For Firecrawl, set `FIRECRAWL_LOCAL_URL` in the Modal worker environment to a service the catalog and shard workers can reach. Set the mirror URLs in that environment too when generating output for a different origin.
 
 ```bash
 # One-time local CLI setup
@@ -126,22 +148,29 @@ python3 -m venv .venv-modal
 .venv-modal/bin/python -m pip install modal
 .venv-modal/bin/python -m modal setup
 
-# Cheap remote execution smoke test
+# Check remote execution
 .venv-modal/bin/python -m modal run modal_scrape.py::smoke
+```
 
-# Quality-preserving sharded dry run (does not update the Modal Volume cache)
+For a fresh checkout and an empty volume, seed the cache once with schema and source validation.
+
+```bash
 .venv-modal/bin/python -m modal run modal_scrape.py::sharded \
-  --shard-count 8 \
-  --no-use-cache-volume \
-  --no-update-cache-volume
+  --shard-count 8 --no-require-data-quality-pass
+```
 
-# Persist reusable cache in the nist-cmvp-api-cache Modal Volume
-.venv-modal/bin/python -m modal run modal_scrape.py::sharded \
-  --shard-count 8 \
-  --no-use-cache-volume
+For a strict refresh, reuse the populated volume. Add `--no-update-cache-volume` for a dry run that keeps the previous cache. For a single-container scrape, use `modal_scrape.py::main` and omit `--shard-count`.
 
-# Download and validate the generated archive
-.venv-modal/bin/python -m modal volume get nist-cmvp-api-cache /runs/<run_id>/artifacts.tar.gz /tmp/cmvp-run/
+```bash
+.venv-modal/bin/python -m modal run modal_scrape.py::sharded --shard-count 8
+```
+
+Download the archive using the run ID printed by a successful strict refresh.
+
+```bash
+run_id="REPLACE_WITH_PRINTED_RUN_ID"
+mkdir -p /tmp/cmvp-run
+.venv-modal/bin/python -m modal volume get nist-cmvp-api-cache "/runs/$run_id/artifacts.tar.gz" /tmp/cmvp-run/
 tar -xzf /tmp/cmvp-run/artifacts.tar.gz -C /tmp/cmvp-run/
 python validate_api.py \
   --root /tmp/cmvp-run \
@@ -149,8 +178,6 @@ python validate_api.py \
   --require-supported-algorithm-source \
   --require-data-quality-pass
 
-# Single-container remote scrape
-.venv-modal/bin/python -m modal run modal_scrape.py::main
 ```
 
 ## Environment Variables
@@ -161,7 +188,8 @@ python validate_api.py \
 | `CMVP_REPO_URL` | `https://github.com/ethanolivertroy/nist-cmvp-api` | Repository URL linked in OpenAPI and `index.html` |
 | `NIST_SEARCH_PATH` | `/all` | Override the CMVP search path for modules |
 | `SKIP_ALGORITHMS` | `0` | Set to `1` to skip algorithm/detail extraction |
-| `ALGORITHM_SOURCE` | `crawl4ai` | Algorithm extraction source: `crawl4ai`, `security_policy_pdf`, `database`, or `none` |
+| `ALGORITHM_SOURCE` | `auto` | Prefer a running Firecrawl Local server, followed by Crawl4AI and PyMuPDF. Override with `firecrawl_local`, `crawl4ai`, `security_policy_pdf`, `database`, or `none`. The legacy `firecrawl` spelling retains its Crawl4AI/PyMuPDF behavior. |
+| `FIRECRAWL_LOCAL_URL` | `http://127.0.0.1:3002` | Origin of the Firecrawl Local server used for detection and scraping |
 | `CMVP_DB_PATH` | - | Path to `cmvp.db` for algorithm import (fastest override) |
 | `CERT_FETCH_CONCURRENCY` | `8` | Concurrent certificate detail page fetches |
 | `PDF_FETCH_CONCURRENCY` | `32` | Concurrent Security Policy PDF fetches/parses |
