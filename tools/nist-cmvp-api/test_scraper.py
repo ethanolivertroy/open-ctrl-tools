@@ -12,6 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
+import httpx
 import scraper as scraper_module
 from scraper import (
     ALGORITHM_CACHE_VERSION,
@@ -802,6 +803,37 @@ def test_parse_algorithms_from_policy_markdown():
     print("✓ Policy markdown algorithm parsing test passed")
 
 
+def test_firecrawl_markdown_section_boundaries_and_shifted_cells():
+    policy = """
+## 2.5 Algorithms
+##### <u>Approved Algorithms:</u>
+|Algorithm|CAVP Cert|Properties|||
+|---|---|---|---|---|
+|AES-GCM|A9000|limit 2**32|||
+
+Page 2
+
+||||KMAC-128|A9001|
+|---|---|---|---|---|
+|Algorithm|CAVP Cert|Properties|||
+|||RSA in a continuation cell|||
+
+||Non-Approved, Allowed Algorithms:|||
+|Algorithm|CAVP Cert|Description|
+|DES|Legacy|Non-approved|
+
+## 2.6 Security Function Implementations
+|Algorithm|CAVP Cert|Description|
+|RSA|A9999|Related function|
+"""
+    expected = ["AES-GCM | A9000 | limit 2**32", "KMAC-128 | A9001"]
+    rows, _ = parse_algorithms_from_policy_markdown(policy)
+    assert rows == expected
+    assert scraper_module.sanitize_algorithm_details(rows) == expected
+    no_subheading = policy.replace("||Non-Approved, Allowed Algorithms:|||", "## 2.6 Related Functions")
+    assert parse_algorithms_from_policy_markdown(no_subheading)[0] == expected
+
+
 def test_extract_text_from_crawl4ai_html():
     """Test converting Crawl4AI PDF HTML into parser-friendly policy text."""
     html = """
@@ -827,6 +859,123 @@ def test_extract_text_from_crawl4ai_html():
     assert categories == ["AES", "HMAC"], "Expected normalized categories from Crawl4AI HTML"
 
     print("✓ Crawl4AI HTML text extraction test passed")
+
+
+def test_firecrawl_local_reads_approved_tables_and_reuses_cached_results():
+    policy = """
+The module implements the following ***Approved*** algorithms:
+
+|CAVP Cert #|Algorithm|Use|
+|---|---|---|
+|A9001|AES-GCM|Encryption|
+|||RSA in a continuation cell|
+
+Page 2
+
+|CAVP Cert #|Algorithm|Use|
+|---|---|---|
+|A9001|HMAC-SHA-256|Authentication|
+
+|The module implements the following|Allowed|algorithms:|
+
+|CAVP Cert #|Algorithm|Use|
+|---|---|---|
+|A9002|Triple-DES|Legacy use|
+"""
+    cert_url = scraper_module.get_certificate_detail_url(9001)
+    policy_url = "https://csrc.nist.gov/files/example-policy.pdf"
+    requested = []
+
+    def handle(request):
+        assert request.method == "POST"
+        assert str(request.url) == f"{scraper_module.FIRECRAWL_LOCAL_URL}/v2/scrape"
+        body = json.loads(request.content)
+        url, fmt = body["url"], body["formats"][0]
+        requested.append((url, fmt))
+        if fmt == "rawHtml":
+            content = f"""<div class="panel">
+                <h3>Related Files</h3>
+                <div class="panel-body"><a href="{policy_url}">Security Policy</a></div>
+            </div>"""
+            engine = "local-fetch"
+        else:
+            content, engine = policy, "local-pdf"
+        return httpx.Response(200, json={"success": True, "data": {
+            "source": "local", "metadata": {"engine": engine, "statusCode": 200}, fmt: content,
+        }})
+
+    async def scenario():
+        module = {"Certificate Number": "9001", "security_policy_url": policy_url, "certificate_detail_url": cert_url}
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            async def process(previous_module, previous_detail, previous_metadata):
+                return await process_certificate_record(
+                    module, "active", "2026-12-03", "firecrawl_local",
+                    previous_module, previous_detail, previous_metadata, client,
+                    asyncio.Semaphore(1), asyncio.Semaphore(1), {}, asyncio.Lock(), {},
+                )
+
+            row, detail, categories, stats = await process(None, None, {})
+            assert categories == ["AES", "HMAC"]
+            assert detail["related_files"] == [{"label": "Security Policy", "url": policy_url}]
+            assert detail["algorithms_detailed"] == ["AES-GCM | A9001 | Encryption", "HMAC-SHA-256 | A9001 | Authentication"]
+            assert detail["algorithm_extraction"]["source"] == "firecrawl_local"
+            assert detail["algorithm_extraction"]["attempts"] == [{"source": "firecrawl_local", "url": policy_url, "status": "parsed"}]
+            assert stats["algorithm_source_firecrawl_local"] == 1
+            metadata = {"algorithm_source": "firecrawl_local", "algorithm_cache_version": ALGORITHM_CACHE_VERSION}
+            _, reused, _, stats = await process(row, detail, metadata)
+            assert reused["algorithm_extraction"]["cached"] is True
+            assert reused["algorithm_extraction"]["source"] == "firecrawl_local"
+            assert stats["html_reused"] == stats["pdf_reused"] == 1
+
+    asyncio.run(scenario())
+    assert requested == [(cert_url, "rawHtml"), (policy_url, "markdown")]
+
+
+def test_firecrawl_local_falls_back_to_direct_html_and_pdf():
+    with scraper_module.fitz.open() as pdf:
+        pdf.new_page().insert_text((50, 50), "2.5 Algorithms\nAES-GCM\n2.6 Security Function Implementations")
+        pdf_bytes = pdf.tobytes()
+    cert_url = scraper_module.get_certificate_detail_url(9002)
+    policy_url = scraper_module.get_security_policy_url(9002)
+
+    async def scenario(policy_response, expected_status):
+        direct_urls = []
+
+        def handle(request):
+            if request.method == "POST":
+                if json.loads(request.content)["formats"] == ["rawHtml"]:
+                    raise httpx.ConnectError("unavailable", request=request)
+                return policy_response
+            direct_urls.append(str(request.url))
+            if str(request.url) == cert_url:
+                return httpx.Response(200, text="<html></html>")
+            return httpx.Response(200, content=pdf_bytes)
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+            _, detail, categories, stats = await process_certificate_record(
+                {"Certificate Number": "9002"}, "active", "2026-12-03", "firecrawl_local",
+                None, None, {}, client, asyncio.Semaphore(1), asyncio.Semaphore(1), {}, asyncio.Lock(), {},
+            )
+        assert categories == ["AES"]
+        provenance = detail["algorithm_extraction"]
+        assert (provenance["configured_source"], provenance["source"]) == ("firecrawl_local", "security_policy_pdf")
+        assert provenance["fallback_used"] is True
+        assert [attempt["status"] for attempt in provenance["attempts"]] == [expected_status, "parsed"]
+        assert stats["algorithm_fallbacks"] == stats["algorithm_source_security_policy_pdf"] == 1
+        assert direct_urls == [cert_url, policy_url]
+
+    local_pdf = {"source": "local", "metadata": {"engine": "local-pdf", "statusCode": 200}, "markdown": "Cover page"}
+    for data, status in (
+        (local_pdf, "no_algorithms"),
+        ({**local_pdf, "markdown": "  "}, "no_text"),
+        ({**local_pdf, "source": "firecrawl-cloud"}, "fetch_failed"),
+        ({**local_pdf, "blocked": True}, "fetch_failed"),
+        ({**local_pdf, "metadata": {"engine": "local-pdf", "statusCode": 404}}, "fetch_failed"),
+        ({**local_pdf, "metadata": {"engine": "local-fetch", "statusCode": 200}}, "fetch_failed"),
+    ):
+        asyncio.run(scenario(httpx.Response(200, json={"success": True, "data": data}), status))
+    asyncio.run(scenario(httpx.Response(200, content=b"invalid JSON"), "fetch_failed"))
+    asyncio.run(scenario(httpx.Response(503), "fetch_failed"))
 
 
 def test_extract_text_from_crawl4ai_process_result():
@@ -865,6 +1014,9 @@ def test_select_algorithm_source():
     assert select_algorithm_source("security_policy_pdf", False, "", True) == "security_policy_pdf", "Explicit local parser should be honored"
     assert select_algorithm_source("local-pdf", False, "", True) == "security_policy_pdf", "Hyphenated local PDF alias should work"
     assert select_algorithm_source("firecrawl", False, "", True) == "crawl4ai", "Deprecated Firecrawl setting should map to Crawl4AI"
+    assert select_algorithm_source("firecrawl-local", False, "", False) == "firecrawl_local"
+    assert select_algorithm_source("firecrawl_local", True, "", True) == "none"
+    assert select_algorithm_source("firecrawl_local", False, "/tmp/cmvp.db", True) == "database"
     assert select_algorithm_source("", True, "", True) == "none", "SKIP_ALGORITHMS should disable extraction"
     assert select_algorithm_source("", False, "/tmp/cmvp.db", True) == "database", "Database import should take precedence"
 
@@ -953,6 +1105,9 @@ def test_should_reuse_cached_algorithms():
         previous_module_empty,
         None,
     ), "Matching cache versions should reuse even empty payloads"
+
+    assert not should_reuse_cached_algorithms("firecrawl_local", True, same_version_metadata, previous_module_empty, None)
+    assert should_reuse_cached_algorithms("firecrawl_local", True, same_version_metadata, previous_module_with_algorithms, None)
 
     assert should_reuse_cached_algorithms(
         "crawl4ai",
@@ -3403,7 +3558,10 @@ def main():
         test_parse_real_world_fips_140_2_policy_fixture_unnumbered_allowed_stop()
         test_parse_legacy_algorithm_rows_extracts_certificate_rows()
         test_parse_algorithms_from_policy_markdown()
+        test_firecrawl_markdown_section_boundaries_and_shifted_cells()
         test_extract_text_from_crawl4ai_html()
+        test_firecrawl_local_reads_approved_tables_and_reuses_cached_results()
+        test_firecrawl_local_falls_back_to_direct_html_and_pdf()
         test_extract_text_from_crawl4ai_process_result()
         test_select_algorithm_source()
         test_build_certificate_fingerprint()

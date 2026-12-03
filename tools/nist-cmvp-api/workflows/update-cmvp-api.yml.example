@@ -37,6 +37,9 @@ jobs:
   scrape-and-update:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      ALGORITHM_SOURCE: ${{ vars.CMVP_ALGORITHM_SOURCE || 'crawl4ai' }}
+      SKIP_ALGORITHMS: ${{ github.event.inputs.skip_algorithms == 'true' && '1' || '0' }}
 
     steps:
       - name: Checkout repository
@@ -53,11 +56,18 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.lock
 
+      - name: Start Firecrawl Local
+        if: env.ALGORITHM_SOURCE == 'firecrawl_local' && env.SKIP_ALGORITHMS != '1'
+        env:
+          FIRECRAWL_CLOUD: 'off'
+        run: |
+          cargo install --locked --version 0.1.1 firecrawl-local
+          firecrawl-local serve > "$RUNNER_TEMP/firecrawl-local.log" 2>&1 &
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:3002/health
+
       - name: Run scraper
         env:
-          ALGORITHM_SOURCE: crawl4ai
           PYTHONUNBUFFERED: '1'
-          SKIP_ALGORITHMS: ${{ github.event.inputs.skip_algorithms == 'true' && '1' || '0' }}
           CMVP_PUBLIC_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
           CMVP_REPO_URL: https://github.com/${{ github.repository }}
         run: |

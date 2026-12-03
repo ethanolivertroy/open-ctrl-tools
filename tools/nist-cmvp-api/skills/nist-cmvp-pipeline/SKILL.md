@@ -66,7 +66,18 @@ If omitted, `scraper.py` defaults to `https://ethanolivertroy.github.io/nist-cmv
    ALGORITHM_SOURCE=crawl4ai python -u scraper.py
    ```
 
-4. **Cached sharded remote scrape on Modal** (recommended for fast, parallel updates without tying up CI):
+4. **Firecrawl Local**. Start the server on the scraper's machine, then select the backend in a second terminal. The scraper uses the local v2 API for certificate HTML and policy Markdown, with a direct NIST fetch and PyMuPDF available as fallbacks.
+
+   ```bash
+   cargo install --locked --version 0.1.1 firecrawl-local
+   FIRECRAWL_CLOUD=off firecrawl-local serve
+   ```
+
+   ```bash
+   ALGORITHM_SOURCE=firecrawl_local python -u scraper.py
+   ```
+
+5. **Cached sharded remote scrape on Modal** (recommended for fast, parallel updates without tying up CI):
 
    ```bash
    python3 -m venv .venv-modal
