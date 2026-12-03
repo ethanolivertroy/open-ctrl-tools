@@ -15,7 +15,7 @@ Environment Variables:
     NIST_SEARCH_PATH: Override the search path (default: /all)
                       Example: export NIST_SEARCH_PATH="/all"
     SKIP_ALGORITHMS: Set to "1" to skip algorithm extraction (faster scraping)
-    ALGORITHM_SOURCE: Override algorithm extraction source: crawl4ai, firecrawl_local, security_policy_pdf, database, none
+    ALGORITHM_SOURCE: auto (prefer Firecrawl Local), firecrawl_local, crawl4ai, security_policy_pdf, database, none
     FIRECRAWL_LOCAL_URL: Firecrawl Local server origin (default: http://127.0.0.1:3002)
     CMVP_DB_PATH: Path to existing cmvp.db from NIST-CMVP-ReportGen project
                   If set, algorithm data will be imported from this database
@@ -196,8 +196,10 @@ LEGACY_CERT_REFERENCE_RE = re.compile(
     re.IGNORECASE,
 )
 # A named table row can identify an algorithm before it has a category in our index.
+CAVP_CERT_ID = r"[AC]\d+(?:\s*\([^|()\n]+\))?"
 CAVP_TABLE_ROW_RE = re.compile(
-    r"^[^|\n]+ \| (?:[AC]\d+(?:,\s*[AC]\d+)*|vendor[ -]affirmed)(?: \||$)", re.IGNORECASE,
+    rf"^[^|\n]+ \| (?:{CAVP_CERT_ID}(?:(?:,\s*|\s+){CAVP_CERT_ID})*|vendor[ -]affirmed)(?: \||$)",
+    re.IGNORECASE,
 )
 PDF_NOISE_PREFIXES = (
     "copyright",
@@ -1168,7 +1170,7 @@ def extract_algorithm_section(policy_text: str) -> str:
     start = matches[-1].start()
     tail = policy_text[start:]
     end_match = re.search(
-        r"\n2\.(?:6|7)\s+[A-Za-z]|\n3\s+Cryptographic Module Interfaces\b",
+        r"\n[ \t]*(?:#{1,6}[ \t]+)?(?:2\.(?:6|7)\s+[A-Za-z]|3\s+Cryptographic Module Interfaces\b)",
         tail,
         flags=re.IGNORECASE,
     )
@@ -1398,6 +1400,11 @@ def parse_algorithms_from_policy_text(policy_text: str) -> Tuple[List[str], List
             parse_categories_from_legacy_section(legacy_section),
         )
 
+    return parse_algorithm_rows_from_text(section)
+
+
+def parse_algorithm_rows_from_text(section: str) -> Tuple[List[str], List[str]]:
+    """Parse line-wrapped algorithm rows from an identified section."""
     entries: List[str] = []
     categories: Set[str] = set()
     current_parts: List[str] = []
@@ -1433,44 +1440,60 @@ def is_markdown_table_separator(cells: List[str]) -> bool:
     return bool(cells) and all(cell and set(cell) <= {"-", ":", " "} for cell in cells)
 
 
-def parse_algorithms_from_policy_markdown(markdown: str) -> Tuple[List[str], List[str]]:
-    """Read named columns in the approved tables, including repeated headers after page breaks."""
-    markdown = re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+|</?u>", "", markdown, flags=re.IGNORECASE)
+def extract_approved_markdown_section(markdown: str) -> str:
+    """Bound the table data by headings in the policy body."""
+    markdown = re.sub(r"</?u>", "", markdown, flags=re.IGNORECASE)
     markdown = re.sub(r"(?<![\w*])(\*{1,3})([^*\n]+?)\1(?![\w*])", r"\2", markdown)
     section = extract_algorithm_section(markdown)
-    if not section:
+    if "|" not in section:
+        # A table of contents may be the only intact "2.5 Algorithms" heading.
+        # Some body headings are prose or share a table cell with the preceding sentence.
         approved = re.search(
-            r"(?im)^[ \t]*(?:(?:the module implements the following|\d+(?:\.\d+)+)[ \t]+)?"
-            r"(?:FIPS[ -])?approved (?:cryptographic )?algorithms[ \t]*:?[ \t]*$",
+            r"(?im)^[ \t]*(?:#{1,6}[ \t]+)?(?:(?:(?:the module implements the following|\d+(?:\.\d+)*\.?)[ \t]+)?"
+            r"(?:FIPS[ -])?approved (?:cryptographic )?algorithms[ \t]*:?[ \t]*"
+            r"|the table below lists (?:all |the )?approved or vendor[ -]affirmed security functions\b[^\n]*"
+            r"|\|(?:[^\n]*[.|])?[ \t]*approved algorithms[ \t]*\|[^\n]*)$",
             markdown,
         )
-        if not approved:
-            return [], []
-        section = markdown[approved.end():]
-        section = re.split(r"(?m)^[ \t]*\d+(?:\.\d+)+[ \t]+[A-Za-z]", section, maxsplit=1)[0]
+        if approved:
+            section = markdown[approved.end():]
+            section = re.split(
+                r"(?m)^[ \t]*(?:#{1,6}[ \t]+\d+(?:\.\d+)*\.?|\d+(?:\.\d+)+)[ \t]+[A-Za-z]",
+                section, maxsplit=1,
+            )[0]
+        elif not section:
+            return ""
 
     # A converted heading can itself be split across Markdown table cells.
-    section = re.split(
-        r"(?im)^[ \t|]*(?:table[ \t]+\d+[ \t:–-]+|(?:the module implements the following|\d+(?:\.\d+)+)[ \t|]+)?"
+    return re.split(
+        r"(?im)^[ \t|]*(?:#{1,6}[ \t]+)?(?:table[ \t]+\d+[ \t:–-]+|(?:the module implements the following|the following are"
+        r"|the table below lists?|\d+(?:\.\d+)*\.?)[ \t|]+)?"
         r"(?:FIPS[ -])?"
-        r"(?:vendor[ -]affirmed|non[ -]approved(?:,[ \t]*(?:not )?allowed)?|allowed)"
-        r"[ \t|]+(?:cryptographic[ \t|]+)?algorithms\b",
+        r"(?:vendor[ -]affirmed|non[ -]?(?:FIPS[ -]+)?approved(?:(?:,[ \t|]*|[ \t|]+but[ \t|]+)(?:not[ \t|]+)?allowed)?|allowed)"
+        r"[ \t|]+(?:(?:cryptographic|security)[ \t|]+)?(?:algorithms?|functions)\b",
         section, maxsplit=1,
     )[0]
 
+
+def parse_algorithms_from_policy_markdown(markdown: str) -> Tuple[List[str], List[str]]:
+    """Read named columns in the approved tables, including repeated headers after page breaks."""
+    section = extract_approved_markdown_section(markdown)
     entries: List[str] = []
     categories: Set[str] = set()
     algorithm_column = None
+    has_header = False
     for raw_line in section.splitlines():
         line = normalize_whitespace(raw_line)
         if not line.startswith("|") or line.count("|") < 2:
-            algorithm_column = None
+            has_header = False
             continue
 
         cells = [cell.strip() for cell in line.removeprefix("|").removesuffix("|").split("|")]
         labels = [cell.lower() for cell in cells]
-        if "algorithm" in labels:
-            algorithm_column = labels.index("algorithm")
+        header = next((i for i, label in enumerate(labels) if label in {"algorithm", "algorithm and standard"}), None)
+        if header is not None:
+            algorithm_column = header
+            has_header = True
             continue
         if is_markdown_table_separator(cells):
             continue
@@ -1478,18 +1501,20 @@ def parse_algorithms_from_policy_markdown(markdown: str) -> Tuple[List[str], Lis
         entry = format_algorithm_entry([name, *cells])
         # A PDF page break can shift a name/certificate pair into later columns
         # or put it before the repeated header. Skip unlabelled continuations.
-        if not CAVP_TABLE_ROW_RE.match(entry) and not (name and is_algorithm_entry_start(entry)):
+        if not CAVP_TABLE_ROW_RE.match(entry) and not (has_header and name and is_algorithm_entry_start(entry)):
             continue
         if entry in entries:
             continue
 
         entries.append(entry)
-        categories.update(categorize_algorithm_entry(entry))
+        # Inline PDF footnotes can name protocols that the certificate explicitly excludes.
+        without_footnotes = re.sub(r"(?:[⁰¹²³⁴⁵⁶⁷⁸⁹]+|<sup>\d+</sup>)\s+\d+\s+[^|]*", "", entry)
+        categories.update(categorize_algorithm_entry(without_footnotes))
 
     if entries or "|" in section:
         return normalize_string_list(entries), sorted(categories)
 
-    return parse_algorithms_from_policy_text(section)
+    return parse_algorithm_rows_from_text(section)
 
 
 # Backward-compatible name for tests and old callers from the Firecrawl era.
@@ -5314,6 +5339,18 @@ def generate_openapi_spec(
     return spec
 
 
+def firecrawl_local_is_ready() -> bool:
+    """Identify a running Firecrawl Local server before selecting it for this run."""
+    try:
+        response = httpx.get(f"{FIRECRAWL_LOCAL_URL}/health", timeout=2.0, follow_redirects=False)
+        if not response.is_success:
+            return False
+        health = response.json()
+        return isinstance(health, dict) and health.get("engine") == "firecrawl-local" and health.get("status") == "ok"
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError):
+        return False
+
+
 def select_algorithm_source(
     requested_source: str = "",
     skip_algorithms: bool = False,
@@ -5333,11 +5370,12 @@ def select_algorithm_source(
         return SECURITY_POLICY_ALGORITHM_SOURCE
     if normalized == FIRECRAWL_LOCAL_SOURCE:
         return FIRECRAWL_LOCAL_SOURCE
-    if normalized in {CRAWL4AI_ALGORITHM_SOURCE, "firecrawl"}:
-        return CRAWL4AI_ALGORITHM_SOURCE if crawl4ai_available else SECURITY_POLICY_ALGORITHM_SOURCE
-    if normalized:
+    if normalized in {"", "auto"}:
+        if firecrawl_local_is_ready():
+            return FIRECRAWL_LOCAL_SOURCE
+    elif normalized not in {CRAWL4AI_ALGORITHM_SOURCE, "firecrawl"}:
         raise ValueError(
-            "Unsupported ALGORITHM_SOURCE. Use crawl4ai, firecrawl_local, security_policy_pdf, database, or none."
+            "Unsupported ALGORITHM_SOURCE. Use auto, firecrawl_local, crawl4ai, security_policy_pdf, database, or none."
         )
     return CRAWL4AI_ALGORITHM_SOURCE if crawl4ai_available else SECURITY_POLICY_ALGORITHM_SOURCE
 

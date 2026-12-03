@@ -830,8 +830,73 @@ Page 2
     rows, _ = parse_algorithms_from_policy_markdown(policy)
     assert rows == expected
     assert scraper_module.sanitize_algorithm_details(rows) == expected
-    no_subheading = policy.replace("||Non-Approved, Allowed Algorithms:|||", "## 2.6 Related Functions")
-    assert parse_algorithms_from_policy_markdown(no_subheading)[0] == expected
+    for boundary in (
+        "## 2.6 Related Functions",
+        "Non-Approved but Allowed Algorithms",
+        "Table 8 – Non-Approved Cryptographic Functions",
+        "||Non-FIPS-Approved but Allowed Cryptographic Algorithms:|||",
+    ):
+        assert parse_algorithms_from_policy_markdown(policy.replace("||Non-Approved, Allowed Algorithms:|||", boundary))[0] == expected
+
+
+def test_firecrawl_markdown_certificate_first_tables_across_pages():
+    policy = """
+10 APPROVED ALGORITHMS ........ 26
+
+# 10 APPROVED ALGORITHMS
+|CAVP Cert|Algorithm and Standard|Use|
+|---|---|---|
+|C100 (asm) C101 (ref)|AES¹ 1 The TLS protocol has not been tested.|Encryption|
+
+2 A footnote about the preceding row.
+
+|C102 C103|KMAC|Authentication|
+|---|---|---|
+|||SHA-1 is mentioned in a continuation cell|
+
+The following are Non-Approved but Allowed Algorithms:
+|Algorithm|Caveat|
+|RSA|Legacy operation|
+"""
+    expected = [
+        "AES¹ 1 The TLS protocol has not been tested. | C100 (asm) C101 (ref) | Encryption",
+        "KMAC | C102 C103 | Authentication",
+    ]
+    for heading in (
+        "# 10 APPROVED ALGORITHMS",
+        "The table below lists all Approved or Vendor-affirmed security functions of the module.",
+    ):
+        for boundary in (
+            "The following are Non-Approved but Allowed Algorithms:",
+            "The table below list non-Approved but Allowed algorithm in Approved mode.",
+            "# 11 Physical Security",
+        ):
+            markdown = policy.replace("# 10 APPROVED ALGORITHMS", heading)
+            markdown = markdown.replace("The following are Non-Approved but Allowed Algorithms:", boundary)
+            rows, categories = parse_algorithms_from_policy_markdown(markdown)
+            assert rows == expected
+            assert categories == ["AES"]
+            assert scraper_module.sanitize_algorithm_details(rows) == expected
+
+
+def test_firecrawl_markdown_uses_body_table_when_contents_has_intact_heading():
+    markdown = """
+2.5 Algorithms    8
+2.5.1 Approved Algorithms    8
+2.6 Security Function Implementations    13
+
+|2.5 The 2.5.1|Module|Algorithms listed below. Approved Algorithms|||
+||Algorithm|CAVP Cert|Properties|
+||ML-KEM KeyGen|A7693|ML-KEM-768|
+
+|2.5.2|Vendor-Affirmed Algorithms|||
+|Algorithm|CAVP Cert|Properties|
+|RSA|Vendor Affirmed|KeyGen|
+"""
+    assert parse_algorithms_from_policy_markdown(markdown)[0] == ["ML-KEM KeyGen | A7693 | ML-KEM-768"]
+    assert parse_algorithms_from_policy_markdown(markdown.replace("below. Approved", "below. Non-Approved"))[0] == []
+    plaintext = "## 2.5 Algorithms\nApproved Algorithms:\nAES-CBC\nA7693\n## Non-Approved Algorithms:\nRSA"
+    assert parse_algorithms_from_policy_markdown(plaintext) == (["AES-CBC | A7693"], ["AES"])
 
 
 def test_extract_text_from_crawl4ai_html():
@@ -1007,10 +1072,37 @@ def test_extract_text_from_crawl4ai_process_result():
     print("✓ Crawl4AI raw processor text extraction test passed")
 
 
+def test_auto_algorithm_source_detects_local_service_once():
+    from unittest.mock import patch
+
+    ready = httpx.Response(200, json={"engine": "firecrawl-local", "status": "ok"})
+    with patch.object(httpx, "get", return_value=ready) as get:
+        assert select_algorithm_source("", crawl4ai_available=True) == "firecrawl_local"
+        get.assert_called_once_with(f"{scraper_module.FIRECRAWL_LOCAL_URL}/health", timeout=2.0, follow_redirects=False)
+        assert select_algorithm_source("auto", crawl4ai_available=False) == "firecrawl_local"
+        get.reset_mock()
+        assert select_algorithm_source("auto", skip_algorithms=True) == "none"
+        assert select_algorithm_source("auto", cmvp_db_path="example.db") == "database"
+        assert select_algorithm_source("crawl4ai", crawl4ai_available=True) == "crawl4ai"
+        assert select_algorithm_source("firecrawl", crawl4ai_available=False) == "security_policy_pdf"
+        assert select_algorithm_source("security_policy_pdf") == "security_policy_pdf"
+        assert select_algorithm_source("firecrawl_local") == "firecrawl_local"
+        get.assert_not_called()
+
+    for response in (
+        httpx.Response(200, json={"engine": "unrelated", "status": "ok"}),
+        httpx.Response(200, json={"engine": "firecrawl-local", "status": "starting"}),
+        httpx.Response(200, content=b"not JSON"),
+        httpx.Response(503),
+    ):
+        with patch.object(httpx, "get", return_value=response):
+            assert select_algorithm_source("auto", crawl4ai_available=True) == "crawl4ai"
+    with patch.object(httpx, "get", side_effect=httpx.ConnectError("server not running")):
+        assert select_algorithm_source("", crawl4ai_available=False) == "security_policy_pdf"
+
+
 def test_select_algorithm_source():
     """Test algorithm source selection and fallback behavior."""
-    assert select_algorithm_source("", False, "", True) == "crawl4ai", "Crawl4AI should be the default when available"
-    assert select_algorithm_source("", False, "", False) == "security_policy_pdf", "Local PDF parser should be the fallback"
     assert select_algorithm_source("security_policy_pdf", False, "", True) == "security_policy_pdf", "Explicit local parser should be honored"
     assert select_algorithm_source("local-pdf", False, "", True) == "security_policy_pdf", "Hyphenated local PDF alias should work"
     assert select_algorithm_source("firecrawl", False, "", True) == "crawl4ai", "Deprecated Firecrawl setting should map to Crawl4AI"
@@ -3559,11 +3651,14 @@ def main():
         test_parse_legacy_algorithm_rows_extracts_certificate_rows()
         test_parse_algorithms_from_policy_markdown()
         test_firecrawl_markdown_section_boundaries_and_shifted_cells()
+        test_firecrawl_markdown_certificate_first_tables_across_pages()
+        test_firecrawl_markdown_uses_body_table_when_contents_has_intact_heading()
         test_extract_text_from_crawl4ai_html()
         test_firecrawl_local_reads_approved_tables_and_reuses_cached_results()
         test_firecrawl_local_falls_back_to_direct_html_and_pdf()
         test_extract_text_from_crawl4ai_process_result()
         test_select_algorithm_source()
+        test_auto_algorithm_source_detects_local_service_once()
         test_build_certificate_fingerprint()
         test_should_reuse_cached_algorithms()
         test_algorithm_extraction_provenance_and_metrics()

@@ -227,7 +227,7 @@ def _load_previous_outputs_for_run(run_id: str) -> dict:
     timeout=7_200,
 )
 def run_remote_scraper(
-    algorithm_source: str = "crawl4ai",
+    algorithm_source: str = "auto",
     skip_algorithms: bool = False,
     full_refresh: bool = False,
     cert_fetch_concurrency: int = 16,
@@ -340,7 +340,7 @@ def run_remote_scraper(
 )
 def prepare_sharded_run(
     run_id: str,
-    algorithm_source: str = "crawl4ai",
+    algorithm_source: str = "auto",
     skip_algorithms: bool = False,
     full_refresh: bool = False,
     cert_fetch_concurrency: int = 16,
@@ -789,7 +789,7 @@ def reduce_sharded_run(
 
 @app.local_entrypoint()
 def main(
-    algorithm_source: str = "crawl4ai",
+    algorithm_source: str = "auto",
     skip_algorithms: bool = False,
     full_refresh: bool = False,
     cert_fetch_concurrency: int = 16,
@@ -825,7 +825,7 @@ def smoke() -> None:
 @app.local_entrypoint(name="sharded")
 def sharded(
     shard_count: int = 8,
-    algorithm_source: str = "crawl4ai",
+    algorithm_source: str = "auto",
     skip_algorithms: bool = False,
     full_refresh: bool = False,
     cert_fetch_concurrency: int = 16,

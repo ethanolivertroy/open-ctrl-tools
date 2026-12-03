@@ -60,13 +60,13 @@ If omitted, `scraper.py` defaults to `https://ethanolivertroy.github.io/nist-cmv
    ALGORITHM_SOURCE=security_policy_pdf python -u scraper.py
    ```
 
-3. **Full local scrape with Crawl4AI (default)**:
+3. **Explicit Crawl4AI run**:
 
    ```bash
    ALGORITHM_SOURCE=crawl4ai python -u scraper.py
    ```
 
-4. **Firecrawl Local**. Start the server on the scraper's machine, then select the backend in a second terminal. The scraper uses the local v2 API for certificate HTML and policy Markdown, with a direct NIST fetch and PyMuPDF available as fallbacks.
+4. **Firecrawl Local (preferred by default)**. Start the server on the scraper's machine, then run the scraper in a second terminal. It checks the service once and uses the local v2 API for certificate HTML and policy Markdown. If the service is unavailable at startup, the scraper selects Crawl4AI or PyMuPDF automatically.
 
    ```bash
    cargo install --locked --version 0.1.1 firecrawl-local
@@ -74,7 +74,7 @@ If omitted, `scraper.py` defaults to `https://ethanolivertroy.github.io/nist-cmv
    ```
 
    ```bash
-   ALGORITHM_SOURCE=firecrawl_local python -u scraper.py
+   python -u scraper.py
    ```
 
 5. **Cached sharded remote scrape on Modal** (recommended for fast, parallel updates without tying up CI):
@@ -130,6 +130,8 @@ To host a continuously refreshed mirror in a separate data repository:
    - `workflows/data-freshness.yml.example` -> `.github/workflows/data-freshness.yml`
 4. Enable GitHub Actions (`Read and write permissions`) and GitHub Pages on `main` (root `/`).
 5. Trigger **Update NIST CMVP Data** manually once via `workflow_dispatch` to populate the initial `api/` snapshot.
+
+The workflow provisions Firecrawl Local by default. A mirror operator can pin another backend with the GitHub Actions repository variable `CMVP_ALGORITHM_SOURCE`.
 
 ## 6. Connect downstream tools
 

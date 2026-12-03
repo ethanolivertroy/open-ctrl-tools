@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      ALGORITHM_SOURCE: ${{ vars.CMVP_ALGORITHM_SOURCE || 'crawl4ai' }}
+      ALGORITHM_SOURCE: ${{ vars.CMVP_ALGORITHM_SOURCE || 'auto' }}
       SKIP_ALGORITHMS: ${{ github.event.inputs.skip_algorithms == 'true' && '1' || '0' }}
 
     steps:
@@ -57,7 +57,8 @@ jobs:
           python -m pip install --disable-pip-version-check --require-hashes -r requirements.lock
 
       - name: Start Firecrawl Local
-        if: env.ALGORITHM_SOURCE == 'firecrawl_local' && env.SKIP_ALGORITHMS != '1'
+        if: env.SKIP_ALGORITHMS != '1' && (env.ALGORITHM_SOURCE == 'auto' || env.ALGORITHM_SOURCE == 'firecrawl_local' || env.ALGORITHM_SOURCE == 'firecrawl-local')
+        continue-on-error: ${{ env.ALGORITHM_SOURCE == 'auto' }}
         env:
           FIRECRAWL_CLOUD: 'off'
         run: |

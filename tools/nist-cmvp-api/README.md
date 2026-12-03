@@ -9,7 +9,7 @@ Self-hosted Python scraper, validator, Modal sharded runner, GitHub Actions work
 ## Features
 
 - Scrapes active FIPS 140-2/140-3 validated modules, historical/revoked modules, and modules in process from `csrc.nist.gov`
-- Extracts Security Policy PDF links and per-certificate `algorithm_extraction` metadata with Crawl4AI or Firecrawl Local, a PyMuPDF fallback, and optional `cmvp.db` import
+- Prefers Firecrawl Local for certificate pages and Security Policy PDFs. The generated API records which extractor supplied each certificate's algorithm data.
 - Generates per-certificate detail records (`api/certificates/{certificate}.json`), discovery indexes (`api/certificates/index.json`, `api/indexes/*.json`), OpenAPI 3.0.3 (`openapi.json`), JSON Schemas (`api/schemas/*.schema.json`), `llms.txt` / `llms-full.txt`, `api/docs.md`, `api/examples.json`, `api/data-quality.json`, and `api/changes.json`
 - Includes reusable GitHub Actions workflow templates (`workflows/`) and an Agent Skill (`skills/nist-cmvp-pipeline/SKILL.md`) so coding agents can stand up and refresh a mirror automatically
 
@@ -90,7 +90,7 @@ Point generated metadata and documentation at your mirror origin, run `scraper.p
 export CMVP_PUBLIC_BASE_URL="https://<your-org>.github.io/<your-cmvp-repo>"
 export CMVP_REPO_URL="https://github.com/<your-org>/<your-cmvp-repo>"
 
-# Full scraper (Crawl4AI preferred, local PDF parser fallback)
+# Full scraper (automatically selects the available backend)
 python -u scraper.py
 
 # Or force the local PyMuPDF PDF parser
@@ -109,7 +109,9 @@ python validate_api.py \
 
 ### Firecrawl Local
 
-Firecrawl Local can fetch certificate detail pages as raw HTML and turn linked Security Policy PDFs into Markdown tables. The scraper reads the approved-algorithm columns, including older policies that put the CAVP certificate number first. The CMVP catalog supplies the URLs, so each run fetches only the records that need refreshing.
+Firecrawl Local is the preferred backend. The scraper checks its health endpoint once at startup and selects it when ready. If the service is unavailable, the scraper uses Crawl4AI if installed and PyMuPDF otherwise. Explicit source settings, database imports and catalog-only runs skip the health check.
+
+Firecrawl fetches certificate detail pages as raw HTML and turns linked Security Policy PDFs into Markdown tables. The scraper reads the approved-algorithm columns, including older policies that put the CAVP certificate number first. The CMVP catalog supplies the URLs, so each run fetches only the records that need refreshing.
 
 With Rust and a C compiler installed, start the local service in one terminal. Set `FIRECRAWL_CLOUD=off` **on the server** to disable cloud fallback. Local requests work without an API key. See the [Firecrawl Local installation guide](https://github.com/firecrawl/firecrawl/tree/main/apps/local#install).
 
@@ -121,7 +123,7 @@ FIRECRAWL_CLOUD=off firecrawl-local serve
 In the pipeline's Python environment, run the scraper from a second terminal.
 
 ```bash
-ALGORITHM_SOURCE=firecrawl_local python -u scraper.py
+python -u scraper.py
 ```
 
 If Firecrawl cannot read a certificate page, the scraper fetches it directly from NIST. If a PDF scrape fails or yields no usable rows, PyMuPDF gets the next attempt. The certificate's `algorithm_extraction` records the source that supplied the data and the attempts made during a refresh. Routine runs reuse successful cached extractions and retry empty results when switching to Firecrawl Local. For a fresh comparison, run in a separate output directory with `FULL_REFRESH=1`.
@@ -135,11 +137,13 @@ To schedule automated weekly refreshes in your own standalone mirror repository:
 3. Copy [`workflows/update-cmvp-api.yml.example`](workflows/update-cmvp-api.yml.example) to `.github/workflows/update-cmvp-api.yml` and [`workflows/data-freshness.yml.example`](workflows/data-freshness.yml.example) to `.github/workflows/data-freshness.yml`.
 4. Enable GitHub Actions write permissions and GitHub Pages (deploy from `main` root).
 
-To use Firecrawl Local on the mirror's Actions runner, set the repository variable `CMVP_ALGORITHM_SOURCE` to `firecrawl_local`. The workflow template starts the local service for runs that extract algorithms.
+The mirror's Actions workflow installs and starts Firecrawl Local with cloud fallback disabled by default. If setup fails, automatic selection uses an available Python extractor. To pin another backend, set the repository variable `CMVP_ALGORITHM_SOURCE`, for example to `crawl4ai` or `security_policy_pdf`.
 
 ## Modal Remote Runs
 
 Use [Modal](https://modal.com/) for faster parallel sharded scrapes and cache reuse across thousands of certificates:
+
+New Modal runs use the same automatic selection. The stock image includes Crawl4AI and PyMuPDF. To use a separately managed Firecrawl Local service, make its `FIRECRAWL_LOCAL_URL` reachable from the catalog and shard workers.
 
 ```bash
 # One-time local CLI setup
@@ -182,8 +186,8 @@ python validate_api.py \
 | `CMVP_REPO_URL` | `https://github.com/ethanolivertroy/nist-cmvp-api` | Repository URL linked in OpenAPI and `index.html` |
 | `NIST_SEARCH_PATH` | `/all` | Override the CMVP search path for modules |
 | `SKIP_ALGORITHMS` | `0` | Set to `1` to skip algorithm/detail extraction |
-| `ALGORITHM_SOURCE` | `crawl4ai` when installed, otherwise `security_policy_pdf` | Select `crawl4ai`, `firecrawl_local`, `security_policy_pdf`, `database`, or `none`. The legacy `firecrawl` spelling retains its Crawl4AI/PyMuPDF behavior. |
-| `FIRECRAWL_LOCAL_URL` | `http://127.0.0.1:3002` | Origin of the Firecrawl Local server, used in `firecrawl_local` mode |
+| `ALGORITHM_SOURCE` | `auto` | Prefer a running Firecrawl Local server, followed by Crawl4AI and PyMuPDF. Override with `firecrawl_local`, `crawl4ai`, `security_policy_pdf`, `database`, or `none`. The legacy `firecrawl` spelling retains its Crawl4AI/PyMuPDF behavior. |
+| `FIRECRAWL_LOCAL_URL` | `http://127.0.0.1:3002` | Origin of the Firecrawl Local server used for detection and scraping |
 | `CMVP_DB_PATH` | - | Path to `cmvp.db` for algorithm import (fastest override) |
 | `CERT_FETCH_CONCURRENCY` | `8` | Concurrent certificate detail page fetches |
 | `PDF_FETCH_CONCURRENCY` | `32` | Concurrent Security Policy PDF fetches/parses |
