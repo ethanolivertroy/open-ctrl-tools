@@ -54,6 +54,7 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | Package | Stack | Description |
 | --- | --- | --- |
 | [`bsidesorl-2025-grcengcloud`](./demos/bsidesorl-2025-grcengcloud) | Python | BSides Orlando 2025 talk demo collecting GCP posture against a FedRAMP 20x pilot-era KSI snapshot. |
+| [`cmvp-mirror-demo`](./demos/cmvp-mirror-demo) | HTML / Playwright / Python / FFmpeg | 53-second 1080p 60fps video and deterministic renderer showing a local NIST CMVP mirror built with `nist-cmvp-api` and Firecrawl Local, cut to the beat of a rock track. |
 | [`codex-grc-agent-demo`](./demos/codex-grc-agent-demo) | Python | Proof-of-concept GRC assessment agent using OpenAI Agents SDK and `codex_tool`. |
 | [`databricks-grc-demo`](./demos/databricks-grc-demo) | Python | Reference Databricks Unity Catalog medallion pipeline and ML risk scoring demo for NIST 800-53 controls. |
 | [`flue-grc-engineer-demo`](./demos/flue-grc-engineer-demo) | TypeScript / Cloudflare Workers | Flue demo GRC engineering agent running inside Cloudflare Container sandboxes. |

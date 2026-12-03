@@ -1,0 +1,1101 @@
+{
+  "generated_at": "2026-12-03T12:44:44.745600Z",
+  "counts": {
+    "active": 771,
+    "historical": 4823,
+    "listed": 5594,
+    "inProcess": 174,
+    "details": 2340,
+    "deferred": 3254
+  },
+  "prompt": "Follow tools/nist-cmvp-api/AGENTS.md to build a local NIST CMVP mirror with Firecrawl Local. Validate it and show me where the certificate JSON files are.",
+  "promptPath": "tools/nist-cmvp-api/AGENTS.md",
+  "serve": {
+    "cmd": "FIRECRAWL_CLOUD=off firecrawl-local serve",
+    "out": [
+      {
+        "text": "firecrawl-local listening on http://127.0.0.1:3002",
+        "kind": "dim"
+      },
+      {
+        "text": "Firecrawl cloud is off (FIRECRAWL_CLOUD). Every request stays on this machine.",
+        "kind": "dim"
+      }
+    ]
+  },
+  "health": {
+    "cmd": "curl -fsS http://127.0.0.1:3002/health",
+    "out": [
+      {
+        "text": "{\"status\":\"ok\",\"engine\":\"firecrawl-local\",\"version\":\"0.1.1\"}",
+        "kind": "ok"
+      }
+    ]
+  },
+  "scrape": {
+    "cmd": "python -u scraper.py",
+    "out": [
+      {
+        "text": "NIST CMVP Data Scraper",
+        "kind": "out"
+      },
+      {
+        "text": "Note: Will fetch certificate pages and Security Policy PDFs with Firecrawl Local (PyMuPDF fallback)",
+        "kind": "dim"
+      },
+      {
+        "text": "Loaded 0 cached certificate detail records for reuse checks",
+        "kind": "dim"
+      },
+      {
+        "text": "Scraping validated modules...",
+        "kind": "out"
+      },
+      {
+        "text": "Fetching: https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search/all",
+        "kind": "dim"
+      },
+      {
+        "text": "Note: If this URL is incorrect, set NIST_SEARCH_PATH environment variable",
+        "kind": "dim"
+      },
+      {
+        "text": "Found 771 modules on page",
+        "kind": "hi"
+      },
+      {
+        "text": "Total validated modules available: 771",
+        "kind": "hi"
+      },
+      {
+        "text": "Scraping historical modules...",
+        "kind": "out"
+      },
+      {
+        "text": "Fetching historical modules: https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules/search?SearchMode=Advanced&CertificateStatus=Historical&ValidationYear=0",
+        "kind": "dim"
+      },
+      {
+        "text": "Found 4823 historical modules on page",
+        "kind": "hi"
+      },
+      {
+        "text": "Total historical modules available: 4823",
+        "kind": "hi"
+      },
+      {
+        "text": "Scraping modules in process...",
+        "kind": "out"
+      },
+      {
+        "text": "Fetching: https://csrc.nist.gov/Projects/cryptographic-module-validation-program/modules-in-process/modules-in-process-list",
+        "kind": "dim"
+      },
+      {
+        "text": "Found 174 modules in process on page",
+        "kind": "hi"
+      },
+      {
+        "text": "Total modules in process available: 174",
+        "kind": "hi"
+      },
+      {
+        "text": "Enriching modules with URLs...",
+        "kind": "out"
+      },
+      {
+        "text": "Building active certificate records...",
+        "kind": "out"
+      },
+      {
+        "text": "  Progress: 100/771 (0 reused, 100 refreshed, 0 failed, 2 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 200/771 (0 reused, 200 refreshed, 0 failed, 2 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 300/771 (0 reused, 300 refreshed, 0 failed, 2 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 400/771 (0 reused, 400 refreshed, 0 failed, 5 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 500/771 (0 reused, 500 refreshed, 0 failed, 8 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 600/771 (0 reused, 600 refreshed, 0 failed, 30 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 700/771 (0 reused, 700 refreshed, 0 failed, 85 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 771/771 (0 reused, 771 refreshed, 0 failed, 134 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Building historical certificate records...",
+        "kind": "out"
+      },
+      {
+        "text": "  Progress: 100/4823 (0 reused, 100 refreshed, 0 failed, 30 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 200/4823 (0 reused, 200 refreshed, 0 failed, 75 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 300/4823 (0 reused, 300 refreshed, 0 failed, 122 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 400/4823 (0 reused, 400 refreshed, 0 failed, 175 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: firecrawl_local returned policy text for 140sp4427.pdf but no algorithm rows were found; falling back to local PDF parsing.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 500/4823 (0 reused, 500 refreshed, 0 failed, 216 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 600/4823 (0 reused, 600 refreshed, 0 failed, 253 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 700/4823 (0 reused, 700 refreshed, 0 failed, 297 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 800/4823 (0 reused, 800 refreshed, 0 failed, 330 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 900/4823 (0 reused, 900 refreshed, 0 failed, 372 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1000/4823 (0 reused, 1000 refreshed, 0 failed, 434 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: firecrawl_local returned policy text for 140sp3743.pdf but no algorithm rows were found; falling back to local PDF parsing.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 1100/4823 (0 reused, 1100 refreshed, 0 failed, 472 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1200/4823 (0 reused, 1200 refreshed, 0 failed, 520 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1300/4823 (0 reused, 1300 refreshed, 0 failed, 579 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1400/4823 (0 reused, 1400 refreshed, 0 failed, 642 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1500/4823 (0 reused, 1500 refreshed, 0 failed, 687 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1600/4823 (0 reused, 1600 refreshed, 0 failed, 729 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: Deferring certificate 3162; algorithms are unavailable and no cache exists.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 1700/4823 (0 reused, 1700 refreshed, 0 failed, 784 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1800/4823 (0 reused, 1800 refreshed, 0 failed, 848 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 1900/4823 (0 reused, 1900 refreshed, 0 failed, 899 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2000/4823 (0 reused, 2000 refreshed, 0 failed, 956 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2100/4823 (0 reused, 2100 refreshed, 0 failed, 1017 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: Deferring certificate 2641; algorithms are unavailable and no cache exists.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 2200/4823 (0 reused, 2200 refreshed, 0 failed, 1077 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2300/4823 (0 reused, 2300 refreshed, 0 failed, 1141 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2400/4823 (0 reused, 2400 refreshed, 0 failed, 1195 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2500/4823 (0 reused, 2500 refreshed, 0 failed, 1261 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2600/4823 (0 reused, 2600 refreshed, 0 failed, 1316 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: firecrawl_local returned policy text for 140sp2117.pdf but no algorithm rows were found; falling back to local PDF parsing.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 2700/4823 (0 reused, 2700 refreshed, 0 failed, 1382 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2800/4823 (0 reused, 2800 refreshed, 0 failed, 1441 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 2900/4823 (0 reused, 2900 refreshed, 0 failed, 1508 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3000/4823 (0 reused, 3000 refreshed, 0 failed, 1579 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3100/4823 (0 reused, 3100 refreshed, 0 failed, 1637 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Deferred certificate 1649 (historical): algorithm_unavailable",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 3200/4823 (0 reused, 3200 refreshed, 0 failed, 1711 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3300/4823 (0 reused, 3300 refreshed, 0 failed, 1798 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3400/4823 (0 reused, 3400 refreshed, 0 failed, 1884 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3500/4823 (0 reused, 3500 refreshed, 0 failed, 1969 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: firecrawl_local returned policy text for 140sp1221.pdf but no algorithm rows were found; falling back to local PDF parsing.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 3600/4823 (0 reused, 3600 refreshed, 0 failed, 2052 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3700/4823 (0 reused, 3700 refreshed, 0 failed, 2133 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3800/4823 (0 reused, 3800 refreshed, 0 failed, 2229 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 3900/4823 (0 reused, 3900 refreshed, 0 failed, 2315 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Warning: Deferring certificate 824; algorithms are unavailable and no cache exists.",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 4000/4823 (0 reused, 4000 refreshed, 0 failed, 2399 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4100/4823 (0 reused, 4100 refreshed, 0 failed, 2489 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4200/4823 (0 reused, 4200 refreshed, 0 failed, 2567 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4300/4823 (0 reused, 4300 refreshed, 0 failed, 2652 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Deferred certificate 419 (historical): algorithm_unavailable",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 4400/4823 (0 reused, 4400 refreshed, 0 failed, 2748 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4500/4823 (0 reused, 4500 refreshed, 0 failed, 2835 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4600/4823 (0 reused, 4600 refreshed, 0 failed, 2915 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4700/4823 (0 reused, 4700 refreshed, 0 failed, 2999 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Progress: 4800/4823 (0 reused, 4800 refreshed, 0 failed, 3097 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "  Deferred certificate 1 (historical): algorithm_unavailable",
+        "kind": "warn"
+      },
+      {
+        "text": "  Progress: 4823/4823 (0 reused, 4823 refreshed, 0 failed, 3120 deferred)",
+        "kind": "hi"
+      },
+      {
+        "text": "Saved: api/certificates/5315.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/4915.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/4380.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/3877.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/3330.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/2583.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/certificates/1800.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Generating OpenAPI spec...",
+        "kind": "dim"
+      },
+      {
+        "text": "Generating agent-friendly docs...",
+        "kind": "dim"
+      },
+      {
+        "text": "Generating JSON Schema artifacts...",
+        "kind": "dim"
+      },
+      {
+        "text": "Saved: api/schemas/certificate-index.schema.json",
+        "kind": "dim"
+      },
+      {
+        "text": "Scraping completed successfully!",
+        "kind": "ok"
+      },
+      {
+        "text": "Summary:",
+        "kind": "out"
+      },
+      {
+        "text": "  - Validated modules: 637",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Historical modules: 1703",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Modules in process: 174",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Certificates with algorithms: 2317",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Certificate detail records: 2340",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Algorithm source: firecrawl_local",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Active detail reuse: 0 reused, 771 refreshed, 0 failed, 134 deferred",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Historical detail reuse: 0 reused, 4823 refreshed, 0 failed, 3120 deferred",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Active algorithm reuse: 0 reused, 637 refreshed, 0 failed, 0 PDF cache hits, 0 misses",
+        "kind": "hi"
+      },
+      {
+        "text": "  - Historical algorithm reuse: 0 reused, 1703 refreshed, 0 failed, 0 PDF cache hits, 0 misses",
+        "kind": "hi"
+      },
+      {
+        "text": "  - OpenAPI spec: openapi.json",
+        "kind": "hi"
+      },
+      {
+        "text": "Output files saved to: api/",
+        "kind": "ok"
+      }
+    ],
+    "seconds": 782
+  },
+  "validate": {
+    "cmd": "python validate_api.py --root . --require-current-schema --require-supported-algorithm-source",
+    "out": [
+      {
+        "text": "API artifact validation passed.",
+        "kind": "ok"
+      }
+    ]
+  },
+  "wall": [
+    [
+      "#5605",
+      "Google, LLC",
+      "Active"
+    ],
+    [
+      "#5568",
+      "IDEMIA",
+      "Active"
+    ],
+    [
+      "#5532",
+      "Thales",
+      "Active"
+    ],
+    [
+      "#5495",
+      "Seagate Technology LLC",
+      "Active"
+    ],
+    [
+      "#5459",
+      "Forescout Technologies",
+      "Active"
+    ],
+    [
+      "#5422",
+      "SanDisk Technologies Inc",
+      "Active"
+    ],
+    [
+      "#5386",
+      "Cisco Systems, Inc",
+      "Active"
+    ],
+    [
+      "#5350",
+      "Ctrl IQ, Inc.",
+      "Active"
+    ],
+    [
+      "#5314",
+      "Amazon Web Services, Inc",
+      "Active"
+    ],
+    [
+      "#5277",
+      "Juniper Networks, Inc.",
+      "Active"
+    ],
+    [
+      "#5238",
+      "SUSE LLC",
+      "Active"
+    ],
+    [
+      "#5202",
+      "Apple Inc.",
+      "Active"
+    ],
+    [
+      "#5165",
+      "Google, LLC.",
+      "Active"
+    ],
+    [
+      "#5126",
+      "Quantum Knight, INC.",
+      "Active"
+    ],
+    [
+      "#5090",
+      "Ezurio",
+      "Active"
+    ],
+    [
+      "#5045",
+      "F5, Inc.",
+      "Active"
+    ],
+    [
+      "#4985",
+      "The OpenSSL Project",
+      "Active"
+    ],
+    [
+      "#4924",
+      "Snowflake Inc.",
+      "Active"
+    ],
+    [
+      "#4862",
+      "Progress Software Corporation",
+      "Historical"
+    ],
+    [
+      "#4794",
+      "Canonical Ltd.",
+      "Active"
+    ],
+    [
+      "#4707",
+      "Zetetic, LLC",
+      "Historical"
+    ],
+    [
+      "#4644",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#4567",
+      "CommScope Technologies LLC",
+      "Historical"
+    ],
+    [
+      "#4500",
+      "Adva Network Security GmbH",
+      "Historical"
+    ],
+    [
+      "#4426",
+      "Google, LLC",
+      "Historical"
+    ],
+    [
+      "#4368",
+      "Trend Micro Inc.",
+      "Historical"
+    ],
+    [
+      "#4310",
+      "Verkada Inc.",
+      "Historical"
+    ],
+    [
+      "#4245",
+      "Keysight Technologies",
+      "Historical"
+    ],
+    [
+      "#4190",
+      "WinMagic Corp",
+      "Historical"
+    ],
+    [
+      "#4121",
+      "DualAuth",
+      "Historical"
+    ],
+    [
+      "#4069",
+      "SUSE, LLC",
+      "Historical"
+    ],
+    [
+      "#4022",
+      "NETSCOUT Systems Inc.",
+      "Historical"
+    ],
+    [
+      "#3961",
+      "Securemetric Technology Sdn Bhd.",
+      "Historical"
+    ],
+    [
+      "#3868",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#3795",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#3737",
+      "Juniper Networks, Inc",
+      "Historical"
+    ],
+    [
+      "#3671",
+      "Infinera",
+      "Historical"
+    ],
+    [
+      "#3595",
+      "Raytheon Company",
+      "Historical"
+    ],
+    [
+      "#3494",
+      "Siemens Canada Ltd.",
+      "Historical"
+    ],
+    [
+      "#3410",
+      "IBM Corporation",
+      "Historical"
+    ],
+    [
+      "#3335",
+      "Oracle Corporation",
+      "Historical"
+    ],
+    [
+      "#3277",
+      "Ruckus Wireless, Inc.",
+      "Historical"
+    ],
+    [
+      "#3209",
+      "Thales",
+      "Historical"
+    ],
+    [
+      "#3127",
+      "FireEye, Inc.",
+      "Historical"
+    ],
+    [
+      "#3037",
+      "Symantec Corporation",
+      "Historical"
+    ],
+    [
+      "#2960",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#2880",
+      "HGST, a Western Digital company",
+      "Historical"
+    ],
+    [
+      "#2796",
+      "Seagate Technology, LLC",
+      "Historical"
+    ],
+    [
+      "#2697",
+      "Ciena\u00ae Corporation",
+      "Historical"
+    ],
+    [
+      "#2618",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#2511",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#2437",
+      "HID Global",
+      "Historical"
+    ],
+    [
+      "#2327",
+      "Giesecke+Devrient Mobile Security GmbH",
+      "Historical"
+    ],
+    [
+      "#2255",
+      "Blue Coat\u00ae Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#2146",
+      "Cisco Systems, Inc.",
+      "Historical"
+    ],
+    [
+      "#2076",
+      "Oracle Corporation",
+      "Historical"
+    ],
+    [
+      "#1957",
+      "SafeNet, Inc.",
+      "Historical"
+    ],
+    [
+      "#1856",
+      "SafeNet, Inc.",
+      "Historical"
+    ],
+    [
+      "#1759",
+      "Cummings Engineering Consultants, Inc.",
+      "Historical"
+    ],
+    [
+      "#1616",
+      "Concepteers, LLC",
+      "Historical"
+    ],
+    [
+      "#1360",
+      "Cavium Networks",
+      "Historical"
+    ],
+    [
+      "#1167",
+      "SafeNet, Inc.",
+      "Historical"
+    ],
+    [
+      "#854",
+      "SafeNet, Inc.",
+      "Historical"
+    ],
+    [
+      "#642",
+      "Open Source Software Institute",
+      "Historical"
+    ]
+  ],
+  "tree": [
+    {
+      "kind": "f",
+      "text": "modules.json",
+      "note": "637 active"
+    },
+    {
+      "kind": "f",
+      "text": "historical-modules.json",
+      "note": "1,703"
+    },
+    {
+      "kind": "f",
+      "text": "modules-in-process.json",
+      "note": "174"
+    },
+    {
+      "kind": "f",
+      "text": "algorithms.json",
+      "note": "269 KB"
+    },
+    {
+      "kind": "f",
+      "text": "data-quality.json",
+      "note": "run checks"
+    },
+    {
+      "kind": "f",
+      "text": "metadata.json",
+      "note": "source + counts"
+    },
+    {
+      "kind": "d",
+      "text": "indexes/",
+      "note": "vendor, status, standard"
+    },
+    {
+      "kind": "d",
+      "text": "schemas/",
+      "note": "JSON Schema"
+    },
+    {
+      "kind": "d",
+      "text": "certificates/",
+      "note": "2,340 files"
+    },
+    {
+      "kind": "f",
+      "text": "  5605.json",
+      "note": ""
+    },
+    {
+      "kind": "f",
+      "text": "  5604.json",
+      "note": ""
+    },
+    {
+      "kind": "n",
+      "text": "  \u2026",
+      "note": ""
+    }
+  ],
+  "sample": {
+    "path": "api/certificates/5586.json  (selected fields)",
+    "lines": [
+      "{",
+      "  \"certificate_number\": \"5586\",",
+      "  \"vendor_name\": \"The OpenSSL Corporation\",",
+      "  \"module_name\": \"OpenSSL FIPS Provider\",",
+      "  \"standard\": \"FIPS 140-3\",",
+      "  \"status\": \"Active\",",
+      "  \"overall_level\": 1,",
+      "  \"validation_date\": \"11/13/2026, 11/20/2026, 11/25/2026\",",
+      "  \"sunset_date\": \"11/12/2031\",",
+      "  \"module_type\": \"Software\",",
+      "  \"algorithms\": [\"AES\", \"CVL\", \"DES\", \"DRBG\", \"DSA\", \"ECDSA\", \"EDDSA\", \"HMAC\", \"KAS\", \"KDF\", \"KTS\", \"ML-DSA\", \"ML-KEM\", \"RSA\", \"SHA\", \"SSH\", \"TLS\"],",
+      "  \"algorithm_extraction\": { \"source\": \"firecrawl_local\" }",
+      "}"
+    ]
+  },
+  "questions": [
+    {
+      "q": "Is the <em>OpenSSL FIPS Provider</em> still valid?",
+      "cmd": "jq -r '.modules[] | select(.module_name==\"OpenSSL FIPS Provider\") | [.\"Certificate Number\", .\"Vendor Name\", .standard, .status, .sunset_date] | @tsv' api/modules.json api/historical-modules.json",
+      "cols": [
+        "Certificate",
+        "Vendor",
+        "Standard",
+        "Status",
+        "Sunset"
+      ],
+      "grid": "210px 1fr 250px 220px 220px",
+      "cls": [
+        "m",
+        "s",
+        "",
+        "",
+        "m"
+      ],
+      "rows": [
+        [
+          "#5586",
+          "The OpenSSL Corporation",
+          "FIPS 140-3",
+          {
+            "v": "Active",
+            "c": "focal"
+          },
+          "11/12/2031"
+        ],
+        [
+          "#4985",
+          "The OpenSSL Project",
+          "FIPS 140-3",
+          {
+            "v": "Active",
+            "c": "focal"
+          },
+          "3/10/2030"
+        ],
+        [
+          "#4811",
+          "The OpenSSL Project",
+          "FIPS 140-2",
+          {
+            "v": "Historical",
+            "c": "quiet"
+          },
+          "\u2014"
+        ],
+        [
+          "#4706",
+          "Think Freely Consulting Incorporated",
+          "FIPS 140-2",
+          {
+            "v": "Historical",
+            "c": "quiet"
+          },
+          "\u2014"
+        ],
+        [
+          "#4619",
+          "BAE Systems Information and Electronics Systems Integration, Inc.",
+          "FIPS 140-2",
+          {
+            "v": "Historical",
+            "c": "quiet"
+          },
+          "\u2014"
+        ],
+        [
+          "#4282",
+          "The OpenSSL Project",
+          "FIPS 140-2",
+          {
+            "v": "Historical",
+            "c": "quiet"
+          },
+          "\u2014"
+        ]
+      ],
+      "verdict": "2 active: #5586 and #4985. The other 4 are historical.",
+      "mood": "good",
+      "timing": "answered in 109 ms from local JSON"
+    },
+    {
+      "q": "A vendor cites certificate <em>#4407</em>. Still good?",
+      "cmd": "jq '.certificate | {vendor_name, module_name, standard, status, overall_level, validation_date}' api/certificates/4407.json",
+      "cols": [
+        "Field",
+        "Value"
+      ],
+      "grid": "420px 1fr",
+      "cls": [
+        "m s",
+        ""
+      ],
+      "rows": [
+        [
+          "vendor_name",
+          {
+            "v": "Google, LLC.",
+            "c": ""
+          }
+        ],
+        [
+          "module_name",
+          {
+            "v": "BoringCrypto",
+            "c": ""
+          }
+        ],
+        [
+          "standard",
+          {
+            "v": "FIPS 140-2",
+            "c": ""
+          }
+        ],
+        [
+          "status",
+          {
+            "v": "Historical",
+            "c": "focal"
+          }
+        ],
+        [
+          "overall_level",
+          {
+            "v": "1",
+            "c": ""
+          }
+        ],
+        [
+          "validation_date",
+          {
+            "v": "1/4/2023",
+            "c": ""
+          }
+        ]
+      ],
+      "verdict": "#4407 is historical. It is off NIST's active list.",
+      "mood": "warn",
+      "timing": "answered in 3 ms from local JSON"
+    },
+    {
+      "q": "Who has post-quantum <em>ML-KEM</em> validated?",
+      "cmd": "jq -r '.modules[] | select(.algorithms // [] | index(\"ML-KEM\")) | [.\"Certificate Number\", .\"Vendor Name\", .module_name, .sunset_date] | @tsv' api/modules.json",
+      "cols": [
+        "Certificate",
+        "Vendor",
+        "Module",
+        "Sunset"
+      ],
+      "grid": "200px 470px 1fr 210px",
+      "cls": [
+        "m",
+        "s",
+        "",
+        "m"
+      ],
+      "rows": [
+        [
+          "#5601",
+          "Ctrl IQ, Inc.",
+          "Rocky Linux 9 NSS Cryptographic Module",
+          "11/22/2031"
+        ],
+        [
+          "#5596",
+          "Amazon Web Services, Inc.",
+          "AWS-LC 4 Cryptographic Module (static)",
+          "11/18/2031"
+        ],
+        [
+          "#5595",
+          "Amazon Web Services, Inc.",
+          "AWS-LC 4 Cryptographic Module (dynamic)",
+          "11/18/2031"
+        ],
+        [
+          "#5588",
+          "Marvell Semiconductor, Inc.",
+          "LS2 HSM Family module",
+          "11/15/2031"
+        ],
+        [
+          "#5587",
+          "PQShield Ltd.",
+          "PQCryptoLib-Core",
+          "11/15/2031"
+        ],
+        [
+          "#5586",
+          "The OpenSSL Corporation",
+          "OpenSSL FIPS Provider",
+          "11/12/2031"
+        ]
+      ],
+      "verdict": "20 active modules with ML-KEM found.",
+      "mood": "good",
+      "timing": "answered in 57 ms from local JSON"
+    }
+  ],
+  "note": "Not affiliated with NIST. Confirm a certificate on the official CMVP site before you rely on it."
+}
