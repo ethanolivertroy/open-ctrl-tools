@@ -1,6 +1,5 @@
 /**
- * HTTP `Accept` content-negotiation helpers for serving standalone Markdown
- * twins when agents request `Accept: text/markdown` on SSR control routes.
+ * HTTP `Accept` content negotiation for control pages and the MCP endpoint.
  */
 
 interface MediaRange {
@@ -27,6 +26,10 @@ function parseAcceptHeader(acceptHeader: string): MediaRange[] {
       return { type, q };
     })
     .filter((item) => item.type.length > 0 && item.q > 0);
+}
+
+export function requestsEventStream(acceptHeader: string | null): boolean {
+  return parseAcceptHeader(acceptHeader ?? '').some(({ type }) => type === 'text/event-stream');
 }
 
 /**

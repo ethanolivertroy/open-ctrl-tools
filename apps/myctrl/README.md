@@ -15,6 +15,12 @@ To respect copyright and license terms without gatekeeping your local workflow, 
 - **27 external publisher entries** (`PCI DSS`, `ISO/IEC 27001/27002/27701/42001/23894`, `SOC 2`, `CIS Controls v8`, `AIUC-1`, `Adobe CCF`, `HITRUST CSF`, `COBIT`, `CSA CCM`, `TISAX`, etc.): their control text is **not redistributed** here. Each framework page links directly to the official publisher and supports loading your own licensed copies locally.
 - **Gitignored Local Overlay (`src/data/local/`):** Drop your own licensed framework JSONs (`src/data/local/<id>.json`) or crosswalk maps (`src/data/local/crosswalks/<file>.json`) to unlock full search, control views, and crosswalk bridges locally without ever committing third-party content. The same files work in `apps/selfgap` for AIUC-1 and enterprise assessments.
 
+## Connect Grok Bot
+
+Send **“Add https://myctrl.tools/mcp as a custom remote MCP connector named MyCtrl”** in a Grok Bot chat. The public server needs no API key. In your next message, select MyCtrl with `@` and ask “What does NIST AC-2 require? Link to the control.”
+
+The connector can list frameworks, search controls, retrieve a control, and look up its crosswalks. [Grok Bot setup on myctrl.tools](https://myctrl.tools/agent-api#grok-bot)
+
 ## Agent Skill for AI Coding Agents (Pi, Claude Code, Cursor, Codex, Grok)
 
 See [`skills/myctrl-local-standards/SKILL.md`](./skills/myctrl-local-standards/SKILL.md) for an agent-agnostic skill explaining:
