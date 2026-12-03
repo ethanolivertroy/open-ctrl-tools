@@ -1,4 +1,4 @@
-import { GROK_BOT_SETUP_MESSAGE, GROK_BOT_SETUP_URL, MYCTRL_MCP_URL } from './site-links';
+import { GROK_BOT_SETUP_MESSAGE, GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from './site-links';
 
 /**
  * Canonical documentation for the myctrl.tools Static Agent API.
@@ -87,9 +87,9 @@ Built-in endpoints serve public-domain and open-license catalogs. Commercial sta
 ${GROK_BOT_SETUP_MESSAGE}
 \`\`\`
 
-For manual setup in the desktop app, open **Connect apps → Add a custom connector**. Name it **MyCtrl**, choose **Remote HTTPS**, enter \`${MYCTRL_MCP_URL}\` as the **Server URL**, and select **Add plugin**. Leave the headers and OAuth fields empty. [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app)
+For manual setup in the desktop app, open **Connect apps → Add a custom connector**. Name it **${MYCTRL_MCP_TITLE}**, choose **Remote HTTPS**, enter \`${MYCTRL_MCP_URL}\` as the **Server URL**, and select **Add plugin**. Leave the headers and OAuth fields empty. [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app)
 
-In your next message, type \`@\` to select MyCtrl and ask “What does NIST SP 800-53 Rev. 5 AC-2 require? Link to the control.”
+In your next message, type \`@\` to select ${MYCTRL_MCP_TITLE} and ask “What does NIST SP 800-53 Rev. 5 AC-2 require? Link to the control.”
 
 ### Claude Code
 

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTransientFeedback } from '@/hooks/useTransientFeedback';
-import { GROK_BOT_SETUP_URL, MYCTRL_MCP_URL } from '@/lib/site-links';
+import { GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from '@/lib/site-links';
 
 const SITE_ORIGIN = 'https://myctrl.tools';
 
@@ -100,12 +100,12 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
             Open the setup message in Grok Bot
           </a>{' '}
           and send it. For manual setup, open Connect apps and add a custom Remote HTTPS connector
-          named MyCtrl with this URL.
+          named {MYCTRL_MCP_TITLE} with this URL.
         </>
       ),
       codeLabel: 'Server URL',
       command: MYCTRL_MCP_URL,
-      example: 'Once connected, ask “Use MyCtrl to look up NIST SP 800-53 AC-2 and link to the control.”',
+      example: `Once connected, ask “Use ${MYCTRL_MCP_TITLE} to look up NIST SP 800-53 AC-2 and link to the control.”`,
     },
     {
       id: 'mcp',

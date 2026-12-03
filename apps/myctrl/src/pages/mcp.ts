@@ -9,6 +9,7 @@ import { requestsEventStream } from '@/lib/content-negotiation';
 import {
   handleMcpRequest,
   MCP_PROTOCOL_VERSION,
+  MCP_SERVER_INFO,
   MCP_TOOLS,
   type JsonRpcRequest,
   type McpDataLoader,
@@ -50,8 +51,7 @@ export const GET: APIRoute = ({ request }) => {
   return new Response(
     JSON.stringify(
       {
-        name: 'myctrl-tools',
-        version: '1.0.0',
+        ...MCP_SERVER_INFO,
         protocolVersion: MCP_PROTOCOL_VERSION,
         transport: 'streamable-http',
         endpoint: MYCTRL_MCP_URL,

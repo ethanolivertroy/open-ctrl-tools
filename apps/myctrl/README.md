@@ -1,4 +1,4 @@
-# myctrl (`myctrl.tools`)
+# My Ctrl Tools (`myctrl.tools`)
 
 Open-source, local-first security & compliance framework reference and crosswalk explorer, with a gap analysis demo, built with Astro, React, and Cloudflare Workers.
 
@@ -17,7 +17,7 @@ To respect copyright and license terms without gatekeeping your local workflow, 
 
 ## Connect Grok Bot
 
-Send **“Add https://myctrl.tools/mcp as a custom remote MCP connector named MyCtrl”** in a Grok Bot chat. The public server needs no API key. In your next message, select MyCtrl with `@` and ask “What does NIST AC-2 require? Link to the control.”
+Send **“Add https://myctrl.tools/mcp as a custom remote MCP connector named My Ctrl Tools”** in a Grok Bot chat. The public server needs no API key. In your next message, select My Ctrl Tools with `@` and ask “What does NIST AC-2 require? Link to the control.”
 
 The connector can list frameworks, search controls, retrieve a control, and look up its crosswalks. [Grok Bot setup on myctrl.tools](https://myctrl.tools/agent-api#grok-bot)
 
@@ -76,9 +76,9 @@ Connect `ethanolivertroy/open-ctrl-tools` in **Cloudflare Dashboard → Workers 
 
 Built with Astro, React 19, `@ui-sdk/react` (`@ui-sdk/react/agent` WebMCP tools), Tailwind CSS, Edge SSR control routes, and GRCLanker Chat + Speech-to-Speech voice (OpenAI Realtime WebRTC, xAI Grok Voice WebSocket, Gemini Live WebSocket, and Browser Speech).
 
-On browsers with speech recognition, open **Voice → Connect OpenRouter** and approve access with your OpenRouter account. MyCtrl returns to the original page with Voice open. New connections use `openrouter/free`. Paid models and realtime providers use the caller’s own credentials.
+On browsers with speech recognition, open **Voice → Connect OpenRouter** and approve access with your OpenRouter account. My Ctrl Tools returns to the original page with Voice open. New connections use `openrouter/free`. Paid models and realtime providers use the caller’s own credentials.
 
-For Grok to return directly to MyCtrl after approval, supply `PUBLIC_XAI_OAUTH_CLIENT_ID` at build time. Use a public xAI client authorized for `openid offline_access api:access` with authorization code, S256 PKCE, and the exact redirect URI `https://myctrl.tools/api/oauth/xai/callback/` (use your own origin when self-hosting). With the variable empty, MyCtrl uses device-code approval. Close the xAI tab after approving to finish connecting in the original tab.
+For Grok to return directly to My Ctrl Tools after approval, supply `PUBLIC_XAI_OAUTH_CLIENT_ID` at build time. Use a public xAI client authorized for `openid offline_access api:access` with authorization code, S256 PKCE, and the exact redirect URI `https://myctrl.tools/api/oauth/xai/callback/` (use your own origin when self-hosting). With the variable empty, My Ctrl Tools uses device-code approval. Close the xAI tab after approving to finish connecting in the original tab.
 
 You can verify Worker bundle sizing and Wrangler configuration locally before pushing with `npx wrangler deploy --dry-run`.
 

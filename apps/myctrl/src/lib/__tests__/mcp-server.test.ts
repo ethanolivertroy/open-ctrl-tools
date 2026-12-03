@@ -102,7 +102,10 @@ describe('mcp-handler', () => {
   it('handles initialize and tools/list', async () => {
     const init = await handleMcpRequest({ jsonrpc: '2.0', id: 1, method: 'initialize' }, stubLoader);
     expect(init?.error).toBeUndefined();
-    expect((init?.result as { protocolVersion: string }).protocolVersion).toBe(MCP_PROTOCOL_VERSION);
+    expect(init?.result).toMatchObject({
+      protocolVersion: MCP_PROTOCOL_VERSION,
+      serverInfo: { name: 'myctrl-tools', title: 'My Ctrl Tools' },
+    });
 
     const list = await handleMcpRequest({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, stubLoader);
     const tools = (list?.result as { tools: Array<{ name: string }> }).tools;
@@ -182,7 +185,11 @@ describe('/mcp HTTP transport', () => {
       const response = await GET(context({ headers: { Accept: accept } }));
       expect(response.status).toBe(200);
       expect(response.headers.get('Vary')).toContain('Accept');
-      expect(await response.json()).toMatchObject({ transport: 'streamable-http', readOnly: true });
+      expect(await response.json()).toMatchObject({
+        title: 'My Ctrl Tools',
+        transport: 'streamable-http',
+        readOnly: true,
+      });
     },
   );
 

@@ -10,7 +10,8 @@ export const REPO_URL = 'https://github.com/ethanolivertroy/open-ctrl-tools';
 export const SITE_SOURCE_URL = `${REPO_URL}/tree/main/apps/myctrl`;
 
 export const MYCTRL_MCP_URL = 'https://myctrl.tools/mcp';
-export const GROK_BOT_SETUP_MESSAGE = `Add ${MYCTRL_MCP_URL} as a custom remote MCP connector named MyCtrl. It needs no credentials.`;
+export const MYCTRL_MCP_TITLE = 'My Ctrl Tools';
+export const GROK_BOT_SETUP_MESSAGE = `Add ${MYCTRL_MCP_URL} as a custom remote MCP connector named "${MYCTRL_MCP_TITLE}". It needs no credentials.`;
 // The web link from Grok Bot's deep-link builder opens a draft in the user's primary Bot.
 export const GROK_BOT_SETUP_URL = `https://cursor.com/grok-bot/link/v1/prompt?text=${encodeURIComponent(GROK_BOT_SETUP_MESSAGE)}`;
 
