@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NIST CMVP Mirror — Social Demo</title>
+<style>
+@font-face { font-family: 'Instrument Serif'; src: url('assets/InstrumentSerif-Regular.ttf'); font-style: normal; font-display: block; }
+@font-face { font-family: 'Instrument Serif'; src: url('assets/InstrumentSerif-Italic.ttf'); font-style: italic; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('assets/GeistVariable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/GeistMonoVariable.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+:root {
+  /* One accent. Everything else is ink at different strengths on warm black paper. */
+  --paper: #0e0d0b; --paper-2: #161512;
+  --ink: #f2efe8; --muted: #a39d91; --soft: #6b665c;
+  --rule: rgba(242,239,232,0.13); --rule-solid: rgba(242,239,232,0.26);
+  --accent: #ff5a2b;
+  --serif: 'Instrument Serif', serif;
+  --sans: 'Geist', system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); color: var(--ink);
+  font-family: var(--sans); font-weight: 500; -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--paper); transform-origin: 50% 50%; }
+.scene { position: absolute; inset: 0; display: none; }
+
+/* Shared type roles */
+.title { position: absolute; left: 96px; font-family: var(--serif); font-weight: 400; letter-spacing: -0.012em; line-height: 1.02; white-space: nowrap; }
+.title em { font-style: italic; color: var(--accent); }
+/* A word rises into place from behind its own baseline. */
+.w { display: inline-block; clip-path: inset(-0.3em -0.3em -0.2em -0.3em); }
+.w > span { display: inline-block; will-change: transform; }
+.critter { position: absolute; pointer-events: none; }
+.caret { display: inline-block; width: 3px; height: 0.92em; margin-left: 5px; vertical-align: -0.1em; background: var(--ink); }
+
+/* Section marker and footer stay put for the whole film; only their contents change. */
+#eyebrow { position: absolute; left: 96px; top: 68px; height: 26px; display: flex; align-items: center; font-family: var(--mono); font-size: 19px; font-weight: 500;
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+#ebNum { position: relative; width: 2.4em; height: 26px; clip-path: inset(0); }
+#ebNum span { position: absolute; left: 0; top: 0; line-height: 26px; }
+#ebSep { margin-right: 0.9em; }
+#ebLab { position: relative; height: 26px; }
+#ebLab span { position: absolute; left: 0; top: 0; line-height: 26px; }
+#foot { position: absolute; left: 96px; right: 96px; top: 1004px; height: 52px; border-top: 1px solid var(--rule);
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--mono); font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); }
+
+/* ── 01 the question ───────────────────────────────────────── */
+#hookH { font-size: 156px; transform-origin: 0 0; }
+#hookH > span { display: block; }
+#hookNum { position: absolute; left: 88px; top: 318px; display: flex; font-size: 300px; line-height: 1; font-weight: 600; letter-spacing: -0.05em; }
+#hookNum .col { position: relative; height: 1em; clip-path: inset(-0.02em -0.1em); }
+#hookNum .col i { font-style: normal; visibility: hidden; }
+#hookNum .col b { position: absolute; left: 0; top: 0; font-weight: 600; white-space: pre; will-change: transform; }
+#hookLabel { position: absolute; left: 96px; top: 640px; font-size: 42px; font-weight: 500; color: var(--muted); }
+#hookSplit { position: absolute; left: 96px; top: 716px; display: flex; gap: 0.9em; font-family: var(--mono); font-size: 25px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); white-space: pre; }
+#hookSplit b { color: var(--ink); font-weight: 500; }
+#hookPain { position: absolute; left: 96px; top: 858px; font-family: var(--serif); font-style: italic; font-size: 54px; color: var(--ink); white-space: nowrap; }
+/* The ledger: real rows from the mirror, running past faster than anyone could read them. */
+#wall { position: absolute; left: 1150px; top: 150px; width: 674px; height: 620px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent); }
+#wallIn { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+#wallIn div { display: grid; grid-template-columns: 96px 1fr 120px; column-gap: 20px; height: 38px; line-height: 38px; border-bottom: 1px solid var(--rule);
+  font-family: var(--mono); font-size: 19px; color: var(--soft); white-space: nowrap; }
+#wallIn div span { overflow: hidden; text-overflow: ellipsis; }
+#wallIn div span:first-child { color: var(--muted); }
+#wallIn div span:last-child { text-align: right; }
+
+/* ── 02 the prompt ─────────────────────────────────────────── */
+#promptH { top: 142px; font-size: 136px; }
+#promptBox { position: absolute; left: 96px; top: 372px; width: 1728px; height: 372px; border-radius: 8px;
+  background: var(--paper-2); border: 1px solid var(--rule-solid); }
+#promptBox .lab, #promptSent { position: absolute; top: 26px; font-family: var(--mono); font-size: 18px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); }
+#promptBox .lab { left: 36px; }
+#promptSent { right: 36px; color: var(--muted); }
+#promptText { position: absolute; left: 36px; right: 36px; top: 78px; font-size: 50px; line-height: 1.36; font-weight: 500; }
+#promptText code { font-family: var(--mono); font-size: 43px; font-weight: 400; }
+#promptNote { position: absolute; left: 96px; top: 800px; font-size: 36px; color: var(--muted); }
+
+/* ── 03 the run ────────────────────────────────────────────── */
+#term { position: absolute; left: 96px; top: 120px; width: 1156px; height: 560px; border-radius: 8px; overflow: hidden;
+  background: var(--paper-2); border: 1px solid var(--rule-solid); }
+#termBar { height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 20px; border-bottom: 1px solid var(--rule); }
+#termBar u { width: 11px; height: 11px; border-radius: 50%; display: block; background: var(--soft); }
+#termBar span { margin-left: 14px; font-family: var(--mono); font-size: 19px; color: var(--soft); }
+#termBody { position: absolute; left: 24px; right: 24px; top: 62px; bottom: 16px; overflow: hidden; }
+.tl { position: absolute; left: 0; right: 0; height: 40px; line-height: 40px; font-family: var(--mono); font-size: 24px; white-space: pre; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.tl.cmd { color: var(--ink); font-weight: 500; }
+.tl.cmd b { color: var(--soft); font-weight: 400; }
+.tl.hi, .tl.ok { color: var(--ink); }
+.tl.warn, .tl.dim { color: var(--soft); }
+
+#runSide { position: absolute; left: 1316px; top: 120px; width: 508px; }
+#runTitle { position: static; font-size: 66px; line-height: 1.04; margin-bottom: 30px; white-space: normal; }
+#runTitle i { font-style: italic; }
+.stat { display: flex; align-items: baseline; justify-content: space-between; height: 86px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.stat .k { font-family: var(--mono); font-size: 19px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.stat .v { font-size: 56px; font-weight: 600; letter-spacing: -0.035em; transform-origin: 100% 80%; }
+.stat.focal { border-top-color: var(--rule-solid); }
+
+#trackClock { position: absolute; left: 1316px; top: 648px; height: 32px; font-family: var(--mono); font-size: 23px; letter-spacing: 0.06em; color: var(--muted); white-space: nowrap; }
+#trackClock div { position: absolute; left: 0; top: 0; }
+#trackClock b { color: var(--ink); font-weight: 500; }
+/* The track the crawler works along is a guitar neck, drawn per frame. */
+#neck { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+#docs { position: absolute; left: 0; top: 0; }
+.doc { position: absolute; top: 788px; width: 56px; height: 72px; }
+.doc div { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.doc svg { position: absolute; inset: 0; }
+#legend { position: absolute; left: 150px; top: 954px; display: flex; gap: 44px; font-family: var(--mono); font-size: 19px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
+#legend span { display: inline-flex; align-items: center; gap: 12px; }
+#legend svg { width: 20px; height: 26px; }
+
+/* ── 04 the result ─────────────────────────────────────────── */
+#filesH { top: 142px; font-size: 128px; }
+#tree { position: absolute; left: 96px; top: 356px; width: 600px; padding-top: 18px;
+  font-family: var(--mono); font-size: 25px; line-height: 44px; white-space: pre; color: var(--muted); }
+#treeRule { position: absolute; left: 96px; top: 356px; width: 600px; height: 1px; background: var(--rule-solid); transform-origin: 0 50%; }
+#tree .f, #tree .d { color: var(--ink); }
+#tree .n { color: var(--soft); }
+#jsonBox { position: absolute; left: 760px; top: 356px; width: 1064px; height: 600px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--rule-solid); overflow: hidden; }
+#jsonPh { height: 46px; padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 19px; color: var(--soft); }
+#json { padding: 14px 24px; font-family: var(--mono); font-size: 24px; line-height: 40px; white-space: pre; color: var(--muted); }
+#json .jl { display: block; overflow: hidden; text-overflow: ellipsis; }
+#json .jv { color: var(--ink); }
+/* The one value that answers the question gets underlined as if by hand. */
+.mark { background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 92% / 0% 2px; padding-bottom: 2px; }
+
+/* ── 05 decisions ──────────────────────────────────────────── */
+.dq { position: absolute; inset: 0; display: none; }
+.dq .title { top: 132px; font-size: 96px; }
+.dq .body { position: absolute; left: 96px; right: 96px; top: 264px; }
+.dq .cmd { padding: 16px 24px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--rule-solid);
+  font-family: var(--mono); font-size: 23px; line-height: 36px; white-space: pre-wrap; color: var(--ink); }
+.dq .cmd b { color: var(--soft); font-weight: 400; }
+.dq .cmd .ghost { visibility: hidden; }
+.dq .tbl { margin-top: 20px; }
+.dq .row { display: grid; align-items: center; height: 60px; column-gap: 24px; font-size: 29px; font-weight: 500; border-bottom: 1px solid var(--rule); }
+.dq .row > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dq .row.head { height: 40px; font-family: var(--mono); font-size: 17px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); border-bottom-color: var(--rule-solid); }
+.dq .row .m { font-family: var(--mono); font-size: 25px; font-weight: 400; }
+.dq .row .s { color: var(--muted); }
+.dq .say { position: absolute; left: 244px; top: 892px; font-family: var(--serif); font-style: italic; font-size: 50px; white-space: nowrap; }
+.dq .took { position: absolute; right: 96px; top: 914px; font-family: var(--mono); font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+
+/* ── 06 your turn ──────────────────────────────────────────── */
+#ctaH { top: 178px; font-size: 196px; }
+#ctaH > span { display: block; }
+#ctaUrl { position: absolute; left: 96px; top: 652px; font-family: var(--mono); font-size: 46px; font-weight: 400; }
+#ctaUrl u { position: absolute; left: 0; right: 0; bottom: -10px; height: 2px; background: var(--ink); transform-origin: 0 50%; }
+#ctaPath { position: absolute; left: 96px; top: 736px; font-family: var(--mono); font-size: 28px; color: var(--muted); }
+#ctaNote { position: absolute; left: 96px; top: 932px; font-size: 24px; color: var(--soft); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="scene" id="hook">
+    <div class="title" id="hookH"><span>Is that crypto module</span><span>actually <em>FIPS-validated?</em></span></div>
+    <div id="hookNum"></div>
+    <div id="hookLabel">certificates listed by NIST's validation program</div>
+    <div id="hookSplit"></div>
+    <div id="wall"><div id="wallIn"></div></div>
+    <div id="hookPain">The official route: one search form, one page, one PDF at a time.</div>
+  </section>
+
+  <section class="scene" id="prompt">
+    <div class="title" id="promptH">Ask your coding agent. <em>Once.</em></div>
+    <div id="promptBox"><div class="lab">Prompt</div><div id="promptSent">Sent</div><div id="promptText"></div></div>
+    <div class="critter" id="crPrompt" style="left:1590px; top:144px; width:200px; height:236px"></div>
+    <div id="promptNote">No API key. Nothing leaves your machine.</div>
+  </section>
+
+  <section class="scene" id="run">
+    <div id="term">
+      <div id="termBar"><u></u><u></u><u></u><span>tools/nist-cmvp-api</span></div>
+      <div id="termBody"></div>
+    </div>
+    <div id="runSide">
+      <div class="title" id="runTitle">Straight from <i>csrc.nist.gov</i></div>
+      <div class="stat"><span class="k">Active</span><span class="v" id="stA">0</span></div>
+      <div class="stat"><span class="k">Historical</span><span class="v" id="stH">0</span></div>
+      <div class="stat"><span class="k">In process</span><span class="v" id="stP">0</span></div>
+      <div class="stat focal"><span class="k">JSON files written</span><span class="v" id="stJ">0</span></div>
+    </div>
+    <div id="trackClock"><div id="clockA"></div><div id="clockB"></div></div>
+    <svg id="neck" viewBox="0 0 1920 1080"></svg>
+    <div id="docs"></div>
+    <div class="critter" id="crRun" style="top:695px; width:150px; height:177px"></div>
+    <div id="legend"></div>
+  </section>
+
+  <section class="scene" id="files">
+    <div class="title" id="filesH">Now it's <em>JSON on your disk.</em></div>
+    <div id="treeRule"></div>
+    <div id="tree"></div>
+    <div id="jsonBox"><div id="jsonPh"></div><div id="json"></div></div>
+  </section>
+
+  <section class="scene" id="decide"></section>
+
+  <section class="scene" id="cta">
+    <div class="title" id="ctaH"><span>Run your own</span><span><em>CMVP mirror.</em></span></div>
+    <div id="ctaUrl">github.com/ethanolivertroy/open-ctrl-tools<u></u></div>
+    <div id="ctaPath">tools/nist-cmvp-api · open source, MIT</div>
+    <div class="critter" id="crCta" style="left:1420px; top:262px; width:360px; height:425px"></div>
+    <div id="ctaNote"></div>
+  </section>
+
+  <div id="eyebrow"><div id="ebNum"><span id="ebNumA"></span><span id="ebNumB"></span></div><span id="ebSep">/</span><div id="ebLab"><span id="ebLabA"></span><span id="ebLabB"></span></div></div>
+  <div id="foot"><span id="footL"></span><span>open-ctrl-tools / nist-cmvp-api</span></div>
+</div>
+
+<script>
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, x) => a + (b - a) * x;
+const frac = (x) => x - Math.floor(x);
+// Cubic-bezier easing, solved for y at x.
+function bezier(x1, y1, x2, y2) {
+  const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+  const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+  const sx = (u) => ((ax * u + bx) * u + cx) * u, sy = (u) => ((ay * u + by) * u + cy) * u, dx = (u) => (3 * ax * u + 2 * bx) * u + cx;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let u = x;
+    for (let i = 0; i < 10; i++) {
+      const e = sx(u) - x;
+      if (Math.abs(e) < 1e-6) break;
+      const d = dx(u);
+      if (Math.abs(d) < 1e-6) break;
+      u = clamp(u - e / d);
+    }
+    return sy(u);
+  };
+}
+const easeOut = bezier(0.23, 1, 0.32, 1);       // entrances
+const easeInOut = bezier(0.77, 0, 0.175, 1);    // things that move while on screen
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const setHTML = (el, html) => { if (el._h !== html) { el.innerHTML = html; el._h = html; } };
+const caretOn = (t) => Math.floor(t * 2.2) % 2 === 0;
+// Seeded noise so every render is identical.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ── The film is cut to the music ──────────────────────────────
+// Every cue below is a beat count. B is the length of one beat in seconds and comes from the
+// track (track.json, written by `make_audio.py --fit`); film time 0 is a downbeat.
+let B = 0.4;
+const SCENES = { hook: [0, 20], prompt: [20, 36], run: [36, 60], files: [60, 68], decide: [68, 104], cta: [104, 132] };
+const HOOK = { crash: 8, groove: 12 };              // the crash that opens the song; the groove coming in
+const PROMPT = { typeA: 1.5, typeB: 7.6, drop: 8, note: 9.5, leap: 15 };   // Enter lands on the drop
+const RUN = { walkIn: 0.4, ready: 2, crawl: 4, crawlEnd: 20, validate: 20.3, pass: 22 };
+const FILES = { tree: 0.6, json: 1.5, mark: 4, count: 5 };
+const DEC = { cmd: 0.6, typeA: 1, typeB: 2.75, table: 3, resolve: 5, verdict: 6 };
+const CTA = { url: 3, rule: 4, note: 6, final: 20, fade: 25 };
+let T = {}, DURATION = 0, D = null;
+// How hard the current beat has just landed: 1 on the beat, fading before the next.
+const hit = (t, sharp = 5) => Math.exp(-sharp * frac(t / B));
+// A strumming hand: snaps down on the beat, drifts back up before the next. `per` beats per stroke.
+function strum(t, per = 1) {
+  const f = frac(t / (B * per));
+  return f < 0.16 ? lerp(-1, 1, easeOut(f / 0.16)) : lerp(1, -1, (f - 0.16) / 0.84);
+}
+// Moments the whole frame takes a small knock, in film seconds.
+let KNOCKS = [];
+
+// Entrance: fade with a short rise.
+function enter(el, lt, at, { dur = 0.6, dy = 12 } = {}) {
+  const p = easeOut(prog(lt, at, at + dur));
+  el.style.opacity = p;
+  el.style.transform = `translateY(${(1 - p) * dy}px)`;
+  return p;
+}
+// Titles: each word rises from behind its baseline, a few frames after the one before.
+function splitWords(el) {
+  const out = [];
+  const walk = (node) => {
+    [...node.childNodes].forEach((ch) => {
+      if (ch.nodeType !== 3) return walk(ch);
+      const frag = document.createDocumentFragment();
+      ch.textContent.split(/(\s+)/).forEach((part) => {
+        if (!part) return;
+        if (/^\s+$/.test(part)) return frag.appendChild(document.createTextNode(' '));
+        const w = document.createElement('span'), inner = document.createElement('span');
+        w.className = 'w';
+        inner.textContent = part;
+        w.appendChild(inner);
+        frag.appendChild(w);
+        out.push(inner);
+      });
+      node.replaceChild(frag, ch);
+    });
+  };
+  walk(el);
+  el._words = out;
+  return out;
+}
+function reveal(el, lt, at, { stagger = 0.06, dur = 0.7 } = {}) {
+  (el._words || splitWords(el)).forEach((w, i) => {
+    const p = easeOut(prog(lt, at + i * stagger, at + i * stagger + dur));
+    w.style.transform = `translateY(${(1 - p) * 130}%)`;
+  });
+}
+// Scenes cut on the bar line: a very short soften, then gone.
+function leave(el, t, end, last = false) {
+  const x = last ? 0 : prog(t, end - 0.13, end);
+  el.style.opacity = 1 - x;
+  el.style.filter = x > 0 ? `blur(${x * 5}px)` : 'none';
+}
+function scene(id, t, last = false) {
+  const [a, b] = T[id];
+  const el = $(id);
+  const on = t >= a && t < b;
+  el.style.display = on ? 'block' : 'none';
+  if (on) leave(el, t, b, last);
+  return on;
+}
+
+// ── Section marker: the number rolls, the label swaps ─────────
+let SECTIONS = [];
+function renderEyebrow(t) {
+  let i = 0;
+  while (i + 1 < SECTIONS.length && SECTIONS[i + 1].t <= t) i++;
+  const cur = SECTIONS[i], prev = SECTIONS[i - 1];
+  const p = prev ? easeOut(prog(t, cur.t, cur.t + 0.45)) : 1;
+  const rolls = prev && prev.n !== cur.n;
+  $('ebNumA').textContent = rolls ? prev.n : '';
+  $('ebNumA').style.transform = `translateY(${-p * 100}%)`;
+  $('ebNumB').textContent = cur.n;
+  $('ebNumB').style.transform = `translateY(${rolls ? (1 - p) * 100 : 0}%)`;
+  $('ebLabA').textContent = prev ? prev.l : '';
+  $('ebLabA').style.opacity = 1 - prog(p, 0, 0.3);
+  $('ebLabB').textContent = cur.l;
+  $('ebLabB').style.opacity = prev ? prog(p, 0.3, 1) : 1;
+  $('ebLabB').style.transform = `translateY(${prev ? (1 - p) * 6 : 0}px)`;
+  $('eyebrow').style.opacity = prog(t, 0.3, 0.9);
+}
+
+// ── The crawler: an original cartoon flame with a guitar, posed per frame ──
+// o: { t, walk, ph, lean, sq, eyes: 'open'|'closed'|'happy', look: -1..1, mouth: 'smile'|'open'|'grin'|'flat',
+//      hop, zzz, guitar: { strum: -1..1, raise: 0..1 } }
+function critterSVG(o) {
+  const t = o.t;
+  const lean = o.lean || 0;
+  // The flame tip lags behind when the body moves or nods forward.
+  const s1 = Math.sin(t * 6.1) * 6, s2 = Math.sin(t * 8.3 + 1.3) * 5, tip = Math.sin(t * 4.7 + 0.5) * 12 - lean * 30;
+  const flame = `M ${tip},-132 C ${24 + s1},-94 68,-58 68,8 C 68,54 37,84 0,84 C -37,84 -68,54 -68,8 ` +
+    `C -68,-24 -52,-42 -42,-72 C ${-34 + s2},-54 ${-22 + s2},-50 ${-17 + s2},-66 ` +
+    `C ${-12 + s1},-92 ${-10 + tip * 0.7},-110 ${tip},-132 Z`;
+  const walk = o.walk || 0, ph = o.ph !== undefined ? o.ph : t * 15;
+  const bounce = walk * Math.abs(Math.sin(ph)) * 8 + (o.hop || 0);
+  const liftL = walk * Math.max(0, Math.sin(ph)) * 13, liftR = walk * Math.max(0, -Math.sin(ph)) * 13;
+  const stepL = walk * Math.cos(ph) * 9, stepR = -walk * Math.cos(ph) * 9;
+  // Squash on a landing or a downbeat (sq > 0), stretch in the air (sq < 0).
+  const sq = (o.sq || 0) + walk * (0.035 - Math.abs(Math.sin(ph)) * 0.07);
+  const blink = o.eyes === 'open' && (t % 3.1) < 0.13;
+  const look = (o.look || 0) * 5;
+  const DARK = '#1a0d07', WHITE = '#f2efe8';
+  let eyes;
+  if (o.eyes === 'closed' || blink) {
+    eyes = `<path d="M -35,6 Q -23,14 -11,6 M 11,6 Q 23,14 35,6" fill="none" stroke="${DARK}" stroke-width="5.5" stroke-linecap="round"/>`;
+  } else if (o.eyes === 'happy') {
+    eyes = `<path d="M -36,10 Q -23,-8 -10,10 M 10,10 Q 23,-8 36,10" fill="none" stroke="${DARK}" stroke-width="6" stroke-linecap="round"/>`;
+  } else {
+    eyes = [-23, 23].map((x) =>
+      `<ellipse cx="${x}" cy="3" rx="14" ry="16.5" fill="${WHITE}"/><circle cx="${x + look}" cy="5" r="7.5" fill="${DARK}"/>`).join('');
+  }
+  // With a guitar in the way the mouth sits a little higher.
+  const my = o.guitar ? 28 : 33;
+  const mouth = o.mouth === 'open'
+    ? `<ellipse cx="0" cy="${my}" rx="8" ry="${5 + (o.sing !== undefined ? o.sing : 0.5) * 5}" fill="${DARK}"/>`
+    : o.mouth === 'grin'
+      ? `<path d="M -13,${my - 6} Q 0,${my + 12} 13,${my - 6} Z" fill="${DARK}"/>`
+      : o.mouth === 'flat'
+        ? `<path d="M -9,${my} L 9,${my}" fill="none" stroke="${DARK}" stroke-width="5.5" stroke-linecap="round"/>`
+        : `<path d="M -11,${my - 5} Q 0,${my + 5} 11,${my - 5}" fill="none" stroke="${DARK}" stroke-width="5.5" stroke-linecap="round"/>`;
+  const limb = (x1, y1, x2, y2) => `<path d="M ${x1},${y1} L ${x2.toFixed(2)},${y2.toFixed(2)}" stroke="#ff5a2b" stroke-width="15" stroke-linecap="round"/>`;
+  const foot = (x, lift, step) => `<ellipse cx="${x + step}" cy="${88 - lift}" rx="17" ry="10" fill="#d9461c"/>`;
+  let hands;
+  if (o.guitar) {
+    // A plain double-cutaway electric guitar, slung low: one hand on the neck, the other strums
+    // across the pickups. `arm` throws the strumming hand in the air.
+    const g = o.guitar, ang = 18 + (g.raise || 0) * 14, rad = ang * Math.PI / 180, ox = 6, oy = 68;
+    const at = (x, y) => [ox + x * Math.cos(rad) - y * Math.sin(rad), oy + x * Math.sin(rad) + y * Math.cos(rad)];
+    const [fx, fy] = at(-92, -2), [px, py] = at(20, (g.strum || 0) * 13), up = g.arm || 0;
+    const frets = [-100, -88, -76, -64, -52, -40].map((x) => `M ${x},-5.5 V 5.5`).join(' ');
+    hands = `<g transform="translate(${ox},${oy}) rotate(${ang.toFixed(2)})">` +
+      `<path d="M -110,-5.5 H -20 V 5.5 H -110 Z" fill="#cfc8b8"/><path d="${frets}" stroke="${DARK}" stroke-width="1.4"/>` +
+      `<path d="M -109,-7 L -134,-13 Q -143,-1 -137,11 L -109,7 Z" fill="${WHITE}"/>` +
+      `<circle cx="-118" cy="-14" r="3.2" fill="#a39d91"/><circle cx="-129" cy="-16.5" r="3.2" fill="#a39d91"/>` +
+      `<circle cx="-118" cy="13" r="3.2" fill="#a39d91"/><circle cx="-129" cy="14.5" r="3.2" fill="#a39d91"/>` +
+      `<path transform="scale(0.9)" fill="${WHITE}" d="M -22,-6 C -26,-14 -38,-20 -43,-25 C -36,-32 -14,-31 0,-24 C 10,-20 14,-27 27,-27 C 46,-27 55,-12 55,0 " +
+        "C 55,12 46,27 27,27 C 14,27 10,20 0,24 C -14,31 -36,32 -43,25 C -38,20 -26,14 -22,6 Z"/>` +
+      `<rect x="-3" y="-11" width="7" height="22" rx="2" fill="${DARK}"/><rect x="13" y="-11" width="7" height="22" rx="2" fill="${DARK}"/>` +
+      `<rect x="33" y="-8" width="4" height="16" rx="1.5" fill="${DARK}"/><circle cx="35" cy="16" r="2.6" fill="${DARK}"/>` +
+      `<path d="M -134,0 H 34" stroke="${DARK}" stroke-width="1.8"/></g>` +
+      limb(-50, 40, fx, fy) + limb(52, 40, lerp(px, 86, up), lerp(py, -78, up));
+  } else {
+    const swing = walk * Math.sin(ph) * 16;
+    const arm = (side, angle) => `<path d="M 0,0 L ${side * 40},0" transform="translate(${side * 56},30) rotate(${side * angle})" stroke="#ff5a2b" stroke-width="15" stroke-linecap="round"/>`;
+    hands = arm(-1, 34 + swing) + arm(1, 34 - swing);
+  }
+  let zzz = '';
+  if (o.zzz) {
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.4 + i / 3) % 1;
+      zzz += `<text x="${64 + p * 30}" y="${-80 - p * 54}" font-family="Geist Mono" font-weight="500" font-size="${18 + p * 18}" fill="#a39d91" opacity="${o.zzz * Math.sin(p * Math.PI)}">z</text>`;
+    }
+  }
+  const body = `translate(0,${88 - bounce}) rotate(${lean * 9}) scale(${1 + sq * 0.6},${1 - sq}) translate(0,-88)`;
+  return `<svg viewBox="-110 -150 220 260" width="100%" height="100%" overflow="visible">` + zzz +
+    foot(-26, liftL, stepL) + foot(26, liftR, stepR) +
+    `<g transform="${body}">` +
+    `<path d="${flame}" fill="#ff5a2b"/>` +
+    `<path d="${flame}" fill="#ff8f5e" transform="translate(0,84) scale(.62) translate(0,-84)"/>` +
+    eyes + mouth + hands + `</g></svg>`;
+}
+const pose = (id, o) => setHTML($(id), critterSVG(o));
+// Playing along: nod and dip on every beat, strum with it.
+const rocking = (t, o = {}) => ({
+  t, eyes: 'open', look: 0, mouth: 'open', sing: hit(t, 3),
+  lean: 0.55 * hit(t, 6), sq: 0.07 * hit(t, 8), guitar: { strum: strum(t) }, ...o,
+});
+// Characters arrive like everything else: a short fade and settle, never from nothing.
+function arrive(el, lt, at) {
+  const p = easeOut(prog(lt, at, at + 0.4));
+  el.style.opacity = p;
+  el.style.transform = `scale(${lerp(0.92, 1, p)})`;
+  el.style.transformOrigin = '50% 95%';
+}
+
+// ── 01 ───────────────────────────────────────────────────────
+let NUMCOLS = [];
+function buildHook() {
+  const c = D.counts;
+  $('hookSplit').innerHTML = [[c.active, 'active'], [c.historical, 'historical'], [c.inProcess, 'in process']]
+    .map(([v, k], i) => `<span>${i ? '·  ' : ''}<b>${fmt(v)}</b> ${k}</span>`).join('');
+  // Each digit is a short reel that rolls up to its value; digits further right roll further.
+  const chars = fmt(c.listed).split('');
+  let col = 0;
+  $('hookNum').innerHTML = chars.map((ch) => {
+    if (!/\d/.test(ch)) return `<span class="sepc">${ch}</span>`;
+    const end = 3 + col, d = Number(ch);
+    const strip = Array.from({ length: end + 1 }, (_, k) => (((d - end + k) % 10) + 10) % 10).join('\n');
+    return `<span class="col" data-k="${col++}" data-end="${end}"><i>0</i><b>${strip}</b></span>`;
+  }).join('');
+  NUMCOLS = [...document.querySelectorAll('#hookNum .col')];
+  $('wallIn').innerHTML = D.wall.map((r) => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span><span>${esc(r[2])}</span></div>`).join('');
+}
+function renderHook(t) {
+  if (!scene('hook', t)) return;
+  const lt = t, crash = HOOK.crash * B, groove = HOOK.groove * B;
+  const [l1, l2] = $('hookH').children;
+  // The question sits alone through the build-up, then gets out of the way just before the crash.
+  reveal(l1, lt, 0.1, { stagger: 0.07, dur: 0.85 });
+  reveal(l2, lt, 0.38, { stagger: 0.07, dur: 0.85 });
+  const s = easeInOut(prog(lt, crash - 0.55, crash - 0.05));
+  $('hookH').style.top = `${lerp(372, 136, s)}px`;
+  $('hookH').style.transform = `scale(${lerp(1, 0.5, s)})`;
+
+  // On the crash the number lands, big, and the reels settle within the beat.
+  const slam = 1 - easeOut(prog(lt, crash, crash + 0.4));
+  $('hookNum').style.opacity = lt >= crash ? 1 : 0;
+  $('hookNum').style.transform = `scale(${1 + 0.14 * slam})`;
+  NUMCOLS.forEach((col) => {
+    const k = Number(col.dataset.k), at = crash + k * 0.035;
+    col.querySelector('b').style.transform = `translateY(${-Number(col.dataset.end) * easeOut(prog(lt, at, at + B * 1.1))}em)`;
+  });
+  enter($('hookLabel'), lt, crash + B * 0.5, { dy: 8 });
+  [...$('hookSplit').children].forEach((el, i) => enter(el, lt, crash + B * (1.5 + i * 0.5), { dur: 0.4, dy: 6 }));
+  // The ledger bursts past on the crash, then keeps time.
+  $('wall').style.opacity = easeOut(prog(lt, crash, crash + 0.5)) * 0.9;
+  $('wallIn').style.transform = `translateY(${-(520 * easeOut(prog(lt, crash, crash + B * 3)) + 30 * Math.max(0, lt - crash) + 7 * hit(t))}px)`;
+  reveal($('hookPain'), lt, groove, { stagger: 0.05, dur: 0.6 });
+}
+
+// ── 02 ───────────────────────────────────────────────────────
+let TYPED = [];
+function buildPrompt() {
+  // Keystrokes with a human rhythm: uneven, with a breath after punctuation.
+  const rnd = seeded(41), txt = D.prompt;
+  let at = 0;
+  const raw = txt.split('').map((ch, i) => {
+    at += 0.6 + rnd() * 0.9 + (/[.,]/.test(txt[i - 1] || '') ? 5 : 0) + (ch === ' ' ? 0.5 : 0);
+    return at;
+  });
+  TYPED = raw.map((x) => lerp(PROMPT.typeA * B, PROMPT.typeB * B, x / at));
+}
+function renderPrompt(t) {
+  if (!scene('prompt', t)) return;
+  const lt = t - T.prompt[0], drop = PROMPT.drop * B, leapAt = PROMPT.leap * B;
+  reveal($('promptH'), lt, 0.02, { stagger: 0.06, dur: 0.7 });
+  enter($('promptBox'), lt, 0.15, { dur: 0.5, dy: 10 });
+  const txt = D.prompt, path = D.promptPath;
+  let n = 0;
+  while (n < TYPED.length && TYPED[n] <= lt) n++;
+  const shown = txt.slice(0, n), idx = txt.indexOf(path);
+  let html;
+  if (idx >= 0 && n > idx) {
+    const end = Math.min(n, idx + path.length);
+    html = esc(shown.slice(0, idx)) + '<code>' + esc(txt.slice(idx, end)) + '</code>' + esc(shown.slice(end));
+  } else html = esc(shown);
+  const sent = lt >= drop;
+  setHTML($('promptText'), html + (sent ? '' : `<span class="caret" style="opacity:${n < txt.length || caretOn(t) ? 1 : 0}"></span>`));
+  // Enter lands on the drop: the box gives under the keypress and its border lights for a moment.
+  const press = Math.sin(Math.PI * easeOut(prog(lt, drop, drop + 0.5)));
+  if (lt >= 0.7) $('promptBox').style.transform = `scale(${1 - 0.008 * press})`;
+  $('promptBox').style.borderColor = `rgba(242,239,232,${0.26 + 0.6 * press})`;
+  $('promptSent').style.opacity = sent ? 1 : 0;
+  enter($('promptNote'), lt, PROMPT.note * B, { dur: 0.5, dy: 8 });
+
+  // The crawler naps on the box with its guitar, and is playing before the drop has finished landing.
+  const cr = $('crPrompt');
+  arrive(cr, lt, 0.3);
+  const jolt = Math.sin(Math.PI * prog(lt, drop, drop + 0.3));
+  const crouch = Math.sin(Math.PI * prog(lt, leapAt - 0.22, leapAt + 0.06));
+  const leap = prog(lt, leapAt, leapAt + 0.38);
+  if (leap > 0) {
+    cr.style.transform = `translate(${70 * leap}px, ${-300 * (1 - (1 - leap) * (1 - leap))}px)`;
+    cr.style.opacity = 1 - prog(leap, 0.5, 0.95);
+  }
+  pose('crPrompt', sent
+    ? rocking(t, { look: -1, hop: jolt * 30, sq: 0.07 * hit(t, 8) + crouch * 0.2 - (leap > 0 ? 0.14 * (1 - leap) : 0) })
+    : { t, eyes: 'closed', mouth: 'smile', zzz: prog(lt, 0.6, 1.0), guitar: { strum: -0.4 } });
+}
+
+// ── 03 ───────────────────────────────────────────────────────
+let TERM = [];
+// The track is a guitar neck. The crawler covers one fret per beat and turns one page on every beat.
+const DOCS = 16, FRET = 92, X0 = 180, NECK = { nut: 150, top: 864, gap: 12, right: 1824 };
+const docAt = (i) => (RUN.crawl + 1 + i) * B;   // seconds into the scene
+let KEPT = [];
+const ICON = {
+  page: `<svg viewBox="0 0 56 72"><path d="M5 2h31l15 15v51a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#0e0d0b" stroke="#f2efe8" stroke-width="2"/><path d="M36 2v15h15" fill="none" stroke="#f2efe8" stroke-width="2"/><path d="M12 32h26M12 42h32M12 52h20" stroke="#6b665c" stroke-width="2.5"/></svg>`,
+  json: `<svg viewBox="0 0 56 72"><rect x="3" y="2" width="50" height="68" rx="4" fill="#f2efe8"/><text x="28" y="45" text-anchor="middle" font-family="Geist Mono" font-weight="600" font-size="24" fill="#0e0d0b">{}</text></svg>`,
+  skip: `<svg viewBox="0 0 56 72"><rect x="3" y="2" width="50" height="68" rx="4" fill="none" stroke="#6b665c" stroke-width="2" stroke-dasharray="6 6"/></svg>`,
+};
+function buildTerm() {
+  const L = [];
+  const cmd = (beat, text, len) => L.push({ at: beat * B, kind: 'cmd', text, typeDur: len * B });
+  const out = (beat, lines, step = 0.2) => lines.forEach((ln, i) => L.push({ at: (beat + i * step) * B, kind: ln.kind || 'out', text: ln.text }));
+  cmd(0.3, D.serve.cmd, 0.9);
+  out(1.3, D.serve.out);
+  cmd(1.8, D.health.cmd, 0.7);
+  out(2.6, D.health.out);
+  cmd(3.0, D.scrape.cmd, 0.7);
+  const a = RUN.crawl * B, dur = (RUN.crawlEnd - RUN.crawl) * B, n = D.scrape.out.length;
+  D.scrape.out.forEach((ln, i) => {
+    const x = i / Math.max(1, n - 1);
+    L.push({ at: a + dur * (0.5 - 0.5 * Math.cos(Math.PI * Math.pow(x, 0.85))), kind: ln.kind || 'out', text: ln.text });
+  });
+  cmd(RUN.validate, D.validate.cmd, 1.3);
+  out(RUN.pass, D.validate.out);
+  TERM = L.sort((p, q) => p.at - q.at);
+
+  // Each page stands for an equal slice of what NIST lists. Pages become JSON, or are left as
+  // deferred, in the proportion the real run wrote certificate files.
+  const ratio = D.counts.details / D.counts.listed;
+  let html = '';
+  KEPT = [];
+  for (let i = 0; i < DOCS; i++) {
+    const kept = Math.floor((i + 1) * ratio) > Math.floor(i * ratio);
+    KEPT.push(kept);
+    html += `<div class="doc" data-i="${i}" style="left:${X0 + FRET * (i + 1) - 28}px"><div class="a">${ICON.page}</div><div class="b" style="opacity:0">${kept ? ICON.json : ICON.skip}</div></div>`;
+  }
+  $('docs').innerHTML = html;
+  $('legend').innerHTML = `<span>${ICON.page}NIST page + PDF</span><span>${ICON.json}JSON written</span>` +
+    (D.counts.deferred > 0 ? `<span>${ICON.skip}Deferred: no algorithm table found</span>` : '');
+}
+// The neck: nut, frets, position markers, and six strings that ring when they are played.
+function neckSVG(t, cx, ring) {
+  const { nut, top, gap, right } = NECK, bottom = top + gap * 6;
+  let s = `<rect x="${nut}" y="${top}" width="${right - nut}" height="${bottom - top}" fill="#161512"/>` +
+    `<path d="M ${nut},${top} H ${right} M ${nut},${bottom} H ${right}" stroke="rgba(242,239,232,0.26)" stroke-width="1"/>`;
+  for (let x = X0 + FRET / 2; x < right; x += FRET) s += `<path d="M ${x},${top} V ${bottom}" stroke="rgba(242,239,232,0.2)" stroke-width="2"/>`;
+  [3, 5, 7, 9, 12, 15, 17].forEach((n) => {
+    const x = X0 + FRET * n, dot = (y) => `<circle cx="${x}" cy="${y}" r="5" fill="#6b665c"/>`;
+    s += n === 12 ? dot(top + gap * 2) + dot(top + gap * 4) : dot(top + gap * 3);
+  });
+  // Headstock and tuning pegs, so the track reads as a guitar at a glance.
+  s += `<path d="M ${nut - 4},${top - 2} L ${nut - 42},${top - 9} Q ${nut - 58},${(top + bottom) / 2} ${nut - 42},${bottom + 9} L ${nut - 4},${bottom + 2} Z" fill="#161512" stroke="rgba(242,239,232,0.26)" stroke-width="1"/>`;
+  for (let i = 0; i < 6; i++) s += `<circle cx="${nut - 17 - (i % 3) * 11}" cy="${i < 3 ? top + 12 : bottom - 12}" r="3.5" fill="#6b665c"/>`;
+  s += `<rect x="${nut - 6}" y="${top - 3}" width="8" height="${bottom - top + 6}" rx="2" fill="#f2efe8"/>`;
+  // Strings: accent where the fire has been, quiet ahead of it. They shake on each strum and settle.
+  for (let i = 0; i < 6; i++) {
+    const y0 = top + gap * (i + 0.5), amp = ring * (3.4 - i * 0.3), w = 2.4 - i * 0.28;
+    const pts = (xa, xb) => {
+      let d = '';
+      for (let x = xa; x <= xb; x += 12) {
+        const y = y0 + amp * Math.sin((x - nut) / (70 + i * 11)) * Math.sin(t * (58 + i * 9) + i);
+        d += `${d ? 'L' : 'M'} ${x.toFixed(1)},${y.toFixed(2)} `;
+      }
+      return d;
+    };
+    const mid = clamp(cx, nut, right);
+    if (mid > nut + 12) s += `<path d="${pts(nut, mid)}" fill="none" stroke="#ff5a2b" stroke-width="${w}"/>`;
+    s += `<path d="${pts(mid, right)}" fill="none" stroke="rgba(242,239,232,0.34)" stroke-width="${w}"/>`;
+  }
+  return s;
+}
+const ROWS = 12, LINE = 40;
+function renderRun(t) {
+  if (!scene('run', t)) return;
+  const lt = t - T.run[0];
+  const crawlA = RUN.crawl * B, crawlB = RUN.crawlEnd * B, passAt = RUN.pass * B;
+
+  // Terminal: new lines ease in and the log scrolls instead of jumping.
+  let total = 0;
+  const vis = [];
+  for (let i = 0; i < TERM.length; i++) {
+    const l = TERM[i];
+    if (l.at > lt) continue;
+    const a = easeOut(prog(lt, l.at, l.at + 0.16));
+    total += a;
+    vis.push([l, a]);
+  }
+  const off = Math.max(0, total - ROWS) * LINE;
+  setHTML($('termBody'), vis.map(([l, a], i) => {
+    const y = i * LINE - off;
+    if (y < -LINE) return '';
+    const style = `top:${y.toFixed(2)}px;opacity:${a.toFixed(3)}`;
+    if (l.kind === 'cmd') {
+      const n = Math.round(l.text.length * prog(lt, l.at, l.at + l.typeDur));
+      return `<div class="tl cmd" style="${style}"><b>$ </b>${esc(l.text.slice(0, n))}${n < l.text.length ? '<span class="caret" style="height:26px"></span>' : ''}</div>`;
+    }
+    return `<div class="tl ${l.kind}" style="${style}">${esc(l.text) || ' '}</div>`;
+  }).join(''));
+
+  // One entrance for the whole frame: terminal, side column and neck arrive together.
+  enter($('term'), lt, 0.02, { dur: 0.5, dy: 10 });
+  enter($('runSide'), lt, 0.08, { dur: 0.5, dy: 10 });
+  const c = D.counts;
+  const seen = (re) => { const l = TERM.find((x) => re.test(x.text)); return l ? l.at : crawlA; };
+  const sp = prog(lt, crawlA, crawlB);
+  [['stA', c.active, seen(/Found \d+ modules on page/)], ['stH', c.historical, seen(/historical modules on page/)], ['stP', c.inProcess, seen(/modules in process on page/)]]
+    .forEach(([id, v, at0]) => {
+      $(id).textContent = fmt(v * easeOut(prog(lt, at0, at0 + 0.8)));
+      $(id).style.color = lt >= at0 ? 'var(--ink)' : 'var(--soft)';
+    });
+  const done = lt >= passAt;
+  const pulse = Math.sin(Math.PI * easeOut(prog(lt, passAt, passAt + 0.6)));
+  // The count of files written steps up with each strum rather than sliding.
+  const tick = sp > 0 && sp < 1 ? 0.05 * hit(t, 7) : 0;
+  $('stJ').textContent = fmt(c.details * sp);
+  $('stJ').style.color = sp > 0 ? 'var(--accent)' : 'var(--soft)';
+  $('stJ').style.transform = `scale(${1 + 0.08 * pulse + tick})`;
+
+  setHTML($('clockA'), `scrape time <b>${mmss(D.scrape.seconds * sp)}</b> of ${mmss(D.scrape.seconds)}`);
+  setHTML($('clockB'), `<b>${fmt(c.details)}</b> files validated in <b>${mmss(D.scrape.seconds)}</b>`);
+  const swap = easeOut(prog(lt, passAt, passAt + 0.45));
+  $('clockA').style.opacity = 1 - prog(swap, 0, 0.4);
+  $('clockB').style.opacity = prog(swap, 0.3, 1);
+  $('clockB').style.transform = `translateY(${(1 - swap) * 8}px)`;
+  enter($('trackClock'), lt, 0.15, { dy: 0 });
+  enter($('legend'), lt, 0.2, { dy: 0 });
+
+  // Pages: each one tips over on the beat the crawler reaches it and comes back up as JSON, or as an empty slot.
+  const cx = X0 + FRET * ((RUN.crawlEnd - RUN.crawl) * sp + easeOut(prog(lt, crawlB, crawlB + B * 0.75)));
+  document.querySelectorAll('#docs .doc').forEach((d) => {
+    const i = Number(d.dataset.i), at = docAt(i);
+    const a = d.querySelector('.a'), b = d.querySelector('.b');
+    d.style.opacity = easeOut(prog(lt, 0.2 + i * 0.02, 0.6 + i * 0.02));
+    const out = prog(lt, at - 0.08, at), back = easeOut(prog(lt, at, at + 0.4));
+    a.style.opacity = lt < at ? 1 : 0;
+    a.style.transform = `scaleX(${1 - out}) translateY(${-10 * out}px)`;
+    b.style.opacity = lt < at ? 0 : KEPT[i] ? 1 : lerp(1, 0.75, back);
+    b.style.transform = `scaleX(${back}) translateY(${-12 * (1 - back)}px)`;
+  });
+  const playing = lt >= crawlA && lt < crawlB + B;
+  const ring = playing ? hit(t, 3.2) : done ? Math.exp(-3 * (lt - passAt)) : 0;
+  $('neck').style.opacity = easeOut(prog(lt, 0.1, 0.6));
+  setHTML($('neck'), neckSVG(t, sp > 0 ? cx : NECK.nut, ring));
+
+  // The crawler trots in playing, walks the neck one fret per beat, then turns to watch validation.
+  const cr = $('crRun');
+  const readyAt = RUN.ready * B, inAt = RUN.walkIn * B;
+  const arriving = lt < readyAt;
+  cr.style.left = `${(arriving ? lerp(-120, X0, easeOut(prog(lt, inAt, readyAt))) : cx) - 75}px`;
+  cr.style.opacity = lt >= inAt ? 1 : 0;
+  const trot = 1 - prog(lt, readyAt - 0.2, readyAt);
+  const going = Math.min(prog(lt, crawlA, crawlA + 0.2), 1 - prog(lt, crawlB - 0.15, crawlB));
+  const joy = prog(lt, passAt, passAt + 0.5);
+  const stride = (from) => (lt - from) * Math.PI / (B / 2);
+  pose('crRun', arriving
+    ? rocking(t, { walk: trot, ph: stride(inAt), look: 1 })
+    : sp > 0 && sp < 1
+      ? rocking(t, { walk: going, ph: stride(crawlA), look: 1, lean: 0.35 + 0.45 * hit(t, 6) })
+      : done
+        ? { t, eyes: 'happy', mouth: 'grin', hop: Math.sin(joy * Math.PI) * 26, sq: 0.12 * Math.sin(joy * Math.PI * 2) * (1 - joy), guitar: { strum: 1, raise: 0.5 * easeOut(joy), arm: easeOut(joy) } }
+        : rocking(t, { look: sp >= 1 ? -1 : 1, lean: 0.3 * hit(t, 6) }));
+}
+
+// ── 04 ───────────────────────────────────────────────────────
+function colorJson(line) {
+  const m = line.match(/^(\s*)"([^"]+)":\s(.*)$/);
+  if (!m) return esc(line);
+  const v = m[2] === 'status' ? esc(m[3]).replace(/^(&quot;|")?([^",]+)/, (_, q, word) => `${q || ''}<span class="mark" id="jsonMark">${word}</span>`) : esc(m[3]);
+  return `${m[1]}"${esc(m[2])}": <span class="jv">${v}</span>`;
+}
+function buildFiles() {
+  $('tree').innerHTML = D.tree.map((r) => `<div><span class="${r.kind}">${esc(r.text)}</span>${r.note ? `  <span class="n"${/certificates\//.test(r.text) ? ' id="treeCount"' : ''}>${esc(r.note)}</span>` : ''}</div>`).join('');
+  $('jsonPh').textContent = D.sample.path;
+  $('json').innerHTML = D.sample.lines.map((l) => `<span class="jl">${colorJson(l)}</span>`).join('');
+}
+const jsonStep = () => (2 * B) / D.sample.lines.length;
+function renderFiles(t) {
+  if (!scene('files', t)) return;
+  const lt = t - T.files[0];
+  reveal($('filesH'), lt, 0.02, { stagger: 0.06, dur: 0.7 });
+  $('treeRule').style.transform = `scaleX(${easeOut(prog(lt, 0.1, 0.7))})`;
+  [...$('tree').children].forEach((el, i) => enter(el, lt, FILES.tree * B + i * 0.03, { dur: 0.45, dy: 8 }));
+  enter($('jsonBox'), lt, 0.2, { dur: 0.5, dy: 10 });
+  // The record prints a line at a time, the way `cat` would, and finishes on the bar.
+  [...$('json').children].forEach((el, i) => enter(el, lt, FILES.json * B + i * jsonStep(), { dur: 0.25, dy: 6 }));
+  const m = easeInOut(prog(lt, FILES.mark * B, FILES.mark * B + 0.4));
+  const mark = $('jsonMark');
+  if (mark) {
+    mark.style.backgroundSize = `${m * 100}% 2px`;
+    mark.style.color = `color-mix(in srgb, var(--accent) ${m * 100}%, var(--ink))`;
+  }
+  const cnt = $('treeCount');
+  if (cnt) cnt.style.color = `color-mix(in srgb, var(--ink) ${easeOut(prog(lt, FILES.count * B, FILES.count * B + 0.4)) * 100}%, var(--soft))`;
+}
+
+// ── 05 ───────────────────────────────────────────────────────
+function decideSlots() {
+  const [a, b] = T.decide, n = D.questions.length, each = (b - a) / n;
+  return D.questions.map((q, i) => [a + i * each, a + (i + 1) * each]);
+}
+function buildDecide() {
+  $('decide').innerHTML = D.questions.map((q, i) => `
+    <div class="dq" data-i="${i}">
+      <div class="title">${q.q}</div>
+      <div class="body">
+        <div class="cmd"></div>
+        <div class="tbl">
+          <div class="row head" style="grid-template-columns:${q.grid}">${q.cols.map((c) => `<div>${esc(c)}</div>`).join('')}</div>
+          ${q.rows.map((r) => `<div class="row${r.some((c) => c && c.c === 'quiet') ? ' dim' : ''}" style="grid-template-columns:${q.grid}">${r.map((c, j) => `<div class="${q.cls[j] || ''} ${typeof c === 'object' && c.c === 'focal' ? 'focal' : ''}">${esc(typeof c === 'object' ? c.v : c)}</div>`).join('')}</div>`).join('')}
+        </div>
+      </div>
+      <div class="critter" style="left:92px; top:848px; width:130px; height:154px"></div>
+      <div class="say">${esc(q.verdict)}</div>
+      <div class="took">${esc(q.timing)}</div>
+    </div>`).join('');
+}
+function renderDecide(t) {
+  if (!scene('decide', t)) return;
+  $('decide').style.opacity = 1;
+  $('decide').style.filter = 'none';
+  const slots = decideSlots();
+  document.querySelectorAll('#decide .dq').forEach((el) => {
+    const i = Number(el.dataset.i), [s, e] = slots[i];
+    const on = t >= s && t < e;
+    el.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    const lt = t - s, q = D.questions[i], verdict = DEC.verdict * B;
+    leave(el, t, e);
+    reveal(el.querySelector('.title'), lt, 0.02, { stagger: 0.05, dur: 0.65 });
+    const cmdEl = el.querySelector('.cmd');
+    enter(cmdEl, lt, DEC.cmd * B, { dur: 0.4, dy: 8 });
+    const text = q.cmd;
+    const k = Math.round(text.length * prog(lt, DEC.typeA * B, DEC.typeB * B));
+    setHTML(cmdEl, `<b>$ </b>${esc(text.slice(0, k))}<span class="ghost">${esc(text.slice(k))}</span>`);
+    // Rows land one after another the moment the command finishes, all at full strength.
+    const rows = [...el.querySelectorAll('.row')];
+    rows.forEach((r, j) => enter(r, lt, DEC.table * B + j * 0.04, { dur: 0.4, dy: 10 }));
+    // Then the answer separates itself: rows that do not count step back, the deciding value takes the accent.
+    const res = easeOut(prog(lt, DEC.resolve * B, DEC.resolve * B + 0.4));
+    rows.forEach((r) => { if (r.classList.contains('dim')) r.style.opacity = Math.min(Number(r.style.opacity), lerp(1, 0.4, res)); });
+    el.querySelectorAll('.focal').forEach((f) => { f.style.color = `color-mix(in srgb, var(--accent) ${res * 100}%, var(--ink))`; });
+
+    // The verdict lands on a beat and the crawler answers it: a chord for good news, a held breath for bad.
+    const cr = el.querySelector('.critter');
+    arrive(cr, lt, verdict - 0.1);
+    reveal(el.querySelector('.say'), lt, verdict, { stagger: 0.04, dur: 0.55 });
+    enter(el.querySelector('.took'), lt, verdict + 0.3, { dy: 0 });
+    const hop = Math.sin(Math.PI * prog(lt, verdict, verdict + 0.4));
+    setHTML(cr, critterSVG(q.mood !== 'warn'
+      ? rocking(t, { look: 1, mouth: 'grin', eyes: lt > verdict + B * 2 ? 'happy' : 'open', hop: hop * 16 })
+      : { t, eyes: 'open', look: lt > verdict + B * 2 ? 0 : 1, mouth: 'flat', lean: -0.25 * hop, guitar: { strum: -0.6 } }));
+  });
+}
+
+// ── 06 ───────────────────────────────────────────────────────
+function renderCta(t) {
+  if (!scene('cta', t, true)) return;
+  const lt = t - T.cta[0], final = CTA.final * B;
+  const [l1, l2] = $('ctaH').children;
+  reveal(l1, lt, 0.02, { stagger: 0.07, dur: 0.8 });
+  reveal(l2, lt, 0.22, { stagger: 0.07, dur: 0.8 });
+  enter($('ctaUrl'), lt, CTA.url * B, { dy: 10 });
+  $('ctaUrl').querySelector('u').style.transform = `scaleX(${easeInOut(prog(lt, CTA.rule * B, CTA.rule * B + 0.7))})`;
+  enter($('ctaPath'), lt, (CTA.url + 1.5) * B, { dy: 6 });
+  enter($('ctaNote'), lt, CTA.note * B, { dy: 0 });
+  // The crawler takes the outro: eighth-note strumming, a hop on every bar, and a last chord held with the guitar raised.
+  arrive($('crCta'), lt, B);
+  const bar = Math.sin(Math.PI * prog(frac(lt / (4 * B)), 0, 0.22));
+  const end = prog(lt, final, final + 0.5);
+  pose('crCta', lt < final
+    ? rocking(t, { look: -1, eyes: frac(lt / (8 * B)) > 0.75 ? 'happy' : 'open', hop: bar * 22, lean: -0.25 + 0.6 * hit(t, 6), guitar: { strum: strum(t, 0.5), raise: 0.25 } })
+    : { t, eyes: 'happy', mouth: 'grin', hop: Math.sin(Math.PI * end) * 46, sq: 0.14 * Math.sin(end * Math.PI * 2) * (1 - end), lean: -0.3, guitar: { strum: 1, raise: 0.6 * easeOut(end), arm: easeOut(end) } });
+}
+
+async function renderAt(t) {
+  renderHook(t); renderPrompt(t); renderRun(t); renderFiles(t); renderDecide(t); renderCta(t);
+  renderEyebrow(t);
+  $('foot').style.opacity = prog(t, 0.6, 1.2);
+  // The frame takes a small knock on the hits that matter, and fades out over the last chord.
+  const knock = KNOCKS.reduce((k, at) => k + (t >= at ? Math.exp(-9 * (t - at)) : 0), 0);
+  $('stage').style.transform = `scale(${1 + 0.012 * knock})`;
+  $('stage').style.opacity = 1 - prog(t, T.cta[0] + CTA.fade * B, DURATION);
+}
+
+// Every sound effect in the film is cued from the same numbers that drive the picture.
+function soundEvents() {
+  const E = [];
+  const ev = (t, k, o = {}) => E.push({ t: Math.round(t * 1e4) / 1e4, k, ...o });
+  Object.entries(T).forEach(([name, [a]]) => { if (a > 0 && name !== 'decide') ev(a, 'scene'); });
+  ev(0.1, 'title');
+  ev(HOOK.crash * B, 'land');
+  const p0 = T.prompt[0];
+  ev(p0 + PROMPT.typeA * B, 'type', { dur: (PROMPT.typeB - PROMPT.typeA) * B, rate: 14 });
+  ev(p0 + PROMPT.drop * B, 'send');
+  ev(p0 + PROMPT.drop * B, 'wake');
+  ev(p0 + PROMPT.leap * B, 'jump');
+  const r0 = T.run[0];
+  TERM.filter((l) => l.kind === 'cmd').forEach((l) => ev(r0 + l.at, 'type', { dur: l.typeDur, rate: 16 }));
+  ev(r0 + RUN.crawl * B, 'steps', { dur: (RUN.crawlEnd - RUN.crawl) * B, every: B / 2, crawl: true });
+  KEPT.forEach((kept, i) => ev(r0 + docAt(i), 'doc', { kept, i, n: KEPT.filter((x, j) => x && j < i).length }));
+  ev(r0 + RUN.pass * B, 'pass');
+  const f0 = T.files[0];
+  ev(f0 + FILES.json * B, 'lines', { n: D.sample.lines.length, step: jsonStep() });
+  ev(f0 + FILES.mark * B, 'mark');
+  decideSlots().forEach(([s], i) => {
+    ev(s, 'scene');
+    ev(s + DEC.typeA * B, 'type', { dur: (DEC.typeB - DEC.typeA) * B, rate: 16 });
+    ev(s + DEC.table * B, 'table');
+    ev(s + DEC.resolve * B, 'resolve');
+    ev(s + DEC.verdict * B, 'verdict', { mood: D.questions[i].mood || 'good' });
+  });
+  ev(T.cta[0] + CTA.rule * B, 'mark');
+  ev(T.cta[0] + CTA.final * B, 'final');
+  ev(T.cta[0] + CTA.fade * B, 'end');
+  return { duration: DURATION, beat: B, T, decide: decideSlots(), events: E.sort((a, b) => a.t - b.t) };
+}
+
+window.renderAt = renderAt;
+window.FPS = 60;
+window.ready = (async () => {
+  D = await (await fetch('data.json')).json();
+  try { B = (await (await fetch('track.json')).json()).beat || B; } catch (e) { /* no track fitted: keep the default beat */ }
+  Object.entries(SCENES).forEach(([k, [a, b]]) => { T[k] = [a * B, b * B]; });
+  DURATION = T.cta[1];
+  window.DURATION = DURATION;
+  const when = new Date(D.generated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  $('footL').textContent = `Source: csrc.nist.gov · scraped ${when}`;
+  $('ctaNote').textContent = D.note;
+  buildHook(); buildPrompt(); buildTerm(); buildFiles(); buildDecide();
+  const speed = Math.round(D.scrape.seconds / ((RUN.crawlEnd - RUN.crawl) * B) / 10) * 10;
+  const n = D.questions.length;
+  SECTIONS = [
+    { t: 0, n: '01', l: 'The question' },
+    { t: T.prompt[0], n: '02', l: 'The prompt' },
+    { t: T.run[0], n: '03', l: `The run · real output, shown at ${speed}×` },
+    { t: T.files[0], n: '04', l: 'The result' },
+    ...decideSlots().map(([s], i) => ({ t: s, n: '05', l: `Decision ${i + 1} of ${n}` })),
+    { t: T.cta[0], n: '06', l: 'Your turn' },
+  ];
+  KNOCKS = [HOOK.crash * B, T.prompt[0] + PROMPT.drop * B, T.run[0] + RUN.pass * B, T.files[0], T.cta[0], T.cta[0] + CTA.final * B];
+  window.SOUND = soundEvents();
+  // Keyframes for review, given in beats so they follow the track.
+  const at = (scene, beat) => T[scene][0] + beat * B;
+  const dec = (i, beat) => decideSlots()[i][0] + beat * B;
+  window.QA_TIMES = {
+    times: [at('hook', 1), at('hook', 5), at('hook', 7.6), at('hook', 8.15), at('hook', 9), at('hook', 11), at('hook', 13), at('hook', 19),
+      at('prompt', 1), at('prompt', 5), at('prompt', 7.9), at('prompt', 8.2), at('prompt', 11), at('prompt', 15.5),
+      at('run', 1), at('run', 3.5), at('run', 5.1), at('run', 9.5), at('run', 14.2), at('run', 19.9), at('run', 21.5), at('run', 22.4), at('run', 23.5),
+      at('files', 1), at('files', 2.5), at('files', 5), at('files', 7.5),
+      dec(0, 1), dec(0, 3.4), dec(0, 5.5), dec(0, 6.4), dec(0, 11), dec(1, 6.5), dec(1, 11), dec(2, 4), dec(2, 11),
+      at('cta', 1), at('cta', 5), at('cta', 12.2), at('cta', 20.4), at('cta', 26.5)],
+    stills: { title: at('hook', 6), crash: at('hook', 8.2), hook: at('hook', 18), nap: at('prompt', 6), drop: at('prompt', 8.25), prompt: at('prompt', 13),
+      trot: at('run', 1.2), strumA: at('run', 9.06), strumB: at('run', 9.6), crawl: at('run', 14.1), pass: at('run', 22.6), files: at('files', 7),
+      d1: dec(0, 10), d2: dec(1, 10), d3: dec(2, 10), cta: at('cta', 12.1), final: at('cta', 20.6) },
+  };
+  await Promise.all([
+    document.fonts.load('400 100px "Instrument Serif"'), document.fonts.load('italic 400 100px "Instrument Serif"'),
+    document.fonts.load('500 30px Geist'), document.fonts.load('600 30px Geist'),
+    document.fonts.load('400 24px "Geist Mono"'), document.fonts.load('500 24px "Geist Mono"'), document.fonts.load('600 24px "Geist Mono"'),
+  ]);
+  await document.fonts.ready;
+  const q = new URLSearchParams(location.search).get('t');
+  await renderAt(q ? Number(q) : 0);
+})();
+</script>
+</body>
+</html>
