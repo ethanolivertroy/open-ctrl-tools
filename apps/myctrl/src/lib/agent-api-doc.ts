@@ -1,3 +1,5 @@
+import { GROK_BOT_SETUP_MESSAGE, GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from './site-links';
+
 /**
  * Canonical documentation for the myctrl.tools Static Agent API.
  * Rendered as Markdoc HTML at `/agent-api` and exposed as clean Markdown at `/agent-api.md`
@@ -76,6 +78,18 @@ Every page exposes a sibling \`.md\` URL (\`Content-Type: text/markdown; charset
 ## Agent setup
 
 Built-in endpoints serve public-domain and open-license catalogs. Commercial standards (SOC 2, ISO 27001, PCI DSS v4.0.1) return publisher references unless overlaid locally.
+
+### Grok Bot
+
+[Open the setup message in your primary Grok Bot](${GROK_BOT_SETUP_URL}) and send it, or paste this message into any Bot chat.
+
+\`\`\`text
+${GROK_BOT_SETUP_MESSAGE}
+\`\`\`
+
+For manual setup in the desktop app, open **Connect apps → Add a custom connector**. Name it **${MYCTRL_MCP_TITLE}**, choose **Remote HTTPS**, enter \`${MYCTRL_MCP_URL}\` as the **Server URL**, and select **Add plugin**. Leave the headers and OAuth fields empty. [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app)
+
+In your next message, type \`@\` to select ${MYCTRL_MCP_TITLE} and ask “What does NIST SP 800-53 Rev. 5 AC-2 require? Link to the control.”
 
 ### Claude Code
 

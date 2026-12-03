@@ -7,6 +7,7 @@ import type {
 } from '@/lib/api-static-data';
 import { getCrossFrameworkMappingsFromIndex } from '@/lib/client-framework-data';
 import { controlToMarkdown } from '@/lib/control-markdown';
+import { MYCTRL_MCP_TITLE } from '@/lib/site-links';
 import { slugifyControlId } from '@/lib/slugify';
 
 export interface McpDataLoader {
@@ -31,6 +32,11 @@ export interface JsonRpcResponse {
 }
 
 export const MCP_PROTOCOL_VERSION = '2025-03-26';
+export const MCP_SERVER_INFO = {
+  name: 'myctrl-tools',
+  title: MYCTRL_MCP_TITLE,
+  version: '1.0.0',
+} as const;
 
 export const MCP_TOOLS = [
   {
@@ -369,10 +375,7 @@ export async function handleMcpRequest(
           capabilities: {
             tools: {},
           },
-          serverInfo: {
-            name: 'myctrl-tools',
-            version: '1.0.0',
-          },
+          serverInfo: MCP_SERVER_INFO,
           instructions:
             'Read-only compliance control reference server for myctrl.tools. Use list_frameworks, get_control, get_crosswalk, and search_controls instead of guessing control text.',
         },

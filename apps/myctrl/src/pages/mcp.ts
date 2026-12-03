@@ -5,20 +5,23 @@ import {
   getFrameworkJsonPayload,
   getFrameworkManifestPayload,
 } from '@/lib/api-static-data';
+import { requestsEventStream } from '@/lib/content-negotiation';
 import {
   handleMcpRequest,
   MCP_PROTOCOL_VERSION,
+  MCP_SERVER_INFO,
   MCP_TOOLS,
   type JsonRpcRequest,
   type McpDataLoader,
 } from '@/lib/mcp-handler';
+import { MYCTRL_MCP_URL } from '@/lib/site-links';
 
 export const prerender = false;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id',
+  'Access-Control-Allow-Headers': 'Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version',
 };
 
 function createLoader(context: Parameters<APIRoute>[0]): McpDataLoader {
@@ -34,15 +37,24 @@ export const OPTIONS: APIRoute = () => {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 };
 
-export const GET: APIRoute = () => {
+export const GET: APIRoute = ({ request }) => {
+  const headers = { ...CORS_HEADERS, Vary: 'Accept' };
+  // Streamable HTTP clients may open a standalone SSE stream after initialization.
+  // This server answers tool calls on POST and has no server-initiated messages.
+  if (requestsEventStream(request.headers.get('Accept'))) {
+    return new Response(null, {
+      status: 405,
+      headers: { ...headers, Allow: 'POST, OPTIONS', 'Cache-Control': 'no-store' },
+    });
+  }
+
   return new Response(
     JSON.stringify(
       {
-        name: 'myctrl-tools',
-        version: '1.0.0',
+        ...MCP_SERVER_INFO,
         protocolVersion: MCP_PROTOCOL_VERSION,
         transport: 'streamable-http',
-        endpoint: 'https://myctrl.tools/mcp',
+        endpoint: MYCTRL_MCP_URL,
         readOnly: true,
         documentation: 'https://myctrl.tools/agent-api',
         skill: 'https://myctrl.tools/SKILL.md',
@@ -54,7 +66,7 @@ export const GET: APIRoute = () => {
     {
       status: 200,
       headers: {
-        ...CORS_HEADERS,
+        ...headers,
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
       },

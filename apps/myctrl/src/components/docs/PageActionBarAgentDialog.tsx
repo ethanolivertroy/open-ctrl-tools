@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTransientFeedback } from '@/hooks/useTransientFeedback';
+import { GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from '@/lib/site-links';
 
 const SITE_ORIGIN = 'https://myctrl.tools';
 
@@ -91,6 +92,22 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
       ].join('\n'),
     },
     {
+      id: 'grok-bot',
+      label: 'Grok Bot',
+      description: (
+        <>
+          <a href={GROK_BOT_SETUP_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+            Open the setup message in Grok Bot
+          </a>{' '}
+          and send it. For manual setup, open Connect apps and add a custom Remote HTTPS connector
+          named {MYCTRL_MCP_TITLE} with this URL.
+        </>
+      ),
+      codeLabel: 'Server URL',
+      command: MYCTRL_MCP_URL,
+      example: `Once connected, ask “Use ${MYCTRL_MCP_TITLE} to look up NIST SP 800-53 AC-2 and link to the control.”`,
+    },
+    {
       id: 'mcp',
       label: 'MCP / curl',
       description: 'Fetch raw Markdown or query the read-only JSON-RPC MCP endpoint directly:',
@@ -119,7 +136,7 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
     >
       <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <DialogHeader>
-          <DialogTitle className="text-base">Connect your coding agent</DialogTitle>
+          <DialogTitle className="text-base">Connect your agent</DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
             Read standalone{' '}
             <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">.md</code>{' '}
@@ -131,7 +148,7 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
 
         <div className="space-y-4 text-xs min-w-0">
           <Tabs defaultValue="claude" className="w-full min-w-0">
-            <TabsList className="grid w-full grid-cols-4 h-9">
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-y-1 sm:grid-cols-5">
               {agentTabs.map((tab) => (
                 <TabsTrigger key={tab.id} value={tab.id} className="text-xs px-2 py-1">
                   {tab.label}
@@ -144,7 +161,7 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
                 <div className="rounded-lg border border-border/60 bg-muted/30 overflow-hidden min-w-0">
                   <div className="flex items-center justify-between gap-2 border-b border-border/50 px-3 py-1.5">
                     <span className="font-mono text-[11px] text-muted-foreground">
-                      {tab.id === 'mcp' ? 'bash' : 'setup'}
+                      {tab.codeLabel ?? (tab.id === 'mcp' ? 'bash' : 'setup')}
                     </span>
                     <Button
                       type="button"
@@ -165,6 +182,7 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
                     {tab.command}
                   </pre>
                 </div>
+                {tab.example && <p className="text-muted-foreground">{tab.example}</p>}
               </TabsContent>
             ))}
           </Tabs>
