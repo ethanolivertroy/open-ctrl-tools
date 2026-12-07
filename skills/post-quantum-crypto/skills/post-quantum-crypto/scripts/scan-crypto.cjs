@@ -291,14 +291,88 @@ function detectDependencyManifest(relPath, content, indicators) {
   return matches;
 }
 
+const SECRET_BEARING_CRYPTO_CALL_RE =
+  /\b(?:jwt\.(?:sign|verify|encode|decode)|SignJWT|jwtVerify|SignedString|createCipher(?:iv)?|createDecipher(?:iv)?|createHmac|createSign|createVerify|createPrivateKey|createSecretKey|publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt|pbkdf2(?:Sync)?|PBKDF2HMAC|scrypt(?:Sync)?|hkdf(?:Sync)?|hmac\.new|SecretKeySpec|Fernet|AES\.new)\b/i;
+
+const SAFE_CRYPTO_LITERAL_RE = new RegExp(
+  '^(?:' +
+    '(?:HS|RS|PS|ES)(?:256|384|512)|ES256K|EdDSA|none|ECDH-ES(?:\\+A(?:128|192|256)KW)?|' +
+    'aes-(?:128|192|256)-(?:ecb|cbc|ctr|gcm|ccm|gcm-siv|ocb)|chacha20-poly1305|des|des-ede3|3des|rc4|bf-cbc|blowfish|' +
+    'AES(?:\\/(?:ECB|CBC|GCM|CTR)(?:\\/[A-Za-z0-9]+)?)?|' +
+    'md5|sha-?1|sha-?224|sha-?256|sha-?384|sha-?512|sha3-(?:256|384|512)|blake2[bs]\\d*|' +
+    'utf-?8|ascii|latin1|hex|base64|base64url|binary|pem|der|jwk|spki|pkcs1|pkcs8|raw|' +
+    'rsa|rsa-pss|ec|ed25519|ed448|x25519|x448|\\d+[smhd]' +
+  ')$',
+  'i',
+);
+
+function redactInlineCryptoLiterals(line) {
+  let out = '';
+  let i = 0;
+  while (i < line.length) {
+    let prefix = '';
+    const prevIsWord = i > 0 && /\w/.test(line[i - 1]);
+    if (!prevIsWord) {
+      const prefMatch = line.slice(i).match(/^([bBrRuUfF]{1,2})(['"`])/);
+      if (prefMatch) {
+        prefix = prefMatch[1];
+      }
+    }
+    const quoteIdx = i + prefix.length;
+    const quote = line[quoteIdx];
+    if ((quote === "'" || quote === '"' || quote === '`') && (prefix || !prevIsWord)) {
+      let j = quoteIdx + 1;
+      let closed = false;
+      while (j < line.length) {
+        if (line[j] === '\\') {
+          j += 2;
+          continue;
+        }
+        if (line[j] === quote) {
+          closed = true;
+          break;
+        }
+        j += 1;
+      }
+      if (!closed) {
+        out += `${quote}[REDACTED]${quote}`;
+        break;
+      }
+      const inner = line.slice(quoteIdx + 1, j);
+      const after = line.slice(j + 1);
+      const isPropertyKey = /^\s*:/.test(after);
+      if (!inner || isPropertyKey || SAFE_CRYPTO_LITERAL_RE.test(inner.trim())) {
+        out += line.slice(i, j + 1);
+      } else {
+        out += `${quote}[REDACTED]${quote}`;
+      }
+      i = j + 1;
+      continue;
+    }
+    out += line[i];
+    i += 1;
+  }
+  return out;
+}
+
 function redactPotentialSecretLine(line) {
   if (/-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY(?:\s+BLOCK)?-----/i.test(line)) {
     return '[PEM PRIVATE KEY HEADER DETECTED — CONTENT OMITTED]';
   }
-  if (/(?:secret|password|private_key|api_key|token)\s*[:=]\s*['"][^'"]{12,}['"]/i.test(line)) {
+  if (/^\s*(?:PresharedKey|PrivateKey)\s*[:=]\s*\S+/i.test(line)) {
     return '[POTENTIAL SECRET LITERAL — REDACTED]';
   }
-  return line.trim().slice(0, 160);
+  if (
+    /(?:secret|password|passwd|passphrase|private_?key|priv_?key|signing_?key|encryption_?key|hmac_?key|master_?key|api_?key|auth_?key|preshared_?key|token)\s*[:=]\s*(?:b?['"`][^'"`\n]{6,}['"`])/i.test(
+      line,
+    )
+  ) {
+    return '[POTENTIAL SECRET LITERAL — REDACTED]';
+  }
+  const sanitized = SECRET_BEARING_CRYPTO_CALL_RE.test(line)
+    ? redactInlineCryptoLiterals(line)
+    : line;
+  return sanitized.trim().slice(0, 160);
 }
 
 function scanDirectory(targetDir, options = {}) {
@@ -493,4 +567,5 @@ module.exports = {
   scanDirectory,
   formatMarkdownReport,
   assessRuntimeReadiness,
+  redactPotentialSecretLine,
 };

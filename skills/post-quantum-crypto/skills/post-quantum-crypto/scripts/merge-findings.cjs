@@ -17,7 +17,8 @@ const EVIDENCE_LEVEL_RANK = {
 };
 
 function evidenceKey(ev) {
-  return `${ev.kind}|${ev.repository || ''}|${ev.ref}|${ev.line || ''}|${ev.method || ''}`;
+  const livePart = typeof ev.live === 'boolean' ? String(ev.live) : '';
+  return `${ev.kind}|${ev.repository || ''}|${ev.ref}|${ev.line || ''}|${ev.method || ''}|${livePart}|${ev.observed_at || ''}`;
 }
 
 function mergeEvidence(baseList = [], incomingList = []) {

@@ -187,8 +187,7 @@
           "curve": "curve25519",
           "classicalSecurityLevel": 128,
           "nistQuantumSecurityLevel": 0
-        },
-        "oid": "2.16.840.1.101.3.4.2.1"
+        }
       },
       "properties": [
         {
@@ -262,7 +261,7 @@
           "padding": "pkcs1v15",
           "nistQuantumSecurityLevel": 0
         },
-        "oid": "2.16.840.1.101.3.4.2.1"
+        "oid": "1.2.840.113549.1.1.1"
       },
       "properties": [
         {

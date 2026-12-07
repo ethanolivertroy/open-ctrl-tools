@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { scanDirectory, formatMarkdownReport } = require(
+const { scanDirectory, formatMarkdownReport, redactPotentialSecretLine } = require(
   '../skills/post-quantum-crypto/scripts/scan-crypto.cjs',
 );
 
@@ -116,6 +116,60 @@ test('scanDirectory detects applied classical flaws, pre-standard PQC drafts, ru
 
     const md = formatMarkdownReport(res);
     assert.match(md, /Runtime Version Pins & PQC Readiness/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('scanDirectory redacts inline cryptographic secrets passed directly to crypto APIs while preserving algorithm literals', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-scan-redact-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+    const inlineJwtSecret = 'example-not-a-real-jwt-signing-value';
+    const inlineCipherKey = 'example-not-a-real-cipher-material';
+    const inlinePassword = 'example-not-a-real-password-value';
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'auth.js'),
+      [
+        `const token = jwt.sign(payload, '${inlineJwtSecret}', { algorithm: 'HS256', expiresIn: '15m' });`,
+        `const cipher = crypto.createCipheriv('aes-256-ecb', '${inlineCipherKey}', null);`,
+        `const derived = crypto.pbkdf2Sync('${inlinePassword}', 'static-salt-value', 1000, 32, 'sha1');`,
+      ].join('\n'),
+    );
+
+    const res = scanDirectory(tmpDir);
+    assert.ok(res.hits.length >= 3);
+    for (const hit of res.hits) {
+      assert.ok(!hit.snippet.includes(inlineJwtSecret), `JWT secret leaked in snippet: ${hit.snippet}`);
+      assert.ok(!hit.snippet.includes(inlineCipherKey), `Cipher key leaked in snippet: ${hit.snippet}`);
+      assert.ok(!hit.snippet.includes(inlinePassword), `Password leaked in snippet: ${hit.snippet}`);
+      assert.ok(!hit.snippet.includes('static-salt-value'), `Salt literal leaked in snippet: ${hit.snippet}`);
+    }
+
+    const jwtHit = res.hits.find((h) => h.category === 'jwt-jose-asymmetric');
+    assert.ok(jwtHit);
+    assert.match(jwtHit.snippet, /jwt\.sign\(payload, '\[REDACTED\]', \{ algorithm: 'HS256', expiresIn: '15m' \}\)/);
+
+    const cipherHit = res.hits.find((h) => h.category === 'broken-or-weak-symmetric');
+    assert.ok(cipherHit);
+    assert.match(cipherHit.snippet, /createCipheriv\('aes-256-ecb', '\[REDACTED\]', null\)/);
+
+    const kdfHit = res.hits.find((h) => h.category === 'kdf-and-password-hashing');
+    assert.ok(kdfHit);
+    assert.match(kdfHit.snippet, /pbkdf2Sync\('\[REDACTED\]', '\[REDACTED\]', 1000, 32, 'sha1'\)/);
+
+    assert.equal(
+      redactPotentialSecretLine('jwt.decode(tok, b"py-bytes-secret", algorithms=["HS256"])'),
+      'jwt.decode(tok, "[REDACTED]", algorithms=["HS256"])',
+    );
+    assert.equal(
+      redactPotentialSecretLine('PresharedKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),
+      '[POTENTIAL SECRET LITERAL — REDACTED]',
+    );
+    assert.equal(
+      redactPotentialSecretLine("// don't leak jwt.sign(payload, 'inline-secret-value')"),
+      "// don't leak jwt.sign(payload, '[REDACTED]')",
+    );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

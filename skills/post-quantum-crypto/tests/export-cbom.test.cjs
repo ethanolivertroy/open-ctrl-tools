@@ -95,3 +95,21 @@ test('buildCbom supports CycloneDX 1.7, verified NIST CSOR OIDs, ML-DSA-44 Cat 2
   const propMap = Object.fromEntries(comp.properties.map((p) => [p.name, p.value]));
   assert.equal(propMap['pqc:classical_flaw'], 'ecb_mode');
 });
+
+test('lookupOid resolves HMAC OIDs before hashes and avoids assigning hash OIDs to composite algorithms', () => {
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'HMAC-SHA-256', function: 'mac' }), '1.2.840.113549.2.9');
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'HMAC-SHA-384', function: 'mac' }), '1.2.840.113549.2.10');
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'HMAC-SHA-512', function: 'mac' }), '1.2.840.113549.2.11');
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'HMAC-SHA-1', function: 'mac' }), '1.2.840.113549.2.7');
+
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'SHA-256', function: 'hash' }), '2.16.840.1.101.3.4.2.1');
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'SHA-384', function: 'hash' }), '2.16.840.1.101.3.4.2.2');
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'SHA-512', function: 'hash' }), '2.16.840.1.101.3.4.2.3');
+
+  assert.equal(lookupOid({ family: 'X25519', algorithm: 'curve25519-sha256', function: 'key_exchange' }), undefined);
+  assert.equal(
+    lookupOid({ family: 'RSA', algorithm: 'RS256 (RSASSA-PKCS1-v1_5 SHA-256)', function: 'signature' }),
+    '1.2.840.113549.1.1.1',
+  );
+  assert.equal(lookupOid({ family: 'hash', algorithm: 'PBKDF2-HMAC-SHA256', function: 'kdf' }), undefined);
+});

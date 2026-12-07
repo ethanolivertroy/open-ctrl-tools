@@ -6,6 +6,9 @@ const assert = require('node:assert/strict');
 const { mergeFindingsLists } = require(
   '../skills/post-quantum-crypto/scripts/merge-findings.cjs',
 );
+const { validateFindings } = require(
+  '../skills/post-quantum-crypto/scripts/validate-findings.cjs',
+);
 
 function makeItem(fp, overrides = {}) {
   return {
@@ -78,4 +81,51 @@ test('mergeFindingsLists deduplicates fingerprints, merges evidence, enriches co
   assert.equal(merged[1].evidence.length, 2);
   assert.deepEqual(merged[1].also_found_by, ['helper-e']);
   assert.ok(merged[1].compliance.nist_800_53.includes('SC-28'));
+});
+
+test('mergeFindingsLists preserves distinct live and non-live observations for the same ref and method', () => {
+  const fp = 'sys:api.example.com:key_exchange:tls';
+  const nonLiveFinding = makeItem(fp, {
+    scope: { kind: 'system', name: 'api.example.com', unit: 'sys:api.example.com' },
+    asset: { family: 'X25519', algorithm: 'X25519', key_bits: 256, function: 'key_exchange', quantum_status: 'vulnerable' },
+    evidence: [
+      {
+        kind: 'observation',
+        ref: 'https://api.example.com:443',
+        method: 'openssl s_client',
+        live: false,
+        observed_at: '2026-12-01T00:00:00Z',
+        description: 'Recorded staging capture',
+      },
+    ],
+    evidence_level: 'code',
+    found_by: 'helper-a',
+  });
+
+  const liveFinding = makeItem(fp, {
+    scope: { kind: 'system', name: 'api.example.com', unit: 'sys:api.example.com' },
+    asset: { family: 'X25519', algorithm: 'X25519', key_bits: 256, function: 'key_exchange', quantum_status: 'vulnerable' },
+    evidence: [
+      {
+        kind: 'observation',
+        ref: 'https://api.example.com:443',
+        method: 'openssl s_client',
+        live: true,
+        observed_at: '2026-12-04T00:00:00Z',
+        description: 'Live TLS handshake probe',
+      },
+    ],
+    evidence_level: 'live',
+    found_by: 'helper-b',
+  });
+
+  const merged = mergeFindingsLists([[nonLiveFinding], [liveFinding]]);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].evidence_level, 'live');
+  assert.equal(merged[0].evidence.length, 2);
+  assert.ok(merged[0].evidence.some((e) => e.live === true));
+  assert.ok(merged[0].evidence.some((e) => e.live === false));
+
+  const validation = validateFindings(merged);
+  assert.equal(validation.valid, true, validation.errors.join('\n'));
 });

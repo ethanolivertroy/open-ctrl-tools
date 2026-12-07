@@ -55,18 +55,20 @@ const OID_TABLE = [
   [/\bAES-256-CBC\b/i, '2.16.840.1.101.3.4.1.42'],
   [/\bAES-256-GCM\b/i, '2.16.840.1.101.3.4.1.46'],
   [/\bCHACHA20-POLY1305\b/i, '1.2.840.113549.1.9.16.3.18'],
-  // Hashes & HMAC
-  [/\bSHA-?256\b/i, '2.16.840.1.101.3.4.2.1'],
-  [/\bSHA-?384\b/i, '2.16.840.1.101.3.4.2.2'],
-  [/\bSHA-?512\b/i, '2.16.840.1.101.3.4.2.3'],
-  [/\bSHA3-256\b/i, '2.16.840.1.101.3.4.2.8'],
-  [/\bSHA3-384\b/i, '2.16.840.1.101.3.4.2.9'],
-  [/\bSHA3-512\b/i, '2.16.840.1.101.3.4.2.10'],
-  [/\bHMAC-SHA-?256\b/i, '1.2.840.113549.2.9'],
-  [/\bHMAC-SHA-?384\b/i, '1.2.840.113549.2.10'],
-  [/\bHMAC-SHA-?512\b/i, '1.2.840.113549.2.11'],
-  [/\bSHA-?1\b/i, '1.3.14.3.2.26'],
-  [/\bMD5\b/i, '1.2.840.113549.2.5'],
+  // HMAC (match before underlying hashes; exclude composite KDFs like PBKDF2-HMAC-SHA256)
+  [/\bHMAC[-_]?SHA-?256\b/i, '1.2.840.113549.2.9', { exclude: /\bPBKDF2\b/i, excludeFunctions: ['kdf'] }],
+  [/\bHMAC[-_]?SHA-?384\b/i, '1.2.840.113549.2.10', { exclude: /\bPBKDF2\b/i, excludeFunctions: ['kdf'] }],
+  [/\bHMAC[-_]?SHA-?512\b/i, '1.2.840.113549.2.11', { exclude: /\bPBKDF2\b/i, excludeFunctions: ['kdf'] }],
+  [/\bHMAC[-_]?SHA-?1\b/i, '1.2.840.113549.2.7', { exclude: /\bPBKDF2\b/i, excludeFunctions: ['kdf'] }],
+  // Standalone hashes (exclude composite signature/KEX/MAC/KDF algorithm names)
+  [/^\s*SHA-?256\s*$/i, '2.16.840.1.101.3.4.2.1'],
+  [/^\s*SHA-?384\s*$/i, '2.16.840.1.101.3.4.2.2'],
+  [/^\s*SHA-?512\s*$/i, '2.16.840.1.101.3.4.2.3'],
+  [/^\s*SHA3-256\s*$/i, '2.16.840.1.101.3.4.2.8'],
+  [/^\s*SHA3-384\s*$/i, '2.16.840.1.101.3.4.2.9'],
+  [/^\s*SHA3-512\s*$/i, '2.16.840.1.101.3.4.2.10'],
+  [/^\s*SHA-?1\s*$/i, '1.3.14.3.2.26'],
+  [/^\s*MD5\s*$/i, '1.2.840.113549.2.5'],
   // Classical ECC / EdDSA / X-curves
   [/\bED25519\b/i, '1.3.101.112'],
   [/\bED448\b/i, '1.3.101.113'],
@@ -195,7 +197,11 @@ function lookupOid(asset) {
   if (asset.oid) return asset.oid;
   const alg = String(asset.algorithm || '');
   const upper = alg.toUpperCase();
-  for (const [pattern, oid] of OID_TABLE) {
+  for (const [pattern, oid, rule] of OID_TABLE) {
+    if (rule) {
+      if (rule.exclude && rule.exclude.test(alg)) continue;
+      if (rule.excludeFunctions && asset.function && rule.excludeFunctions.includes(asset.function)) continue;
+    }
     if (pattern.test(alg)) return oid;
   }
   if (upper.includes('X25519') && !upper.includes('MLKEM') && !upper.includes('WING')) return '1.3.101.110';
