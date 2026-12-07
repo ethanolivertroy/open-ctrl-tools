@@ -68,6 +68,11 @@ export type UpdateVisibilityType = (typeof UPDATE_VISIBILITY_TYPES)[number];
 export const VIEWER_ACCESS_LEVELS = ['FULL_ACCESS', 'PARTIAL_ACCESS'] as const;
 export type ViewerAccessLevel = (typeof VIEWER_ACCESS_LEVELS)[number];
 
+export const ACCESS_RULE_ACTIONS = ['APPROVE', 'DENY'] as const;
+export type AccessRuleAction = (typeof ACCESS_RULE_ACTIONS)[number];
+
+export const DEFAULT_NDA_TEXT = 'The materials shared here are confidential. By continuing you agree to use them only to evaluate the company\'s security posture, to keep them within your organization, and not to redistribute them.';
+
 export const CATEGORY_KINDS = ['resource', 'faq', 'control'] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 
@@ -101,6 +106,14 @@ export interface SiteConfig {
   bannerObjectKey: string | null;
   controlVisibilityMode: ControlVisibilityMode;
   dataCollectedHeading: string;
+  /** Minimum days between publishing a new subprocessor and its effective date. 0 disables the check. */
+  subprocessorNoticeDays: number;
+  /** Days after the notice during which customers may object. 0 omits the deadline. */
+  subprocessorObjectionDays: number;
+  /** Stamp request-only files with the viewer's identity on download. */
+  watermarkDocuments: boolean;
+  /** Confidentiality agreement shown to viewers. Empty uses DEFAULT_NDA_TEXT. */
+  ndaText: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -150,6 +163,10 @@ export interface Subprocessor {
   purpose: string;
   location: string;
   url: string;
+  /** Date (YYYY-MM-DD) the provider starts processing customer data. */
+  effectiveDate: string | null;
+  /** When subscribers were first notified; also the start of the objection window. */
+  notifiedAt: string | null;
   lifecycle: LifecycleStatus;
   sortOrder: number;
 }
@@ -248,6 +265,32 @@ export interface ViewerRecord {
   removedAt: string | null;
 }
 
+export interface NdaAcceptance {
+  id: string;
+  viewerId: string;
+  email: string;
+  signerName: string;
+  companyName: string;
+  ndaSha256: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  acceptedAt: string;
+}
+
+export interface AccessRule {
+  id: string;
+  /** Lowercase email domain; also matches its subdomains. */
+  domain: string;
+  action: AccessRuleAction;
+  /** APPROVE only: the broadest access this rule grants without review. */
+  accessLevel: ViewerAccessLevel;
+  ndaRequired: boolean;
+  expiresInDays: number | null;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ChatbotConversation {
   id: string;
   firstMessage: string;
@@ -294,6 +337,8 @@ export interface AdminState extends TrustCenterState {
   subscribers: SubscriberRecord[];
   accessRequests: AccessRequestRecord[];
   viewers: ViewerRecord[];
+  ndaAcceptances: NdaAcceptance[];
+  accessRules: AccessRule[];
   chatbotConversations: ChatbotConversation[];
   auditLog: Array<Record<string, unknown>>;
   emailOutbox: Array<Record<string, unknown>>;
@@ -399,6 +444,8 @@ export function publicSiteView(site: SiteConfig) {
     logoObjectKey: _logo,
     faviconObjectKey,
     bannerObjectKey,
+    ndaText: _ndaText,
+    watermarkDocuments: _watermark,
     ...rest
   } = site;
   return {
@@ -473,6 +520,8 @@ function categoryRank(categoryId: string | null, categories: Category[]): number
 }
 
 export interface SnapshotOptions {
+  /** Today's date (YYYY-MM-DD) for upcoming-subprocessor status. Defaults to the current UTC date. */
+  today?: string;
   viewer?: {
     accessLevel: ViewerAccessLevel;
     resourceIds: string[] | null;
@@ -482,6 +531,7 @@ export interface SnapshotOptions {
 
 export function publicSnapshot(state: TrustCenterState, options: SnapshotOptions = {}) {
   const viewer = options.viewer;
+  const today = options.today ?? new Date().toISOString().slice(0, 10);
   const resourceCategories = byOrder(state.resourceCategories);
   const faqCategories = byOrder(state.faqCategories);
   const documents = publishedOnly(state.documents)
@@ -515,7 +565,7 @@ export function publicSnapshot(state: TrustCenterState, options: SnapshotOptions
       })),
     faqCategories: faqCategories.map(({ id, name }) => ({ id, name })),
     subprocessors: byOrder(publishedOnly(state.subprocessors))
-      .map(({ lifecycle: _lifecycle, ...item }) => item),
+      .map((item) => publicSubprocessor(item, today, state.site.subprocessorObjectionDays)),
     updates,
     videos: byOrder(state.videos).map(({ sortOrder: _order, ...item }) => item),
     controlCategories: publicControlCategories(state, Boolean(viewer)),
@@ -526,6 +576,38 @@ export function publicSnapshot(state: TrustCenterState, options: SnapshotOptions
         .map(({ dataCollected, status }) => ({ dataCollected, status }))
     }
   };
+}
+
+export function addDays(date: string, days: number): string {
+  const base = new Date(`${date.slice(0, 10)}T00:00:00.000Z`);
+  base.setUTCDate(base.getUTCDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
+/** Last day customers may object to a newly announced subprocessor, or null when no window applies. */
+export function objectionDeadline(notifiedAt: string | null, objectionDays: number): string | null {
+  if (!notifiedAt || objectionDays <= 0) return null;
+  return addDays(notifiedAt, objectionDays);
+}
+
+function publicSubprocessor(item: Subprocessor, today: string, objectionDays: number) {
+  const { lifecycle: _lifecycle, notifiedAt, ...rest } = item;
+  const upcoming = Boolean(item.effectiveDate && item.effectiveDate > today);
+  return {
+    ...rest,
+    status: upcoming ? 'UPCOMING' as const : 'ACTIVE' as const,
+    noticeDate: notifiedAt ? notifiedAt.slice(0, 10) : null,
+    objectionDeadline: upcoming ? objectionDeadline(notifiedAt, objectionDays) : null
+  };
+}
+
+/** Earliest effective date a subprocessor published today may carry. */
+export function earliestEffectiveDate(today: string, noticeDays: number): string {
+  return addDays(today, Math.max(0, noticeDays));
+}
+
+export function effectiveNdaText(site: Pick<SiteConfig, 'ndaText'>): string {
+  return site.ndaText.trim() || DEFAULT_NDA_TEXT;
 }
 
 export function privateSnapshot(state: TrustCenterState) {
@@ -677,9 +759,22 @@ export function validateSite(value: unknown, updatedAt: string): SiteConfig {
     bannerObjectKey: typeof value.bannerObjectKey === 'string' && value.bannerObjectKey ? value.bannerObjectKey : null,
     controlVisibilityMode: oneOf(value.controlVisibilityMode, CONTROL_VISIBILITY_MODES, 'Control visibility mode', 'SHOW_ALL_WITH_STATUS'),
     dataCollectedHeading: cleanText(value.dataCollectedHeading, 'Data collected heading', 160, false),
+    subprocessorNoticeDays: dayCount(value.subprocessorNoticeDays, 'Subprocessor notice days', 30),
+    subprocessorObjectionDays: dayCount(value.subprocessorObjectionDays, 'Subprocessor objection days', 15),
+    watermarkDocuments: optionalBoolean(value.watermarkDocuments, 'watermarkDocuments', true),
+    ndaText: cleanText(value.ndaText, 'Confidentiality agreement text', 8000, false),
     createdAt,
     updatedAt
   };
+}
+
+export function dayCount(value: unknown, label: string, fallback: number, min = 0, max = 365): number {
+  if (value === undefined || value === null || value === '') return fallback;
+  const numeric = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value;
+  if (typeof numeric !== 'number' || !Number.isInteger(numeric) || numeric < min || numeric > max) {
+    throw new ValidationError(`${label} must be a whole number from ${min} to ${max}`);
+  }
+  return numeric;
 }
 
 function arrayOfRecords(value: unknown, label: string, max = 200): Record<string, unknown>[] {
@@ -688,6 +783,16 @@ function arrayOfRecords(value: unknown, label: string, max = 200): Record<string
     throw new ValidationError(`${label} must be an array with at most ${max} records`);
   }
   return value as Record<string, unknown>[];
+}
+
+function optionalDay(value: unknown, label: string): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  const text = cleanText(value, label, 32);
+  const day = text.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(new Date(`${day}T00:00:00.000Z`).getTime())) {
+    throw new ValidationError(`${label} must be a date in YYYY-MM-DD format`);
+  }
+  return day;
 }
 
 function optionalDate(value: unknown): string | null {
@@ -770,6 +875,7 @@ export function normalizeResource(
         purpose: cleanText(value.purpose ?? '', 'Subprocessor purpose', 500, false),
         location: cleanText(value.location ?? '', 'Subprocessor location', 160, false),
         url: value.url ? safePublicUrl(value.url) : '',
+        effectiveDate: optionalDay(value.effectiveDate, 'Effective date'),
         sortOrder: sortOrder(value.sortOrder)
       };
     case 'updates':
@@ -914,6 +1020,10 @@ export function normalizeImportBundle(value: unknown): { requiresReview: true; b
   if (siteInput.bannerEndColor !== undefined) site.bannerEndColor = hexColor(siteInput.bannerEndColor, 'Banner end color', null);
   if (siteInput.controlVisibilityMode !== undefined) site.controlVisibilityMode = oneOf(siteInput.controlVisibilityMode, CONTROL_VISIBILITY_MODES, 'Control visibility mode');
   if (siteInput.dataCollectedHeading !== undefined) site.dataCollectedHeading = cleanText(siteInput.dataCollectedHeading, 'Data collected heading', 160, false);
+  if (siteInput.subprocessorNoticeDays !== undefined) site.subprocessorNoticeDays = dayCount(siteInput.subprocessorNoticeDays, 'Subprocessor notice days', 30);
+  if (siteInput.subprocessorObjectionDays !== undefined) site.subprocessorObjectionDays = dayCount(siteInput.subprocessorObjectionDays, 'Subprocessor objection days', 15);
+  if (siteInput.watermarkDocuments !== undefined) site.watermarkDocuments = optionalBoolean(siteInput.watermarkDocuments, 'watermarkDocuments', true);
+  if (siteInput.ndaText !== undefined) site.ndaText = cleanText(siteInput.ndaText, 'Confidentiality agreement text', 8000, false);
 
   const certifications = arrayOfRecords(value.certifications, 'Certifications').map((item) => ({
     name: cleanText(item.name, 'Certification name', 120),
@@ -954,6 +1064,7 @@ export function normalizeImportBundle(value: unknown): { requiresReview: true; b
     purpose: cleanText(item.purpose ?? '', 'Subprocessor purpose', 500, false),
     location: cleanText(item.location ?? '', 'Subprocessor location', 160, false),
     url: item.url ? safePublicUrl(item.url) : '',
+    effectiveDate: optionalDay(item.effectiveDate, 'Effective date'),
     visible: item.visible !== false,
     sortOrder: sortOrder(item.sortOrder)
   }));
@@ -1010,4 +1121,44 @@ export function normalizeImportBundle(value: unknown): { requiresReview: true; b
       dataCollected: dataCollected.length
     }
   };
+}
+
+const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export function normalizeDomain(value: unknown): string {
+  if (typeof value !== 'string') throw new ValidationError('Enter an email domain such as example.com');
+  const domain = value.trim().toLowerCase().replace(/^\*?\.|^@/, '').replace(/\.$/, '');
+  if (!DOMAIN_PATTERN.test(domain)) throw new ValidationError('Enter an email domain such as example.com');
+  return domain;
+}
+
+export function normalizeAccessRule(value: unknown, id: string, now: string, current?: AccessRule): AccessRule {
+  if (!isRecord(value)) throw new ValidationError('Access rule must be an object');
+  const pick = <K extends keyof AccessRule>(key: K): unknown => (value[key] !== undefined ? value[key] : current?.[key]);
+  const expires = pick('expiresInDays');
+  return {
+    id,
+    domain: normalizeDomain(pick('domain')),
+    action: oneOf(pick('action'), ACCESS_RULE_ACTIONS, 'Rule action'),
+    accessLevel: oneOf(pick('accessLevel'), VIEWER_ACCESS_LEVELS, 'Rule access level', 'PARTIAL_ACCESS'),
+    ndaRequired: optionalBoolean(pick('ndaRequired'), 'ndaRequired', true),
+    expiresInDays: expires === null || expires === undefined || expires === '' || expires === 0 ? null : dayCount(expires, 'expiresInDays', 0, 1, 3650),
+    note: cleanText(pick('note') ?? '', 'Rule note', 300, false),
+    createdAt: current?.createdAt ?? now,
+    updatedAt: now
+  };
+}
+
+/**
+ * Picks the rule for an email address. The most specific domain wins
+ * (sales.example.com beats example.com); rules never match a parent domain.
+ */
+export function matchAccessRule(email: string, rules: AccessRule[]): AccessRule | null {
+  const domain = email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+  let best: AccessRule | null = null;
+  for (const rule of rules) {
+    if (domain !== rule.domain && !domain.endsWith(`.${rule.domain}`)) continue;
+    if (!best || rule.domain.length > best.domain.length) best = rule;
+  }
+  return best;
 }

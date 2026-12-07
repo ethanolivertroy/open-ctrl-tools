@@ -123,6 +123,44 @@ export function updatePublishedEmail(input: {
   return email;
 }
 
+export function subprocessorNoticeEmail(input: {
+  to: string;
+  companyName: string;
+  name: string;
+  purpose: string;
+  location: string;
+  effectiveDate: string | null;
+  objectionDeadline: string | null;
+  contactEmail: string;
+  siteUrl: string;
+  unsubscribeUrl?: string | null;
+}): OutgoingEmail {
+  const lines = [
+    `${input.companyName} intends to engage a new subprocessor.`,
+    '',
+    `Subprocessor: ${input.name}`
+  ];
+  if (input.purpose) lines.push(`Purpose: ${input.purpose}`);
+  if (input.location) lines.push(`Location: ${input.location}`);
+  lines.push(`Effective date: ${input.effectiveDate ?? 'immediately'}`);
+  lines.push('');
+  if (input.objectionDeadline) {
+    lines.push(`If you have a reasonable objection under your data processing agreement, email ${input.contactEmail} by ${input.objectionDeadline} (UTC).`);
+  } else {
+    lines.push(`Questions or objections: ${input.contactEmail}`);
+  }
+  lines.push('', `Current subprocessor list: ${input.siteUrl}/#subprocessors`);
+  if (input.unsubscribeUrl) lines.push('', unsubscribeFooter(input.unsubscribeUrl));
+  const email: OutgoingEmail = {
+    to: input.to,
+    subject: `${input.companyName} subprocessor notice: ${input.name}${input.effectiveDate ? ` (effective ${input.effectiveDate})` : ''}`,
+    template: 'subprocessor-notice',
+    bodyText: lines.join('\n')
+  };
+  if (input.unsubscribeUrl) email.headers = { 'List-Unsubscribe': `<${input.unsubscribeUrl}>` };
+  return email;
+}
+
 export function viewerAccessEmail(input: {
   to: string;
   companyName: string;

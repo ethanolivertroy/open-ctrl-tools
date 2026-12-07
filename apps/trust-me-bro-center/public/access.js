@@ -35,6 +35,9 @@ function toast(message) {
   toastTimer = setTimeout(() => { node.hidden = true; }, 4200);
 }
 
+// Agreement text and hash shown to the viewer, set by render().
+let currentNda = null;
+
 async function api(path, options = {}) {
   const response = await fetch(path, options);
   const contentType = response.headers.get('content-type') ?? '';
@@ -160,6 +163,11 @@ function render(data) {
   const meta = [viewer.email, viewer.companyName, viewer.expiresAt ? `Access expires ${formatDate(viewer.expiresAt)}` : 'Access does not expire on its own'].filter(Boolean);
   $('#access-meta').textContent = meta.join(' · ');
   $('#nda-card').hidden = !ndaBlocked;
+  currentNda = ndaBlocked ? viewer.nda : null;
+  if (currentNda) {
+    $('#nda-text').textContent = currentNda.text;
+    if (!$('#nda-signer').value) $('#nda-signer').value = viewer.name || '';
+  }
   renderDocuments(data.documents ?? [], ndaBlocked);
   renderControls(data.controlCategories ?? []);
   renderUpdates(data.updates ?? []);
@@ -182,12 +190,19 @@ async function load() {
   }
 }
 
-$('#accept-nda').addEventListener('click', async () => {
+$('#nda-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
   const status = $('#nda-status');
   status.classList.remove('error');
+  if (!currentNda) return;
   status.textContent = 'Recording your acceptance…';
   try {
-    await api(`/api/viewer/${encodeURIComponent(token)}/nda`, { method: 'POST' });
+    // The hash proves which wording was on screen when the viewer signed.
+    await api(`/api/viewer/${encodeURIComponent(token)}/nda`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ndaSha256: currentNda.sha256, signerName: $('#nda-signer').value })
+    });
     toast('Thank you. Your downloads are unlocked.');
     await load();
   } catch (error) {

@@ -70,9 +70,15 @@ const resourceConfig = {
     singular: 'subprocessor',
     title: (item) => item.name,
     description: (item) => [item.purpose, item.description].filter(Boolean).join(' '),
-    meta: (item) => [item.location, item.url || 'No website'],
+    meta: (item) => [
+      item.location,
+      item.url || 'No website',
+      item.effectiveDate ? `Effective ${formatDate(item.effectiveDate)}` : 'No effective date',
+      item.notifiedAt ? `Notice sent ${formatDate(item.notifiedAt, true)}` : 'Notice not sent yet'
+    ],
     fields: [
       { name: 'name', label: 'Provider name', type: 'text', required: true, max: 120 },
+      { name: 'effectiveDate', label: 'Effective date (when it starts processing customer data)', type: 'date' },
       { name: 'purpose', label: 'Processing purpose', type: 'textarea', max: 500 },
       { name: 'description', label: 'Description', type: 'textarea', max: 800 },
       { name: 'location', label: 'Location', type: 'text', max: 160 },
@@ -259,6 +265,7 @@ function renderAll() {
   renderDataCollected();
   renderVideos();
   renderRequests();
+  renderAccessRules();
   renderViewers();
   renderSubscribers();
   renderOutbox();
@@ -441,6 +448,10 @@ function renderResources(kind) {
 }
 
 function publishConfirmMessage(kind, item, title) {
+  if (kind === 'subprocessors' && !item.notifiedAt) {
+    const audience = state.subscribers.filter((entry) => entry.status === 'active').length;
+    return `Publish “${title}” as a new subprocessor${item.effectiveDate ? ` effective ${item.effectiveDate}` : ''} and email ${audience} subscriber${audience === 1 ? '' : 's'}? This starts the objection window.`;
+  }
   if (kind !== 'updates') return `Publish “${title}” to the public trust center?`;
   if (item.notifiedAt) return `Republish “${title}”? Subscribers were already notified and will not be emailed again.`;
   const audience = state.subscribers.filter((entry) => entry.status === 'active').length;
@@ -451,10 +462,24 @@ async function changeLifecycle(kind, item, target) {
   const title = resourceConfig[kind].title(item);
   if (target === 'published' && !window.confirm(publishConfirmMessage(kind, item, title))) return;
   if (target === 'archived' && !window.confirm(`Archive “${title}”? It will be removed from the public trust center.`)) return;
-  await act(() => api(`/api/admin/resources/${kind}/${encodeURIComponent(item.id)}/lifecycle`, { method: 'POST', body: JSON.stringify({ lifecycle: target }) }),
-    (result) => kind === 'updates' && target === 'published' && result.notified > 0
-      ? `Update published. Queued ${result.notified} notification email${result.notified === 1 ? '' : 's'}.`
-      : `${resourceConfig[kind].singular} moved to ${lifecycleLabels[target].toLowerCase()}.`);
+  const path = `/api/admin/resources/${kind}/${encodeURIComponent(item.id)}/lifecycle`;
+  const success = (result) => (kind === 'updates' || kind === 'subprocessors') && target === 'published' && result.notified > 0
+    ? `${resourceConfig[kind].singular} published. Queued ${result.notified} notification email${result.notified === 1 ? '' : 's'}.`
+    : `${resourceConfig[kind].singular} moved to ${lifecycleLabels[target].toLowerCase()}.`;
+  try {
+    const result = await api(path, { method: 'POST', body: JSON.stringify({ lifecycle: target }) });
+    toast(success(result));
+  } catch (error) {
+    // A too-short notice is refused; an emergency replacement can override it on purpose.
+    const shortNotice = kind === 'subprocessors' && /notice window/.test(error.message);
+    if (!shortNotice || !window.confirm(`${error.message}\n\nPublish anyway as an emergency replacement? The override is recorded in the audit log.`)) {
+      toast(error.message);
+      return;
+    }
+    await act(() => api(path, { method: 'POST', body: JSON.stringify({ lifecycle: target, skipNoticeWindow: true }) }), success);
+    return;
+  }
+  await loadState();
 }
 
 async function deleteResource(kind, item) {
@@ -840,7 +865,11 @@ function renderViewers() {
   for (const viewer of viewers) {
     const expired = viewer.expiresAt && new Date(viewer.expiresAt).getTime() <= now;
     const access = viewer.accessLevel === 'FULL_ACCESS' ? 'Full access' : `${(viewer.resourceIds ?? []).length} resource${(viewer.resourceIds ?? []).length === 1 ? '' : 's'}`;
-    const nda = !viewer.ndaRequired ? 'Not required' : viewer.ndaAcceptedAt ? `Accepted ${formatDate(viewer.ndaAcceptedAt, true)}` : 'Pending';
+    const signed = (state.ndaAcceptances ?? []).find((entry) => entry.viewerId === viewer.id);
+    const nda = !viewer.ndaRequired ? 'Not required'
+      : !viewer.ndaAcceptedAt ? 'Pending'
+        : signed ? `Signed by ${signed.signerName} ${formatDate(signed.acceptedAt, true)}${signed.ipAddress ? ` from ${signed.ipAddress}` : ''}`
+          : `Accepted ${formatDate(viewer.ndaAcceptedAt, true)}`;
     const actions = node('div', { className: 'request-actions' });
     if (!viewer.removedAt) {
       const edit = node('button', { className: 'kumo-btn kumo-btn-secondary kumo-btn-sm', type: 'button', text: 'Edit' });
@@ -854,7 +883,7 @@ function renderViewers() {
     root.append(node('tr', {}, [
       node('td', {}, [node('strong', { text: viewer.name || viewer.email }), node('br'), node('a', { text: viewer.email, href: `mailto:${viewer.email}` }), viewer.companyName ? node('span', { className: 'resource-meta', text: ` · ${viewer.companyName}` }) : null]),
       node('td', {}, [badge(access, viewer.accessLevel === 'FULL_ACCESS' ? 'approved' : 'info')]),
-      node('td', { text: nda }),
+      node('td', { text: nda, title: signed ? `Agreement SHA-256 ${signed.ndaSha256}` : '' }),
       node('td', {}, [viewer.removedAt ? badge('Removed', 'denied') : expired ? badge('Expired', 'denied') : node('span', { text: viewer.expiresAt ? formatDate(viewer.expiresAt, true) : 'Never' })]),
       node('td', {}, [actions])
     ]));
@@ -862,6 +891,62 @@ function renderViewers() {
 }
 
 $('#add-viewer').addEventListener('click', () => openViewerEditor());
+
+// --- Domain rules ------------------------------------------------------------
+
+function openRuleEditor(rule = null) {
+  openForm({
+    eyebrow: rule ? rule.domain : 'New domain rule',
+    title: rule ? 'Edit domain rule' : 'Add domain rule',
+    submitLabel: 'Save rule',
+    fields: [
+      { name: 'domain', label: 'Email domain (covers subdomains)', type: 'text', required: true, max: 253, placeholder: 'customer.com' },
+      { name: 'action', label: 'Decision', type: 'select', options: () => [{ value: 'APPROVE', label: 'Approve automatically' }, { value: 'DENY', label: 'Deny silently' }] },
+      { name: 'accessLevel', label: 'Most access an approval grants', type: 'select', options: () => [{ value: 'PARTIAL_ACCESS', label: 'Partial: only the documents requested (full-access requests wait for you)' }, { value: 'FULL_ACCESS', label: 'Full: whatever was requested, including full access' }] },
+      { name: 'expiresInDays', label: 'Approved access expires after (days, 0 for never)', type: 'number' },
+      { name: 'ndaRequired', label: 'Require the confidentiality agreement before downloads', type: 'checkbox' },
+      { name: 'note', label: 'Note (admin only)', type: 'text', max: 300 }
+    ],
+    values: rule ?? { action: 'APPROVE', accessLevel: 'PARTIAL_ACCESS', expiresInDays: 90, ndaRequired: true },
+    onSubmit: async (data) => {
+      const body = { ...data, expiresInDays: data.expiresInDays > 0 ? data.expiresInDays : null };
+      await api(rule ? `/api/admin/access-rules/${encodeURIComponent(rule.id)}` : '/api/admin/access-rules', { method: rule ? 'PATCH' : 'POST', body: JSON.stringify(body) });
+      return 'Domain rule saved.';
+    }
+  });
+}
+
+function renderAccessRules() {
+  const root = $('#access-rule-list');
+  root.replaceChildren();
+  const rules = state.accessRules ?? [];
+  if (!rules.length) {
+    const cell = node('td', { text: 'No domain rules. Every request waits for a person.' });
+    cell.colSpan = 5;
+    root.append(node('tr', {}, [cell]));
+    return;
+  }
+  for (const rule of rules) {
+    const grant = rule.action === 'DENY' ? '—' : [
+      rule.accessLevel === 'FULL_ACCESS' ? 'Up to full access' : 'Requested documents only',
+      rule.ndaRequired ? 'NDA required' : 'No NDA',
+      rule.expiresInDays ? `${rule.expiresInDays} days` : 'No expiry'
+    ].join(' · ');
+    const edit = node('button', { className: 'kumo-btn kumo-btn-secondary kumo-btn-sm', type: 'button', text: 'Edit' });
+    edit.addEventListener('click', () => openRuleEditor(rule));
+    const remove = node('button', { className: 'kumo-btn kumo-btn-danger kumo-btn-sm', type: 'button', text: 'Delete' });
+    remove.addEventListener('click', () => { if (window.confirm(`Delete the rule for ${rule.domain}? New requests from it will wait for review.`)) act(() => api(`/api/admin/access-rules/${encodeURIComponent(rule.id)}`, { method: 'DELETE' }), 'Domain rule deleted.'); });
+    root.append(node('tr', {}, [
+      node('td', {}, [node('strong', { text: rule.domain })]),
+      node('td', {}, [badge(rule.action === 'APPROVE' ? 'Approve' : 'Deny', rule.action === 'APPROVE' ? 'approved' : 'denied')]),
+      node('td', { text: grant }),
+      node('td', { text: rule.note || '—' }),
+      node('td', {}, [node('div', { className: 'request-actions' }, [edit, remove])])
+    ]));
+  }
+}
+
+$('#add-access-rule').addEventListener('click', () => openRuleEditor());
 $('#show-removed-viewers').addEventListener('change', renderViewers);
 
 // --- Subscribers -----------------------------------------------------------
@@ -1109,6 +1194,7 @@ $('#site-form').addEventListener('submit', async (event) => {
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
     data.isPublic = form.elements.isPublic.checked;
+    data.watermarkDocuments = form.elements.watermarkDocuments.checked;
     delete data.logoUrl;
     delete data.logoObjectKey;
     await api('/api/admin/site', { method: 'PUT', body: JSON.stringify(data) });

@@ -866,6 +866,9 @@ body.public-page {
 .kumo-nda-card h2 { font-size: 16px; }
 .kumo-nda-card p { color: var(--text-kumo-subtle); }
 .kumo-nda-card .kumo-btn { justify-self: start; }
+.kumo-nda-card .kumo-nda-text { white-space: pre-line; color: var(--text-kumo-default); max-height: 320px; overflow-y: auto; }
+.kumo-nda-card .kumo-nda-fineprint { font-size: 12px; }
+.kumo-nda-card .kumo-field-row .kumo-btn { white-space: nowrap; flex: none; }
 .kumo-access-grid { display: grid; gap: 24px; }
 
 @media (max-width: 860px) {

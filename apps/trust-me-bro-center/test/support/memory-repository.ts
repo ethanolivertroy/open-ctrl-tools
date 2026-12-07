@@ -1,6 +1,8 @@
 import { createHandler, type AppServices, type DocumentStore } from '../../src/app';
 import {
   ConflictError,
+  type AccessRule,
+  type NdaAcceptance,
   NotFoundError,
   normalizeResource,
   validateSite,
@@ -82,6 +84,10 @@ export function fixtureSite(): SiteConfig {
     bannerObjectKey: null,
     controlVisibilityMode: 'SHOW_ALL_WITH_STATUS',
     dataCollectedHeading: '',
+    subprocessorNoticeDays: 30,
+    subprocessorObjectionDays: 15,
+    watermarkDocuments: true,
+    ndaText: '',
     createdAt: '2026-08-30T00:00:00.000Z',
     updatedAt: '2026-08-30T00:00:00.000Z'
   };
@@ -137,6 +143,9 @@ export class MemoryRepository implements Repository {
   subscribers: FakeSubscriber[] = [];
   accessRequests: AccessRequestRecord[] = [];
   viewers: ViewerRecord[] = [];
+  ndaAcceptances: NdaAcceptance[] = [];
+  ndaAgreements = new Map<string, { sha256: string; body: string; createdAt: string }>();
+  accessRules: AccessRule[] = [];
   conversations: ChatbotConversation[] = [];
   messages: ChatbotMessage[] = [];
   outbox: OutboxRow[] = [];
@@ -169,6 +178,8 @@ export class MemoryRepository implements Repository {
       subscribers: this.subscribers.map(({ confirmTokenHash: _c, confirmExpiresAt: _e, unsubscribeToken: _u, ...subscriber }) => subscriber),
       accessRequests: clone(this.accessRequests),
       viewers: clone(this.viewers),
+      ndaAcceptances: clone(this.ndaAcceptances),
+      accessRules: clone(this.accessRules),
       chatbotConversations: clone(this.conversations),
       auditLog: this.auditRows.map((row) => ({ ...row })),
       emailOutbox: this.outbox.map((row) => ({ ...row })),
@@ -199,7 +210,7 @@ export class MemoryRepository implements Repository {
   async createResource(kind: ResourceKind, value: Record<string, unknown>, actor: string) {
     if (kind === 'documents' && value.categoryId && !this.state.resourceCategories.some((category) => category.id === value.categoryId)) throw new NotFoundError('Resource category not found');
     if (kind === 'faqs' && value.categoryId && !this.state.faqCategories.some((category) => category.id === value.categoryId)) throw new NotFoundError('FAQ category not found');
-    const record = { ...value, lifecycle: 'draft' as LifecycleStatus, ...(kind === 'updates' ? { notifiedAt: null } : {}) };
+    const record = { ...value, lifecycle: 'draft' as LifecycleStatus, ...(kind === 'updates' || kind === 'subprocessors' ? { notifiedAt: null } : {}) };
     this.list(kind).push(record);
     this.audit(`${kind}.created`, actor);
     return record;
@@ -238,7 +249,6 @@ export class MemoryRepository implements Repository {
       if (subscriber && !subscriber.unsubscribeToken) subscriber.unsubscribeToken = assignment.token;
     }
     for (const email of notify.emails) this.queueEmail(email);
-    this.audit('update.notified');
     return notify.emails.length;
   }
 
@@ -249,6 +259,7 @@ export class MemoryRepository implements Repository {
     this.audit(`${kind}.lifecycle_changed`, actor);
     if (!notify || item.notifiedAt) return 0;
     item.notifiedAt = notify.notifiedAt;
+    this.audit(kind === 'updates' ? 'update.notified' : 'subprocessor.notified', actor, { id, recipients: notify.emails.length });
     return this.applyNotification(notify);
   }
 
@@ -566,12 +577,38 @@ export class MemoryRepository implements Repository {
     viewer.updatedAt = at;
     this.audit('viewer.removed', actor);
   }
-  async acceptViewerNda(id: string, at: string) {
-    const viewer = this.viewers.find((entry) => entry.id === id);
-    if (viewer) {
-      viewer.ndaAcceptedAt = viewer.ndaAcceptedAt ?? at;
-      this.audit('viewer.nda_accepted', 'viewer');
+  async acceptViewerNda(acceptance: NdaAcceptance, agreementText: string) {
+    const viewer = this.viewers.find((entry) => entry.id === acceptance.viewerId);
+    if (!this.ndaAgreements.has(acceptance.ndaSha256)) {
+      this.ndaAgreements.set(acceptance.ndaSha256, { sha256: acceptance.ndaSha256, body: agreementText, createdAt: acceptance.acceptedAt });
     }
+    if (!viewer || viewer.removedAt || viewer.ndaAcceptedAt) return false;
+    viewer.ndaAcceptedAt = acceptance.acceptedAt;
+    viewer.updatedAt = acceptance.acceptedAt;
+    this.ndaAcceptances.unshift(acceptance);
+    this.audit('viewer.nda_accepted', `viewer:${acceptance.email}`, { id: acceptance.viewerId, acceptanceId: acceptance.id, ndaSha256: acceptance.ndaSha256 });
+    return true;
+  }
+  async listNdaAcceptances(viewerId: string) { return this.ndaAcceptances.filter((entry) => entry.viewerId === viewerId); }
+  async getNdaAgreement(sha256: string) { return this.ndaAgreements.get(sha256) ?? null; }
+
+  async listAccessRules() { return [...this.accessRules].sort((a, b) => a.domain.localeCompare(b.domain)); }
+  async getAccessRule(id: string) { return this.accessRules.find((rule) => rule.id === id) ?? null; }
+  async saveAccessRule(rule: AccessRule, actor: string, action: string) {
+    if (this.accessRules.some((entry) => entry.domain === rule.domain && entry.id !== rule.id)) {
+      throw new ConflictError(`A rule for ${rule.domain} already exists. Edit that rule instead.`);
+    }
+    const index = this.accessRules.findIndex((entry) => entry.id === rule.id);
+    if (index >= 0) this.accessRules[index] = rule;
+    else this.accessRules.push(rule);
+    this.audit(action, actor, { id: rule.id, domain: rule.domain });
+    return rule;
+  }
+  async deleteAccessRule(id: string, actor: string) {
+    const index = this.accessRules.findIndex((rule) => rule.id === id);
+    if (index < 0) throw new NotFoundError('Access rule not found');
+    this.accessRules.splice(index, 1);
+    this.audit('access_rule.deleted', actor, { id });
   }
 
   async listChatbotConversations(search: string | null) {
@@ -599,7 +636,8 @@ export class MemoryRepository implements Repository {
       (this.state[kind] as unknown[]) = imported.map((item) => ({
         ...normalizeResource(kind, item, uid(), timestamp),
         lifecycle: item.visible === false ? 'draft' : 'published',
-        ...(kind === 'updates' ? { notifiedAt: null } : {})
+        ...(kind === 'updates' ? { notifiedAt: null } : {}),
+        ...(kind === 'subprocessors' ? { notifiedAt: item.visible === false ? null : timestamp } : {})
       }));
     }
     this.audit('import.applied', actor);

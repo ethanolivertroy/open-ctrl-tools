@@ -51,8 +51,15 @@
 
       <section class="kumo-panel kumo-nda-card" id="nda-card" hidden aria-labelledby="nda-heading">
         <h2 id="nda-heading">Confidentiality agreement</h2>
-        <p id="nda-text">The materials shared here are confidential. By continuing you agree to use them only to evaluate the company's security posture, to keep them within your organization, and not to redistribute them.</p>
-        <button class="kumo-btn kumo-btn-primary" id="accept-nda" type="button">I agree and continue</button>
+        <p class="kumo-nda-text" id="nda-text"></p>
+        <form class="kumo-field" id="nda-form">
+          <label for="nda-signer">Type your full name to sign</label>
+          <div class="kumo-field-row">
+            <input id="nda-signer" name="signerName" autocomplete="name" required maxlength="120">
+            <button class="kumo-btn kumo-btn-primary" id="accept-nda" type="submit">I agree and continue</button>
+          </div>
+        </form>
+        <p class="kumo-nda-fineprint">Your name, the time, your network address, and browser are recorded with a fingerprint of this exact text.</p>
         <p class="form-status" id="nda-status" role="status"></p>
       </section>
 

@@ -102,6 +102,11 @@
                 <label>Banner start color<input name="bannerStartColor" type="text" maxlength="7" placeholder="#1f6b52"></label>
                 <label>Banner end color<input name="bannerEndColor" type="text" maxlength="7" placeholder="#0f3d2e"></label>
                 <label class="span-2 checkbox-label"><input name="isPublic" type="checkbox"> Trust center is public. Uncheck to make it private; only viewers with an access link can see content.</label>
+                <label>Subprocessor notice (days)<input name="subprocessorNoticeDays" type="number" min="0" max="365" step="1" required></label>
+                <label>Objection window (days)<input name="subprocessorObjectionDays" type="number" min="0" max="365" step="1" required></label>
+                <p class="span-2 logo-hint">A new subprocessor can only be published with an effective date at least the notice period away. Publishing emails subscribers and starts the objection window. Use the periods in your customer agreements; 0 turns either check off.</p>
+                <label class="span-2 checkbox-label"><input name="watermarkDocuments" type="checkbox"> Watermark request-only files with the viewer's name, email, company, and a download reference.</label>
+                <label class="span-2">Confidentiality agreement<textarea name="ndaText" maxlength="8000" rows="5" placeholder="Leave blank to use the default click-through agreement."></textarea></label>
                 <div class="span-2 logo-field">
                   <span>Company logo</span>
                   <div class="logo-row">
@@ -320,6 +325,20 @@
             <table class="admin-table">
               <thead><tr><th>Requester</th><th>Requested</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead>
               <tbody id="request-list"></tbody>
+            </table>
+          </div>
+
+          <div class="admin-panel-header">
+            <div>
+              <h2>Domain rules</h2>
+              <p>Decide requests by the requester's email domain. A domain also covers its subdomains, and the most specific rule wins. Approvals still email the link to the requester's address, so the email must be real. Rule decisions do not send you an alert, and a viewer you removed is never re-admitted by a rule.</p>
+            </div>
+            <button class="kumo-btn kumo-btn-primary" id="add-access-rule" type="button">Add rule</button>
+          </div>
+          <div class="kumo-panel table-wrap">
+            <table class="admin-table">
+              <thead><tr><th>Domain</th><th>Decision</th><th>Grant</th><th>Note</th><th>Actions</th></tr></thead>
+              <tbody id="access-rule-list"></tbody>
             </table>
           </div>
         </section>

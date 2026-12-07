@@ -273,7 +273,13 @@ async function publicRoutes(request: Request, url: URL, ctx: ServiceContext): Pr
     const viewer = await svc.resolveViewer(ctx, viewerParams.token!);
     if (!viewer) return json({ error: 'This access link is invalid, expired, or has been revoked. Ask the security team for a new one.' }, 410);
     if (method === 'GET' && !viewerParams.id && !pathname.endsWith('/nda')) return json(await svc.viewerSnapshot(ctx, viewer));
-    if (method === 'POST' && pathname.endsWith('/nda')) return json(await svc.acceptViewerNda(ctx, viewer));
+    if (method === 'POST' && pathname.endsWith('/nda')) {
+      const body = await parseJson(request, 8 * 1024);
+      return json(await svc.acceptViewerNda(ctx, viewer, body, {
+        ipAddress: svc.clientIp(request),
+        userAgent: request.headers.get('user-agent')
+      }));
+    }
     if (method === 'GET' && viewerParams.id) return svc.viewerDocument(ctx, viewer, viewerParams.id);
     return json({ error: 'Not found.' }, 404);
   }
@@ -328,7 +334,7 @@ async function adminRoutes(request: Request, url: URL, ctx: ServiceContext): Pro
 
   if ((params = match('/api/admin/resources/:kind/:id/lifecycle', pathname)) && method === 'POST') {
     const body = await parseJson(request, 8 * 1024);
-    return json(await svc.setLifecycle(ctx, kindParam(params.kind), params.id!, String(body.lifecycle)));
+    return json(await svc.setLifecycle(ctx, kindParam(params.kind), params.id!, String(body.lifecycle), { skipNoticeWindow: body.skipNoticeWindow === true }));
   }
 
   if ((params = match('/api/admin/resources/certifications/:id/badge', pathname))) {
@@ -466,6 +472,21 @@ async function adminRoutes(request: Request, url: URL, ctx: ServiceContext): Pro
       return noContent();
     }
   }
+  if (pathname === '/api/admin/access-rules') {
+    if (method === 'GET') return json(arrayResponse(await svc.listAccessRules(ctx)));
+    if (method === 'POST') return json(await svc.createAccessRule(ctx, await parseJson(request, 8 * 1024)), 201);
+  }
+  if ((params = match('/api/admin/access-rules/:id', pathname))) {
+    if (method === 'PATCH' || method === 'PUT') return json(await svc.updateAccessRule(ctx, params.id!, await parseJson(request, 8 * 1024)));
+    if (method === 'DELETE') {
+      await svc.deleteAccessRule(ctx, params.id!);
+      return noContent();
+    }
+  }
+  if (method === 'GET' && pathname.startsWith('/api/admin/nda-agreements/')) {
+    return json(await svc.getNdaAgreement(ctx, pathname.slice('/api/admin/nda-agreements/'.length)));
+  }
+
   if (method === 'GET' && pathname === '/api/admin/chatbot/conversations') {
     return json(pageFromUrl(await svc.listChatbotConversations(ctx, url.searchParams.get('searchString')), url));
   }

@@ -1,5 +1,7 @@
 import type {
   AccessRequestRecord,
+  AccessRule,
+  NdaAcceptance,
   AdminState,
   Category,
   CategoryKind,
@@ -68,6 +70,11 @@ export interface Repository extends OutboxRepository {
   updateResource(kind: ResourceKind, id: string, value: Record<string, unknown>, actor: string): Promise<Record<string, unknown>>;
   deleteResource(kind: ResourceKind, id: string, actor: string): Promise<void>;
   getResource(kind: ResourceKind, id: string): Promise<Record<string, unknown> | null>;
+  /**
+   * With `notify`, queues the emails and stamps `notified_at` in the same
+   * transaction, once: a record already notified queues nothing. Only updates
+   * and subprocessors carry `notified_at`.
+   */
   setResourceLifecycle(kind: ResourceKind, id: string, lifecycle: LifecycleStatus, actor: string, notify?: UpdateNotification): Promise<number>;
   getDocument(id: string): Promise<DocumentRecord | null>;
   setCertificationBadge(id: string, badgeObjectKey: string | null, actor: string): Promise<void>;
@@ -125,7 +132,19 @@ export interface Repository extends OutboxRepository {
   getViewerByTokenHash(tokenHash: string): Promise<ViewerRecord | null>;
   saveViewer(viewer: ViewerRecord, email: OutgoingEmail | null, actor: string, action: string): Promise<ViewerRecord>;
   removeViewer(id: string, actor: string, at: string): Promise<void>;
-  acceptViewerNda(id: string, at: string): Promise<void>;
+  /**
+   * Records a click-through acceptance with the exact agreement text it covered.
+   * Returns false, and writes nothing, when the viewer had already accepted.
+   */
+  acceptViewerNda(acceptance: NdaAcceptance, agreementText: string): Promise<boolean>;
+  listNdaAcceptances(viewerId: string): Promise<NdaAcceptance[]>;
+  getNdaAgreement(sha256: string): Promise<{ sha256: string; body: string; createdAt: string } | null>;
+
+  listAccessRules(): Promise<AccessRule[]>;
+  getAccessRule(id: string): Promise<AccessRule | null>;
+  /** Inserts or replaces a rule; a second rule for the same domain is a ConflictError. */
+  saveAccessRule(rule: AccessRule, actor: string, action: string): Promise<AccessRule>;
+  deleteAccessRule(id: string, actor: string): Promise<void>;
 
   listChatbotConversations(search: string | null): Promise<ChatbotConversation[]>;
   getChatbotConversation(id: string): Promise<{ conversation: ChatbotConversation; messages: ChatbotMessage[] } | null>;
