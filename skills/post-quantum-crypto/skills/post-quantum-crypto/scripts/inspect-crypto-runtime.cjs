@@ -3,6 +3,7 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { parseArgs, writeJsonFile } = require('./pqc-lib.cjs');
@@ -11,6 +12,7 @@ function safeExec(cmd, args, timeoutMs = 3000) {
   const res = spawnSync(cmd, args, {
     encoding: 'utf8',
     timeout: timeoutMs,
+    cwd: os.tmpdir(),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   if (res.error && res.error.code === 'ENOENT') {
@@ -123,7 +125,7 @@ function inspectRuntime(options = {}) {
       hybrid_tls_default_1_24_plus: versionAtLeast(goVer, 1, 24),
     };
 
-    const pyOut = safeExec('python3', ['-c', 'import sys, ssl; print(sys.version.split()[0], "/", ssl.OPENSSL_VERSION)']);
+    const pyOut = safeExec('python3', ['-I', '-c', 'import sys, ssl; print(sys.version.split()[0], "/", ssl.OPENSSL_VERSION)']);
     const pyOsslVer = pyOut.available ? parseVersionNumbers(pyOut.stdout.split('/')[1] || '') : null;
     cli.python = {
       available: pyOut.available,

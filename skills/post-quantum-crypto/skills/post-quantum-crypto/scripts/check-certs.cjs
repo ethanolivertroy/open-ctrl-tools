@@ -10,7 +10,7 @@ const IGNORE_DIRS = new Set([
   '.git', 'node_modules', 'vendor', 'dist', 'build', 'out', 'target', '.venv', 'venv', '.terraform',
 ]);
 
-const CERT_OR_KEY_EXTS = new Set(['.pem', '.crt', '.cer', '.pub']);
+const CERT_OR_KEY_EXTS = new Set(['.pem', '.crt', '.cer', '.der', '.pub']);
 const SPECIAL_BASENAMES = new Set(['authorized_keys', 'known_hosts']);
 const PEM_CERT_RE = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
 const PRIVATE_KEY_RE = /-----BEGIN\s+[A-Z0-9 ]*PRIVATE KEY(?:\s+BLOCK)?-----/i;
@@ -163,6 +163,34 @@ function parseSshPublicKeyLine(line, relPath, lineNum) {
   };
 }
 
+function buildCertificateRecord(x509, relPath, chainIndex, now) {
+  const pubInfo = classifyPublicKey(x509.publicKey);
+  const validToMs = Date.parse(x509.validTo);
+  const daysRemaining = Number.isFinite(validToMs)
+    ? Math.floor((validToMs - now) / (1000 * 60 * 60 * 24))
+    : null;
+
+  return {
+    file: relPath,
+    chain_index: chainIndex,
+    kind: 'x509_certificate',
+    subject: x509.subject.replace(/\n/g, ', '),
+    issuer: x509.issuer.replace(/\n/g, ', '),
+    ca: Boolean(x509.ca),
+    serial_number: x509.serialNumber,
+    valid_from: x509.validFrom,
+    valid_to: x509.validTo,
+    expired: daysRemaining !== null ? daysRemaining < 0 : null,
+    days_remaining: daysRemaining,
+    family: pubInfo.family,
+    algorithm: pubInfo.algorithm,
+    key_bits: pubInfo.keyBits,
+    parameters: pubInfo.parameters,
+    quantum_status: pubInfo.quantumStatus,
+    fingerprint_sha256: x509.fingerprint256,
+  };
+}
+
 function inspectPemCertificates(text, relPath) {
   const certs = [];
   const matches = text.match(PEM_CERT_RE) || [];
@@ -171,31 +199,7 @@ function inspectPemCertificates(text, relPath) {
   matches.forEach((pem, index) => {
     try {
       const x509 = new crypto.X509Certificate(pem);
-      const pubInfo = classifyPublicKey(x509.publicKey);
-      const validToMs = Date.parse(x509.validTo);
-      const daysRemaining = Number.isFinite(validToMs)
-        ? Math.floor((validToMs - now) / (1000 * 60 * 60 * 24))
-        : null;
-
-      certs.push({
-        file: relPath,
-        chain_index: index,
-        kind: 'x509_certificate',
-        subject: x509.subject.replace(/\n/g, ', '),
-        issuer: x509.issuer.replace(/\n/g, ', '),
-        ca: Boolean(x509.ca),
-        serial_number: x509.serialNumber,
-        valid_from: x509.validFrom,
-        valid_to: x509.validTo,
-        expired: daysRemaining !== null ? daysRemaining < 0 : null,
-        days_remaining: daysRemaining,
-        family: pubInfo.family,
-        algorithm: pubInfo.algorithm,
-        key_bits: pubInfo.keyBits,
-        parameters: pubInfo.parameters,
-        quantum_status: pubInfo.quantumStatus,
-        fingerprint_sha256: x509.fingerprint256,
-      });
+      certs.push(buildCertificateRecord(x509, relPath, index, now));
     } catch (err) {
       certs.push({
         file: relPath,
@@ -207,6 +211,15 @@ function inspectPemCertificates(text, relPath) {
   });
 
   return certs;
+}
+
+function tryInspectDerCertificate(buf, relPath) {
+  try {
+    const x509 = new crypto.X509Certificate(buf);
+    return buildCertificateRecord(x509, relPath, 0, Date.now());
+  } catch {
+    return null;
+  }
 }
 
 function collectCandidateFiles(targetPath, rootDir, acc = []) {
@@ -246,14 +259,21 @@ function inspectCertificatesAndKeys(targetPath) {
   const privateKeyWarnings = [];
 
   for (const file of candidates) {
-    let text;
+    let buf;
     try {
-      const buf = fs.readFileSync(file.absPath);
-      if (buf.includes(0)) continue;
-      text = buf.toString('utf8');
+      buf = fs.readFileSync(file.absPath);
     } catch {
       continue;
     }
+
+    if (buf.includes(0)) {
+      const derCert = tryInspectDerCertificate(buf, file.relPath);
+      if (derCert) certificates.push(derCert);
+      continue;
+    }
+
+    const text = buf.toString('utf8');
+    let parsedAny = false;
 
     // Secret hygiene: never parse or copy private key material; emit path-only warning
     if (PRIVATE_KEY_RE.test(text)) {
@@ -261,17 +281,27 @@ function inspectCertificatesAndKeys(targetPath) {
         file: file.relPath,
         warning: 'Private key PEM header detected in repository path — content intentionally skipped.',
       });
+      parsedAny = true;
     }
 
     if (text.includes('-----BEGIN CERTIFICATE-----')) {
       certificates.push(...inspectPemCertificates(text, file.relPath));
+      parsedAny = true;
     }
 
     const lines = text.split(/\r?\n/);
     lines.forEach((line, idx) => {
       const parsed = parseSshPublicKeyLine(line, file.relPath, idx + 1);
-      if (parsed) sshPublicKeys.push(parsed);
+      if (parsed) {
+        sshPublicKeys.push(parsed);
+        parsedAny = true;
+      }
     });
+
+    if (!parsedAny && buf[0] === 0x30) {
+      const derCert = tryInspectDerCertificate(buf, file.relPath);
+      if (derCert) certificates.push(derCert);
+    }
   }
 
   return {

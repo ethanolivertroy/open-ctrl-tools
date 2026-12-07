@@ -75,6 +75,7 @@ test('inspectCertificatesAndKeys parses X.509 certs, SSH pubkeys, and warns on p
     let generatedCert = false;
     try {
       const certPath = path.join(tmpDir, 'service.crt');
+      const derCertPath = path.join(tmpDir, 'service.cer');
       const keyTmp = path.join(tmpDir, '.ephemeral.tmp');
       execFileSync(
         'openssl',
@@ -83,6 +84,11 @@ test('inspectCertificatesAndKeys parses X.509 certs, SSH pubkeys, and warns on p
           '-keyout', keyTmp, '-out', certPath, '-days', '30', '-nodes',
           '-subj', '/CN=test-pqc.example.internal',
         ],
+        { stdio: 'ignore' },
+      );
+      execFileSync(
+        'openssl',
+        ['x509', '-in', certPath, '-outform', 'der', '-out', derCertPath],
         { stdio: 'ignore' },
       );
       fs.unlinkSync(keyTmp);
@@ -99,11 +105,16 @@ test('inspectCertificatesAndKeys parses X.509 certs, SSH pubkeys, and warns on p
     assert.ok(!JSON.stringify(res).includes('PLACEHOLDER_NOT_A_REAL_KEY'));
 
     if (generatedCert) {
-      assert.equal(res.certificates.length, 1);
-      assert.equal(res.certificates[0].family, 'ECDSA');
-      assert.equal(res.certificates[0].key_bits, 256);
-      assert.equal(res.certificates[0].quantum_status, 'vulnerable');
-      assert.equal(res.certificates[0].expired, false);
+      assert.equal(res.certificates.length, 2);
+      const certFiles = new Set(res.certificates.map((c) => c.file));
+      assert.ok(certFiles.has('service.crt'));
+      assert.ok(certFiles.has('service.cer'));
+      for (const cert of res.certificates) {
+        assert.equal(cert.family, 'ECDSA');
+        assert.equal(cert.key_bits, 256);
+        assert.equal(cert.quantum_status, 'vulnerable');
+        assert.equal(cert.expired, false);
+      }
     }
 
     const md = formatMarkdown(res);
