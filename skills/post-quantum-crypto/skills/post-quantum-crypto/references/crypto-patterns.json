@@ -37,7 +37,7 @@
         "['\"]ES256K['\"]",
         "['\"]EdDSA['\"]",
         "['\"]ECDH-ES(?:\\+A(?:128|192|256)KW)?['\"]",
-        "\\b(?:SigningMethodRS|SigningMethodPS|SigningMethodES|SigningMethodEdDSA|SigningMethodNone)\\b",
+        "\\b(?:SigningMethod(?:RS|PS|ES)(?:256|384|512)|SigningMethodEdDSA|SigningMethodNone)\\b",
         "\\b(?:jwt\\.sign|jwt\\.verify|jwt\\.encode|jwt\\.decode|SignJWT|jwtVerify)\\b",
         "['\"]alg['\"]\\s*[:=]\\s*['\"]none['\"]",
         "\\bverify_signature['\"]?\\s*[:=]\\s*False\\b"

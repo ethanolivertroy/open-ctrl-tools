@@ -204,6 +204,10 @@ test('scanDirectory does not exclude production Python files containing test_ mi
       "alg = 'RS256'\n",
     );
     fs.writeFileSync(
+      path.join(tmpDir, 'src', 'auth.go'),
+      'package auth\nfunc Sign(claims jwt.Claims, key any) (string, error) { return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(key) }\n',
+    );
+    fs.writeFileSync(
       path.join(tmpDir, 'go.mod'),
       [
         'module example.com/svc',
@@ -220,6 +224,7 @@ test('scanDirectory does not exclude production Python files containing test_ mi
 
     const res = scanDirectory(tmpDir);
     assert.ok(res.hits.some((h) => h.file === 'src/latest_tokens.py'), 'Production src/latest_tokens.py must be scanned');
+    assert.ok(res.hits.some((h) => h.file === 'src/auth.go' && h.category === 'jwt-jose-asymmetric'), 'Go SigningMethodRS256 must be detected');
     assert.ok(!res.hits.some((h) => h.file === 'src/test_tokens.py'), 'Python test_tokens.py should still be skipped by default');
     assert.ok(res.dependencies.some((d) => d.ecosystem === 'go' && d.package === 'github.com/golang-jwt/jwt/v5' && d.version === 'v5.2.1'));
     assert.ok(res.dependencies.some((d) => d.ecosystem === 'go' && d.package === 'github.com/go-jose/go-jose/v4' && d.version === 'v4.0.4'));
