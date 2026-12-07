@@ -124,10 +124,18 @@ function renderReportMd(findings, ledger, metadata = {}) {
   return `${lines.join('\n')}\n`;
 }
 
+const CLOSED_REMEDIATION_STATUSES = new Set(['remediated', 'accepted_risk']);
+
+function isClosedRemediation(rec) {
+  return Boolean(rec && CLOSED_REMEDIATION_STATUSES.has(rec.remediation_status));
+}
+
 function renderRemediationPlanMd(findings, metadata = {}) {
-  const actionable = findings.filter(
+  const confirmedWithMigration = findings.filter(
     (r) => r.verdict === 'confirmed' && r.severity && r.severity.level !== 'informational' && r.migration,
   );
+  const actionable = confirmedWithMigration.filter((r) => !isClosedRemediation(r));
+  const completed = findings.filter((r) => r.verdict === 'confirmed' && isClosedRemediation(r));
   const agentItems = actionable.filter((r) => r.control === 'first_party' || r.control === 'configuration' || r.control === 'dependency');
   const humanItems = actionable.filter((r) => r.control === 'vendor' || r.control === 'unknown');
   const target = metadata.target || 'Audited System';
@@ -170,6 +178,21 @@ function renderRemediationPlanMd(findings, metadata = {}) {
   });
   lines.push('');
 
+  if (completed.length > 0) {
+    lines.push('## Completed & Accepted Items', '');
+    for (const rec of completed) {
+      const ev = rec.remediation_evidence || {};
+      const details = [];
+      if (ev.pr_url) details.push(`PR: ${ev.pr_url}`);
+      if (ev.commit_sha) details.push(`commit: \`${ev.commit_sha}\``);
+      if (ev.verified_at) details.push(`verified: ${ev.verified_at}`);
+      if (ev.notes) details.push(ev.notes);
+      const suffix = details.length > 0 ? ` — ${details.join('; ')}` : '';
+      lines.push(`- \`${rec.fingerprint}\` (\`${rec.remediation_status}\`): ${rec.title}${suffix}`);
+    }
+    lines.push('');
+  }
+
   return `${lines.join('\n')}\n`;
 }
 
@@ -202,14 +225,20 @@ function renderNeedsValidationMd(findings) {
 function renderMemoMd(findings, ledger, metadata = {}) {
   const stats = summarizeFindings(findings, ledger);
   const target = metadata.target || 'Audited System';
-  const topHigh = stats.confirmed.filter((r) => r.severity.level === 'high').slice(0, 5);
+  const topHigh = stats.confirmed
+    .filter((r) => r.severity.level === 'high' && !isClosedRemediation(r))
+    .slice(0, 5);
+
+  const coverageSummary = stats.units.length > 0
+    ? `We audited **${stats.ledgerCounts.audited}** of **${stats.units.length}** scope unit(s) (**${stats.ledgerCounts.partial}** partial, **${stats.ledgerCounts.blocked}** blocked, **${stats.ledgerCounts.out_of_scope}** out-of-scope)`
+    : 'We reviewed the provided scope';
 
   const lines = [
     `# Executive & GRC Briefing — Post-Quantum Readiness (${target})`,
     '',
     '## Bottom Line',
     '',
-    `We audited **${stats.units.length}** scope unit(s) and confirmed **${stats.confirmed.length}** cryptographic findings: **${stats.severityCounts.high} High**, **${stats.severityCounts.medium} Medium**, **${stats.severityCounts.low} Low**, and **${stats.severityCounts.informational} Informational**. Of these, **${stats.hndlCount}** represent active **Harvest-Now-Decrypt-Later (HNDL)** confidentiality exposures and **${stats.classicalFlaws.length}** involve applied classical encryption flaws.`,
+    `${coverageSummary} and confirmed **${stats.confirmed.length}** cryptographic findings: **${stats.severityCounts.high} High**, **${stats.severityCounts.medium} Medium**, **${stats.severityCounts.low} Low**, and **${stats.severityCounts.informational} Informational**. Of these, **${stats.hndlCount}** represent active **Harvest-Now-Decrypt-Later (HNDL)** confidentiality exposures and **${stats.classicalFlaws.length}** involve applied classical encryption flaws.`,
     '',
     '## Regulatory Context (2026–2035)',
     '',
@@ -239,7 +268,7 @@ function renderSlackSummaryMd(findings, ledger, metadata = {}) {
     `*PQC Audit Complete — ${target}*`,
     `• Findings: *${stats.severityCounts.high} High* | *${stats.severityCounts.medium} Medium* | *${stats.severityCounts.low} Low* | *${stats.severityCounts.informational} Info* (${stats.needsValidation.length} needs validation)`,
     `• HNDL confidentiality exposures: *${stats.hndlCount}* | Applied classical flaws: *${stats.classicalFlaws.length}*`,
-    `• Coverage: ${stats.ledgerCounts.audited}/${stats.units.length} units audited (${stats.ledgerCounts.blocked} blocked, ${stats.ledgerCounts.partial} partial)`,
+    `• Coverage: ${stats.ledgerCounts.audited}/${stats.units.length} units audited (${stats.ledgerCounts.partial} partial, ${stats.ledgerCounts.blocked} blocked, ${stats.ledgerCounts.out_of_scope} out-of-scope)`,
     '• Next step: review `REMEDIATION-PLAN.md` and select PR work items to execute.',
   ];
   return `${lines.join('\n')}\n`;
