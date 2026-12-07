@@ -342,13 +342,16 @@ function validateFindings(records, options = {}) {
     const requiresMigration =
       rec.asset &&
       (rec.asset.quantum_status === 'vulnerable' ||
-        (rec.asset.quantum_status === 'symmetric_review' &&
+        ((rec.asset.quantum_status === 'symmetric_review' || Boolean(rec.asset.classical_flaw)) &&
           rec.severity &&
           rec.severity.level !== 'informational'));
 
     if (requiresMigration) {
       if (!isPlainObject(rec.migration)) {
-        errors.push(`${prefix}: confirmed ${rec.asset.quantum_status} records require migration`);
+        const reasonLabel = rec.asset.classical_flaw
+          ? `${rec.asset.quantum_status} (classical_flaw: ${rec.asset.classical_flaw})`
+          : rec.asset.quantum_status;
+        errors.push(`${prefix}: confirmed ${reasonLabel} records require migration`);
       } else {
         if (!Array.isArray(rec.migration.target) || rec.migration.target.length === 0) {
           errors.push(`${prefix}: migration.target must be a non-empty array`);

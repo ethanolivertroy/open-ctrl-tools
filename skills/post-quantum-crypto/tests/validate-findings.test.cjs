@@ -199,4 +199,33 @@ test('validateFindings rejects pre-standard PQC drafts marked post_quantum and v
   });
   const r3 = validateFindings([kdfOk]);
   assert.equal(r3.valid, true, r3.errors.join('\n'));
+
+  const hybridFlawNoMigration = makeConfirmedFinding({
+    fingerprint: 'repo:demo:tls:hybrid-cert-verify-disabled',
+    asset: {
+      family: 'hybrid',
+      algorithm: 'X25519MLKEM768',
+      function: 'key_exchange',
+      quantum_status: 'hybrid',
+      classical_flaw: 'cert_verification_disabled',
+    },
+    severity: { level: 'high', rationale: 'TLS certificate verification disabled.' },
+    exposure: { harvest_now_decrypt_later: 'no', data_lifetime: 'short', rationale: 'MITM exposure.' },
+    migration: undefined,
+  });
+  const r4 = validateFindings([hybridFlawNoMigration]);
+  assert.equal(r4.valid, false);
+  assert.ok(r4.errors.some((e) => e.includes('require migration')));
+
+  const hybridFlawWithMigration = {
+    ...hybridFlawNoMigration,
+    migration: {
+      target: ['Enable certificate verification with X25519MLKEM768'],
+      approach: 'change_configuration',
+      steps: ['Remove InsecureSkipVerify: true from TLS client configuration.'],
+      effort: 'small',
+    },
+  };
+  const r5 = validateFindings([hybridFlawWithMigration]);
+  assert.equal(r5.valid, true, r5.errors.join('\n'));
 });
