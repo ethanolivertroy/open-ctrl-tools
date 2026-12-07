@@ -44,16 +44,16 @@ const OID_TABLE = [
   [/\bSLH-DSA-SHAKE-192F\b/i, '2.16.840.1.101.3.4.3.29'],
   [/\bSLH-DSA-SHAKE-256S\b/i, '2.16.840.1.101.3.4.3.30'],
   [/\bSLH-DSA-SHAKE-256F\b/i, '2.16.840.1.101.3.4.3.31'],
-  // Symmetric AES (NIST CSOR aes arc 2.16.840.1.101.3.4.1)
+  // Symmetric AES (NIST CSOR aes arc 2.16.840.1.101.3.4.1; exclude GCM-SIV from plain GCM OIDs)
   [/\bAES-128-ECB\b/i, '2.16.840.1.101.3.4.1.1'],
   [/\bAES-128-CBC\b/i, '2.16.840.1.101.3.4.1.2'],
-  [/\bAES-128-GCM\b/i, '2.16.840.1.101.3.4.1.6'],
+  [/\bAES-128-GCM\b(?!-SIV\b)/i, '2.16.840.1.101.3.4.1.6'],
   [/\bAES-192-ECB\b/i, '2.16.840.1.101.3.4.1.21'],
   [/\bAES-192-CBC\b/i, '2.16.840.1.101.3.4.1.22'],
-  [/\bAES-192-GCM\b/i, '2.16.840.1.101.3.4.1.26'],
+  [/\bAES-192-GCM\b(?!-SIV\b)/i, '2.16.840.1.101.3.4.1.26'],
   [/\bAES-256-ECB\b/i, '2.16.840.1.101.3.4.1.41'],
   [/\bAES-256-CBC\b/i, '2.16.840.1.101.3.4.1.42'],
-  [/\bAES-256-GCM\b/i, '2.16.840.1.101.3.4.1.46'],
+  [/\bAES-256-GCM\b(?!-SIV\b)/i, '2.16.840.1.101.3.4.1.46'],
   [/\bCHACHA20-POLY1305\b/i, '1.2.840.113549.1.9.16.3.18'],
   // HMAC (match before underlying hashes; exclude composite KDFs like PBKDF2-HMAC-SHA256)
   [/\bHMAC[-_]?SHA-?256\b/i, '1.2.840.113549.2.9', { exclude: /\bPBKDF2\b/i, excludeFunctions: ['kdf'] }],

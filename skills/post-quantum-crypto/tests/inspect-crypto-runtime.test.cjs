@@ -15,6 +15,7 @@ test('inspectRuntime reports local Node.js, OpenSSL, AEAD, and toolchain PQC cap
   assert.equal(report.node.node_version, process.version);
   assert.equal(typeof report.node.openssl_version, 'string');
   assert.equal(report.node.supports_aes_256_gcm, true);
+  assert.equal(report.node.supports_x25519_curve, true);
   assert.equal(typeof report.node.native_ml_kem_api, 'boolean');
   assert.equal(typeof report.node.native_ml_dsa_api, 'boolean');
   assert.ok(report.cli && 'openssl' in report.cli && 'openssh' in report.cli && 'go' in report.cli);

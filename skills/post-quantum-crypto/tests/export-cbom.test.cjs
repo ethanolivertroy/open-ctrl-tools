@@ -112,4 +112,7 @@ test('lookupOid resolves HMAC OIDs before hashes and avoids assigning hash OIDs 
     '1.2.840.113549.1.1.1',
   );
   assert.equal(lookupOid({ family: 'hash', algorithm: 'PBKDF2-HMAC-SHA256', function: 'kdf' }), undefined);
+  assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-128-GCM-SIV', function: 'symmetric_encryption' }), undefined);
+  assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-192-GCM-SIV', function: 'symmetric_encryption' }), undefined);
+  assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-256-GCM-SIV', function: 'symmetric_encryption' }), undefined);
 });

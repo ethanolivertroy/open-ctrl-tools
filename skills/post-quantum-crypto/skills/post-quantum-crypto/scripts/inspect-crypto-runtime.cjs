@@ -45,6 +45,7 @@ function probeNodeCapabilities() {
 
   let nativeMlKem = false;
   let nativeMlDsa = false;
+  let supportsX25519 = curves.has('X25519') || curves.has('x25519');
   try {
     crypto.generateKeyPairSync('ml-kem-768');
     nativeMlKem = true;
@@ -57,6 +58,14 @@ function probeNodeCapabilities() {
   } catch {
     nativeMlDsa = false;
   }
+  if (!supportsX25519) {
+    try {
+      crypto.generateKeyPairSync('x25519');
+      supportsX25519 = true;
+    } catch {
+      supportsX25519 = false;
+    }
+  }
 
   return {
     node_version: process.version,
@@ -67,7 +76,7 @@ function probeNodeCapabilities() {
     native_ml_dsa_api: nativeMlDsa,
     supports_aes_256_gcm: ciphers.has('aes-256-gcm'),
     supports_chacha20_poly1305: ciphers.has('chacha20-poly1305'),
-    supports_x25519_curve: curves.has('X25519') || curves.has('x25519'),
+    supports_x25519_curve: supportsX25519,
     supports_p256_curve: curves.has('prime256v1'),
     supports_p384_curve: curves.has('secp384r1'),
   };
