@@ -22,7 +22,7 @@ const DEFAULT_IGNORE_DIRS = new Set([
 ]);
 
 const TEST_DIR_PATTERN = /(^|\/)(?:__tests__|tests?|spec|specs|fixtures?|testdata|mocks?)(\/|$)/i;
-const TEST_FILE_PATTERN = /\.(?:test|spec)\.[^.]+$|_test\.go$|test_[^/]+\.py$/i;
+const TEST_FILE_PATTERN = /\.(?:test|spec)\.[^.]+$|_test\.go$|(^|\/)test_[^/]+\.py$/i;
 
 const BINARY_EXTENSIONS = new Set([
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.svg', '.pdf', '.zip',
@@ -251,9 +251,10 @@ function detectDependencyManifest(relPath, content, indicators) {
     }
   } else if (base === 'go.mod') {
     for (const dep of indicators.go || []) {
-      const re = new RegExp(`^\\s*(?:require\\s+)?${dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+(\\S+)`, 'm');
+      const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`^\\s*(?:require\\s+)?(${escaped}(?:/v\\d+)?)\\s+(\\S+)`, 'm');
       const m = content.match(re);
-      if (m) matches.push({ ecosystem: 'go', package: dep, version: m[1], file: relPath });
+      if (m) matches.push({ ecosystem: 'go', package: m[1], version: m[2], file: relPath });
     }
   } else if (base === 'requirements.txt' || base === 'pyproject.toml') {
     for (const dep of indicators.python || []) {

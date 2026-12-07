@@ -190,3 +190,40 @@ test('scanDirectory redacts inline cryptographic secrets passed directly to cryp
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('scanDirectory does not exclude production Python files containing test_ mid-name and matches versioned Go modules', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-scan-py-go-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'latest_tokens.py'),
+      "def sign(payload, key):\n    return jwt.encode(payload, key, algorithm='RS256')\n",
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'test_tokens.py'),
+      "alg = 'RS256'\n",
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'go.mod'),
+      [
+        'module example.com/svc',
+        '',
+        'go 1.24.0',
+        '',
+        'require (',
+        '\tgithub.com/golang-jwt/jwt/v5 v5.2.1',
+        '\tgithub.com/go-jose/go-jose/v4 v4.0.4',
+        ')',
+        '',
+      ].join('\n'),
+    );
+
+    const res = scanDirectory(tmpDir);
+    assert.ok(res.hits.some((h) => h.file === 'src/latest_tokens.py'), 'Production src/latest_tokens.py must be scanned');
+    assert.ok(!res.hits.some((h) => h.file === 'src/test_tokens.py'), 'Python test_tokens.py should still be skipped by default');
+    assert.ok(res.dependencies.some((d) => d.ecosystem === 'go' && d.package === 'github.com/golang-jwt/jwt/v5' && d.version === 'v5.2.1'));
+    assert.ok(res.dependencies.some((d) => d.ecosystem === 'go' && d.package === 'github.com/go-jose/go-jose/v4' && d.version === 'v4.0.4'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

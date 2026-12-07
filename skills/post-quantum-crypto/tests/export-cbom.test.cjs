@@ -123,3 +123,32 @@ test('lookupOid resolves HMAC OIDs before hashes and avoids assigning hash OIDs 
   assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA', key_bits: 256 }), undefined);
   assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA brainpoolP256r1', key_bits: 256 }), undefined);
 });
+
+test('buildCbom classifies hybrid signature assets with primitive signature rather than kem', () => {
+  const cbom = buildCbom(
+    [
+      {
+        fingerprint: 'repo:svc:sig:composite-mldsa-ed25519',
+        verdict: 'confirmed',
+        title: 'Composite ML-DSA-65 + Ed25519 artifact signing',
+        scope: { kind: 'repository', name: 'svc', unit: 'repo:svc' },
+        asset: {
+          family: 'hybrid',
+          algorithm: 'Composite ML-DSA-65 + Ed25519',
+          function: 'signature',
+          quantum_status: 'hybrid',
+        },
+        evidence_level: 'code',
+        severity: { level: 'informational', rationale: 'Hybrid post-quantum signature active.' },
+        blast_radius: { reach: 'single_system', rationale: 'Artifact signing service.' },
+        exposure: { harvest_now_decrypt_later: 'not_applicable', data_lifetime: 'long', rationale: 'Signatures only.' },
+      },
+    ],
+    { targetName: 'svc', timestamp: '2026-12-04T00:00:00Z' },
+  );
+
+  assert.equal(cbom.components.length, 1);
+  const algProps = cbom.components[0].cryptoProperties.algorithmProperties;
+  assert.equal(algProps.primitive, 'signature');
+  assert.deepEqual(algProps.cryptoFunctions, ['sign', 'verify']);
+});

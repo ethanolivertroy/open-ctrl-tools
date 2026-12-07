@@ -79,11 +79,11 @@ function mapPrimitive(asset) {
   const family = asset.family;
   const fn = asset.function;
   const alg = String(asset.algorithm || '');
-  if (family === 'ML-KEM' || family === 'HQC' || family === 'hybrid' || fn === 'key_exchange') {
-    return family === 'ML-KEM' || family === 'HQC' || family === 'hybrid' ? 'kem' : 'key-agree';
-  }
   if (family === 'ML-DSA' || family === 'SLH-DSA' || family === 'LMS-XMSS' || family === 'FN-DSA' || fn === 'signature') {
     return 'signature';
+  }
+  if (family === 'ML-KEM' || family === 'HQC' || family === 'hybrid' || fn === 'key_exchange') {
+    return family === 'ML-KEM' || family === 'HQC' || family === 'hybrid' ? 'kem' : 'key-agree';
   }
   if (fn === 'public_key_encryption' || fn === 'encryption_at_rest') {
     return 'pke';
