@@ -35,3 +35,6 @@ jobs:
 
       - name: Typecheck and dry-run deploy
         run: npm run build
+
+      - name: Node/Docker server bundle
+        run: npm run build:node

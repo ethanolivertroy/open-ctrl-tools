@@ -1,0 +1,164 @@
+# Default values for trust-me-bro-center.
+# Supports two modes:
+#   1. Simple single-replica: database.backend=sqlite, storage.backend=filesystem, replicaCount=1
+#   2. Enterprise HA:         database.backend=postgres, storage.backend=s3, replicaCount>=2
+
+replicaCount: 2
+
+image:
+  repository: ghcr.io/your-org/trust-me-bro-center
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8787
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: trust.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: trust-center-tls
+  #    hosts:
+  #      - trust.example.com
+
+# Non-secret configuration stored in a ConfigMap.
+config:
+  publicBaseUrl: "https://trust.example.com"
+  trustProxy: true
+  autoMigrate: false
+  rateLimitMax: 10
+  rateLimitWindowSeconds: 60
+  outboxDrainIntervalSeconds: 0
+  emailLogOnly: false
+  emailFrom: "Trust Center <trust@example.com>"
+  accessRequestNotifyEmail: ""
+  smtp:
+    host: ""
+    port: 587
+    secure: false
+    starttls: "required"
+    ehloHost: ""
+    tlsRejectUnauthorized: true
+  authProxy:
+    header: ""
+    secretHeader: ""
+  cloudflareAccess:
+    teamDomain: ""
+    aud: ""
+  ai:
+    baseUrl: ""
+    model: ""
+  turnstile:
+    siteKey: ""
+
+# Secret containing sensitive env vars managed outside Helm (External Secrets Operator, Vault, etc.):
+#   ADMIN_TOKEN (required)
+#   DATABASE_URL (required when database.backend=postgres)
+#   S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_SESSION_TOKEN (when storage.backend=s3)
+#   SMTP_USER, SMTP_PASS (optional)
+#   AUTH_PROXY_SECRET, AI_API_KEY, TURNSTILE_SECRET_KEY (optional)
+existingSecret: "trust-center-secrets"
+
+# Extra environment variables if needed.
+extraEnv: []
+
+database:
+  # "postgres" (multi-replica HA) or "sqlite" (single-replica with PVC)
+  backend: "postgres"
+  # Postgres SSL mode: "disable", "require", or "verify-full"
+  ssl: "require"
+  poolMax: 10
+  sqlitePath: "/data/trust-center.sqlite"
+
+storage:
+  # "s3" (required for multi-replica HA) or "filesystem" (single-replica with PVC)
+  backend: "s3"
+  filesystemDir: "/data/documents"
+  s3:
+    bucket: ""
+    region: "us-east-1"
+    endpoint: ""
+    forcePathStyle: false
+    prefix: ""
+
+# Runs `node /app/dist-node/server.mjs --migrate` as an initContainer before app pods start.
+migrationInitContainer:
+  enabled: true
+
+# Dedicated Kubernetes CronJob to drain queued/retried emails instead of in-pod timers.
+outboxCronJob:
+  enabled: true
+  schedule: "*/5 * * * *"
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+
+# Persistent volume (only used when database.backend=sqlite or storage.backend=filesystem).
+persistence:
+  enabled: false
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: false
+  ingressNamespaceSelector: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

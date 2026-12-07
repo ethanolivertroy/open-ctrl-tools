@@ -15,8 +15,12 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:migrations:apply": "wrangler d1 migrations apply DB --remote",
     "build": "npm run typecheck && wrangler deploy --dry-run --outdir dist-worker",
+    "build:node": "esbuild src/node/main.ts --bundle --platform=node --format=esm --target=node22 --external:node:* --external:pg-native --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist-node/server.mjs",
+    "start:node": "node --no-warnings dist-node/server.mjs",
+    "migrate:node": "node --no-warnings dist-node/server.mjs --migrate",
+    "drain-outbox:node": "node --no-warnings dist-node/server.mjs --drain-outbox",
     "deploy": "npm run db:migrations:apply && wrangler deploy",
-    "check": "npm test && npm run test:d1 && npm run build"
+    "check": "npm test && npm run test:d1 && npm run build && npm run build:node"
   },
   "cloudflare": {
     "label": "Trust Me Bro Center",
@@ -41,6 +45,7 @@
     "@cloudflare/vitest-pool-workers": "^0.23.0",
     "@cloudflare/workers-types": "^5.20260830.1",
     "@types/node": "^22.20.1",
+    "@types/pg": "^8.23.1",
     "typescript": "^7.0.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.168.0"
@@ -49,6 +54,8 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@modelcontextprotocol/server": "^2.4.0",
     "agents": "^0.34.1",
+    "pdf-lib": "^1.17.1",
+    "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "overrides": {
@@ -59,6 +66,7 @@
     "hono": ">=4.13.16",
     "@hono/node-server": ">=2.1.6",
     "body-parser": ">=2.4.0",
+    "cross-spawn": ">=7.1.1",
     "fast-uri": ">=3.1.9",
     "ip-address": ">=10.7.4",
     "qs": ">=6.16.1",

@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "trust-me-bro-center.fullname" . }}
+  labels:
+    {{- include "trust-me-bro-center.labels" . | nindent 4 }}
+data:
+  HOST: "0.0.0.0"
+  PORT: {{ .Values.service.targetPort | quote }}
+  PUBLIC_BASE_URL: {{ .Values.config.publicBaseUrl | quote }}
+  TRUST_PROXY: {{ .Values.config.trustProxy | quote }}
+  AUTO_MIGRATE: {{ .Values.config.autoMigrate | quote }}
+  DATABASE_BACKEND: {{ .Values.database.backend | quote }}
+  {{- if eq .Values.database.backend "postgres" }}
+  DATABASE_SSL: {{ .Values.database.ssl | quote }}
+  DATABASE_POOL_MAX: {{ .Values.database.poolMax | quote }}
+  {{- else }}
+  DATABASE_PATH: {{ .Values.database.sqlitePath | quote }}
+  {{- end }}
+  STORAGE_BACKEND: {{ .Values.storage.backend | quote }}
+  {{- if eq .Values.storage.backend "s3" }}
+  S3_BUCKET: {{ .Values.storage.s3.bucket | quote }}
+  S3_REGION: {{ .Values.storage.s3.region | quote }}
+  {{- if .Values.storage.s3.endpoint }}
+  S3_ENDPOINT: {{ .Values.storage.s3.endpoint | quote }}
+  {{- end }}
+  S3_FORCE_PATH_STYLE: {{ .Values.storage.s3.forcePathStyle | quote }}
+  {{- if .Values.storage.s3.prefix }}
+  S3_PREFIX: {{ .Values.storage.s3.prefix | quote }}
+  {{- end }}
+  {{- else }}
+  STORAGE_DIR: {{ .Values.storage.filesystemDir | quote }}
+  {{- end }}
+  RATE_LIMIT_MAX: {{ .Values.config.rateLimitMax | quote }}
+  RATE_LIMIT_WINDOW_SECONDS: {{ .Values.config.rateLimitWindowSeconds | quote }}
+  OUTBOX_DRAIN_INTERVAL_SECONDS: {{ .Values.config.outboxDrainIntervalSeconds | quote }}
+  EMAIL_LOG_ONLY: {{ .Values.config.emailLogOnly | quote }}
+  {{- if .Values.config.emailFrom }}
+  EMAIL_FROM: {{ .Values.config.emailFrom | quote }}
+  {{- end }}
+  {{- if .Values.config.accessRequestNotifyEmail }}
+  ACCESS_REQUEST_NOTIFY_EMAIL: {{ .Values.config.accessRequestNotifyEmail | quote }}
+  {{- end }}
+  {{- if .Values.config.smtp.host }}
+  SMTP_HOST: {{ .Values.config.smtp.host | quote }}
+  SMTP_PORT: {{ .Values.config.smtp.port | quote }}
+  SMTP_SECURE: {{ .Values.config.smtp.secure | quote }}
+  SMTP_STARTTLS: {{ .Values.config.smtp.starttls | quote }}
+  SMTP_TLS_REJECT_UNAUTHORIZED: {{ .Values.config.smtp.tlsRejectUnauthorized | quote }}
+  {{- if .Values.config.smtp.ehloHost }}
+  SMTP_EHLO_HOST: {{ .Values.config.smtp.ehloHost | quote }}
+  {{- end }}
+  {{- end }}
+  {{- if .Values.config.authProxy.header }}
+  AUTH_PROXY_HEADER: {{ .Values.config.authProxy.header | quote }}
+  {{- end }}
+  {{- if .Values.config.authProxy.secretHeader }}
+  AUTH_PROXY_SECRET_HEADER: {{ .Values.config.authProxy.secretHeader | quote }}
+  {{- end }}
+  {{- if .Values.config.cloudflareAccess.teamDomain }}
+  ACCESS_TEAM_DOMAIN: {{ .Values.config.cloudflareAccess.teamDomain | quote }}
+  {{- end }}
+  {{- if .Values.config.cloudflareAccess.aud }}
+  ACCESS_AUD: {{ .Values.config.cloudflareAccess.aud | quote }}
+  {{- end }}
+  {{- if .Values.config.ai.baseUrl }}
+  AI_BASE_URL: {{ .Values.config.ai.baseUrl | quote }}
+  AI_MODEL: {{ .Values.config.ai.model | quote }}
+  {{- end }}
+  {{- if .Values.config.turnstile.siteKey }}
+  TURNSTILE_SITE_KEY: {{ .Values.config.turnstile.siteKey | quote }}
+  {{- end }}
