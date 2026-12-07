@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Canonical contract for coverage-ledger.json tracking every repository, system, vendor, and dependency ecosystem in scope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "units"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "generated_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit_id",
+          "kind",
+          "area",
+          "name",
+          "status"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,95}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "repository",
+              "system",
+              "vendor",
+              "dependency"
+            ]
+          },
+          "area": {
+            "type": "string",
+            "enum": [
+              "product",
+              "build_and_release",
+              "cloud_infrastructure",
+              "corporate_systems",
+              "vendors"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "audited",
+              "partial",
+              "blocked",
+              "out_of_scope"
+            ]
+          },
+          "evidence_level": {
+            "type": "string",
+            "enum": [
+              "live",
+              "code",
+              "stated",
+              "none"
+            ]
+          },
+          "modules_examined": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Required whenever status is partial, blocked, or out_of_scope."
+          },
+          "owner": {
+            "type": "string"
+          },
+          "findings_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

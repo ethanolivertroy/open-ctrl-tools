@@ -1,0 +1,323 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:57734962-26a7-4e35-8d71-584c0ceab9ac",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-04T00:00:00Z",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "open-ctrl-tools/post-quantum-crypto",
+          "version": "0.1.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "ledger-api-sample"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:repo:ledger-api:key_exchange:tls-nginx-x25519",
+      "name": "X25519 / ECDHE P-256",
+      "description": "Public nginx HTTPS listener restricts TLS key exchange to classical X25519 and P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "cryptoFunctions": [
+            "keyderive",
+            "encapsulate"
+          ],
+          "parameterSetIdentifier": "X25519:prime256v1",
+          "curve": "secp256r1",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "1.3.101.110"
+      },
+      "properties": [
+        {
+          "name": "pqc:fingerprint",
+          "value": "repo:ledger-api:key_exchange:tls-nginx-x25519"
+        },
+        {
+          "name": "pqc:scope_kind",
+          "value": "repository"
+        },
+        {
+          "name": "pqc:scope_name",
+          "value": "ledger-api-sample"
+        },
+        {
+          "name": "pqc:unit",
+          "value": "repo:ledger-api"
+        },
+        {
+          "name": "pqc:quantum_status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "pqc:evidence_level",
+          "value": "code"
+        },
+        {
+          "name": "pqc:severity",
+          "value": "high"
+        },
+        {
+          "name": "pqc:blast_radius",
+          "value": "single_system"
+        },
+        {
+          "name": "pqc:hndl",
+          "value": "yes"
+        },
+        {
+          "name": "pqc:migration_target",
+          "value": "X25519MLKEM768 (TLS 1.3 hybrid ML-KEM-768 + X25519)"
+        },
+        {
+          "name": "pqc:nist_800_53",
+          "value": "CM-6, SC-12, SC-13, SC-23, SC-8"
+        },
+        {
+          "name": "pqc:nist_csf",
+          "value": "ID.RA-01, PR.DS-02"
+        },
+        {
+          "name": "pqc:fips_standards",
+          "value": "FIPS 203 (ML-KEM)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:repo:ledger-api:encryption_at_rest:rsa-2048-export-envelope",
+      "name": "RSA-OAEP-256",
+      "description": "7-year customer compliance exports wrapped with RSA-2048 OAEP and AWS KMS RSA_2048",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "cryptoFunctions": [
+            "encrypt",
+            "decrypt"
+          ],
+          "parameterSetIdentifier": "modulusLength=2048, SHA-256",
+          "padding": "oaep",
+          "classicalSecurityLevel": 112,
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "1.2.840.113549.1.1.1"
+      },
+      "properties": [
+        {
+          "name": "pqc:fingerprint",
+          "value": "repo:ledger-api:encryption_at_rest:rsa-2048-export-envelope"
+        },
+        {
+          "name": "pqc:scope_kind",
+          "value": "repository"
+        },
+        {
+          "name": "pqc:scope_name",
+          "value": "ledger-api-sample"
+        },
+        {
+          "name": "pqc:unit",
+          "value": "repo:ledger-api"
+        },
+        {
+          "name": "pqc:quantum_status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "pqc:evidence_level",
+          "value": "code"
+        },
+        {
+          "name": "pqc:severity",
+          "value": "high"
+        },
+        {
+          "name": "pqc:blast_radius",
+          "value": "single_system"
+        },
+        {
+          "name": "pqc:hndl",
+          "value": "yes"
+        },
+        {
+          "name": "pqc:migration_target",
+          "value": "AES-256-GCM symmetric AWS KMS key wrapping (or ML-KEM-768 hybrid KEM for external recipients)"
+        },
+        {
+          "name": "pqc:nist_800_53",
+          "value": "CM-6, SC-12, SC-13, SC-28"
+        },
+        {
+          "name": "pqc:nist_csf",
+          "value": "ID.RA-01, PR.DS-01"
+        },
+        {
+          "name": "pqc:fips_standards",
+          "value": "FIPS 203 (ML-KEM)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:repo:ledger-api:ssh-kex:classical",
+      "name": "curve25519-sha256",
+      "description": "SSH daemon configuration restricts KexAlgorithms to classical curve25519 and nistp256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "cryptoFunctions": [
+            "keyderive",
+            "encapsulate"
+          ],
+          "parameterSetIdentifier": "curve25519-sha256,ecdh-sha2-nistp256",
+          "curve": "curve25519",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "2.16.840.1.101.3.4.2.1"
+      },
+      "properties": [
+        {
+          "name": "pqc:fingerprint",
+          "value": "repo:ledger-api:ssh-kex:classical"
+        },
+        {
+          "name": "pqc:scope_kind",
+          "value": "repository"
+        },
+        {
+          "name": "pqc:scope_name",
+          "value": "ledger-api-sample"
+        },
+        {
+          "name": "pqc:unit",
+          "value": "repo:ledger-api"
+        },
+        {
+          "name": "pqc:quantum_status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "pqc:evidence_level",
+          "value": "code"
+        },
+        {
+          "name": "pqc:severity",
+          "value": "medium"
+        },
+        {
+          "name": "pqc:blast_radius",
+          "value": "single_system"
+        },
+        {
+          "name": "pqc:hndl",
+          "value": "yes"
+        },
+        {
+          "name": "pqc:migration_target",
+          "value": "mlkem768x25519-sha256 (OpenSSH 9.9+ hybrid ML-KEM-768 + X25519)"
+        },
+        {
+          "name": "pqc:nist_800_53",
+          "value": "CM-6, SC-12, SC-13, SC-23, SC-8"
+        },
+        {
+          "name": "pqc:nist_csf",
+          "value": "ID.RA-01, PR.DS-02"
+        },
+        {
+          "name": "pqc:fips_standards",
+          "value": "FIPS 203 (ML-KEM)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto:repo:ledger-api:signature:jwt-rs256-session",
+      "name": "RS256 (RSASSA-PKCS1-v1_5 SHA-256)",
+      "description": "15-minute session JWTs signed and verified with hard-coded RS256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "cryptoFunctions": [
+            "sign",
+            "verify"
+          ],
+          "parameterSetIdentifier": "RS256, 15m TTL",
+          "padding": "pkcs1v15",
+          "nistQuantumSecurityLevel": 0
+        },
+        "oid": "2.16.840.1.101.3.4.2.1"
+      },
+      "properties": [
+        {
+          "name": "pqc:fingerprint",
+          "value": "repo:ledger-api:signature:jwt-rs256-session"
+        },
+        {
+          "name": "pqc:scope_kind",
+          "value": "repository"
+        },
+        {
+          "name": "pqc:scope_name",
+          "value": "ledger-api-sample"
+        },
+        {
+          "name": "pqc:unit",
+          "value": "repo:ledger-api"
+        },
+        {
+          "name": "pqc:quantum_status",
+          "value": "vulnerable"
+        },
+        {
+          "name": "pqc:evidence_level",
+          "value": "code"
+        },
+        {
+          "name": "pqc:severity",
+          "value": "low"
+        },
+        {
+          "name": "pqc:blast_radius",
+          "value": "single_system"
+        },
+        {
+          "name": "pqc:hndl",
+          "value": "not_applicable"
+        },
+        {
+          "name": "pqc:migration_target",
+          "value": "ML-DSA-65 (IETF JOSE PQC) or HMAC-SHA-256/384 for first-party internal sessions"
+        },
+        {
+          "name": "pqc:nist_800_53",
+          "value": "CM-6, IA-5, SC-12, SC-13, SI-7"
+        },
+        {
+          "name": "pqc:nist_csf",
+          "value": "ID.RA-01, PR.AA-01, PR.DS-02"
+        },
+        {
+          "name": "pqc:fips_standards",
+          "value": "FIPS 204 (ML-DSA), FIPS 205 (SLH-DSA)"
+        }
+      ]
+    }
+  ]
+}

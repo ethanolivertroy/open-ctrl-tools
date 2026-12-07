@@ -1,0 +1,122 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { scanDirectory, formatMarkdownReport } = require(
+  '../skills/post-quantum-crypto/scripts/scan-crypto.cjs',
+);
+
+const SAMPLE_TARGET = path.resolve(__dirname, '..', 'examples', 'sample-target');
+
+test('scanDirectory detects classical crypto across sample-target code, configs, IaC, and dependencies', () => {
+  const res = scanDirectory(SAMPLE_TARGET);
+  assert.ok(res.files_scanned >= 7);
+  assert.ok(res.total_hits >= 15);
+
+  const hitFiles = new Set(res.hits.map((h) => h.file));
+  assert.ok(hitFiles.has('src/auth/tokens.js'));
+  assert.ok(hitFiles.has('src/exports/envelope.js'));
+  assert.ok(hitFiles.has('deploy/nginx.conf'));
+  assert.ok(hitFiles.has('deploy/sshd_config'));
+  assert.ok(hitFiles.has('infra/kms.tf'));
+
+  const depNames = new Set(res.dependencies.map((d) => `${d.ecosystem}:${d.package}`));
+  assert.ok(depNames.has('npm:jsonwebtoken'));
+  assert.ok(depNames.has('npm:@aws-sdk/client-kms'));
+
+  const md = formatMarkdownReport(res);
+  assert.match(md, /Ownership Map Candidates/);
+  assert.match(md, /`deploy`/);
+  assert.match(md, /`jsonwebtoken`/);
+});
+
+test('scanDirectory skips test directories by default, includes them with includeTests, and redacts PEM private key headers', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-scan-test-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'tests'), { recursive: true });
+
+    const pemHeader = `${'-----'}BEGIN RSA PRIVATE KEY${'-----'}`;
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'tls.go'),
+      [
+        'package main',
+        'var cfg = tls.Config{CurvePreferences: []tls.CurveID{tls.X25519MLKEM768}}',
+        `// ${pemHeader}`,
+      ].join('\n'),
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'go.mod'),
+      'module example.com/demo\n\nrequire golang.org/x/crypto v0.31.0\n',
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'tests', 'fixture.js'),
+      "const alg = 'RS256';\n",
+    );
+
+    const defaultRes = scanDirectory(tmpDir);
+    assert.ok(defaultRes.hits.some((h) => h.category === 'pqc-and-hybrid-present'));
+    assert.ok(defaultRes.dependencies.some((d) => d.ecosystem === 'go' && d.package === 'golang.org/x/crypto'));
+    assert.ok(!defaultRes.hits.some((h) => h.file.startsWith('tests/')));
+
+    const pemHit = defaultRes.hits.find((h) => h.category === 'pki-x509-saml-pgp-signing');
+    assert.ok(pemHit, 'Should detect PEM header category');
+    assert.equal(pemHit.snippet, '[PEM PRIVATE KEY HEADER DETECTED — CONTENT OMITTED]');
+
+    const withTestsRes = scanDirectory(tmpDir, { includeTests: true });
+    assert.ok(withTestsRes.hits.some((h) => h.file === 'tests/fixture.js'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+
+test('scanDirectory detects applied classical flaws, pre-standard PQC drafts, runtime version pins, and .NET dependencies', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-scan-v2-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpDir, 'src', 'crypto.js'),
+      [
+        "const cipher = crypto.createCipheriv('aes-256-ecb', key, null);",
+        "const iv = Buffer.alloc(12, 0);",
+        "const hash = crypto.createHash('md5').update(x).digest('hex');",
+        "const token = Math.random().toString(36);",
+        "const group = 'X25519Kyber768Draft00';",
+        "const kdf = crypto.pbkdf2Sync(pw, salt, 1000, 32, 'sha1');",
+      ].join('\n'),
+    );
+    fs.writeFileSync(path.join(tmpDir, 'go.mod'), 'module demo\n\ngo 1.24.2\n');
+    fs.writeFileSync(path.join(tmpDir, 'Dockerfile'), 'FROM node:22-alpine\n');
+    fs.writeFileSync(
+      path.join(tmpDir, 'App.csproj'),
+      '<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><PackageReference Include="BouncyCastle.Cryptography" Version="2.5.1" /></ItemGroup></Project>\n',
+    );
+
+    const res = scanDirectory(tmpDir);
+    const cats = new Set(res.hits.map((h) => h.category));
+    assert.ok(cats.has('broken-or-weak-symmetric'));
+    assert.ok(cats.has('kdf-and-password-hashing'));
+    assert.ok(cats.has('pre-standard-pqc-drafts'));
+
+    const goPin = res.runtime_pins.find((p) => p.runtime === 'go');
+    assert.equal(goPin.status, 'ready');
+
+    const nodePin = res.runtime_pins.find((p) => p.runtime === 'node');
+    assert.equal(nodePin.status, 'upgrade_recommended');
+
+    const dotnetPin = res.runtime_pins.find((p) => p.runtime === 'dotnet');
+    assert.equal(dotnetPin.status, 'ready');
+
+    assert.ok(res.dependencies.some((d) => d.ecosystem === 'dotnet' && d.package === 'BouncyCastle.Cryptography'));
+
+    const md = formatMarkdownReport(res);
+    assert.match(md, /Runtime Version Pins & PQC Readiness/);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

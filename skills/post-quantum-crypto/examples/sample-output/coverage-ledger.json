@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-04T00:00:00Z",
+  "units": [
+    {
+      "unit_id": "repo:ledger-api",
+      "kind": "repository",
+      "area": "product",
+      "name": "ledger-api-sample",
+      "status": "audited",
+      "evidence_level": "code",
+      "modules_examined": [
+        "src/auth",
+        "src/exports",
+        "deploy",
+        "infra",
+        "package.json"
+      ],
+      "findings_count": 5
+    },
+    {
+      "unit_id": "system:corporate-idp",
+      "kind": "system",
+      "area": "corporate_systems",
+      "name": "Corporate Identity Provider",
+      "status": "out_of_scope",
+      "evidence_level": "none",
+      "reason": "Synthetic sample covers only the ledger-api repository."
+    },
+    {
+      "unit_id": "vendor:external-edge-cdn",
+      "kind": "vendor",
+      "area": "vendors",
+      "name": "External Edge CDN",
+      "status": "blocked",
+      "evidence_level": "none",
+      "reason": "No live domain or vendor documentation provided in the synthetic fixture."
+    }
+  ]
+}
