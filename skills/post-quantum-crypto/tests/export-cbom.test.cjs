@@ -151,4 +151,6 @@ test('buildCbom classifies hybrid signature assets with primitive signature rath
   const algProps = cbom.components[0].cryptoProperties.algorithmProperties;
   assert.equal(algProps.primitive, 'signature');
   assert.deepEqual(algProps.cryptoFunctions, ['sign', 'verify']);
+  assert.equal(cbom.components[0].cryptoProperties.oid, undefined);
+  assert.equal(lookupOid({ family: 'hybrid', algorithm: 'ML-KEM-768 + X25519', function: 'key_exchange' }), undefined);
 });

@@ -227,3 +227,35 @@ test('scanDirectory does not exclude production Python files containing test_ mi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('scanDirectory redacts URL credentials and sensitive query params in dependency manifests', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pqc-scan-dep-url-'));
+  try {
+    const depToken = 'example-not-a-real-registry-token';
+    const querySecret = 'example-not-a-real-query-secret';
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({
+        name: 'demo',
+        dependencies: {
+          jsonwebtoken: `https://audit-user:${depToken}@registry.example.invalid/jsonwebtoken.tgz?token=${querySecret}&v=9`,
+          jose: `git+https://${depToken}@git.example.invalid/org/jose.git#main`,
+        },
+      }),
+    );
+
+    const res = scanDirectory(tmpDir);
+    const md = formatMarkdownReport(res);
+    assert.ok(!JSON.stringify(res).includes(depToken), 'Registry userinfo token must be redacted in JSON output');
+    assert.ok(!JSON.stringify(res).includes(querySecret), 'Query token must be redacted in JSON output');
+    assert.ok(!md.includes(depToken), 'Registry userinfo token must be redacted in Markdown output');
+    assert.ok(!md.includes(querySecret), 'Query token must be redacted in Markdown output');
+
+    const jwtDep = res.dependencies.find((d) => d.package === 'jsonwebtoken');
+    assert.equal(jwtDep.version, 'https://[REDACTED]@registry.example.invalid/jsonwebtoken.tgz?token=[REDACTED]&v=9');
+    const joseDep = res.dependencies.find((d) => d.package === 'jose');
+    assert.equal(joseDep.version, 'git+https://[REDACTED]@git.example.invalid/org/jose.git#main');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

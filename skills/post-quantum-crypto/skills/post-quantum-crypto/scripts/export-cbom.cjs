@@ -197,6 +197,10 @@ function lookupOid(asset) {
   if (asset.oid) return asset.oid;
   const alg = String(asset.algorithm || '');
   const upper = alg.toUpperCase();
+  // Do not assign a single constituent algorithm's OID to a hybrid or composite asset
+  if (asset.family === 'hybrid' || /\b(?:composite|hybrid)\b|\+/i.test(alg)) {
+    return undefined;
+  }
   for (const [pattern, oid, rule] of OID_TABLE) {
     if (rule) {
       if (rule.exclude && rule.exclude.test(alg)) continue;

@@ -228,6 +228,17 @@ function walkFiles(rootDir, options, relBase = '', acc = []) {
   return acc;
 }
 
+const SENSITIVE_QUERY_PARAM_RE =
+  /(^|[?&])((?:access_?token|auth(?:_?token)?|token|password|passwd|secret|api_?key|key|sig(?:nature)?|credential|private_?token|x-amz-(?:security-token|signature|credential)))=([^&#]*)/gi;
+
+function sanitizeDependencySpec(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return text;
+  let sanitized = text.replace(/([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, '$1[REDACTED]@');
+  sanitized = sanitized.replace(SENSITIVE_QUERY_PARAM_RE, '$1$2=[REDACTED]');
+  return sanitized;
+}
+
 function detectDependencyManifest(relPath, content, indicators) {
   const base = path.basename(relPath);
   const matches = [];
@@ -243,7 +254,7 @@ function detectDependencyManifest(relPath, content, indicators) {
       };
       for (const dep of indicators.npm || []) {
         if (Object.prototype.hasOwnProperty.call(allDeps, dep)) {
-          matches.push({ ecosystem: 'npm', package: dep, version: String(allDeps[dep]), file: relPath });
+          matches.push({ ecosystem: 'npm', package: dep, version: sanitizeDependencySpec(allDeps[dep]), file: relPath });
         }
       }
     } catch {
@@ -254,21 +265,21 @@ function detectDependencyManifest(relPath, content, indicators) {
       const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const re = new RegExp(`^\\s*(?:require\\s+)?(${escaped}(?:/v\\d+)?)\\s+(\\S+)`, 'm');
       const m = content.match(re);
-      if (m) matches.push({ ecosystem: 'go', package: m[1], version: m[2], file: relPath });
+      if (m) matches.push({ ecosystem: 'go', package: m[1], version: sanitizeDependencySpec(m[2]), file: relPath });
     }
   } else if (base === 'requirements.txt' || base === 'pyproject.toml') {
     for (const dep of indicators.python || []) {
       const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const re = new RegExp(`(?:^|["'\\s])${escaped}(?:\\s*([=<>!~][^\\s"',;#\\]]*))?`, 'im');
+      const re = new RegExp(`(?:^|["'\\s])${escaped}(?:\\s*@\\s*([^\\s"',;#\\]]+)|\\s*([=<>!~][^\\s"',;#\\]]*))?`, 'im');
       const m = content.match(re);
-      if (m) matches.push({ ecosystem: 'python', package: dep, version: (m[1] || 'unspecified').trim(), file: relPath });
+      if (m) matches.push({ ecosystem: 'python', package: dep, version: sanitizeDependencySpec(m[1] || m[2] || 'unspecified'), file: relPath });
     }
   } else if (base === 'Cargo.toml') {
     for (const dep of indicators.rust || []) {
       const escaped = dep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const re = new RegExp(`^\\s*${escaped}\\s*=\\s*(?:"([^"]+)"|\\{[^}]*version\\s*=\\s*"([^"]+)")`, 'm');
       const m = content.match(re);
-      if (m) matches.push({ ecosystem: 'rust', package: dep, version: m[1] || m[2] || 'unspecified', file: relPath });
+      if (m) matches.push({ ecosystem: 'rust', package: dep, version: sanitizeDependencySpec(m[1] || m[2] || 'unspecified'), file: relPath });
     }
   } else if (base === 'pom.xml' || base === 'build.gradle' || base === 'build.gradle.kts') {
     for (const dep of indicators.java || []) {
@@ -282,7 +293,7 @@ function detectDependencyManifest(relPath, content, indicators) {
       const re = new RegExp(`Include="${escaped}"[^>]*Version="([^"]+)"`, 'i');
       const m = content.match(re);
       if (m) {
-        matches.push({ ecosystem: 'dotnet', package: dep, version: m[1], file: relPath });
+        matches.push({ ecosystem: 'dotnet', package: dep, version: sanitizeDependencySpec(m[1]), file: relPath });
       } else if (content.includes(dep)) {
         matches.push({ ecosystem: 'dotnet', package: dep, version: 'see manifest', file: relPath });
       }
