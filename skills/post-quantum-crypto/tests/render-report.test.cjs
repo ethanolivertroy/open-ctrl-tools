@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const { readJsonFile } = require('../skills/post-quantum-crypto/scripts/pqc-lib.cjs');
 const { renderAllReports } = require('../skills/post-quantum-crypto/scripts/render-report.cjs');
+const { validateFindings } = require('../skills/post-quantum-crypto/scripts/validate-findings.cjs');
 
 const SAMPLE_OUTPUT = path.resolve(__dirname, '..', 'examples', 'sample-output');
 
@@ -39,12 +40,11 @@ test('renderAllReports excludes remediated and accepted_risk findings from pendi
 
   const updated = structuredClone(findings);
   updated[0].remediation_status = 'remediated';
-  updated[0].remediation_evidence = {
-    pr_url: 'https://github.com/example/repo/pull/42',
-    commit_sha: 'abcdef1234567',
-    verified_at: '2026-12-06T00:00:00Z',
-    notes: 'Enabled X25519MLKEM768 and verified handshake.',
-  };
+  updated[0].remediation_evidence =
+    'Merged https://github.com/example/repo/pull/42 (commit abcdef1234567); verified X25519MLKEM768 handshake on 2026-12-06.';
+
+  const validation = validateFindings(updated, { ledger });
+  assert.equal(validation.valid, true, validation.errors.join('\n'));
 
   const rendered = renderAllReports(updated, ledger, metadata);
   const plan = rendered['REMEDIATION-PLAN.md'];

@@ -181,13 +181,9 @@ function renderRemediationPlanMd(findings, metadata = {}) {
   if (completed.length > 0) {
     lines.push('## Completed & Accepted Items', '');
     for (const rec of completed) {
-      const ev = rec.remediation_evidence || {};
-      const details = [];
-      if (ev.pr_url) details.push(`PR: ${ev.pr_url}`);
-      if (ev.commit_sha) details.push(`commit: \`${ev.commit_sha}\``);
-      if (ev.verified_at) details.push(`verified: ${ev.verified_at}`);
-      if (ev.notes) details.push(ev.notes);
-      const suffix = details.length > 0 ? ` — ${details.join('; ')}` : '';
+      const evidenceText =
+        typeof rec.remediation_evidence === 'string' ? rec.remediation_evidence.trim() : '';
+      const suffix = evidenceText ? ` — ${evidenceText}` : '';
       lines.push(`- \`${rec.fingerprint}\` (\`${rec.remediation_status}\`): ${rec.title}${suffix}`);
     }
     lines.push('');
