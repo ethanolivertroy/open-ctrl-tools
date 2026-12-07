@@ -143,10 +143,10 @@ function detectPadding(asset) {
 
 function detectCurve(asset) {
   const text = `${asset.algorithm || ''} ${asset.parameters || ''}`;
-  if (/\b(?:P-?256|secp256r1|prime256v1)\b/i.test(text)) return 'secp256r1';
-  if (/\b(?:P-?384|secp384r1)\b/i.test(text)) return 'secp384r1';
-  if (/\b(?:P-?521|secp521r1)\b/i.test(text)) return 'secp521r1';
-  if (/\bsecp256k1\b/i.test(text)) return 'secp256k1';
+  if (/\b(?:secp256k1|ES256K)\b/i.test(text)) return 'secp256k1';
+  if (/\b(?:P-?256|secp256r1|prime256v1|ES256)\b/i.test(text)) return 'secp256r1';
+  if (/\b(?:P-?384|secp384r1|ES384)\b/i.test(text)) return 'secp384r1';
+  if (/\b(?:P-?521|secp521r1|ES512)\b/i.test(text)) return 'secp521r1';
   if (/\b(?:X25519|Ed25519|curve25519)\b/i.test(text)) return 'curve25519';
   if (/\b(?:X448|Ed448|curve448)\b/i.test(text)) return 'curve448';
   return undefined;
@@ -206,9 +206,13 @@ function lookupOid(asset) {
   }
   if (upper.includes('X25519') && !upper.includes('MLKEM') && !upper.includes('WING')) return '1.3.101.110';
   if (asset.family === 'RSA') return '1.2.840.113549.1.1.1';
-  if ((asset.family === 'ECDSA' || asset.family === 'ECDH') && asset.key_bits === 256) return '1.2.840.10045.3.1.7';
-  if ((asset.family === 'ECDSA' || asset.family === 'ECDH') && asset.key_bits === 384) return '1.3.132.0.34';
-  if ((asset.family === 'ECDSA' || asset.family === 'ECDH') && asset.key_bits === 521) return '1.3.132.0.35';
+  if (asset.family === 'ECDSA' || asset.family === 'ECDH') {
+    const curve = detectCurve(asset);
+    if (curve === 'secp256r1') return '1.2.840.10045.3.1.7';
+    if (curve === 'secp384r1') return '1.3.132.0.34';
+    if (curve === 'secp521r1') return '1.3.132.0.35';
+    if (curve === 'secp256k1') return '1.3.132.0.10';
+  }
   return undefined;
 }
 

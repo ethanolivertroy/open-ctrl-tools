@@ -115,4 +115,11 @@ test('lookupOid resolves HMAC OIDs before hashes and avoids assigning hash OIDs 
   assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-128-GCM-SIV', function: 'symmetric_encryption' }), undefined);
   assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-192-GCM-SIV', function: 'symmetric_encryption' }), undefined);
   assert.equal(lookupOid({ family: 'symmetric', algorithm: 'AES-256-GCM-SIV', function: 'symmetric_encryption' }), undefined);
+
+  assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA secp256k1', key_bits: 256 }), '1.3.132.0.10');
+  assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ES256K', key_bits: 256 }), '1.3.132.0.10');
+  assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA P-256', key_bits: 256 }), '1.2.840.10045.3.1.7');
+  assert.equal(lookupOid({ family: 'ECDH', algorithm: 'ECDH', parameters: 'secp384r1', key_bits: 384 }), '1.3.132.0.34');
+  assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA', key_bits: 256 }), undefined);
+  assert.equal(lookupOid({ family: 'ECDSA', algorithm: 'ECDSA brainpoolP256r1', key_bits: 256 }), undefined);
 });
