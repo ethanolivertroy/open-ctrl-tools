@@ -1,0 +1,50 @@
+{{- if and .Values.outboxCronJob.enabled (ne .Values.database.backend "sqlite") }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "trust-me-bro-center.fullname" . }}-outbox
+  labels:
+    {{- include "trust-me-bro-center.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.outboxCronJob.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.outboxCronJob.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.outboxCronJob.failedJobsHistoryLimit }}
+  jobTemplate:
+    spec:
+      template:
+        metadata:
+          labels:
+            {{- include "trust-me-bro-center.selectorLabels" . | nindent 12 }}
+        spec:
+          restartPolicy: OnFailure
+          serviceAccountName: {{ include "trust-me-bro-center.serviceAccountName" . }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          containers:
+            - name: drain-outbox
+              image: {{ include "trust-me-bro-center.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["--drain-outbox"]
+              envFrom:
+                - configMapRef:
+                    name: {{ include "trust-me-bro-center.fullname" . }}
+                {{- if .Values.existingSecret }}
+                - secretRef:
+                    name: {{ .Values.existingSecret }}
+                {{- end }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              resources:
+                {{- toYaml .Values.resources | nindent 16 }}
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: tmp
+              emptyDir: {}
+{{- end }}

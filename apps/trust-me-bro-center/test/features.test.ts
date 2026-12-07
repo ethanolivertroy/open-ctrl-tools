@@ -284,13 +284,14 @@ describe('viewers', () => {
     expect(emailSender.sent[0]?.bodyText).toContain('confidentiality agreement');
     expect((await handler(adminRequest('/api/admin/viewers', { email: 'v@example.com', name: 'V', companyName: 'Co', isNdaRequired: false, accessLevel: 'FULL_ACCESS' }))).status).toBe(409);
 
-    const locked = await read<{ documents: Array<{ accessible: boolean }> }>(await handler(new Request('https://trust.example/api/viewer/test-token-1')));
+    const locked = await read<{ documents: Array<{ accessible: boolean }>; viewer: { nda: { text: string; sha256: string } } }>(await handler(new Request('https://trust.example/api/viewer/test-token-1')));
     expect(locked.documents[0]?.accessible).toBe(false);
+    expect(locked.viewer.nda.text).toContain('confidential');
     const blocked = await handler(new Request('https://trust.example/api/viewer/test-token-1/documents/gated'));
     expect(blocked.status).toBe(403);
     expect(await read(blocked)).toMatchObject({ ndaRequired: true });
 
-    const accepted = await handler(new Request('https://trust.example/api/viewer/test-token-1/nda', { method: 'POST' }));
+    const accepted = await handler(jsonRequest('/api/viewer/test-token-1/nda', { ndaSha256: locked.viewer.nda.sha256, signerName: 'Vee Viewer' }));
     expect(await read(accepted)).toEqual({ ok: true, ndaAcceptedAt: '2026-08-30T12:00:00.000Z' });
     expect((await handler(new Request('https://trust.example/api/viewer/test-token-1/documents/gated'))).status).toBe(302);
     expect(repository.audits).toContain('viewer.nda_accepted');

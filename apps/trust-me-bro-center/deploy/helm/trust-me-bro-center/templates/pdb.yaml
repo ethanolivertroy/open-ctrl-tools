@@ -1,0 +1,13 @@
+{{- if and .Values.podDisruptionBudget.enabled (ne .Values.database.backend "sqlite") }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "trust-me-bro-center.fullname" . }}
+  labels:
+    {{- include "trust-me-bro-center.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "trust-me-bro-center.selectorLabels" . | nindent 6 }}
+{{- end }}

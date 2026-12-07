@@ -11,7 +11,9 @@ Features that were considered and set aside for now. None of them is promised. E
 ## Viewers
 
 - **Resend an access link.** Rotate a viewer's token and email the new link without removing and re-adding them.
-- **Viewer activity.** Record page views, resource views and downloads, and video plays per viewer, with an admin panel and filters. Useful for telling a sales team which prospect opened what. Deliberately absent so far because the page should not feel like it tracks the reader.
+- **Viewer activity.** Record page views, resource views, and video plays per viewer, with an admin panel and filters. Useful for telling a sales team which prospect opened what. Deliberately absent so far because the page should not feel like it tracks the reader. Gated downloads are the exception: each one is audit-logged with the reference printed on the watermarked file.
+- **NDA re-acceptance.** Ask viewers who already signed to sign again when the agreement text changes. Today a change applies only to viewers who have not signed yet.
+- **Subprocessor removal notices.** Email subscribers when a subprocessor is archived. Today only new appointments send a notice.
 
 ## Access requests
 

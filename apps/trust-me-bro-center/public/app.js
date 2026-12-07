@@ -496,6 +496,7 @@ function renderOverviewSubprocessors(items) {
             nameNode,
             item.purpose ? element('span', { className: 'kumo-record-role', text: ` • ${item.purpose}` }) : null
           ]),
+          upcomingNotice(item),
           element('span', { className: 'kumo-record-location', text: item.location || '' })
         ])
       ])
@@ -752,6 +753,15 @@ function renderFaqs(items, categories) {
   applySearch('faq');
 }
 
+// An announced subprocessor that is not processing data yet, with the dates a
+// customer needs to raise an objection under their agreement.
+function upcomingNotice(item) {
+  if (item.status !== 'UPCOMING') return null;
+  const parts = [`Effective ${item.effectiveDate}`];
+  if (item.objectionDeadline) parts.push(`objections by ${item.objectionDeadline}`);
+  return element('span', { className: 'kumo-badge kumo-badge-warning', text: `Upcoming · ${parts.join(', ')}` });
+}
+
 function renderSubprocessors(items) {
   const root = $('#subprocessor-list');
   root.replaceChildren();
@@ -779,6 +789,7 @@ function renderSubprocessors(items) {
       element('div', { className: 'kumo-record-body' }, [
         element('div', { className: 'kumo-record-topline' }, [
           element('h3', {}, [nameNode]),
+          upcomingNotice(item),
           element('span', { className: 'kumo-record-location', text: item.location || 'Location unpublished' })
         ]),
         element('p', {}, description)

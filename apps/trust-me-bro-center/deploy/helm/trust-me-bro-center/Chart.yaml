@@ -1,0 +1,15 @@
+apiVersion: v2
+name: trust-me-bro-center
+description: Self-hosted enterprise trust center supporting both SQLite (single-replica) and PostgreSQL + S3 (multi-replica HA).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - trust-center
+  - security
+  - compliance
+  - grc
+  - mcp
+home: https://github.com/ethanolivertroy/open-ctrl-tools/tree/main/apps/trust-me-bro-center
+sources:
+  - https://github.com/ethanolivertroy/open-ctrl-tools

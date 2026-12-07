@@ -79,8 +79,8 @@ describe("Deploy to Cloudflare package contract", () => {
       .filter((name: string) => /^\d{4}_.+\.sql$/.test(name))
       .sort();
 
-    expect(migrations).toHaveLength(10);
+    expect(migrations).toHaveLength(11);
     expect(migrations[0]).toBe("0001_initial.sql");
-    expect(migrations.at(-1)).toBe("0010_trust_center_expansion.sql");
+    expect(migrations.at(-1)).toBe("0011_notice_rules_watermark_nda.sql");
   });
 });

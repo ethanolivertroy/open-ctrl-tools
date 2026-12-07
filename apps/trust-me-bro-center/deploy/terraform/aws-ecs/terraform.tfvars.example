@@ -1,0 +1,15 @@
+name_prefix              = "acme-trust"
+aws_region               = "us-east-1"
+vpc_id                   = "vpc-0123456789abcdef0"
+public_subnet_ids        = ["subnet-pub1", "subnet-pub2"]
+private_subnet_ids       = ["subnet-priv1", "subnet-priv2"]
+container_image          = "123456789012.dkr.ecr.us-east-1.amazonaws.com/trust-me-bro-center:0.1.0"
+public_base_url          = "https://trust.acme.example"
+acm_certificate_arn      = "arn:aws:acm:us-east-1:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+admin_token_secret_arn   = "arn:aws:secretsmanager:us-east-1:123456789012:secret:trust-center/admin-token"
+s3_access_key_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:trust-center/s3-access-key"
+s3_secret_key_secret_arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:trust-center/s3-secret-key"
+email_from               = "Acme Trust Center <trust@acme.example>"
+smtp_host                = "email-smtp.us-east-1.amazonaws.com"
+smtp_user_secret_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:trust-center/ses-smtp-user"
+smtp_pass_secret_arn     = "arn:aws:secretsmanager:us-east-1:123456789012:secret:trust-center/ses-smtp-pass"

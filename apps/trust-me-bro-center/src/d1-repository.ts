@@ -4,6 +4,8 @@ import {
   NotFoundError,
   validateSite,
   type AccessRequestRecord,
+  type AccessRule,
+  type AccessRuleAction,
   type AdminState,
   type AdminTotals,
   type Category,
@@ -20,6 +22,7 @@ import {
   type DocumentRecord,
   type ImportBundle,
   type LifecycleStatus,
+  type NdaAcceptance,
   type ResourceKind,
   type SiteConfig,
   type SubscriberRecord,
@@ -99,6 +102,10 @@ function siteFromRow(row: Row): SiteConfig {
     bannerObjectKey: nullableText(row, 'banner_object_key'),
     controlVisibilityMode: (text(row, 'control_visibility_mode') || 'SHOW_ALL_WITH_STATUS') as ControlVisibilityMode,
     dataCollectedHeading: text(row, 'data_collected_heading'),
+    subprocessorNoticeDays: row.subprocessor_notice_days === undefined ? 30 : numberValue(row, 'subprocessor_notice_days'),
+    subprocessorObjectionDays: row.subprocessor_objection_days === undefined ? 15 : numberValue(row, 'subprocessor_objection_days'),
+    watermarkDocuments: row.watermark_documents === undefined ? true : boolValue(row, 'watermark_documents'),
+    ndaText: text(row, 'nda_text'),
     createdAt: text(row, 'created_at') || text(row, 'updated_at'),
     updatedAt: text(row, 'updated_at')
   };
@@ -156,6 +163,8 @@ function subprocessorFromRow(row: Row) {
     purpose: text(row, 'purpose'),
     location: text(row, 'location'),
     url: text(row, 'url'),
+    effectiveDate: nullableText(row, 'effective_date'),
+    notifiedAt: nullableText(row, 'notified_at'),
     lifecycle: lifecycleValue(row),
     sortOrder: numberValue(row, 'sort_order')
   };
@@ -267,6 +276,34 @@ function viewerFromRow(row: Row): ViewerRecord {
   };
 }
 
+function ndaAcceptanceFromRow(row: Row): NdaAcceptance {
+  return {
+    id: text(row, 'id'),
+    viewerId: text(row, 'viewer_id'),
+    email: text(row, 'email'),
+    signerName: text(row, 'signer_name'),
+    companyName: text(row, 'company_name'),
+    ndaSha256: text(row, 'nda_sha256'),
+    ipAddress: nullableText(row, 'ip_address'),
+    userAgent: nullableText(row, 'user_agent'),
+    acceptedAt: text(row, 'accepted_at')
+  };
+}
+
+function accessRuleFromRow(row: Row): AccessRule {
+  return {
+    id: text(row, 'id'),
+    domain: text(row, 'domain'),
+    action: text(row, 'action') as AccessRuleAction,
+    accessLevel: (text(row, 'access_level') || 'PARTIAL_ACCESS') as ViewerAccessLevel,
+    ndaRequired: boolValue(row, 'nda_required'),
+    expiresInDays: row.expires_in_days === null || row.expires_in_days === undefined ? null : numberValue(row, 'expires_in_days'),
+    note: text(row, 'note'),
+    createdAt: text(row, 'created_at'),
+    updatedAt: text(row, 'updated_at')
+  };
+}
+
 function conversationFromRow(row: Row): ChatbotConversation {
   return {
     id: text(row, 'id'),
@@ -309,6 +346,9 @@ const TABLES: Record<ResourceKind, string> = {
   subprocessors: 'subprocessors',
   updates: 'updates'
 };
+
+/** Tables whose rows carry a one-time `notified_at` stamp. */
+type NotifiedTable = 'updates' | 'subprocessors';
 
 const CATEGORY_TABLES: Record<CategoryKind, string> = {
   resource: 'resource_categories',
@@ -412,7 +452,7 @@ export class D1Repository implements Repository {
   }
 
   async getAdminState(): Promise<AdminState> {
-    const [state, subscribers, accessRequests, viewers, conversations, auditLog, emailOutbox, totalsRow] = await Promise.all([
+    const [state, subscribers, accessRequests, viewers, conversations, auditLog, emailOutbox, totalsRow, ndaAcceptances, accessRules] = await Promise.all([
       this.readState(false),
       this.listSubscribers(),
       // Pending first so a burst of junk cannot push undecided requests off the list.
@@ -430,7 +470,9 @@ export class D1Repository implements Repository {
           (SELECT COUNT(*) FROM subscribers WHERE status = 'active') AS active_subscribers,
           (SELECT COUNT(*) FROM access_requests) AS access_requests,
           (SELECT COUNT(*) FROM access_requests WHERE status = 'pending') AS pending_access_requests
-      `).first<Row>()
+      `).first<Row>(),
+      this.rows('SELECT * FROM nda_acceptances ORDER BY accepted_at DESC LIMIT 1000'),
+      this.listAccessRules()
     ]);
     // Full-table counts, because the lists above are capped.
     const totals: AdminTotals = {
@@ -444,6 +486,8 @@ export class D1Repository implements Repository {
       subscribers,
       accessRequests: accessRequests.map(accessRequestFromRow),
       viewers,
+      ndaAcceptances: ndaAcceptances.map(ndaAcceptanceFromRow),
+      accessRules,
       chatbotConversations: conversations.slice(0, 100),
       emailOutbox,
       totals,
@@ -461,13 +505,15 @@ export class D1Repository implements Repository {
       SET company_name = ?, title = ?, headline = ?, summary = ?, security_email = ?, location = ?, accent = ?, secondary_color = ?,
           logo_url = ?, logo_object_key = ?, favicon_object_key = ?, privacy_policy_url = ?, is_public = ?,
           banner_setting = ?, banner_start_color = ?, banner_end_color = ?, banner_object_key = ?, control_visibility_mode = ?,
-          data_collected_heading = ?, created_at = ?, updated_at = ?
+          data_collected_heading = ?, subprocessor_notice_days = ?, subprocessor_objection_days = ?, watermark_documents = ?, nda_text = ?,
+          created_at = ?, updated_at = ?
       WHERE id = 1
     `).bind(
       site.companyName, site.title, site.headline, site.summary, site.securityEmail, site.location, site.accent, site.secondaryColor,
       site.logoUrl, site.logoObjectKey, site.faviconObjectKey, site.privacyPolicyUrl, site.isPublic ? 1 : 0,
       site.bannerSetting, site.bannerStartColor, site.bannerEndColor, site.bannerObjectKey, site.controlVisibilityMode,
-      site.dataCollectedHeading, site.createdAt, site.updatedAt
+      site.dataCollectedHeading, site.subprocessorNoticeDays, site.subprocessorObjectionDays, site.watermarkDocuments ? 1 : 0, site.ndaText,
+      site.createdAt, site.updatedAt
     );
   }
 
@@ -494,8 +540,8 @@ export class D1Repository implements Repository {
           : this.db.prepare('INSERT INTO faqs (id,question,answer,category_id,lifecycle,sort_order) VALUES (?,?,?,?,?,?)').bind(...values(value, 'id', 'question', 'answer', 'categoryId', 'lifecycle', 'sortOrder'));
       case 'subprocessors':
         return update
-          ? this.db.prepare('UPDATE subprocessors SET name=?, description=?, purpose=?, location=?, url=?, sort_order=? WHERE id=?').bind(...values(value, 'name', 'description', 'purpose', 'location', 'url', 'sortOrder'), d1Value(value.id))
-          : this.db.prepare('INSERT INTO subprocessors (id,name,description,purpose,location,url,lifecycle,sort_order) VALUES (?,?,?,?,?,?,?,?)').bind(...values(value, 'id', 'name', 'description', 'purpose', 'location', 'url', 'lifecycle', 'sortOrder'));
+          ? this.db.prepare('UPDATE subprocessors SET name=?, description=?, purpose=?, location=?, url=?, effective_date=?, sort_order=? WHERE id=?').bind(...values(value, 'name', 'description', 'purpose', 'location', 'url', 'effectiveDate', 'sortOrder'), d1Value(value.id))
+          : this.db.prepare('INSERT INTO subprocessors (id,name,description,purpose,location,url,effective_date,notified_at,lifecycle,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(...values(value, 'id', 'name', 'description', 'purpose', 'location', 'url', 'effectiveDate', 'notifiedAt', 'lifecycle', 'sortOrder'));
       case 'updates':
         return update
           ? this.db.prepare('UPDATE updates SET title=?, body=?, category=?, visibility_type=?, published_at=? WHERE id=?').bind(...values(value, 'title', 'body', 'category', 'visibilityType', 'publishedAt'), d1Value(value.id))
@@ -534,7 +580,7 @@ export class D1Repository implements Repository {
       this.resourceStatement(kind, record, false),
       this.auditStatement(`${kind}.created`, { id: record.id }, actor)
     ]);
-    if (kind === 'updates') return { ...record, notifiedAt: null };
+    if (kind === 'updates' || kind === 'subprocessors') return { ...record, notifiedAt: null };
     return record;
   }
 
@@ -547,17 +593,18 @@ export class D1Repository implements Repository {
     return row ? this.resourceFromRow(kind, row) : null;
   }
 
-  private notificationStatements(updateId: string, notify: UpdateNotification, actor: string): D1PreparedStatement[] {
+  private notificationStatements(table: NotifiedTable, recordId: string, notify: UpdateNotification, actor: string): D1PreparedStatement[] {
     const statements: D1PreparedStatement[] = [];
     for (const assignment of notify.unsubscribeTokens) {
       statements.push(this.db.prepare('UPDATE subscribers SET unsubscribe_token = ? WHERE id = ? AND unsubscribe_token IS NULL')
         .bind(assignment.token, assignment.id));
     }
-    for (const email of notify.emails) statements.push(this.outboxStatement(email, notify.notifiedAt, { onlyIfUpdateUnnotified: updateId }));
+    for (const email of notify.emails) statements.push(this.outboxStatement(email, notify.notifiedAt, { table, id: recordId }));
+    const action = table === 'updates' ? 'update.notified' : 'subprocessor.notified';
     statements.push(this.db.prepare(`
       INSERT INTO audit_log (id, actor, action, detail_json, created_at)
-      SELECT ?, ?, 'update.notified', ?, ? WHERE EXISTS (SELECT 1 FROM updates WHERE id = ? AND notified_at IS NULL)
-    `).bind(crypto.randomUUID(), actor, JSON.stringify({ id: updateId, recipients: notify.emails.length }).slice(0, 8000), notify.notifiedAt, updateId));
+      SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${table} WHERE id = ? AND notified_at IS NULL)
+    `).bind(crypto.randomUUID(), actor, action, JSON.stringify({ id: recordId, recipients: notify.emails.length }).slice(0, 8000), notify.notifiedAt, recordId));
     return statements;
   }
 
@@ -568,9 +615,10 @@ export class D1Repository implements Repository {
     ];
     let stampIndex = -1;
     if (notify) {
-      statements.push(...this.notificationStatements(id, notify, actor));
+      if (kind !== 'updates' && kind !== 'subprocessors') throw new Error(`${kind} records do not carry notifications`);
+      statements.push(...this.notificationStatements(kind, id, notify, actor));
       stampIndex = statements.length;
-      statements.push(this.db.prepare('UPDATE updates SET notified_at = ? WHERE id = ? AND notified_at IS NULL')
+      statements.push(this.db.prepare(`UPDATE ${kind} SET notified_at = ? WHERE id = ? AND notified_at IS NULL`)
         .bind(notify.notifiedAt, id));
     }
     const results = await this.db.batch(statements);
@@ -1044,11 +1092,64 @@ export class D1Repository implements Repository {
     if (!changed(result)) throw new NotFoundError('Viewer not found or already removed');
   }
 
-  async acceptViewerNda(id: string, at: string): Promise<void> {
-    await this.db.batch([
-      this.db.prepare('UPDATE viewers SET nda_accepted_at = COALESCE(nda_accepted_at, ?), updated_at = ? WHERE id = ?').bind(at, at, id),
-      this.auditStatement('viewer.nda_accepted', { id }, 'viewer', { table: 'viewers', id })
+  async acceptViewerNda(acceptance: NdaAcceptance, agreementText: string): Promise<boolean> {
+    const pending = 'removed_at IS NULL AND nda_accepted_at IS NULL';
+    // Every write is guarded on the viewer not having accepted yet, so two
+    // concurrent clicks produce one acceptance row and one audit entry.
+    const results = await this.db.batch([
+      this.db.prepare('INSERT OR IGNORE INTO nda_agreements (sha256, body, created_at) VALUES (?, ?, ?)').bind(acceptance.ndaSha256, agreementText, acceptance.acceptedAt),
+      this.db.prepare(`
+        INSERT INTO nda_acceptances (id, viewer_id, email, signer_name, company_name, nda_sha256, ip_address, user_agent, accepted_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM viewers WHERE id = ? AND ${pending})
+      `).bind(acceptance.id, acceptance.viewerId, acceptance.email, acceptance.signerName, acceptance.companyName, acceptance.ndaSha256,
+        acceptance.ipAddress, acceptance.userAgent, acceptance.acceptedAt, acceptance.viewerId),
+      this.auditStatement('viewer.nda_accepted', { id: acceptance.viewerId, acceptanceId: acceptance.id, ndaSha256: acceptance.ndaSha256 }, `viewer:${acceptance.email}`,
+        { table: 'viewers', id: acceptance.viewerId, andWhere: pending }),
+      this.db.prepare(`UPDATE viewers SET nda_accepted_at = ?, updated_at = ? WHERE id = ? AND ${pending}`)
+        .bind(acceptance.acceptedAt, acceptance.acceptedAt, acceptance.viewerId)
     ]);
+    return changed(results[3]);
+  }
+
+  async listNdaAcceptances(viewerId: string): Promise<NdaAcceptance[]> {
+    return (await this.rows('SELECT * FROM nda_acceptances WHERE viewer_id = ? ORDER BY accepted_at DESC', viewerId)).map(ndaAcceptanceFromRow);
+  }
+
+  async getNdaAgreement(sha256: string): Promise<{ sha256: string; body: string; createdAt: string } | null> {
+    const row = await this.db.prepare('SELECT * FROM nda_agreements WHERE sha256 = ?').bind(sha256).first<Row>();
+    return row ? { sha256: text(row, 'sha256'), body: text(row, 'body'), createdAt: text(row, 'created_at') } : null;
+  }
+
+  async listAccessRules(): Promise<AccessRule[]> {
+    return (await this.rows('SELECT * FROM access_rules ORDER BY domain')).map(accessRuleFromRow);
+  }
+
+  async getAccessRule(id: string): Promise<AccessRule | null> {
+    const row = await this.db.prepare('SELECT * FROM access_rules WHERE id = ?').bind(id).first<Row>();
+    return row ? accessRuleFromRow(row) : null;
+  }
+
+  async saveAccessRule(rule: AccessRule, actor: string, action: string): Promise<AccessRule> {
+    const clash = await this.db.prepare('SELECT id FROM access_rules WHERE domain = ? AND id <> ?').bind(rule.domain, rule.id).first<Row>();
+    if (clash) throw new ConflictError(`A rule for ${rule.domain} already exists. Edit that rule instead.`);
+    await this.db.batch([
+      this.db.prepare(`
+        INSERT INTO access_rules (id, domain, action, access_level, nda_required, expires_in_days, note, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET domain = excluded.domain, action = excluded.action, access_level = excluded.access_level,
+          nda_required = excluded.nda_required, expires_in_days = excluded.expires_in_days, note = excluded.note, updated_at = excluded.updated_at
+      `).bind(rule.id, rule.domain, rule.action, rule.accessLevel, rule.ndaRequired ? 1 : 0, rule.expiresInDays, rule.note, rule.createdAt, rule.updatedAt),
+      this.auditStatement(action, { id: rule.id, domain: rule.domain, action: rule.action, accessLevel: rule.accessLevel }, actor)
+    ]);
+    return (await this.getAccessRule(rule.id)) ?? rule;
+  }
+
+  async deleteAccessRule(id: string, actor: string): Promise<void> {
+    const [, result] = await this.db.batch([
+      this.auditStatement('access_rule.deleted', { id }, actor, { table: 'access_rules', id }),
+      this.db.prepare('DELETE FROM access_rules WHERE id = ?').bind(id)
+    ]);
+    if (!changed(result)) throw new NotFoundError('Access rule not found');
   }
 
   async listChatbotConversations(search: string | null): Promise<ChatbotConversation[]> {
@@ -1120,7 +1221,9 @@ export class D1Repository implements Repository {
             : item;
         const normalized = normalizeResource(kind, withCategory, crypto.randomUUID(), timestamp);
         const lifecycle: LifecycleStatus = item.visible === false ? 'draft' : 'published';
-        statements.push(this.resourceStatement(kind, { ...normalized, lifecycle }, false));
+        // An imported, already-public subprocessor is not a new appointment.
+        const notifiedAt = kind === 'subprocessors' && lifecycle === 'published' ? timestamp : null;
+        statements.push(this.resourceStatement(kind, { ...normalized, lifecycle, notifiedAt }, false));
       }
     }
 
@@ -1159,14 +1262,14 @@ export class D1Repository implements Repository {
     await this.auditStatement(action, detail, actor).run();
   }
 
-  private outboxStatement(email: OutgoingEmail, createdAt: string, guard?: { onlyIfUpdateUnnotified: string }): D1PreparedStatement {
+  private outboxStatement(email: OutgoingEmail, createdAt: string, guard?: { table: NotifiedTable; id: string }): D1PreparedStatement {
     const bindings = [crypto.randomUUID(), email.to, email.subject, email.bodyText, email.template, JSON.stringify(email.headers ?? {}), createdAt];
     if (guard) {
       return this.db.prepare(`
         INSERT INTO email_outbox (id, to_email, subject, body_text, template, headers_json, status, attempts, created_at)
         SELECT ?, ?, ?, ?, ?, ?, 'pending', 0, ?
-        WHERE EXISTS (SELECT 1 FROM updates WHERE id = ? AND notified_at IS NULL)
-      `).bind(...bindings, guard.onlyIfUpdateUnnotified);
+        WHERE EXISTS (SELECT 1 FROM ${guard.table} WHERE id = ? AND notified_at IS NULL)
+      `).bind(...bindings, guard.id);
     }
     return this.db.prepare(`
       INSERT INTO email_outbox (id, to_email, subject, body_text, template, headers_json, status, attempts, created_at)

@@ -3,6 +3,11 @@ import { demoImportBundle, demoImportCounts } from './demo-content';
 import {
   canTransitionLifecycle,
   cleanText,
+  earliestEffectiveDate,
+  effectiveNdaText,
+  matchAccessRule,
+  normalizeAccessRule,
+  objectionDeadline,
   ConflictError,
   idList,
   LOCAL_LOGO_PATH,
@@ -32,6 +37,7 @@ import {
   viewerIsActive,
   viewerNdaSatisfied,
   type AccessRequestRecord,
+  type AccessRule,
   type Category,
   type CategoryKind,
   type ChatbotMessage,
@@ -40,13 +46,15 @@ import {
   type LifecycleStatus,
   type ResourceKind,
   type SiteConfig,
+  type Subprocessor,
   type UpdateRecord,
   type ViewerAccessLevel,
   type ViewerRecord
 } from './domain';
-import { accessRequestNotificationEmail, drainOutbox, subscriptionConfirmEmail, updatePublishedEmail, viewerAccessEmail, type EmailSender, type OutgoingEmail } from './email';
+import { accessRequestNotificationEmail, drainOutbox, subprocessorNoticeEmail, subscriptionConfirmEmail, updatePublishedEmail, viewerAccessEmail, type EmailSender, type OutgoingEmail } from './email';
 import { API_HEADERS, json } from './http';
-import type { Repository, UpdateNotification } from './repository';
+import type { ActiveSubscriber, Repository, UpdateNotification } from './repository';
+import { watermarkDocument, type WatermarkStamp } from './watermark';
 
 export interface AdminIdentity {
   actor: string;
@@ -157,6 +165,10 @@ export function now(services: AppServices): Date {
   return (services.now ?? (() => new Date()))();
 }
 
+export function today(services: AppServices): string {
+  return now(services).toISOString().slice(0, 10);
+}
+
 export function nextId(services: AppServices): string {
   return (services.randomId ?? (() => crypto.randomUUID()))();
 }
@@ -256,12 +268,12 @@ export async function getPublicSnapshot(ctx: ServiceContext) {
   const state = await ctx.services.repository.getPublicState();
   const protection = { turnstileSiteKey: ctx.services.turnstileSiteKey ?? null };
   if (!state.site.isPublic) return { ...privateSnapshot(state), protection };
-  return { ...publicSnapshot(state), protection };
+  return { ...publicSnapshot(state, { today: today(ctx.services) }), protection };
 }
 
 export const ADMIN_SECTIONS = [
   'site', 'certifications', 'documents', 'faqs', 'subprocessors', 'updates', 'videos', 'resourceCategories', 'faqCategories',
-  'controlCategories', 'controls', 'dataCollected', 'subscribers', 'accessRequests', 'viewers',
+  'controlCategories', 'controls', 'dataCollected', 'subscribers', 'accessRequests', 'viewers', 'ndaAcceptances', 'accessRules',
   'chatbotConversations', 'emailOutbox', 'auditLog', 'totals'
 ] as const;
 
@@ -419,8 +431,11 @@ export async function deleteRecord(ctx: ServiceContext, kind: ResourceKind, id: 
   return { ok: true, id, deleted: true };
 }
 
-async function buildUpdateNotification(ctx: ServiceContext, update: UpdateRecord, recipients: Array<{ id: string; email: string; unsubscribeToken: string | null }>): Promise<UpdateNotification> {
-  const site = await ctx.services.repository.getSiteConfig();
+function buildNotification(
+  ctx: ServiceContext,
+  recipients: ActiveSubscriber[],
+  compose: (to: string, unsubscribeUrl: string) => OutgoingEmail
+): UpdateNotification {
   const origin = baseUrl(ctx);
   const unsubscribeTokens: Array<{ id: string; token: string }> = [];
   const seen = new Set<string>();
@@ -433,20 +448,57 @@ async function buildUpdateNotification(ctx: ServiceContext, update: UpdateRecord
       unsubscribeToken = nextToken(ctx.services);
       unsubscribeTokens.push({ id: recipient.id, token: unsubscribeToken });
     }
-    emails.push(updatePublishedEmail({
-      to: recipient.email,
-      companyName: site.companyName,
-      title: update.title,
-      body: update.body,
-      siteUrl: origin,
-      unsubscribeUrl: `${origin}/unsubscribe?token=${unsubscribeToken}`
-    }));
+    emails.push(compose(recipient.email, `${origin}/unsubscribe?token=${unsubscribeToken}`));
   }
   if (emails.length > MAX_UPDATE_RECIPIENTS) throw new ValidationError(`Notifications are limited to ${MAX_UPDATE_RECIPIENTS} recipients`);
   return { emails, notifiedAt: now(ctx.services).toISOString(), unsubscribeTokens };
 }
 
-export async function setLifecycle(ctx: ServiceContext, kind: ResourceKind, id: string, lifecycle: string) {
+async function buildUpdateNotification(ctx: ServiceContext, update: UpdateRecord, recipients: ActiveSubscriber[]): Promise<UpdateNotification> {
+  const site = await ctx.services.repository.getSiteConfig();
+  const origin = baseUrl(ctx);
+  return buildNotification(ctx, recipients, (to, unsubscribeUrl) => updatePublishedEmail({
+    to,
+    companyName: site.companyName,
+    title: update.title,
+    body: update.body,
+    siteUrl: origin,
+    unsubscribeUrl
+  }));
+}
+
+/**
+ * A first publish of a subprocessor is a contractual notice: it must leave the
+ * configured notice window before the effective date, and it always stamps
+ * `notifiedAt` (even with no subscribers) because the public listing itself
+ * starts the objection window.
+ */
+async function buildSubprocessorNotice(ctx: ServiceContext, subprocessor: Subprocessor, skipNoticeWindow: boolean): Promise<UpdateNotification> {
+  const site = await ctx.services.repository.getSiteConfig();
+  const day = today(ctx.services);
+  const earliest = earliestEffectiveDate(day, site.subprocessorNoticeDays);
+  if (!skipNoticeWindow && site.subprocessorNoticeDays > 0 && (!subprocessor.effectiveDate || subprocessor.effectiveDate < earliest)) {
+    throw new ValidationError(`Set an effective date on or after ${earliest}. Your subprocessor notice window is ${site.subprocessorNoticeDays} days; pass skipNoticeWindow=true only for an emergency replacement your agreements allow.`);
+  }
+  const recipients = await ctx.services.repository.listActiveSubscribers();
+  const notifiedAt = now(ctx.services).toISOString();
+  const deadline = objectionDeadline(notifiedAt, site.subprocessorObjectionDays);
+  const origin = baseUrl(ctx);
+  return buildNotification(ctx, recipients, (to, unsubscribeUrl) => subprocessorNoticeEmail({
+    to,
+    companyName: site.companyName,
+    name: subprocessor.name,
+    purpose: subprocessor.purpose,
+    location: subprocessor.location,
+    effectiveDate: subprocessor.effectiveDate,
+    objectionDeadline: deadline,
+    contactEmail: site.securityEmail,
+    siteUrl: origin,
+    unsubscribeUrl
+  }));
+}
+
+export async function setLifecycle(ctx: ServiceContext, kind: ResourceKind, id: string, lifecycle: string, options: { skipNoticeWindow?: boolean } = {}) {
   const target = parseLifecycleStatus(lifecycle);
   const current = await ctx.services.repository.getResource(kind, id);
   if (!current) throw new NotFoundError('Resource not found.');
@@ -458,6 +510,11 @@ export async function setLifecycle(ctx: ServiceContext, kind: ResourceKind, id: 
   if (kind === 'updates' && target === 'published' && !current.notifiedAt) {
     const recipients = await ctx.services.repository.listActiveSubscribers();
     if (recipients.length > 0) notify = await buildUpdateNotification(ctx, current as unknown as UpdateRecord, recipients);
+  }
+  if (kind === 'subprocessors' && target === 'published' && !current.notifiedAt) {
+    const skip = options.skipNoticeWindow === true;
+    notify = await buildSubprocessorNotice(ctx, current as unknown as Subprocessor, skip);
+    if (skip) await ctx.services.repository.log('subprocessors.notice_window_skipped', { id, effectiveDate: current.effectiveDate ?? null }, ctx.actor);
   }
   const queued = await ctx.services.repository.setResourceLifecycle(kind, id, target, ctx.actor, notify);
   if (queued > 0) await deliverQueuedEmail(ctx.services);
@@ -515,7 +572,26 @@ export async function uploadDocument(ctx: ServiceContext, input: {
   }
 }
 
-export function serveDocumentFile(document: DocumentRecord, documents: DocumentStore | undefined): Promise<Response> | Response {
+function fileResponse(document: DocumentRecord, bytes: Uint8Array, contentType: string, extraHeaders: Record<string, string> = {}): Response {
+  const extension = contentType === 'application/pdf' ? 'pdf' : contentType === 'text/markdown' ? 'md' : 'txt';
+  return new Response(bytes as BodyInit, {
+    status: 200,
+    headers: {
+      'content-type': contentType,
+      'content-disposition': `attachment; filename="${document.fileName ?? `${slug(document.title)}.${extension}`}"`,
+      'cache-control': 'private, no-store',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'x-content-type-options': 'nosniff',
+      ...extraHeaders
+    }
+  });
+}
+
+/**
+ * Serves a stored file. `stamp`, when given, is applied to the bytes first; a
+ * file that cannot be stamped is not served at all (fail closed).
+ */
+export function serveDocumentFile(document: DocumentRecord, documents: DocumentStore | undefined, stamp?: (stored: StoredDocument) => Promise<Uint8Array>): Promise<Response> | Response {
   if (document.sourceType === 'external') {
     if (!document.url) return json({ error: 'This document has no attached file yet. Contact the security team.' }, 503);
     return new Response(null, { status: 302, headers: { ...API_HEADERS, location: document.url } });
@@ -524,17 +600,8 @@ export function serveDocumentFile(document: DocumentRecord, documents: DocumentS
     return (async () => {
       const stored = await documents.get(document.objectKey as string);
       if (!stored) return json({ error: 'Document file not found.' }, 404);
-      const extension = stored.contentType === 'application/pdf' ? 'pdf' : stored.contentType === 'text/markdown' ? 'md' : 'txt';
-      return new Response(stored.bytes as BodyInit, {
-        status: 200,
-        headers: {
-          'content-type': stored.contentType,
-          'content-disposition': `attachment; filename="${document.fileName ?? `${slug(document.title)}.${extension}`}"`,
-          'cache-control': 'private, no-store',
-          'content-security-policy': "default-src 'none'; sandbox",
-          'x-content-type-options': 'nosniff'
-        }
-      });
+      const bytes = stamp ? await stamp(stored) : stored.bytes;
+      return fileResponse(document, bytes, stored.contentType);
     })();
   }
   return json({ error: 'Document storage is unavailable.' }, 503);
@@ -813,10 +880,12 @@ export async function submitAccessRequest(ctx: ServiceContext, body: Record<stri
     createdAt: timestamp,
     updatedAt: timestamp
   };
+  const decision = await ruleDecision(ctx, record);
   // The alert is queued in the same transaction as the request, so an admin
   // hears about every new request exactly once. A repeat while the first is
   // still pending is absorbed by the repository: no new row, no new alert.
-  const outcome = await ctx.services.repository.createAccessRequest(record, accessRequestNotificationEmail({
+  // Requests a domain rule decides need no review, so they raise no alert.
+  const outcome = await ctx.services.repository.createAccessRequest(record, decision ? undefined : accessRequestNotificationEmail({
     to: ctx.services.notifyEmail ?? site.securityEmail,
     companyName: site.companyName,
     documentTitles,
@@ -826,8 +895,46 @@ export async function submitAccessRequest(ctx: ServiceContext, body: Record<stri
     reason: record.reason,
     adminUrl: `${baseUrl(ctx)}/admin/#requests`
   }));
-  if (outcome.created) await deliverQueuedEmail(ctx.services);
+  if (outcome.created && decision) await applyRuleDecision(ctx, outcome.id, decision);
+  else if (outcome.created) await deliverQueuedEmail(ctx.services);
+  // The response never reveals whether a rule matched, so it cannot be used to
+  // probe which domains are approved or blocked.
   return { ok: true, id: outcome.id, created: outcome.created, message: 'If the request is eligible, the security team will review it.' };
+}
+
+type RuleDecision = { rule: AccessRule; action: 'APPROVE' | 'DENY' };
+
+async function ruleDecision(ctx: ServiceContext, record: AccessRequestRecord): Promise<RuleDecision | null> {
+  const rule = matchAccessRule(record.email, await ctx.services.repository.listAccessRules());
+  if (!rule) return null;
+  if (rule.action === 'DENY') return { rule, action: 'DENY' };
+  // A rule capped at partial access leaves full-access requests for a person.
+  if (rule.accessLevel === 'PARTIAL_ACCESS' && record.accessLevel === 'FULL_ACCESS') return null;
+  // Someone whose access an admin revoked is never re-admitted automatically.
+  const previous = await ctx.services.repository.getViewerByEmail(record.email);
+  if (previous?.removedAt) return null;
+  return { rule, action: 'APPROVE' };
+}
+
+async function applyRuleDecision(ctx: ServiceContext, requestId: string, decision: RuleDecision): Promise<void> {
+  const ruleCtx: ServiceContext = { ...ctx, actor: `rule:${decision.rule.domain}` };
+  try {
+    if (decision.action === 'DENY') {
+      await denyAccessRequest(ruleCtx, requestId, { reason: `Denied by the ${decision.rule.domain} domain rule` });
+      return;
+    }
+    const expirationDate = decision.rule.expiresInDays
+      ? new Date(now(ctx.services).getTime() + decision.rule.expiresInDays * DAY_MS).toISOString()
+      : undefined;
+    await approveAccessRequest(ruleCtx, requestId, { isNdaRequired: decision.rule.ndaRequired, expirationDate });
+  } catch (error) {
+    // The request stays pending for a person to decide; the audit log says why.
+    await ctx.services.repository.log('access_rule.failed', {
+      requestId,
+      ruleId: decision.rule.id,
+      error: error instanceof Error ? error.message.slice(0, 300) : 'UnknownError'
+    }, ruleCtx.actor);
+  }
 }
 
 function viewerView(viewer: ViewerRecord) {
@@ -952,7 +1059,30 @@ export async function listViewers(ctx: ServiceContext, includeRemoved: boolean) 
 export async function getViewer(ctx: ServiceContext, id: string) {
   const viewer = await ctx.services.repository.getViewer(id);
   if (!viewer) throw new NotFoundError('Viewer not found.');
-  return viewerView(viewer);
+  return { ...viewerView(viewer), ndaAcceptances: await ctx.services.repository.listNdaAcceptances(id) };
+}
+
+// --- Access rules ----------------------------------------------------------
+
+export async function listAccessRules(ctx: ServiceContext) {
+  return ctx.services.repository.listAccessRules();
+}
+
+export async function createAccessRule(ctx: ServiceContext, body: Record<string, unknown>) {
+  const rule = normalizeAccessRule(body, nextId(ctx.services), now(ctx.services).toISOString());
+  return ctx.services.repository.saveAccessRule(rule, ctx.actor, 'access_rule.created');
+}
+
+export async function updateAccessRule(ctx: ServiceContext, id: string, body: Record<string, unknown>) {
+  const current = await ctx.services.repository.getAccessRule(id);
+  if (!current) throw new NotFoundError('Access rule not found.');
+  const rule = normalizeAccessRule(body, id, now(ctx.services).toISOString(), current);
+  return ctx.services.repository.saveAccessRule(rule, ctx.actor, 'access_rule.updated');
+}
+
+export async function deleteAccessRule(ctx: ServiceContext, id: string) {
+  await ctx.services.repository.deleteAccessRule(id, ctx.actor);
+  return { ok: true, id, deleted: true };
 }
 
 export async function addViewer(ctx: ServiceContext, body: Record<string, unknown>) {
@@ -1023,8 +1153,10 @@ export async function resolveViewer(ctx: ServiceContext, token: string): Promise
 export async function viewerSnapshot(ctx: ServiceContext, viewer: ViewerRecord) {
   const state = await ctx.services.repository.getPublicState();
   const snapshot = publicSnapshot(state, {
+    today: today(ctx.services),
     viewer: { accessLevel: viewer.accessLevel, resourceIds: viewer.resourceIds, ndaSatisfied: viewerNdaSatisfied(viewer) }
   });
+  const nda = viewer.ndaRequired && !viewer.ndaAcceptedAt ? await currentNda(state.site) : null;
   return {
     ...snapshot,
     viewer: {
@@ -1034,16 +1166,56 @@ export async function viewerSnapshot(ctx: ServiceContext, viewer: ViewerRecord) 
       accessLevel: viewer.accessLevel,
       expiresAt: viewer.expiresAt,
       ndaRequired: viewer.ndaRequired,
-      ndaAcceptedAt: viewer.ndaAcceptedAt
+      ndaAcceptedAt: viewer.ndaAcceptedAt,
+      nda
     }
   };
 }
 
-export async function acceptViewerNda(ctx: ServiceContext, viewer: ViewerRecord) {
+async function currentNda(site: SiteConfig): Promise<{ text: string; sha256: string }> {
+  const text = effectiveNdaText(site);
+  return { text, sha256: await sha256Hex(text) };
+}
+
+export interface ClientContext {
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+/**
+ * Records a click-through acceptance. The viewer must echo the SHA-256 of the
+ * text they were shown, so the record proves which wording they agreed to; if
+ * an admin changed the text in the meantime the request is refused.
+ */
+export async function acceptViewerNda(ctx: ServiceContext, viewer: ViewerRecord, body: Record<string, unknown>, client: ClientContext) {
   if (!viewer.ndaRequired) return { ok: true, ndaAcceptedAt: null };
+  if (viewer.ndaAcceptedAt) return { ok: true, ndaAcceptedAt: viewer.ndaAcceptedAt };
+  const site = await ctx.services.repository.getSiteConfig();
+  const nda = await currentNda(site);
+  const presented = typeof body.ndaSha256 === 'string' ? body.ndaSha256.trim().toLowerCase() : '';
+  if (presented !== nda.sha256) throw new ConflictError('The agreement text has changed. Reload the page and read the current version.');
+  const signerName = cleanText(body.signerName, 'Full name', 120);
   const at = now(ctx.services).toISOString();
-  await ctx.services.repository.acceptViewerNda(viewer.id, at);
-  return { ok: true, ndaAcceptedAt: viewer.ndaAcceptedAt ?? at };
+  await ctx.services.repository.acceptViewerNda({
+    id: nextId(ctx.services),
+    viewerId: viewer.id,
+    email: viewer.email,
+    signerName,
+    companyName: viewer.companyName,
+    ndaSha256: nda.sha256,
+    ipAddress: client.ipAddress ? client.ipAddress.slice(0, 64) : null,
+    userAgent: client.userAgent ? client.userAgent.slice(0, 400) : null,
+    acceptedAt: at
+  }, nda.text);
+  const refreshed = await ctx.services.repository.getViewer(viewer.id);
+  return { ok: true, ndaAcceptedAt: refreshed?.ndaAcceptedAt ?? at };
+}
+
+export async function getNdaAgreement(ctx: ServiceContext, sha256: string) {
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new NotFoundError('Agreement not found.');
+  const agreement = await ctx.services.repository.getNdaAgreement(sha256);
+  if (!agreement) throw new NotFoundError('Agreement not found.');
+  return agreement;
 }
 
 export async function viewerDocument(ctx: ServiceContext, viewer: ViewerRecord, documentId: string): Promise<Response> {
@@ -1053,7 +1225,38 @@ export async function viewerDocument(ctx: ServiceContext, viewer: ViewerRecord, 
     if (document.visibility === 'request' && !viewerNdaSatisfied(viewer)) return json({ error: 'Accept the confidentiality agreement before downloading.', ndaRequired: true }, 403);
     return json({ error: 'This document is not included in your access.' }, 403);
   }
-  return serveDocumentFile(document, ctx.services.documents);
+  if (document.visibility !== 'request') return serveDocumentFile(document, ctx.services.documents);
+
+  // Every gated download gets a reference that is printed on the file and
+  // written to the audit log, so a leaked copy traces back to one download.
+  const site = await ctx.services.repository.getSiteConfig();
+  const downloadId = nextId(ctx.services);
+  const watermark = site.watermarkDocuments && document.sourceType === 'r2';
+  await ctx.services.repository.log('documents.downloaded', {
+    documentId: document.id,
+    viewerId: viewer.id,
+    downloadId,
+    watermarked: watermark
+  }, `viewer:${viewer.email}`);
+  if (!watermark) return serveDocumentFile(document, ctx.services.documents);
+  const stamp: WatermarkStamp = {
+    companyName: site.companyName,
+    viewerName: viewer.name,
+    viewerEmail: viewer.email,
+    viewerCompany: viewer.companyName,
+    issuedAt: now(ctx.services).toISOString(),
+    downloadId
+  };
+  try {
+    return await serveDocumentFile(document, ctx.services.documents, (stored) => watermarkDocument(stored.bytes, stored.contentType, stamp));
+  } catch (error) {
+    await ctx.services.repository.log('documents.watermark_failed', {
+      documentId: document.id,
+      downloadId,
+      error: error instanceof Error ? error.message.slice(0, 300) : 'UnknownError'
+    }, `viewer:${viewer.email}`);
+    return json({ error: 'This document could not be prepared for download. Contact the security team.' }, 503);
+  }
 }
 
 // --- Chatbot ---------------------------------------------------------------
@@ -1065,8 +1268,8 @@ export async function chat(ctx: ServiceContext, body: Record<string, unknown>) {
   const state = await ctx.services.repository.getPublicState();
   if (!state.site.isPublic && !viewer) throw new NotFoundError('This trust center is private.');
   const snapshot = publicSnapshot(state, viewer
-    ? { viewer: { accessLevel: viewer.accessLevel, resourceIds: viewer.resourceIds, ndaSatisfied: viewerNdaSatisfied(viewer) } }
-    : {});
+    ? { today: today(ctx.services), viewer: { accessLevel: viewer.accessLevel, resourceIds: viewer.resourceIds, ndaSatisfied: viewerNdaSatisfied(viewer) } }
+    : { today: today(ctx.services) });
   const timestamp = now(ctx.services).toISOString();
   let conversation = conversationId ? await ctx.services.repository.getChatbotConversation(conversationId) : null;
   if (conversationId && !conversation) throw new NotFoundError('Conversation not found.');

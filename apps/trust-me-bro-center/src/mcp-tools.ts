@@ -89,6 +89,10 @@ Rules:
 - Only published records appear on the public site, accept access requests, or notify subscribers.
 - Updates email every confirmed subscriber once, the first time they are published.
 - Approving an access request creates or updates a viewer and emails them a personal access link. Viewers can be FULL_ACCESS or PARTIAL_ACCESS to specific resource IDs, can expire, and can require a click-through NDA.
+- A subprocessor's first publish is its contractual notice. Set effectiveDate at least subprocessorNoticeDays out; publishing emails confirmed subscribers once and starts the subprocessorObjectionDays window. Until the effective date the public list marks it UPCOMING.
+- manage_access_rule decides requests by email domain. Rule decisions raise no admin alert; get_admin_state accessRules and auditLog show them.
+- Request-only R2 files are watermarked per download with the viewer's identity and a reference logged as documents.downloaded. A file that cannot be stamped is not served.
+- NDA acceptances record the signer's typed name, the SHA-256 of the exact agreement text, IP, and user agent (get_admin_state section ndaAcceptances).
 - Control categories can be PUBLIC or SHAREABLE (viewers only). Control status display follows controlVisibilityMode unless a category overrides it.
 - Set isPublic=false on the profile to make the whole trust center private; only viewers with an access link can see content.
 - Do not invent commercial certifications, customers, controls, or claims.

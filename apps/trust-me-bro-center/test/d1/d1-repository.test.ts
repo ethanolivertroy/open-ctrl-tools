@@ -54,7 +54,10 @@ describe('D1Repository against local D1', () => {
       bindings.DB.prepare('DELETE FROM subscribers'),
       bindings.DB.prepare('DELETE FROM email_outbox'),
       bindings.DB.prepare('DELETE FROM audit_log'),
-      bindings.DB.prepare("DELETE FROM updates WHERE id = 'update-1'")
+      bindings.DB.prepare("DELETE FROM updates WHERE id = 'update-1'"),
+      bindings.DB.prepare("DELETE FROM subprocessors WHERE id = 'sub-new'"),
+      bindings.DB.prepare('DELETE FROM access_rules'),
+      bindings.DB.prepare('DELETE FROM nda_acceptances')
     ]);
   });
 
@@ -199,9 +202,15 @@ describe('D1Repository against local D1', () => {
     expect(widened).toMatchObject({ id: 'viewer-1', accessLevel: 'FULL_ACCESS', resourceIds: null, ndaRequired: true });
     expect(await repository.listViewers(false)).toHaveLength(1);
 
-    await repository.acceptViewerNda('viewer-1', '2026-08-31T00:00:00.000Z');
-    await repository.acceptViewerNda('viewer-1', '2026-09-01T00:00:00.000Z');
+    const acceptance = (id: string, acceptedAt: string) => ({
+      id, viewerId: 'viewer-1', email: 'avery@example.com', signerName: 'Avery Example', companyName: 'Example Co',
+      ndaSha256: 'a'.repeat(64), ipAddress: '203.0.113.7', userAgent: 'vitest', acceptedAt
+    });
+    expect(await repository.acceptViewerNda(acceptance('nda-1', '2026-08-31T00:00:00.000Z'), 'Agreement v1')).toBe(true);
+    expect(await repository.acceptViewerNda(acceptance('nda-2', '2026-09-01T00:00:00.000Z'), 'Agreement v1')).toBe(false);
     expect((await repository.getViewer('viewer-1'))?.ndaAcceptedAt).toBe('2026-08-31T00:00:00.000Z');
+    expect(await repository.listNdaAcceptances('viewer-1')).toEqual([acceptance('nda-1', '2026-08-31T00:00:00.000Z')]);
+    expect(await repository.getNdaAgreement('a'.repeat(64))).toMatchObject({ body: 'Agreement v1' });
 
     await repository.removeViewer('viewer-1', 'casey@example.com', '2026-08-31T01:00:00.000Z');
     expect(await repository.getViewerByTokenHash('rotated-hash')).toBeNull();
@@ -242,6 +251,49 @@ describe('D1Repository against local D1', () => {
     // Existing unsubscribe tokens are kept; the rotation only fills empty ones.
     expect((await repository.listActiveSubscribers()).map((subscriber) => subscriber.unsubscribeToken).sort()).toEqual(['unsub-one', 'unsub-two']);
     expect((await repository.getPublicState()).updates.some((update) => update.id === 'update-1')).toBe(true);
+  });
+
+  it('stamps a subprocessor notice once, even with no recipients, and marks migrated rows as announced', async () => {
+    const repository = repo();
+    const seeded = (await repository.getPublicState()).subprocessors;
+    expect(seeded.length).toBeGreaterThan(0);
+    expect(seeded.every((item) => item.notifiedAt)).toBe(true);
+
+    await subscribeActive(repository, 'one@example.com', 'one');
+    const created = await repository.createResource('subprocessors', {
+      id: 'sub-new', name: 'Acme', description: '', purpose: 'Analytics', location: 'EU', url: '', effectiveDate: '2026-10-01', sortOrder: 9
+    }, 'admin');
+    expect(created).toMatchObject({ lifecycle: 'draft', notifiedAt: null, effectiveDate: '2026-10-01' });
+    const notify = { emails: [letter('one@example.com', 'subprocessor-notice')], notifiedAt: NOW, unsubscribeTokens: [] };
+    expect(await repository.setResourceLifecycle('subprocessors', 'sub-new', 'published', 'admin', notify)).toBe(1);
+    expect(await repository.setResourceLifecycle('subprocessors', 'sub-new', 'published', 'admin', notify)).toBe(0);
+    expect(await repository.getResource('subprocessors', 'sub-new')).toMatchObject({ lifecycle: 'published', notifiedAt: NOW, effectiveDate: '2026-10-01' });
+
+    const state = await repository.getAdminState();
+    expect(state.emailOutbox.filter((row) => row.template === 'subprocessor-notice')).toHaveLength(1);
+    expect(state.auditLog.filter((row) => row.action === 'subprocessor.notified')).toHaveLength(1);
+    await expect(repository.setResourceLifecycle('faqs', 'x', 'published', 'admin', notify)).rejects.toThrow('do not carry notifications');
+  });
+
+  it('stores access rules with one rule per domain', async () => {
+    const repository = repo();
+    const base = { id: 'rule-1', domain: 'customer.example', action: 'APPROVE' as const, accessLevel: 'FULL_ACCESS' as const, ndaRequired: true, expiresInDays: 30, note: 'Customers', createdAt: NOW, updatedAt: NOW };
+    expect(await repository.saveAccessRule(base, 'admin', 'access_rule.created')).toEqual(base);
+    await expect(repository.saveAccessRule({ ...base, id: 'rule-2' }, 'admin', 'access_rule.created')).rejects.toBeInstanceOf(ConflictError);
+    expect(await repository.saveAccessRule({ ...base, ndaRequired: false, expiresInDays: null }, 'admin', 'access_rule.updated')).toMatchObject({ ndaRequired: false, expiresInDays: null });
+    expect((await repository.getAdminState()).accessRules).toHaveLength(1);
+    await repository.deleteAccessRule('rule-1', 'admin');
+    await expect(repository.deleteAccessRule('rule-1', 'admin')).rejects.toBeInstanceOf(NotFoundError);
+    expect(await repository.listAccessRules()).toEqual([]);
+  });
+
+  it('persists notice, watermark, and agreement settings on the site profile', async () => {
+    const repository = repo();
+    const site = await repository.getSiteConfig();
+    expect(site).toMatchObject({ subprocessorNoticeDays: 30, subprocessorObjectionDays: 15, watermarkDocuments: true, ndaText: '' });
+    await repository.updateSite({ ...site, subprocessorNoticeDays: 45, subprocessorObjectionDays: 0, watermarkDocuments: false, ndaText: 'Terms.' }, 'admin');
+    expect(await repository.getSiteConfig()).toMatchObject({ subprocessorNoticeDays: 45, subprocessorObjectionDays: 0, watermarkDocuments: false, ndaText: 'Terms.' });
+    await repository.updateSite(site, 'admin');
   });
 
   it('claims outbox rows exactly once, marks exhausted rows failed, and lets an admin retry them', async () => {

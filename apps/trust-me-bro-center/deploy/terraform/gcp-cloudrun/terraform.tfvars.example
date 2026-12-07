@@ -1,0 +1,8 @@
+project_id            = "acme-security-prod"
+region                = "us-central1"
+service_name          = "trust-me-bro-center"
+container_image       = "us-central1-docker.pkg.dev/acme-security-prod/apps/trust-me-bro-center:0.1.0"
+public_base_url       = "https://trust.acme.example"
+admin_token_secret_id = "trust-center-admin-token"
+email_from            = "Acme Trust Center <trust@acme.example>"
+smtp_host             = "smtp-relay.gmail.com"

@@ -1,7 +1,12 @@
 node_modules/
 .wrangler/
 dist-worker/
+dist-node/
+data/
 coverage/
 .dev.vars
+.env
+*.sqlite
+*.sqlite-*
 .DS_Store
 *.log

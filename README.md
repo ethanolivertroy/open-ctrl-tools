@@ -9,7 +9,8 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | [`goog-sec`](./apps/goog-sec) | Astro / Starlight | Community-maintained security guidance for Google Workspace, Google Cloud, and Chrome. |
 | [`myctrl`](./apps/myctrl) | Astro / React / Cloudflare Workers | Open-source security & compliance control reference (`myctrl.tools`), crosswalk visualizer, gap analysis demo, and bring-your-own local standards overlay. |
 | [`selfgap`](./apps/selfgap) | Astro / React / Cloudflare Workers | The gap-assessment app behind myctrl's demo: a private-by-default workspace (FedRAMP Rev 5, FedRAMP 20x KSI, CMMC 2.0, DoD SRG) you download and run yourself, with system details, owners, notes, evidence, reports, portable assessments, workspace backup, and a configuration-driven public trust center. |
-| [`trust-me-bro-center`](./apps/trust-me-bro-center) | TypeScript / Cloudflare Workers | Self-hosted trust center on Workers, D1, R2, and optional Workers AI with an admin UI and MCP server. |
+| [`trust-center-desktop`](./apps/trust-center-desktop) | Rust / Rune | Native GPU-rendered desktop admin client for `trust-me-bro-center`, connecting over `/api/admin/*` and `/mcp` with headless snapshot testing. |
+| [`trust-me-bro-center`](./apps/trust-me-bro-center) | TypeScript / Cloudflare Workers / Docker / Kubernetes | Self-hosted trust center with admin UI and MCP server; deploys 1-click on Cloudflare Workers (D1/R2) or self-hosted via Docker Compose, Kubernetes Helm (SQLite or HA Postgres/S3), AWS ECS, and GCP Cloud Run. |
 
 ## Auditors
 

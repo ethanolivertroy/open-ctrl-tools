@@ -1,0 +1,17 @@
+Trust Me Bro Center has been deployed!
+
+  Release:  {{ .Release.Name }}
+  Backend:  {{ .Values.database.backend }} / {{ .Values.storage.backend }}
+  Service:  {{ include "trust-me-bro-center.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+Verify readiness:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "trust-me-bro-center.fullname" . }}
+
+Ensure Secret "{{ .Values.existingSecret }}" contains at minimum:
+  - ADMIN_TOKEN (high-entropy bearer token for /admin/ and /mcp)
+{{- if eq .Values.database.backend "postgres" }}
+  - DATABASE_URL (PostgreSQL connection URI)
+{{- end }}
+{{- if eq .Values.storage.backend "s3" }}
+  - S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY
+{{- end }}
