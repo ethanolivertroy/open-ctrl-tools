@@ -292,7 +292,13 @@ function detectDependencyManifest(relPath, content, indicators) {
 }
 
 const SECRET_BEARING_CRYPTO_CALL_RE =
-  /\b(?:jwt\.(?:sign|verify|encode|decode)|SignJWT|jwtVerify|SignedString|createCipher(?:iv)?|createDecipher(?:iv)?|createHmac|createSign|createVerify|createPrivateKey|createSecretKey|publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt|pbkdf2(?:Sync)?|PBKDF2HMAC|scrypt(?:Sync)?|hkdf(?:Sync)?|hmac\.new|SecretKeySpec|Fernet|AES\.new)\b/i;
+  /\b(?:jwt\.(?:sign|verify|encode|decode)|SignJWT|jwtVerify|SignedString|createCipher(?:iv)?|createDecipher(?:iv)?|createHmac|createSign|createVerify|createPrivateKey|createSecretKey|publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt|pbkdf2(?:Sync)?|PBKDF2HMAC|scrypt(?:Sync)?|hkdf(?:Sync)?|hmac\.new|SecretKeySpec|Fernet|AES\.new|Math\.random)\b/i;
+
+const SECRET_ASSIGNMENT_RE =
+  /(?:secret|password|passwd|passphrase|private_?key|priv_?key|signing_?key|encryption_?key|hmac_?key|master_?key|api_?key|auth_?key|preshared_?key|token)\w*\s*[:=]\s*(?:b?['"`][^'"`\n]+['"`])/i;
+
+const CLI_SECRET_FLAG_RE =
+  /(--(?:passphrase|password|passwd|secret|token|api-?key|private-?key)(?:=|\s+))(?:['"`][^'"`\n]+['"`]|\S+)/gi;
 
 const SAFE_CRYPTO_LITERAL_RE = new RegExp(
   '^(?:' +
@@ -362,16 +368,13 @@ function redactPotentialSecretLine(line) {
   if (/^\s*(?:PresharedKey|PrivateKey)\s*[:=]\s*\S+/i.test(line)) {
     return '[POTENTIAL SECRET LITERAL — REDACTED]';
   }
-  if (
-    /(?:secret|password|passwd|passphrase|private_?key|priv_?key|signing_?key|encryption_?key|hmac_?key|master_?key|api_?key|auth_?key|preshared_?key|token)\s*[:=]\s*(?:b?['"`][^'"`\n]{6,}['"`])/i.test(
-      line,
-    )
-  ) {
+  if (SECRET_ASSIGNMENT_RE.test(line)) {
     return '[POTENTIAL SECRET LITERAL — REDACTED]';
   }
-  const sanitized = SECRET_BEARING_CRYPTO_CALL_RE.test(line)
-    ? redactInlineCryptoLiterals(line)
-    : line;
+  let sanitized = line.replace(CLI_SECRET_FLAG_RE, '$1[REDACTED]');
+  if (SECRET_BEARING_CRYPTO_CALL_RE.test(sanitized)) {
+    sanitized = redactInlineCryptoLiterals(sanitized);
+  }
   return sanitized.trim().slice(0, 160);
 }
 
@@ -428,6 +431,12 @@ function scanDirectory(targetDir, options = {}) {
         }
         if (matched) {
           const mod = moduleBucket(file.relPath);
+          const sanitizedSnippet = redactPotentialSecretLine(line);
+          const sanitizedMatch =
+            sanitizedSnippet === '[PEM PRIVATE KEY HEADER DETECTED — CONTENT OMITTED]' ||
+            sanitizedSnippet === '[POTENTIAL SECRET LITERAL — REDACTED]'
+              ? sanitizedSnippet
+              : redactPotentialSecretLine(matched);
           hits.push({
             file: file.relPath,
             line: idx + 1,
@@ -437,8 +446,8 @@ function scanDirectory(targetDir, options = {}) {
             family: cat.family,
             function: cat.function,
             quantum_status: cat.quantum_status,
-            match: matched,
-            snippet: redactPotentialSecretLine(line),
+            match: sanitizedMatch,
+            snippet: sanitizedSnippet,
           });
           byModule.set(mod, (byModule.get(mod) || 0) + 1);
           byCategory.set(cat.id, (byCategory.get(cat.id) || 0) + 1);

@@ -128,22 +128,38 @@ test('scanDirectory redacts inline cryptographic secrets passed directly to cryp
     const inlineJwtSecret = 'example-not-a-real-jwt-signing-value';
     const inlineCipherKey = 'example-not-a-real-cipher-material';
     const inlinePassword = 'example-not-a-real-password-value';
+    const inlineRngSecret = 'example-not-a-real-rng-token-prefix';
+    const inlineKeyRngSecret = 'example-not-a-real-key-rng-prefix';
+    const inlineGpgPass = 'example-not-a-real-gpg-passphrase';
     fs.writeFileSync(
       path.join(tmpDir, 'src', 'auth.js'),
       [
         `const token = jwt.sign(payload, '${inlineJwtSecret}', { algorithm: 'HS256', expiresIn: '15m' });`,
         `const cipher = crypto.createCipheriv('aes-256-ecb', '${inlineCipherKey}', null);`,
         `const derived = crypto.pbkdf2Sync('${inlinePassword}', 'static-salt-value', 1000, 32, 'sha1');`,
+        `const tokenVal = '${inlineRngSecret}' + Math.random();`,
+        `const keyVal = '${inlineKeyRngSecret}' + Math.random();`,
+        `// gpg --passphrase '${inlineGpgPass}' --sign release.tar.gz`,
       ].join('\n'),
     );
 
     const res = scanDirectory(tmpDir);
-    assert.ok(res.hits.length >= 3);
-    for (const hit of res.hits) {
-      assert.ok(!hit.snippet.includes(inlineJwtSecret), `JWT secret leaked in snippet: ${hit.snippet}`);
-      assert.ok(!hit.snippet.includes(inlineCipherKey), `Cipher key leaked in snippet: ${hit.snippet}`);
-      assert.ok(!hit.snippet.includes(inlinePassword), `Password leaked in snippet: ${hit.snippet}`);
-      assert.ok(!hit.snippet.includes('static-salt-value'), `Salt literal leaked in snippet: ${hit.snippet}`);
+    const md = formatMarkdownReport(res);
+    assert.ok(res.hits.length >= 6);
+    for (const leaked of [
+      inlineJwtSecret,
+      inlineCipherKey,
+      inlinePassword,
+      'static-salt-value',
+      inlineRngSecret,
+      inlineKeyRngSecret,
+      inlineGpgPass,
+    ]) {
+      assert.ok(!md.includes(leaked), `Secret leaked in markdown report: ${leaked}`);
+      for (const hit of res.hits) {
+        assert.ok(!hit.snippet.includes(leaked), `Secret leaked in snippet: ${hit.snippet}`);
+        assert.ok(!hit.match.includes(leaked), `Secret leaked in match: ${hit.match}`);
+      }
     }
 
     const jwtHit = res.hits.find((h) => h.category === 'jwt-jose-asymmetric');
