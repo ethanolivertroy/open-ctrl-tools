@@ -1,0 +1,25 @@
+{
+  "run_id": "run-1",
+  "started_at": "2026-12-04",
+  "target": "ledger-api-sample",
+  "start": "out_of_the_box",
+  "mode": "single_session",
+  "path": "worklist",
+  "verification": "gap_pass",
+  "ranking": "default",
+  "threat_profile": "accelerated",
+  "live_observation": {
+    "enabled": false,
+    "disabled_by": "sample synthetic fixture (no live endpoints exist)",
+    "access": [],
+    "observed": []
+  },
+  "remediation": {
+    "decision": "ask_after_report",
+    "work_items": []
+  },
+  "assumptions": [
+    "Export archive retention is 7 years based on comment in src/exports/envelope.js (medium data lifetime)."
+  ],
+  "run_status": "completed"
+}

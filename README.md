@@ -48,6 +48,7 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | --- | --- | --- |
 | [`emass-skills`](./skills/emass-skills) | Agent Skills | Agent skills for operating the eMASSer CLI across eMASS GET, POST, PUT, DELETE, and artifact workflows. |
 | [`nist-cybersecurity-skills`](./skills/nist-cybersecurity-skills) | Agent Skills / Python | NIST cybersecurity publication reference skill and Python lookup utility. |
+| [`post-quantum-crypto`](./skills/post-quantum-crypto) | Agent Skills / Node.js | Post-quantum & applied cryptography audit and migration skill with static/runtime/cert scanners, CycloneDX 1.6/1.7 CBOM exporter, NIST/FedRAMP/FIPS 140-3/CNSA 2.0 mappings, validators, deterministic report renderer, and PR playbooks. |
 | [`security-skills`](./skills/security-skills) | Agent Skills | Agent skills for scanning service mesh and IaC configurations with NIST 800-53 mappings. |
 
 ## Demos

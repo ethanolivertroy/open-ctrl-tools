@@ -94,7 +94,7 @@
     "path-to-regexp": "6.3.0",
     "next": "16.1.7",
     "devalue": "^5.9.3",
-    "tar": "7.5.23",
+    "tar": "8.1.4",
     "svgo": "^4.1.0",
     "minimatch": "9.0.7",
     "dompurify": "^3.4.17",

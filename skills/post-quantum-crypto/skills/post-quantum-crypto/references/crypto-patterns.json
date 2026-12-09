@@ -1,0 +1,371 @@
+{
+  "version": "0.1.0",
+  "description": "Curated static-scan patterns for locating quantum-vulnerable public-key cryptography, applied classical encryption flaws (ECB, unauthenticated CBC, static IV/nonce, weak KDFs/hashes/PRNGs), TLS/SSH/VPN/mesh transport settings, PKI/KMS assets, deprecated pre-standard PQC drafts, and finalized NIST PQC/hybrid readiness across codebases and IaC.",
+  "categories": [
+    {
+      "id": "rsa-keygen-and-ops",
+      "area": "A",
+      "family": "RSA",
+      "function": "public_key_encryption",
+      "quantum_status": "vulnerable",
+      "description": "RSA key generation, encryption, OAEP, PSS, or legacy PKCS#1 v1.5 operations",
+      "patterns": [
+        "\\bRSA[-_]?OAEP(?:[-_]?256)?\\b",
+        "\\bRSA_PKCS1_(?:OAEP_|PSS_)?PADDING\\b",
+        "\\bRSA[-_]?PSS\\b",
+        "\\bRSASSA[-_]?PKCS1\\b",
+        "\\bRSAES[-_]?PKCS1\\b",
+        "\\bgenerateKeyPair(?:Sync)?\\s*\\(\\s*['\"]rsa(?:-pss)?['\"]",
+        "\\brsa\\.GenerateKey\\b",
+        "\\brsa\\.generate_private_key\\b",
+        "\\bKeyPairGenerator\\.getInstance\\s*\\(\\s*\"RSA\"",
+        "\\bRSA_\\d{3,4}\\b",
+        "\\bRSA[-_]?(?:1024|2048|3072|4096)\\b",
+        "\\bmodulusLength\\s*[:=]\\s*\\d{3,4}\\b",
+        "\\bpkcs1v15\\b"
+      ]
+    },
+    {
+      "id": "jwt-jose-asymmetric",
+      "area": "B",
+      "family": "RSA",
+      "function": "signature",
+      "quantum_status": "vulnerable",
+      "description": "Asymmetric JWT, JWS, and JWE algorithms (RS*, PS*, ES*, EdDSA, ECDH-ES) and alg:none pitfalls",
+      "patterns": [
+        "['\"](?:RS|PS|ES)(?:256|384|512)['\"]",
+        "['\"]ES256K['\"]",
+        "['\"]EdDSA['\"]",
+        "['\"]ECDH-ES(?:\\+A(?:128|192|256)KW)?['\"]",
+        "\\b(?:SigningMethod(?:RS|PS|ES)(?:256|384|512)|SigningMethodEdDSA|SigningMethodNone)\\b",
+        "\\b(?:jwt\\.sign|jwt\\.verify|jwt\\.encode|jwt\\.decode|SignJWT|jwtVerify)\\b",
+        "['\"]alg['\"]\\s*[:=]\\s*['\"]none['\"]",
+        "\\bverify_signature['\"]?\\s*[:=]\\s*False\\b"
+      ]
+    },
+    {
+      "id": "ecc-ecdsa-ecdh",
+      "area": "A",
+      "family": "ECDSA",
+      "function": "signature",
+      "quantum_status": "vulnerable",
+      "description": "Elliptic curve cryptography (ECDSA, ECDH, secp/NIST curves, Ed25519, X25519)",
+      "patterns": [
+        "\\bECDSA\\b",
+        "\\bECDH(?:E)?\\b",
+        "\\bEd25519\\b",
+        "\\bEd448\\b",
+        "\\bX25519\\b(?!MLKEM)",
+        "\\bX448\\b",
+        "\\b(?:secp256r1|secp384r1|secp521r1|secp256k1|prime256v1)\\b",
+        "\\b(?:P-256|P-384|P-521|P256|P384|P521)\\b",
+        "\\bgenerateKeyPair(?:Sync)?\\s*\\(\\s*['\"](?:ec|ed25519|ed448|x25519|x448)['\"]",
+        "\\becdsa\\.GenerateKey\\b",
+        "\\becdh\\.P(?:256|384|521)\\b",
+        "\\bed25519\\.GenerateKey\\b",
+        "\\bECC_NIST_P(?:256|384|521)\\b",
+        "\\bSECP256R1\\b"
+      ]
+    },
+    {
+      "id": "dh-dsa-elgamal",
+      "area": "A",
+      "family": "DH",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "Finite-field Diffie-Hellman, DSA, or ElGamal usage",
+      "patterns": [
+        "\\bcreateDiffieHellman(?:Group)?\\b",
+        "\\bssl_dhparam\\b",
+        "\\bdhparam\\b",
+        "\\bdiffie-hellman-group\\w*\\b",
+        "\\bDHE-RSA\\b",
+        "\\bDSA_(?:1024|2048|3072)\\b",
+        "\\bElGamal\\b"
+      ]
+    },
+    {
+      "id": "broken-or-weak-symmetric",
+      "area": "A",
+      "family": "symmetric",
+      "function": "symmetric_encryption",
+      "quantum_status": "symmetric_review",
+      "description": "Broken or weak symmetric ciphers/modes (ECB, unauthenticated CBC, DES/3DES, RC4, Blowfish), AES-128, broken hashes (MD5/SHA-1), and static IV/nonce hazards",
+      "patterns": [
+        "['\"]aes-(?:128|192|256)-ecb['\"]",
+        "\\bAES/ECB\\b",
+        "\\bMODE_ECB\\b",
+        "['\"]aes-(?:128|192|256)-cbc['\"]",
+        "\\bAES/CBC/PKCS5Padding\\b",
+        "\\bMODE_CBC\\b",
+        "['\"]aes-128-(?:gcm|ctr|ccm)['\"]",
+        "\\bAES[-_]?128\\b",
+        "\\b(?:des-ede3|3des|tripledes|DESede|rc4|arcfour|blowfish|bf-cbc)\\b",
+        "\\bcreateHash\\s*\\(\\s*['\"](?:md5|sha1)['\"]",
+        "\\bhashlib\\.(?:md5|sha1)\\b",
+        "\\bMessageDigest\\.getInstance\\s*\\(\\s*\"(?:MD5|SHA-?1)\"",
+        "\\b(?:crypto/md5|crypto/sha1)\\b",
+        "\\b(?:iv|nonce)\\s*[:=]\\s*(?:Buffer\\.alloc\\s*\\(\\s*(?:12|16)\\s*(?:,\\s*0)?\\s*\\)|b['\"]\\\\x00)",
+        "\\bcreateCipher\\s*\\("
+      ]
+    },
+    {
+      "id": "kdf-and-password-hashing",
+      "area": "A",
+      "family": "hash",
+      "function": "kdf",
+      "quantum_status": "symmetric_review",
+      "description": "Password hashing, key derivation functions (PBKDF2, scrypt, Argon2, HKDF), and weak PRNG indicators near key/token/nonce generation",
+      "patterns": [
+        "\\bpbkdf2(?:Sync)?\\b",
+        "\\bPBKDF2HMAC\\b",
+        "\\bPBKDF2WithHmacSHA(?:1|256|512)\\b",
+        "\\b(?:argon2id|argon2i|argon2d)\\b",
+        "\\b(?:scryptSync|crypto\\.scrypt|hashlib\\.scrypt)\\b",
+        "\\b(?:hkdfSync|crypto\\.hkdf|HKDF)\\b",
+        "\\b(?:key|secret|token|nonce|iv|salt)\\w*\\s*[:=]\\s*[^\\n]*\\bMath\\.random\\s*\\("
+      ]
+    },
+    {
+      "id": "tls-config-and-curves",
+      "area": "C",
+      "family": "ECDH",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "TLS listeners, cipher suites, key-exchange curves/groups, and certificate verification settings",
+      "patterns": [
+        "\\bssl_protocols\\b",
+        "\\bssl_ciphers\\b",
+        "\\bssl_ecdh_curve\\b",
+        "\\bssl_conf_command\\s+Groups\\b",
+        "\\bCurvePreferences\\b",
+        "\\btls\\.Config\\b",
+        "\\bTLSv1(?:\\.[0123])?\\b",
+        "\\bECDHE-(?:RSA|ECDSA)-\\w+\\b",
+        "\\bssl_certificate\\b",
+        "\\brejectUnauthorized\\s*:\\s*false\\b",
+        "\\bInsecureSkipVerify\\s*:\\s*true\\b",
+        "\\bverify\\s*=\\s*False\\b",
+        "\\bminVersion\\s*:\\s*['\"]TLSv1\\.[0-3]['\"]",
+        "\\becdhCurve\\s*:",
+        "\\bssl_policy\\s*=\\s*\"ELBSecurityPolicy"
+      ]
+    },
+    {
+      "id": "proxy-mesh-tls",
+      "area": "C",
+      "family": "ECDH",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "Reverse proxy and service mesh TLS configs (HAProxy, Envoy, Istio, Caddy)",
+      "patterns": [
+        "\\bssl-default-(?:bind|server)-(?:curves|ciphersuites|options)\\b",
+        "\\becdh_curves\\b",
+        "\\btls_minimum_protocol_version\\b",
+        "\\bCommonTlsContext\\b",
+        "\\bPeerAuthentication\\b",
+        "\\bDestinationRule\\b"
+      ]
+    },
+    {
+      "id": "ssh-config-and-kex",
+      "area": "C",
+      "family": "ECDH",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "SSH key exchange algorithms, host keys, and authorized signature algorithms",
+      "patterns": [
+        "\\bKexAlgorithms\\b",
+        "\\bHostKeyAlgorithms\\b",
+        "\\bPubkeyAccepted(?:KeyTypes|Algorithms)\\b",
+        "\\bWarnWeakCrypto\\b",
+        "\\bcurve25519-sha256(?:@libssh\\.org)?\\b",
+        "\\becdh-sha2-nistp(?:256|384|521)\\b",
+        "\\bssh-(?:rsa|ed25519|dss)\\b",
+        "\\brsa-sha2-(?:256|512)\\b"
+      ]
+    },
+    {
+      "id": "vpn-ipsec-wireguard",
+      "area": "C",
+      "family": "DH",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "IPsec/IKEv2, strongSwan, WireGuard, and Rosenpass VPN cryptography configurations",
+      "patterns": [
+        "\\b(?:ikev2|strongswan|charon|ipsec\\.conf|swanctl)\\b",
+        "^\\s*(?:ike|esp|proposals)\\s*=",
+        "\\b(?:WireGuard|wg-quick|PresharedKey)\\b",
+        "\\brosenpass\\b"
+      ]
+    },
+    {
+      "id": "cloud-kms-and-pki-iac",
+      "area": "E",
+      "family": "RSA",
+      "function": "encryption_at_rest",
+      "quantum_status": "vulnerable",
+      "description": "Cloud KMS asymmetric keys, ACM/PKI certificates, and IaC cryptographic resources",
+      "patterns": [
+        "\\bcustomer_master_key_spec\\s*=\\s*\"(?:RSA_|ECC_|ML_)",
+        "\\bkey_algorithm\\s*=\\s*\"(?:RSA_|EC_|ML_|SLH_|XWING)",
+        "\\baws_kms_key\\b",
+        "\\baws_acm_certificate\\b",
+        "\\baws_acmpca_certificate_authority\\b",
+        "\\bgoogle_kms_crypto_key\\b",
+        "\\bazurerm_key_vault_key\\b",
+        "\\bkey_type\\s*=\\s*\"(?:RSA|EC)(?:-HSM)?\"",
+        "\\bcert-manager\\.io\\b",
+        "\\bprivateKey:\\s*$"
+      ]
+    },
+    {
+      "id": "pki-x509-saml-pgp-signing",
+      "area": "B",
+      "family": "RSA",
+      "function": "signature",
+      "quantum_status": "vulnerable",
+      "description": "X.509 certificate handling, SAML XML signatures, PGP/GPG, code signing, and PEM key headers",
+      "patterns": [
+        "\\bx509\\.(?:CreateCertificate|ParseCertificate|Verify)\\b",
+        "\\bxml-dsig\\b|xmldsig|rsa-sha256",
+        "\\bopenpgp\\b|\\bgpg\\b.*--sign|\\bcosign\\b|\\bsigstore\\b",
+        "-----BEGIN\\s+(?:RSA\\s+|EC\\s+|DSA\\s+|OPENSSH\\s+|PGP\\s+)?(?:PUBLIC|PRIVATE)\\s+KEY(?:\\s+BLOCK)?-----",
+        "-----BEGIN\\s+CERTIFICATE-----"
+      ]
+    },
+    {
+      "id": "pre-standard-pqc-drafts",
+      "area": "C",
+      "family": "hybrid",
+      "function": "key_exchange",
+      "quantum_status": "vulnerable",
+      "description": "Deprecated, wire-incompatible pre-standard PQC drafts (Kyber Draft00, Round-3 Kyber/Dilithium, legacy SPHINCS+ names)",
+      "patterns": [
+        "\\bX25519Kyber768Draft00\\b",
+        "\\bP256Kyber768Draft00\\b",
+        "\\bKyber(?:512|768|1024)(?:_r3|Draft\\d*)?\\b",
+        "\\bDilithium[235](?:_r3)?\\b",
+        "\\bSPHINCS\\+\\b"
+      ]
+    },
+    {
+      "id": "pqc-and-hybrid-present",
+      "area": "C",
+      "family": "hybrid",
+      "function": "key_exchange",
+      "quantum_status": "hybrid",
+      "description": "Finalized NIST PQC or RFC 10024/OpenSSH/X-Wing hybrid algorithm adoption (ML-KEM, ML-DSA, SLH-DSA, HQC, X25519MLKEM768, X-Wing)",
+      "patterns": [
+        "\\bX25519MLKEM768\\b",
+        "\\bSecP256r1MLKEM768\\b",
+        "\\bSecP384r1MLKEM1024\\b",
+        "\\bmlkem768x25519-sha256\\b",
+        "\\bsntrup761x25519-sha512\\b",
+        "\\bX[-_]?Wing\\b",
+        "\\bML[-_]KEM[-_]?(?:512|768|1024)\\b",
+        "\\bML[-_]DSA[-_]?(?:44|65|87)\\b",
+        "\\bSLH[-_]DSA[-_](?:SHA2|SHAKE)[-_](?:128|192|256)[sf]\\b",
+        "\\bFIPS\\s*(?:203|204|205)\\b",
+        "\\bcrypto/mlkem\\b",
+        "\\b(?:MLKem|MLDsa|SlhDsa|CompositeMLDsa)\\b",
+        "\\bprefer-post-quantum\\b",
+        "\\bHQC[-_]?(?:128|192|256)\\b"
+      ]
+    }
+  ],
+  "dependency_indicators": {
+    "npm": [
+      "jsonwebtoken",
+      "jose",
+      "node-forge",
+      "ssh2",
+      "openpgp",
+      "xml-crypto",
+      "passport-saml",
+      "@node-saml/node-saml",
+      "elliptic",
+      "tweetnacl",
+      "libsodium-wrappers",
+      "@noble/curves",
+      "@noble/ciphers",
+      "@noble/hashes",
+      "@noble/post-quantum",
+      "argon2",
+      "bcryptjs",
+      "bcrypt",
+      "aws-sdk",
+      "@aws-sdk/client-kms",
+      "@google-cloud/kms",
+      "@azure/keyvault-keys"
+    ],
+    "go": [
+      "golang.org/x/crypto",
+      "github.com/golang-jwt/jwt",
+      "github.com/go-jose/go-jose",
+      "github.com/cloudflare/circl",
+      "github.com/ProtonMail/gopenpgp",
+      "github.com/crewjam/saml",
+      "github.com/aws/aws-sdk-go-v2/service/kms",
+      "cloud.google.com/go/kms"
+    ],
+    "python": [
+      "cryptography",
+      "pycryptodome",
+      "pycryptodomex",
+      "pyjwt",
+      "python-jose",
+      "paramiko",
+      "pyopenssl",
+      "jwcrypto",
+      "python3-saml",
+      "argon2-cffi",
+      "bcrypt",
+      "pynacl",
+      "boto3",
+      "google-cloud-kms",
+      "azure-keyvault-keys",
+      "oqs",
+      "liboqs-python"
+    ],
+    "rust": [
+      "ring",
+      "rustls",
+      "rsa",
+      "p256",
+      "p384",
+      "ed25519-dalek",
+      "x25519-dalek",
+      "openssl",
+      "aws-lc-rs",
+      "aws-lc-fips-sys",
+      "ml-kem",
+      "ml-dsa",
+      "slh-dsa",
+      "x-wing",
+      "pqcrypto",
+      "aes-gcm",
+      "aes-gcm-siv",
+      "chacha20poly1305",
+      "argon2",
+      "hkdf"
+    ],
+    "java": [
+      "org.bouncycastle",
+      "com.nimbusds",
+      "io.jsonwebtoken",
+      "org.opensaml",
+      "com.jcraft:jsch",
+      "com.google.crypto.tink",
+      "software.amazon.awssdk:kms"
+    ],
+    "dotnet": [
+      "BouncyCastle.Cryptography",
+      "Microsoft.IdentityModel.Tokens",
+      "System.IdentityModel.Tokens.Jwt",
+      "Azure.Security.KeyVault.Keys",
+      "AWSSDK.KeyManagementService",
+      "Konscious.Security.Cryptography.Argon2"
+    ]
+  }
+}

@@ -50,6 +50,7 @@ jobs:
       mesh_security_trainer: ${{ steps.filter.outputs.mesh_security_trainer }}
       nist_cmvp_api: ${{ steps.filter.outputs.nist_cmvp_api }}
       pi_kevin: ${{ steps.filter.outputs.pi_kevin }}
+      post_quantum_crypto: ${{ steps.filter.outputs.post_quantum_crypto }}
       go_dirs: ${{ steps.filter.outputs.go_dirs }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -99,6 +100,7 @@ jobs:
           echo "mesh_security_trainer=$(has_match '^tools/mesh-security-trainer/')" >> "$GITHUB_OUTPUT"
           echo "nist_cmvp_api=$(has_match '^tools/nist-cmvp-api/')" >> "$GITHUB_OUTPUT"
           echo "pi_kevin=$(has_match '^tools/pi-kevin/')" >> "$GITHUB_OUTPUT"
+          echo "post_quantum_crypto=$(has_match '^skills/post-quantum-crypto/')" >> "$GITHUB_OUTPUT"
 
           GO_DIRS=()
           for dir in auditors/go-go-okta-inspector auditors/gws-inspector-py tools/cmvp-tui tools/fedramp-browser tools/oscal-cli; do
@@ -432,6 +434,21 @@ jobs:
           cache-dependency-path: tools/pi-kevin/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+
+  post-quantum-crypto:
+    name: skills/post-quantum-crypto
+    needs: changes
+    if: needs.changes.outputs.post_quantum_crypto == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/post-quantum-crypto
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm test
 
   go:
     name: Go (${{ matrix.dir }})
