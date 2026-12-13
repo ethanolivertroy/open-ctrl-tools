@@ -1703,6 +1703,76 @@ describe("access graph", () => {
     ]);
   });
 
+  it("enforces explicit denies on conditional AssumeRole and SAML trust policies", () => {
+    const roleArn = `arn:aws:iam::${PROD}:role/ProtectedRead`;
+    const assumed = graph(
+      account({
+        roles: [
+          role(
+            "ProtectedRead",
+            [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:root` }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("blocked-mfa", [
+            inline("conditional-allow", [
+              statement("sts:AssumeRole", roleArn, { Condition: { Bool: { "aws:MultiFactorAuthPresent": "true" } } }),
+            ]),
+            inline("deny", [{ Effect: "Deny", Action: "sts:AssumeRole", Resource: roleArn }]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(assumed.findings.filter((finding) => finding.who === "blocked-mfa")).toEqual([]);
+    expect(rel(assumed.diagram, `user-${PROD}-blocked-mfa`, `role-${PROD}-protectedread`)).toBeUndefined();
+
+    const providerArn = `arn:aws:iam::${PROD}:saml-provider/Okta`;
+    const samlDenied = buildAccessGraph({
+      aws: account({
+        roles: [
+          role(
+            "SamlBlockedByProvider",
+            [
+              saml,
+              { Effect: "Deny", Principal: { Federated: providerArn }, Action: "sts:AssumeRoleWithSAML" },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+          role(
+            "SamlBlockedByStar",
+            [saml, { Effect: "Deny", Principal: "*", Action: "sts:AssumeRoleWithSAML" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00gblocked",
+            profile: { name: "blocked" },
+            users: [{ id: "00u1", profile: { login: "ada@northwind.example", firstName: "Ada", lastName: "North" } }],
+          },
+        ],
+        apps: [
+          {
+            label: "AWS",
+            settings: { app: { identityProviderArn: providerArn } },
+            groups: [
+              { id: "00gblocked", profile: { role: `arn:aws:iam::${PROD}:role/SamlBlockedByProvider` } },
+              { id: "00gblocked", profile: { role: `arn:aws:iam::${PROD}:role/SamlBlockedByStar` } },
+            ],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    expect(samlDenied.findings.filter((finding) => finding.who === "Ada North")).toEqual([]);
+    expect(rel(samlDenied.diagram, oktaGroupId("blocked", "00gblocked"), `role-${PROD}-samlblockedbyprovider`)).toBeUndefined();
+    expect(rel(samlDenied.diagram, oktaGroupId("blocked", "00gblocked"), `role-${PROD}-samlblockedbystar`)).toBeUndefined();
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");

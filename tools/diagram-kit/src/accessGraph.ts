@@ -1013,9 +1013,10 @@ function canAssume(grants: Grant[], roleArn: string): boolean {
 }
 
 function assumeIsConditional(grants: Grant[], roleArn: string): boolean {
+  if (grants.some((grant) => denyBlocks(grant, "sts:AssumeRole", roleArn))) return false;
   if (canAssume(grants, roleArn)) return false;
   return actionResources(
-    grants.filter((grant) => grant.conditional),
+    grants.filter((grant) => grant.effect === "Deny" || grant.conditional),
     ["sts:AssumeRole", "sts:*", "*"],
   ).some((item) => resourceGranted(item, roleArn));
 }
@@ -1338,6 +1339,7 @@ function linkOkta(
       unmapped += 1;
       continue;
     }
+    if (trustDeniesAssignment(role, assignment.providerArn)) continue;
     const trusted = trustConfirmsAssignment(role, assignment.providerArn);
     addEdge({
       from: assignment.from,
@@ -1350,17 +1352,59 @@ function linkOkta(
     notes.push(`${unmapped} Okta app assignments name a role that is not in the IAM export.`);
 }
 
+function statementAppliesToSaml(statement: Stmt): boolean {
+  if (blockedByNot("sts:AssumeRoleWithSAML", statement.notActions)) return false;
+  if (!statement.actions.length) return true;
+  return statement.actions.some((action) => patternCovers(action, "sts:AssumeRoleWithSAML"));
+}
+
+function statementMatchesFederated(statement: Stmt, providerArn: string | undefined): boolean {
+  const federated = statement.principals
+    .filter((principal) => principal.type === "federated")
+    .map((principal) => principal.id.toLowerCase());
+  if (!federated.length) return false;
+  if (!providerArn) return true;
+  return federated.includes(providerArn.toLowerCase());
+}
+
+/** True when an unconditional trust Deny prohibits SAML assumption for this provider. */
+function trustDeniesAssignment(role: Identity, providerArn: string | undefined): boolean {
+  const statements = trustStatements(role);
+  const allowedProviders = providerArn
+    ? [providerArn.toLowerCase()]
+    : [
+        ...new Set(
+          statements
+            .filter((statement) => statement.effect === "Allow" && statementAppliesToSaml(statement))
+            .flatMap((statement) =>
+              statement.principals
+                .filter((principal) => principal.type === "federated")
+                .map((principal) => principal.id.toLowerCase()),
+            ),
+        ),
+      ];
+  return statements.some((statement) => {
+    if (statement.effect !== "Deny" || statement.conditional || !statementAppliesToSaml(statement)) return false;
+    if (statement.principals.some((principal) => principal.type === "any" || principal.id === "*")) return true;
+    const deniedFederated = new Set(
+      statement.principals
+        .filter((principal) => principal.type === "federated")
+        .map((principal) => principal.id.toLowerCase()),
+    );
+    if (!deniedFederated.size) return false;
+    if (providerArn) return deniedFederated.has(providerArn.toLowerCase());
+    return allowedProviders.length > 0 && allowedProviders.every((provider) => deniedFederated.has(provider));
+  });
+}
+
 /** Solid only when a matching trust allow has no condition beyond the SAML audience. */
 function trustConfirmsAssignment(role: Identity, providerArn: string | undefined): boolean {
-  const matched = trustStatements(role).filter((statement) => {
-    if (statement.effect === "Deny") return false;
-    const federated = statement.principals
-      .filter((principal) => principal.type === "federated")
-      .map((principal) => principal.id.toLowerCase());
-    if (!federated.length) return false;
-    if (!providerArn) return true;
-    return federated.includes(providerArn.toLowerCase());
-  });
+  const matched = trustStatements(role).filter(
+    (statement) =>
+      statement.effect === "Allow" &&
+      statementAppliesToSaml(statement) &&
+      statementMatchesFederated(statement, providerArn),
+  );
   return matched.some((statement) => !statement.conditional);
 }
 
