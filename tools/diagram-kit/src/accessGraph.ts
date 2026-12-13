@@ -87,6 +87,14 @@ const PIVOT_ESCALATION_ACTIONS = [
   "iam:UpdateLoginProfile",
 ] as const;
 
+const PIVOT_ACTION_KINDS: Record<(typeof PIVOT_ESCALATION_ACTIONS)[number], readonly NodeKind[]> = {
+  "iam:AddUserToGroup": ["group"],
+  "iam:UpdateAssumeRolePolicy": ["role"],
+  "iam:CreateAccessKey": ["user", "service-account"],
+  "iam:CreateLoginProfile": ["user", "service-account"],
+  "iam:UpdateLoginProfile": ["user", "service-account"],
+};
+
 /** IAM actions that remove a permissions boundary; they only escalate when a boundary hides existing target access. */
 const BOUNDARY_REMOVAL_ACTIONS = [
   "iam:DeleteRolePermissionsBoundary",
@@ -1171,42 +1179,50 @@ function linkEscalation(
         }
       }
     }
-    const writeActions = [...POLICY_ATTACH_ESCALATION_ACTIONS, ...PIVOT_ESCALATION_ACTIONS] as const;
-    const writes = actionResources(identity.effective, writeActions);
     const reaching = identitiesThatReach(identities, edges, targets, includeServiceLinked);
-    const matched = writes.length
-      ? matchIdentities(writes, reaching).filter((item) => {
-          if (item.node.id === identity.node.id) return false;
-          if (accountsDiffer(identity.node.account, item.node.account)) return false;
-          if (!item.node.arn) return true;
-          const arn = item.node.arn;
-          return writeActions.some(
-            (action) =>
-              actionResources(identity.effective, [action]).some((hit) => resourceGranted(hit, arn)) &&
-              !identity.effective.some((grant) => denyBlocks(grant, action, arn)),
-          );
-        })
-      : [];
-    const label = escalationActionLabel(identity.effective, writeActions);
-    if (matched.length === 1 && matched[0]) {
-      const role = matched[0];
-      if (reachesOpenTarget(identity, role.node.id, edges, targets, carriesReach)) {
-        const conditional = writes.every((item) => item.conditional);
+    const pivotMatches: { item: Identity; action: (typeof PIVOT_ESCALATION_ACTIONS)[number]; conditional: boolean }[] = [];
+    for (const item of reaching) {
+      if (item.node.id === identity.node.id || !item.node.arn) continue;
+      if (accountsDiffer(identity.node.account, item.node.account)) continue;
+      const arn = item.node.arn;
+      let chosen: { action: (typeof PIVOT_ESCALATION_ACTIONS)[number]; conditional: boolean } | undefined;
+      for (const action of PIVOT_ESCALATION_ACTIONS) {
+        if (!PIVOT_ACTION_KINDS[action].includes(item.node.kind)) continue;
+        const hits = actionResources(identity.effective, [action]).filter((hit) => resourceGranted(hit, arn));
+        if (!hits.length) continue;
+        if (identity.effective.some((grant) => denyBlocks(grant, action, arn))) continue;
+        const conditional = hits.every((hit) => hit.conditional);
+        if (!conditional) {
+          chosen = { action, conditional: false };
+          break;
+        }
+        chosen ??= { action, conditional: true };
+      }
+      if (chosen) pivotMatches.push({ item, ...chosen });
+    }
+    if (pivotMatches.length === 1 && pivotMatches[0]) {
+      const match = pivotMatches[0];
+      if (reachesOpenTarget(identity, match.item.node.id, edges, targets, carriesReach)) {
+        const label = escalationActionLabel(identity.effective, [match.action]);
         addEdge({
           from: identity.node.id,
-          to: role.node.id,
-          kind: conditional ? "conditional" : "escalation",
-          label: escalationLabel(label, conditional),
+          to: match.item.node.id,
+          kind: match.conditional ? "conditional" : "escalation",
+          label: escalationLabel(label, match.conditional),
         });
       }
       continue;
     }
-    if (matched.length > 1) {
-      const conditional = writes.every((item) => item.conditional);
+    if (pivotMatches.length > 1) {
       const identityWalk = carriesReach;
       for (const resource of escalationTargets(identity, targets, false)) {
-        const reaching = reachingIds(edges, resource.id, identityWalk);
-        if (!matched.some((item) => reaching.has(item.node.id))) continue;
+        const reachingIdsForTarget = reachingIds(edges, resource.id, identityWalk);
+        const hits = pivotMatches.filter((match) => reachingIdsForTarget.has(match.item.node.id));
+        if (!hits.length) continue;
+        const solidHit = hits.find((match) => !match.conditional);
+        const chosen = solidHit ?? hits[0]!;
+        const label = escalationActionLabel(identity.effective, [chosen.action]);
+        const conditional = !solidHit;
         addEdge({
           from: identity.node.id,
           to: resource.id,
@@ -1623,15 +1639,6 @@ function identitiesThatReach(
   return [...identities.values()].filter(
     (identity) => reaching.has(identity.node.id) && (includeServiceLinked || !identity.serviceLinked),
   );
-}
-
-function matchIdentities(items: ScopedPattern[], pool: Identity[]): Identity[] {
-  const matched = new Map<string, Identity>();
-  for (const identity of pool) {
-    if (!identity.node.arn) continue;
-    if (items.some((item) => resourceGranted(item, identity.node.arn!))) matched.set(identity.node.id, identity);
-  }
-  return [...matched.values()];
 }
 
 /** Identities with a direct or conditional edge to one target, plus the hops `walk` follows backward. */

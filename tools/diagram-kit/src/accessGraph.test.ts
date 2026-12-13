@@ -836,7 +836,7 @@ describe("access graph", () => {
           user("editor", [
             inline("write", [
               statement(
-                "iam:AttachUserPolicy",
+                "iam:CreateAccessKey",
                 readers.map((item) => String(item.Arn)),
               ),
             ]),
@@ -845,7 +845,7 @@ describe("access graph", () => {
       }),
       [LEDGER, LOGS],
     );
-    expect(rel(written.diagram, `user-${PROD}-editor`, resourceId(LEDGER))?.label).toContain("AttachUserPolicy");
+    expect(rel(written.diagram, `user-${PROD}-editor`, resourceId(LEDGER))?.label).toContain("CreateAccessKey");
     expect(rel(written.diagram, `user-${PROD}-editor`, resourceId(LOGS))).toBeUndefined();
     expect(written.findings.filter((finding) => finding.who === "editor").map((finding) => finding.target)).toEqual([
       LEDGER,
@@ -1998,6 +1998,27 @@ describe("access graph", () => {
       [LEDGER],
     );
     expect(wildcardBounded.findings).toEqual([]);
+
+    // Policy writes on an unassumable role and user-only actions like CreateAccessKey on roles do not escalate.
+    const lambdaRoleArn = `arn:aws:iam::${PROD}:role/LambdaReader`;
+    const unusable = graph(
+      account({
+        roles: [
+          role(
+            "LambdaReader",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("role-writer", [inline("put", [statement("iam:PutRolePolicy", lambdaRoleArn)])]),
+          user("key-maker", [inline("key", [statement("iam:CreateAccessKey", "*")])]),
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(unusable.findings.filter((finding) => finding.who === "role-writer")).toEqual([]);
+    expect(unusable.findings.filter((finding) => finding.who === "key-maker")).toEqual([]);
   });
 
   it("only flags SetDefaultPolicyVersion when an attached policy has an inactive target-reaching version", () => {
