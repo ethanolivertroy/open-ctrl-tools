@@ -1,20 +1,20 @@
 import * as React from 'react';
-import { useSearchCandidates } from './useSearchCandidates';
 import {
   CommandDialog,
   CommandEmpty,
   CommandGroup,
-  CommandInput,
+  CommandRichInput,
   CommandItem,
   CommandList,
 } from '@/components/ui/command';
+import type { RichSearchInputHandle } from './RichSearchInput';
 import { Badge } from '@/components/ui/badge';
 import { applyTheme, THEMES, type Theme } from '@/lib/theme';
 import { requestOpenAIChat } from '@/lib/ai-chat-events';
 import { FRAMEWORK_COMPARISON_URL } from '@/lib/compliance-explorer/framework-comparison';
 import { Mic, Palette, ArrowRight } from 'lucide-react';
 import type { FilterPreset } from '@/lib/db';
-import type { SearchEntry, FrameworkSearchEntry } from '@/data/types';
+import type { SearchEntry } from '@/data/types';
 import { getPresets, savePreset, deletePreset } from '@/lib/storage/filter-preset-store';
 import { getFavorites } from '@/lib/storage/favorites-store';
 import { downloadFile } from '@/lib/export';
@@ -30,10 +30,14 @@ import {
   type ControlSearchResources,
 } from '@/lib/search/precomputed-search';
 import {
+  matchesFrameworkEntry,
+  parseRichSearchQuery,
+  runControlRichSearch,
+} from '@/lib/search/rich-query';
+import {
   CATEGORY_PREFIX_MAP,
   FRAMEWORK_LABELS,
   CATEGORY_FILTERS,
-  parseSearchQuery,
 } from '@/lib/search-constants';
 
 // Dedup grouping type
@@ -98,6 +102,7 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   const searchError = resourceState.status === 'error' ? resourceState.message : null;
 
   const isMountedRef = React.useRef(false);
+  const richInputRef = React.useRef<RichSearchInputHandle | null>(null);
   const firstOpenStartedAtRef = React.useRef<number | null>(defaultOpen ? now() : null);
   const firstOpenCacheStatusRef = React.useRef<SearchCacheStatus | undefined>(
     defaultOpen ? (hasControlSearchCache() ? 'warm' : 'cold') : undefined,
@@ -136,6 +141,7 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   }, []);
 
   const closeSearch = React.useCallback(() => {
+    richInputRef.current?.hideSuggestions();
     setOpen(false);
     setShowSaveDialog(false);
     setPresetName('');
@@ -269,14 +275,15 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
         (target.isContentEditable ||
           target.tagName === 'INPUT' ||
           target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT'),
+          target.tagName === 'SELECT' ||
+          target.tagName === 'RICH-INPUT'),
       );
       if (e.key === '/' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditable) {
         e.preventDefault();
         openSearch();
       }
-      // Close on Escape
-      if (e.key === 'Escape' && open) {
+      // Close on Escape (unless <rich-input> popover just consumed it)
+      if (e.key === 'Escape' && open && !e.defaultPrevented && !richInputRef.current?.isPopoverOpen()) {
         closeSearch();
       }
     };
@@ -298,57 +305,53 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
     });
   }, [open, searchResources]);
 
-  // Handle Enter key for direct navigation (skip when editing preset name)
-  React.useEffect(() => {
-    const handleEnter = (e: KeyboardEvent) => {
-      if (!open || showSaveDialog || e.key !== 'Enter') return;
-      if (!searchResources) return;
+  const isCommandMode = query.trimStart().startsWith('>');
 
-      // Check for direct control ID match
-      if (query.trim() && looksLikeControlId(query)) {
-        const directMatch = findDirectMatch(query, searchResources.entries);
-        if (directMatch) {
-          e.preventDefault();
-          handleSelect(directMatch.href);
-        }
-      }
-    };
+  const frameworkOptions = React.useMemo(
+    () =>
+      (searchResources?.frameworkEntries || [])
+        .map((entry) => ({ id: entry.frameworkId, label: entry.title }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [searchResources],
+  );
 
-    document.addEventListener('keydown', handleEnter);
-    return () => document.removeEventListener('keydown', handleEnter);
-  }, [open, query, searchResources, showSaveDialog]);
+  const familyOptions = React.useMemo(() => {
+    if (!searchResources) return [];
+    const seen = new Set<string>();
+    for (const entry of searchResources.entries) {
+      if (entry.family) seen.add(entry.family);
+    }
+    return Array.from(seen)
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ value }));
+  }, [searchResources]);
 
-  // Apply framework filter (from pills, single prefix, or category prefix)
-  const applyFrameworkFilter = (
-    entries: SearchEntry[],
-    frameworkId?: string | null,
-    frameworkIds?: string[] | null
-  ) => {
-    // Category prefix (multiple frameworks) takes priority
-    if (frameworkIds && frameworkIds.length > 0) {
-      return entries.filter(e => frameworkIds.includes(e.frameworkId));
+  const { candidates, searchTimeMs, parsed: parsedQuery } = React.useMemo(() => {
+    if (!searchResources || isCommandMode) {
+      return {
+        candidates: searchResources?.entries ?? [],
+        searchTimeMs: null,
+        parsed: parseRichSearchQuery(isCommandMode ? '' : query),
+      };
     }
-    // Single framework prefix takes priority over pill selection
-    if (frameworkId) {
-      return entries.filter(e => e.frameworkId === frameworkId);
-    }
-    if (selectedFrameworks.length > 0) {
-      return entries.filter(e => selectedFrameworks.includes(e.frameworkId));
-    }
-    // Context scope: pre-filter to current framework page if set
-    if (contextScope) {
-      return entries.filter(e => e.frameworkId === contextScope);
-    }
-    return entries;
-  };
+    return runControlRichSearch(
+      searchResources.entries,
+      searchResources.fuse,
+      query,
+      frameworkOptions,
+    );
+  }, [searchResources, isCommandMode, query, frameworkOptions]);
 
-  const {
-    frameworkId: activePrefixFramework,
-    frameworkIds: activeCategoryFrameworks,
-    categoryLabel: activeCategoryLabel,
-    term: searchTerm,
-  } = parseSearchQuery(query);
-  const { candidates, searchTimeMs } = useSearchCandidates(searchResources, searchTerm);
+  const activePrefixFramework = parsedQuery.singleFrameworkId;
+  const activeCategoryFrameworks = parsedQuery.singleCategoryFrameworks;
+  const activeCategoryLabel = parsedQuery.singleCategoryLabel;
+  const searchTerm = parsedQuery.fuseQuery || parsedQuery.textTerms.join(' ');
+  const hasExplicitFrameworkOrCategoryFilter =
+    parsedQuery.activeFrameworks.length > 0 ||
+    parsedQuery.activeCategories.length > 0 ||
+    parsedQuery.hasBooleanLogic ||
+    parsedQuery.hasNegation;
+
   const filteredResults = React.useMemo(() => {
     const sortByRelevance = (
       entries: SearchEntry[],
@@ -385,15 +388,50 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
       });
     };
 
-    const scoped = applyFrameworkFilter(candidates, activePrefixFramework, activeCategoryFrameworks);
+    let scoped = candidates;
+    if (!hasExplicitFrameworkOrCategoryFilter) {
+      if (selectedFrameworks.length > 0) {
+        scoped = scoped.filter((e) => selectedFrameworks.includes(e.frameworkId));
+      } else if (contextScope) {
+        scoped = scoped.filter((e) => e.frameworkId === contextScope);
+      }
+    } else if (selectedFrameworks.length > 0) {
+      scoped = scoped.filter((e) => selectedFrameworks.includes(e.frameworkId));
+    }
+
     return sortByRelevance(scoped, searchTerm).slice(0, 25);
-  }, [candidates, searchTerm, activePrefixFramework, activeCategoryFrameworks, contextScope, selectedFrameworks]);
+  }, [
+    candidates,
+    searchTerm,
+    hasExplicitFrameworkOrCategoryFilter,
+    contextScope,
+    selectedFrameworks,
+  ]);
 
   // Framework search results
   const frameworkResults = React.useMemo(() => {
-    if (!searchResources || !searchTerm.trim()) return [];
-    return searchResources.frameworkFuse.search(searchTerm).slice(0, 3).map(r => r.item);
-  }, [searchTerm, searchResources]);
+    if (!searchResources || isCommandMode || !query.trim() || !parsedQuery.ast) return [];
+    if (parsedQuery.fuseQuery) {
+      const hits = searchResources.frameworkFuse.search(parsedQuery.fuseQuery).map((r) => r.item);
+      if (parsedQuery.hasStructuredFilters) {
+        return hits
+          .filter((fw) =>
+            matchesFrameworkEntry(parsedQuery.ast!, fw, {
+              frameworkOptions,
+              skipPositiveTextMatch: true,
+            }),
+          )
+          .slice(0, 3);
+      }
+      return hits.slice(0, 3);
+    }
+    if (parsedQuery.hasStructuredFilters || parsedQuery.hasOrText) {
+      return searchResources.frameworkEntries
+        .filter((fw) => matchesFrameworkEntry(parsedQuery.ast!, fw, { frameworkOptions }))
+        .slice(0, 3);
+    }
+    return [];
+  }, [searchResources, isCommandMode, query, parsedQuery, frameworkOptions]);
 
   // Deduplicate controls by normalized ID with expandable grouping
   const dedupedResults = React.useMemo((): GroupedResult[] => {
@@ -424,14 +462,13 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   }, [filteredResults, contextScope, activePrefixFramework]);
 
   React.useEffect(() => {
-    const { term } = parseSearchQuery(query);
-    const trimmedTerm = term.trim();
+    const trimmedTerm = searchTerm.trim();
 
     if (
       hasTrackedFirstQueryRef.current ||
       !searchResources ||
       searchTimeMs === null ||
-      !trimmedTerm
+      (!trimmedTerm && !parsedQuery.hasStructuredFilters)
     ) {
       return;
     }
@@ -440,23 +477,22 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
     trackSearchQueryExecuted({
       surface: 'command',
       durationMs: searchTimeMs,
-      queryLength: trimmedTerm.length,
+      queryLength: query.trim().length,
       resultCount: dedupedResults.length,
       categoryFilterCount: selectedCategories.length,
       hasFrameworkFilter: Boolean(
         contextScope ||
-        activePrefixFramework ||
-        (activeCategoryFrameworks && activeCategoryFrameworks.length > 0) ||
+        parsedQuery.hasStructuredFilters ||
         selectedFrameworks.length > 0
       ),
     });
   }, [
-    activeCategoryFrameworks,
-    activePrefixFramework,
     contextScope,
     dedupedResults.length,
+    parsedQuery.hasStructuredFilters,
     query,
     searchResources,
+    searchTerm,
     searchTimeMs,
     selectedCategories.length,
     selectedFrameworks.length,
@@ -502,7 +538,6 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
     downloadFile(exportData, filename, 'application/json');
   }, [query, selectedCategories, dedupedResults]);
 
-  const isCommandMode = query.trimStart().startsWith('>');
   const commandQuery = isCommandMode ? query.trimStart().slice(1).trim().toLowerCase() : '';
 
   const paletteCommands = React.useMemo(() => {
@@ -592,10 +627,29 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   // Check if current query has a direct match (for UI feedback)
   const directMatch = React.useMemo(() => {
     if (isCommandMode || !searchResources) return undefined;
-    if (!query.trim() || !looksLikeControlId(query)) return undefined;
-    return findDirectMatch(query, searchResources.entries);
-  }, [isCommandMode, query, searchResources]);
+    const directTerm = searchTerm.trim();
+    if (!directTerm || !looksLikeControlId(directTerm)) return undefined;
+    return (
+      findDirectMatch(directTerm, filteredResults) ||
+      (!parsedQuery.hasStructuredFilters ? findDirectMatch(directTerm, searchResources.entries) : undefined)
+    );
+  }, [isCommandMode, searchResources, searchTerm, filteredResults, parsedQuery.hasStructuredFilters]);
   const hasDirectMatch = !!directMatch;
+
+  // Handle Enter key for direct navigation (skip when editing preset name or picking autocomplete)
+  React.useEffect(() => {
+    const handleEnter = (e: KeyboardEvent) => {
+      if (!open || showSaveDialog || e.key !== 'Enter') return;
+      if (e.defaultPrevented || richInputRef.current?.isPopoverOpen()) return;
+      if (directMatch) {
+        e.preventDefault();
+        handleSelect(directMatch.href);
+      }
+    };
+
+    document.addEventListener('keydown', handleEnter);
+    return () => document.removeEventListener('keydown', handleEnter);
+  }, [open, showSaveDialog, directMatch]);
   const frameworkLabelMap = React.useMemo(() => {
     const map = new Map<string, string>();
     for (const entry of searchResources?.frameworkEntries || []) {
@@ -611,28 +665,53 @@ export function CommandSearch({ contextFrameworkId, defaultOpen = false }: Comma
   }, [frameworkLabelMap]);
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
-      {/* Search input first - always visible on mobile */}
-      <CommandInput
-        placeholder="Search... (try fed:ac-2, owasp:injection, or nist:)"
+    <CommandDialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) {
+          richInputRef.current?.hideSuggestions();
+        }
+        setOpen(nextOpen);
+      }}
+    >
+      {/* Rich Search input first - always visible on mobile */}
+      <CommandRichInput
+        ref={richInputRef}
+        placeholder="Search... (try framework:nist-800-53-r5 baseline:HIGH or >command)"
+        ariaLabel="Search controls, frameworks, or run a command"
         value={query}
         onValueChange={setQuery}
+        onSearch={() => {
+          if (directMatch) {
+            handleSelect(directMatch.href);
+          }
+        }}
+        frameworkOptions={frameworkOptions}
+        familyOptions={familyOptions}
+        autoFocus
       />
 
-      {/* Active prefix indicator - show for both single framework and category prefixes */}
-      {(activePrefixFramework || activeCategoryLabel) && (
+      {/* Active structured filter indicator */}
+      {(activePrefixFramework || activeCategoryLabel || parsedQuery.hasStructuredFilters) && (
         <div className="px-3 py-1 bg-primary/10 border-b border-border flex items-center gap-2">
           <Badge variant="default" className="text-xs">
-            {activeCategoryLabel || FRAMEWORK_LABELS[activePrefixFramework!]}
+            {activeCategoryLabel ||
+              (activePrefixFramework
+                ? getFrameworkLabel(activePrefixFramework)
+                : 'Structured filter')}
           </Badge>
           <span className="text-xs text-muted-foreground">
-            {activeCategoryLabel ? `${activeCategoryFrameworks?.length} frameworks` : 'filter active'}
+            {activeCategoryLabel
+              ? `${activeCategoryFrameworks?.length} frameworks`
+              : activePrefixFramework
+                ? 'filter active'
+                : 'rich query active'}
           </span>
         </div>
       )}
 
       {/* Context scope indicator - when opened from a framework page */}
-      {contextScope && !activePrefixFramework && !activeCategoryLabel && selectedCategories.length === 0 && (
+      {contextScope && !hasExplicitFrameworkOrCategoryFilter && selectedCategories.length === 0 && (
         <div className="px-3 py-1 bg-primary/10 border-b border-border flex items-center gap-2">
           <Badge variant="default" className="text-xs">
             {FRAMEWORK_LABELS[contextScope] || contextScope}

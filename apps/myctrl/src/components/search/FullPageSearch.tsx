@@ -10,10 +10,19 @@ import type {
   SearchWorkerRequest,
   SearchWorkerResponse,
 } from '@/lib/search/unified-search.worker';
+import { runUnifiedRichSearch } from '@/lib/search/rich-query';
+import { RichSearchInput, type RichSearchInputHandle } from './RichSearchInput';
 import { SearchFilters } from './SearchFilters';
 import { SearchResultCard } from './SearchResultCard';
 
 const PAGE_SIZE = 50;
+
+const EXAMPLE_QUERIES = [
+  'framework:nist-800-53-r5 baseline:HIGH access',
+  '(framework:fedramp-rev5 OR framework:cmmc-v2) encryption',
+  'category:ai -type:page',
+  'family:AC baseline:MODERATE',
+] as const;
 
 function now(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -68,6 +77,8 @@ interface SearchResultsSnapshot {
   typeCounts: Record<string, number>;
   searchTimeMs: number | null;
   frameworkOptions: FrameworkOption[];
+  familyOptions: string[];
+  tagOptions: string[];
 }
 
 export function FullPageSearch() {
@@ -89,8 +100,11 @@ export function FullPageSearch() {
     typeCounts: {},
     searchTimeMs: null,
     frameworkOptions: [],
+    familyOptions: [],
+    tagOptions: [],
   });
   const [reloadToken, setReloadToken] = React.useState(0);
+  const searchInputRef = React.useRef<RichSearchInputHandle | null>(null);
 
   const workerRef = React.useRef<Worker | null>(null);
   const fallbackRef = React.useRef<
@@ -133,16 +147,12 @@ export function FullPageSearch() {
       fw: string,
       limit: number,
     ): SearchResultsSnapshot => {
-      const trimmed = q.trim();
-      let candidates: UnifiedSearchEntry[];
-      let searchTimeMs: number | null = null;
-      if (!trimmed) {
-        candidates = resources.entries;
-      } else {
-        const start = now();
-        candidates = resources.fuse.search(trimmed).map((m) => m.item);
-        searchTimeMs = now() - start;
-      }
+      const { candidates, searchTimeMs } = runUnifiedRichSearch(
+        resources.entries,
+        () => resources.fuse,
+        q,
+        resources.frameworkOptions,
+      );
 
       let filtered = candidates;
       if (categories.length > 0) {
@@ -185,6 +195,14 @@ export function FullPageSearch() {
       if (type) {
         filtered = filtered.filter((e) => e.type === type);
       }
+      const familySet = new Set<string>();
+      const tagSet = new Set<string>();
+      for (const entry of resources.entries) {
+        if (entry.type === 'control' && entry.family) familySet.add(entry.family);
+        for (const tag of entry.tags) {
+          if (tag) tagSet.add(tag);
+        }
+      }
       return {
         items: filtered.slice(0, limit),
         totalMatches: filtered.length,
@@ -192,6 +210,8 @@ export function FullPageSearch() {
         typeCounts,
         searchTimeMs,
         frameworkOptions: resources.frameworkOptions,
+        familyOptions: Array.from(familySet).sort((a, b) => a.localeCompare(b)),
+        tagOptions: Array.from(tagSet).sort((a, b) => a.localeCompare(b)),
       };
     },
     [],
@@ -228,6 +248,8 @@ export function FullPageSearch() {
               typeCounts: data.typeCounts,
               searchTimeMs: data.searchTimeMs,
               frameworkOptions: data.frameworkOptions,
+              familyOptions: data.familyOptions,
+              tagOptions: data.tagOptions,
             });
             setStatus('ready');
             if (!hasTrackedSurfaceReadyRef.current) {
@@ -342,9 +364,30 @@ export function FullPageSearch() {
     runFallbackQuery,
   ]);
 
-  const { items: displayedResults, totalMatches, totalFiltered, typeCounts, searchTimeMs, frameworkOptions } =
-    snapshot;
+  const {
+    items: displayedResults,
+    totalMatches,
+    totalFiltered,
+    typeCounts,
+    searchTimeMs,
+    frameworkOptions,
+    familyOptions,
+    tagOptions,
+  } = snapshot;
   const hasMore = displayedResults.length < totalMatches;
+
+  const richFamilyOptions = React.useMemo(
+    () => familyOptions.map((f) => ({ value: f })),
+    [familyOptions],
+  );
+
+  const commitQueryImmediately = React.useCallback((nextValue: string) => {
+    clearTimeout(debounceRef.current);
+    prevQueryRef.current = nextValue;
+    setQuery(nextValue);
+    setDebouncedQuery(nextValue);
+    setDisplayPage(1);
+  }, []);
 
   React.useEffect(() => {
     const trimmedQuery = debouncedQuery.trim();
@@ -393,42 +436,38 @@ export function FullPageSearch() {
 
       {/* Results area */}
       <div className="flex-1 min-w-0">
-        {/* Search input */}
-        <div className="relative mb-4">
-          <svg
-            className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input
-            type="text"
+        {/* Rich Search input */}
+        <div className="mb-3">
+          <RichSearchInput
+            ref={searchInputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search controls, frameworks, guides, crosswalks..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary"
+            onValueChange={setQuery}
+            onSearch={commitQueryImmediately}
+            placeholder="Search or filter: framework:nist-800-53-r5 baseline:HIGH -type:page access"
+            ariaLabel="Search controls, frameworks, playbooks, and crosswalks"
+            frameworkOptions={frameworkOptions}
+            familyOptions={richFamilyOptions}
+            tagOptions={tagOptions}
+            includeTypeFilter
+            includeTagFilter
             autoFocus
           />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                clearTimeout(debounceRef.current);
-                prevQueryRef.current = '';
-                setQuery('');
-                setDebouncedQuery('');
-                setDisplayPage(1);
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          )}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="font-mono uppercase tracking-wider opacity-75">Try:</span>
+            {EXAMPLE_QUERIES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                onClick={() => {
+                  commitQueryImmediately(example);
+                  searchInputRef.current?.focus();
+                }}
+                className="rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Result stats */}
