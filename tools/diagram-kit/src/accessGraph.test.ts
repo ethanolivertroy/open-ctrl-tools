@@ -753,8 +753,9 @@ describe("access graph", () => {
   });
 
   it("keeps a PassRole escalation when more than four roles match, and an AddUserToGroup hop", () => {
+    const lambdaTrust = { Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" };
     const roles = ["A", "B", "C", "D", "E"].map((name) =>
-      role(name, [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+      role(name, [lambdaTrust], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
     );
     const many = graph(
       account({
@@ -796,14 +797,15 @@ describe("access graph", () => {
   });
 
   it("collapses a multi-match hop only onto targets those identities reach", () => {
+    const lambdaTrust = { Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" };
     const ledgerRoles = ["A", "B", "C", "D", "E"].map((name) =>
-      role(name, [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+      role(name, [lambdaTrust], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
     );
     const passed = graph(
       account({
         roles: [
           ...ledgerRoles,
-          role("Logs", [saml], [inline("read", [statement("s3:GetObject", `${LOGS}/*`)])]),
+          role("Logs", [lambdaTrust], [inline("read", [statement("s3:GetObject", `${LOGS}/*`)])]),
         ],
         users: [
           user("launcher", [
@@ -2031,6 +2033,90 @@ describe("access graph", () => {
         target: LEDGER,
         detail: "SetDefaultPolicyVersion",
       }),
+    ]);
+  });
+
+  it("rejects cross-account PassRole and verifies the passed role trusts the launch service", () => {
+    const auditRoleArn = `arn:aws:iam::${AUDIT}:role/AuditLambdaExec`;
+    const crossAccountPass = graph(
+      [
+        account({
+          users: [
+            user("prod-launcher", [
+              inline("pass", [statement("iam:PassRole", auditRoleArn), statement("lambda:CreateFunction", "*")]),
+            ]),
+          ],
+        }),
+        account({
+          roles: [
+            {
+              Path: "/",
+              RoleName: "AuditLambdaExec",
+              Arn: auditRoleArn,
+              AssumeRolePolicyDocument: {
+                Version: "2012-10-17",
+                Statement: [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+              },
+              AttachedManagedPolicies: [],
+              RolePolicyList: [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+            },
+          ],
+        }),
+      ],
+      [LEDGER],
+    );
+    expect(crossAccountPass.findings.filter((finding) => finding.who === "prod-launcher")).toEqual([]);
+
+    const ec2RoleArn = `arn:aws:iam::${PROD}:role/Ec2Only`;
+    const condLambdaArn = `arn:aws:iam::${PROD}:role/CondLambda`;
+    const deniedLambdaArn = `arn:aws:iam::${PROD}:role/DeniedLambda`;
+    const serviceCheck = graph(
+      account({
+        roles: [
+          role(
+            "Ec2Only",
+            [{ Effect: "Allow", Principal: { Service: "ec2.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+          role(
+            "CondLambda",
+            [
+              {
+                Effect: "Allow",
+                Principal: { Service: "lambda.amazonaws.com" },
+                Action: "sts:AssumeRole",
+                Condition: { StringEquals: { "aws:SourceAccount": PROD } },
+              },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+          role(
+            "DeniedLambda",
+            [
+              { Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" },
+              { Effect: "Deny", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("wrong-service", [
+            inline("pass", [statement("iam:PassRole", ec2RoleArn), statement("lambda:CreateFunction", "*")]),
+          ]),
+          user("cond-service", [
+            inline("pass", [statement("iam:PassRole", condLambdaArn), statement("lambda:CreateFunction", "*")]),
+          ]),
+          user("denied-service", [
+            inline("pass", [statement("iam:PassRole", deniedLambdaArn), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(serviceCheck.findings.filter((finding) => finding.who === "wrong-service")).toEqual([]);
+    expect(serviceCheck.findings.filter((finding) => finding.who === "denied-service")).toEqual([]);
+    expect(serviceCheck.findings.filter((finding) => finding.who === "cond-service")).toEqual([
+      expect.objectContaining({ kind: "conditional", who: "cond-service", target: LEDGER }),
     ]);
   });
 

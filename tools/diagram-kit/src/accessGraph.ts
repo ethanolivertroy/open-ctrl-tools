@@ -49,6 +49,25 @@ export const PASSROLE_LAUNCH_ACTIONS = [
   "ssm:SendCommand",
 ] as const;
 
+const LAUNCH_SERVICE_PRINCIPALS: Record<(typeof PASSROLE_LAUNCH_ACTIONS)[number], readonly string[]> = {
+  "lambda:CreateFunction": ["lambda.amazonaws.com"],
+  "lambda:UpdateFunctionConfiguration": ["lambda.amazonaws.com"],
+  "ec2:RunInstances": ["ec2.amazonaws.com"],
+  "ecs:RunTask": ["ecs-tasks.amazonaws.com", "ecs.amazonaws.com"],
+  "ecs:StartTask": ["ecs-tasks.amazonaws.com", "ecs.amazonaws.com"],
+  "glue:CreateDevEndpoint": ["glue.amazonaws.com"],
+  "cloudformation:CreateStack": ["cloudformation.amazonaws.com"],
+  "datapipeline:CreatePipeline": ["datapipeline.amazonaws.com"],
+  "codebuild:CreateProject": ["codebuild.amazonaws.com"],
+  "codebuild:StartBuild": ["codebuild.amazonaws.com"],
+  "sagemaker:CreateNotebookInstance": ["sagemaker.amazonaws.com"],
+  "sagemaker:CreateTrainingJob": ["sagemaker.amazonaws.com"],
+  "emr:RunJobFlow": ["elasticmapreduce.amazonaws.com", "ec2.amazonaws.com"],
+  "batch:SubmitJob": ["batch.amazonaws.com", "ecs-tasks.amazonaws.com"],
+  "states:CreateStateMachine": ["states.amazonaws.com"],
+  "ssm:SendCommand": ["ssm.amazonaws.com", "ec2.amazonaws.com"],
+};
+
 /** IAM write actions that can directly attach or create new permissions. */
 const POLICY_ATTACH_ESCALATION_ACTIONS = [
   "iam:AttachUserPolicy",
@@ -1104,31 +1123,45 @@ function linkEscalation(
     // `effective` includes IAM group policies. An admin through a group is already a direct path.
     if ([...targets.keys()].every((target) => isUnconditionalAdmin(identity.effective, target, identity.node.account)))
       continue;
-    const launch = actionStance(identity.effective, PASSROLE_LAUNCH_ACTIONS);
+    const launches = PASSROLE_LAUNCH_ACTIONS.flatMap((action) => {
+      const stance = actionStance(identity.effective, [action]);
+      return stance ? [{ name: action, solid: stance.solid }] : [];
+    });
     const passRole = actionResources(identity.effective, ["iam:PassRole"]);
-    if (launch && passRole.length) {
-      const matched = matchRoles(passRole, reachers, roleByArn).filter(
-        (role) => !role.node.arn || !identity.effective.some((grant) => denyBlocks(grant, "iam:PassRole", role.node.arn!)),
-      );
-      const passLabel = `PassRole + ${launch.name.split(":")[1] ?? launch.name}`;
-      const launchConditional = !launch.solid;
+    if (launches.length && passRole.length) {
+      const matched = matchRoles(passRole, reachers, roleByArn).flatMap((role) => {
+        if (!role.node.arn) return [];
+        if (accountsDiffer(identity.node.account, role.node.account)) return [];
+        if (identity.effective.some((grant) => denyBlocks(grant, "iam:PassRole", role.node.arn!))) return [];
+        const chosen = bestLaunchForRole(launches, role);
+        return chosen ? [{ role, launch: chosen.launch, trustSolid: chosen.trustSolid }] : [];
+      });
       const assumeWalk = (edge: GEdge): boolean => edge.kind === "assume" || edge.kind === "cross-account";
       if (matched.length > 0 && matched.length <= 4) {
-        for (const role of matched) {
-          if (!reachesOpenTarget(identity, role.node.id, edges, targets, assumeWalk)) continue;
-          const conditional = launchConditional || passConditional(passRole, role.node.arn!);
+        for (const entry of matched) {
+          if (!reachesOpenTarget(identity, entry.role.node.id, edges, targets, assumeWalk)) continue;
+          const passLabel = `PassRole + ${entry.launch.name.split(":")[1] ?? entry.launch.name}`;
+          const conditional =
+            !entry.launch.solid || !entry.trustSolid || passConditional(passRole, entry.role.node.arn!);
           addEdge({
             from: identity.node.id,
-            to: role.node.id,
+            to: entry.role.node.id,
             kind: conditional ? "conditional" : "escalation",
             label: escalationLabel(passLabel, conditional),
           });
         }
       } else if (matched.length > 4) {
-        const conditional = launchConditional || passRole.every((item) => item.conditional);
         for (const resource of escalationTargets(identity, targets, false)) {
           const reaching = reachingIds(edges, resource.id, assumeWalk);
-          if (!matched.some((role) => reaching.has(role.node.id))) continue;
+          const hits = matched.filter((entry) => reaching.has(entry.role.node.id));
+          if (!hits.length) continue;
+          const solidHit = hits.find(
+            (entry) =>
+              entry.launch.solid && entry.trustSolid && !passConditional(passRole, entry.role.node.arn!),
+          );
+          const chosen = solidHit ?? hits[0]!;
+          const passLabel = `PassRole + ${chosen.launch.name.split(":")[1] ?? chosen.launch.name}`;
+          const conditional = !solidHit;
           addEdge({
             from: identity.node.id,
             to: resource.id,
@@ -1210,6 +1243,57 @@ function linkEscalation(
     // actually restricts an unconstrained policy that otherwise reaches a target.
     linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge);
   }
+}
+
+function servicePrincipalMatches(principalId: string, expected: readonly string[]): boolean {
+  const lower = principalId.toLowerCase();
+  return expected.some((service) => {
+    if (lower === service || lower === `${service}.cn`) return true;
+    const dot = service.indexOf(".");
+    if (dot < 0) return false;
+    const prefix = service.slice(0, dot);
+    const suffix = service.slice(dot);
+    return lower.startsWith(`${prefix}.`) && (lower.endsWith(suffix) || lower.endsWith(`${suffix}.cn`));
+  });
+}
+
+function roleTrustsLaunchService(
+  role: Identity,
+  action: (typeof PASSROLE_LAUNCH_ACTIONS)[number],
+): "solid" | "conditional" | undefined {
+  const expected = LAUNCH_SERVICE_PRINCIPALS[action];
+  const statements = trustStatements(role).filter((statement) =>
+    statementAppliesToAction(statement, "sts:AssumeRole"),
+  );
+  const matchesService = (statement: Stmt): boolean =>
+    statement.principals.some(
+      (principal) =>
+        principal.type === "any" ||
+        principal.id === "*" ||
+        (principal.type === "service" && servicePrincipalMatches(principal.id, expected)),
+    );
+  if (statements.some((statement) => statement.effect === "Deny" && !statement.conditional && matchesService(statement)))
+    return undefined;
+  const allows = statements.filter((statement) => statement.effect === "Allow" && matchesService(statement));
+  if (!allows.length) return undefined;
+  return allows.some((statement) => !statement.conditional) ? "solid" : "conditional";
+}
+
+function bestLaunchForRole(
+  launches: readonly { name: (typeof PASSROLE_LAUNCH_ACTIONS)[number]; solid: boolean }[],
+  role: Identity,
+): { launch: { name: (typeof PASSROLE_LAUNCH_ACTIONS)[number]; solid: boolean }; trustSolid: boolean } | undefined {
+  let fallback:
+    | { launch: { name: (typeof PASSROLE_LAUNCH_ACTIONS)[number]; solid: boolean }; trustSolid: boolean }
+    | undefined;
+  for (const launch of launches) {
+    const trust = roleTrustsLaunchService(role, launch.name);
+    if (!trust) continue;
+    const trustSolid = trust === "solid";
+    if (launch.solid && trustSolid) return { launch, trustSolid: true };
+    fallback ??= { launch, trustSolid };
+  }
+  return fallback;
 }
 
 const SYNTHETIC_ADMIN_GRANT: Grant = {
