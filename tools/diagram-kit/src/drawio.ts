@@ -618,8 +618,12 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
       : [];
   // Eraser exports its stadium-shaped "oval" as a draw.io ellipse.
   const fromEraser = /<diagram\b[^>]*\bid="eraser-export"/.test(document);
-  // Files written by exportDrawio already use Inter sizing, so they do not need draw.io's 0.9 scale.
+  // Files written by exportDrawio already use Inter sizing, so they do not need draw.io's 0.9 scale;
+  // when the source diagram carried its own fontScale (for example an imported draw.io or Eraser file), keep it.
   const fromDiagramKit = /<mxfile\b[^>]*\b(?:host|type)="diagram-kit"/.test(document);
+  const exportedFontScale = fromDiagramKit
+    ? positive(/<mxfile\b[^>]*\bdiagramKitFontScale="([^"]+)"/.exec(document)?.[1])
+    : undefined;
   const byId = new Map(cells.map((cell) => [cell.id, cell]));
   const layers = new Set(cells.filter((cell) => !cell.vertex && !cell.edge).map((cell) => cell.id));
   const childCount = new Map<string, number>();
@@ -1015,7 +1019,9 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     layout: { mode: "fixed" },
     routing: { mode: "preserve" },
     theme: {
-      fontScale: options.fontScale ?? (fromEraser ? ERASER_FONT_SCALE : fromDiagramKit ? 1 : 0.9),
+      fontScale:
+        options.fontScale ??
+        (fromEraser ? ERASER_FONT_SCALE : (exportedFontScale ?? (fromDiagramKit ? 1 : 0.9))),
     },
     source: {
       tool: fromEraser ? "eraser (draw.io export)" : "drawio",

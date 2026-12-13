@@ -121,8 +121,12 @@ export function exportDrawio(input: Diagram, options: DrawioExportOptions = {}):
   for (const element of lines) cells.push(lineCell(element, cellIds, byId));
 
   const name = options.title ?? diagram.title ?? "Page-1";
+  const fontScaleAttr =
+    diagram.theme?.fontScale !== undefined
+      ? ` diagramKitFontScale="${num(diagram.theme.fontScale)}"`
+      : "";
   const xml =
-    `<mxfile host="diagram-kit" type="diagram-kit">\n` +
+    `<mxfile host="diagram-kit" type="diagram-kit"${fontScaleAttr}>\n` +
     `  <diagram id="page-1" name="${xmlAttr(name)}">\n` +
     `    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">\n` +
     `      <root>\n${cells.map((cell) => `        ${cell}`).join("\n")}\n      </root>\n` +

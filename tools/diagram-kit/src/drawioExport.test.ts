@@ -232,4 +232,19 @@ describe("exportDrawio", () => {
       ],
     });
   });
+
+  it("preserves a non-1 source fontScale when re-exporting an imported draw.io or Eraser diagram", () => {
+    const externalXml =
+      `<mxfile><diagram id="p1" name="External"><mxGraphModel><root>` +
+      `<mxCell id="0"/><mxCell id="1" parent="0"/>` +
+      `<mxCell id="box" value="External box" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">` +
+      `<mxGeometry x="0" y="0" width="120" height="50" as="geometry"/></mxCell>` +
+      `</root></mxGraphModel></diagram></mxfile>`;
+    const first = importDrawio(externalXml);
+    expect(first.theme?.fontScale).toBe(0.9);
+    const reexported = exportDrawio(first);
+    expect(reexported).toContain('diagramKitFontScale="0.9"');
+    const second = importDrawio(reexported);
+    expect(second.theme?.fontScale).toBe(0.9);
+  });
 });
