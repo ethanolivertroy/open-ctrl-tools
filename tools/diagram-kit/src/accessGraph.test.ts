@@ -1792,6 +1792,88 @@ describe("access graph", () => {
     expect(kinds(mixedTrust.findings)).toEqual(["direct:caller"]);
   });
 
+  it("requires same-account ownership or verified path before confirming direct access to account-qualified ARNs", () => {
+    const auditLambda = `arn:aws:lambda:us-east-1:${AUDIT}:function:reports`;
+    const result = graph(
+      [
+        account({
+          users: [
+            user("prod-admin", [inline("all", [statement("*", "*")])]),
+            user("prod-invoker", [inline("invoke", [statement("lambda:InvokeFunction", auditLambda)])]),
+          ],
+        }),
+        account({
+          users: [
+            {
+              Path: "/",
+              UserName: "audit-admin",
+              Arn: `arn:aws:iam::${AUDIT}:user/audit-admin`,
+              GroupList: [],
+              AttachedManagedPolicies: [],
+              UserPolicyList: [inline("all", [statement("*", "*")])],
+            },
+          ],
+        }),
+      ],
+      [auditLambda],
+    );
+    expect(kinds(result.findings)).toEqual(["conditional:prod-invoker", "direct:audit-admin"]);
+  });
+
+  it("only flags boundary removal when a removable boundary restricts target-reaching permissions", () => {
+    const bare = graph(
+      account({
+        users: [user("no-boundary", [inline("del", [statement("iam:DeleteUserPermissionsBoundary", "*")])])],
+      }),
+      [LEDGER],
+    );
+    expect(bare.findings).toEqual([]);
+
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/LeakyBoundary`;
+    const leakyBoundary = {
+      PolicyName: "LeakyBoundary",
+      Arn: boundaryArn,
+      DefaultVersionId: "v1",
+      PolicyVersionList: [
+        {
+          VersionId: "v1",
+          IsDefaultVersion: true,
+          Document: {
+            Version: "2012-10-17",
+            Statement: [
+              statement("s3:GetObject", `${LOGS}/*`),
+              statement("iam:DeleteUserPermissionsBoundary", "*"),
+            ],
+          },
+        },
+      ],
+    };
+    const selfEscape = graph(
+      account({
+        users: [
+          user(
+            "escapee",
+            [
+              inline("read", [statement("s3:GetObject", `${LEDGER}/*`)]),
+              inline("del", [statement("iam:DeleteUserPermissionsBoundary", "*")]),
+            ],
+            { PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn } },
+          ),
+        ],
+        policies: [leakyBoundary],
+      }),
+      [LEDGER],
+    );
+    expect(selfEscape.findings).toEqual([
+      expect.objectContaining({
+        kind: "escalation",
+        who: "escapee",
+        target: LEDGER,
+        detail: "DeleteUserPermissionsBoundary",
+      }),
+    ]);
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");

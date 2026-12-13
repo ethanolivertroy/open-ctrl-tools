@@ -49,22 +49,37 @@ export const PASSROLE_LAUNCH_ACTIONS = [
   "ssm:SendCommand",
 ] as const;
 
-const ESCALATION_ACTIONS = [
+/** IAM write actions that can directly attach or create new permissions. */
+const POLICY_ATTACH_ESCALATION_ACTIONS = [
   "iam:AttachUserPolicy",
   "iam:AttachRolePolicy",
   "iam:AttachGroupPolicy",
   "iam:PutUserPolicy",
   "iam:PutRolePolicy",
   "iam:PutGroupPolicy",
-  "iam:CreatePolicyVersion",
-  "iam:SetDefaultPolicyVersion",
+] as const;
+
+/** IAM actions that pivot onto an existing target-reaching user, group, or role. */
+const PIVOT_ESCALATION_ACTIONS = [
   "iam:AddUserToGroup",
   "iam:UpdateAssumeRolePolicy",
   "iam:CreateAccessKey",
   "iam:CreateLoginProfile",
   "iam:UpdateLoginProfile",
+] as const;
+
+/** IAM actions that remove a permissions boundary; they only escalate when a boundary hides existing target access. */
+const BOUNDARY_REMOVAL_ACTIONS = [
   "iam:DeleteRolePermissionsBoundary",
   "iam:DeleteUserPermissionsBoundary",
+] as const;
+
+const ESCALATION_ACTIONS = [
+  ...POLICY_ATTACH_ESCALATION_ACTIONS,
+  "iam:CreatePolicyVersion",
+  "iam:SetDefaultPolicyVersion",
+  ...PIVOT_ESCALATION_ACTIONS,
+  ...BOUNDARY_REMOVAL_ACTIONS,
 ] as const;
 
 const ASSUME_ACTIONS = ["sts:AssumeRole", "sts:AssumeRoleWithSAML", "sts:AssumeRoleWithWebIdentity"];
@@ -273,7 +288,7 @@ export function buildAccessGraph(input: AccessGraphInput): AccessGraphResult {
   for (const identity of identities.values()) {
     if (identity.serviceLinked && !input.includeServiceLinked) continue;
     for (const [target, resource] of targetNodes) {
-      const access = directAccess(identity.effective, target);
+      const access = directAccess(identity.effective, target, identity.node.account);
       if (!access) continue;
       directLabel.set(`${identity.node.id}|${target}`, access);
       addEdge({
@@ -494,6 +509,18 @@ function serviceOfArn(arn: string): string | undefined {
   return parts[0]?.toLowerCase() === "arn" ? parts[2]?.toLowerCase() : undefined;
 }
 
+/** 12-digit account ID embedded in a standard AWS ARN (`arn:partition:service:region:account:...`). */
+function targetAccountOf(arn: string): string | undefined {
+  const parts = arn.split(":");
+  if (parts[0]?.toLowerCase() !== "arn" || parts.length < 6) return undefined;
+  return /^\d{12}$/.test(parts[4] ?? "") ? parts[4] : undefined;
+}
+
+function sameAccountAsTarget(identityAccount: string | undefined, target: string): boolean {
+  const targetAccount = targetAccountOf(target);
+  return !identityAccount || !targetAccount || identityAccount === targetAccount;
+}
+
 /** Verbs that reach a resource even when the grant's resource is `*`. List and Describe do not. */
 const REACH_VERBS =
   /:(Get|Put|Delete|Create|Update|Decrypt|Encrypt|Query|Scan|Invoke|Send|Receive|Publish|GenerateDataKey)/i;
@@ -647,14 +674,25 @@ function withOutsideDenies(allows: Grant[], combined: Grant[]): Grant[] {
 function directAccess(
   grants: Grant[],
   target: string,
+  identityAccount?: string,
 ): { label: string; conditional: boolean } | undefined {
+  const crossAccount = !sameAccountAsTarget(identityAccount, target);
+  const targetAccount = crossAccount ? targetAccountOf(target) : undefined;
+  const grantTargetsAccount = (grant: Grant): boolean =>
+    !crossAccount ||
+    grant.resources.some((pattern) => targetAccountOf(pattern) === targetAccount && resourceMatches(pattern, target)) ||
+    (grant.resourceGates ?? []).some((gate) =>
+      gate.some((pattern) => targetAccountOf(pattern) === targetAccount && resourceMatches(pattern, target)),
+    );
   const denies = grants.filter((grant) => grant.effect === "Deny");
   const summarize = (candidates: Grant[]): string | undefined => {
-    const surviving = candidates.filter((grant) =>
-      reachableActions(grant, target).some((action) => !grantActionDenied(denies, grant, action, target)),
+    const surviving = candidates.filter(
+      (grant) =>
+        grantTargetsAccount(grant) &&
+        reachableActions(grant, target).some((action) => !grantActionDenied(denies, grant, action, target)),
     );
     if (!surviving.length) return undefined;
-    if (surviving.some((grant) => isFullAdmin(grant))) return "admin (*)";
+    if (!crossAccount && surviving.some((grant) => isFullAdmin(grant))) return "admin (*)";
     const shorts = [
       ...new Set(surviving.map((grant) => grant.shortLabel).filter((label): label is string => Boolean(label))),
     ];
@@ -669,6 +707,13 @@ function directAccess(
     const extra = actions.length - picked.length;
     return extra > 0 ? `${picked.join(", ")} +${extra}` : picked.join(", ");
   };
+  if (crossAccount) {
+    // An identity policy alone cannot prove cross-account access; the target account's resource policy is unverified.
+    const dotted = summarize(grants);
+    if (!dotted) return undefined;
+    const label = dotted.includes("(unverified)") ? dotted : `${dotted} (unverified)`;
+    return { label, conditional: true };
+  }
   const unconditional = grants.filter((grant) => !grant.conditional && !grant.boundaryUnknown);
   const solid = summarize(unconditional);
   if (solid) return { label: solid, conditional: false };
@@ -859,7 +904,7 @@ function groupContributes(identity: Identity, group: Identity, targets: Map<stri
   const inherited = constrain(group.rawOwned, identity.boundary);
   const visible = withOutsideDenies(inherited, identity.effective);
   if (targets.size === 0) return visible.some((grant) => isFullAdmin(grant)) && group.rawOwned.some((grant) => isFullAdmin(grant));
-  for (const target of targets.keys()) if (directAccess(visible, target)) return true;
+  for (const target of targets.keys()) if (directAccess(visible, target, identity.node.account)) return true;
   if (hasAction(visible, ESCALATION_ACTIONS)) return true;
   if (hasAction(visible, ["iam:PassRole"]) && hasAction(visible, PASSROLE_LAUNCH_ACTIONS)) return true;
   return actionResources(visible, ["sts:AssumeRole", "sts:*", "*"]).length > 0;
@@ -1054,7 +1099,8 @@ function linkEscalation(
   for (const identity of identities.values()) {
     if (identity.serviceLinked && !includeServiceLinked) continue;
     // `effective` includes IAM group policies. An admin through a group is already a direct path.
-    if ([...targets.keys()].every((target) => isUnconditionalAdmin(identity.effective, target))) continue;
+    if ([...targets.keys()].every((target) => isUnconditionalAdmin(identity.effective, target, identity.node.account)))
+      continue;
     const launch = actionStance(identity.effective, PASSROLE_LAUNCH_ACTIONS);
     const passRole = actionResources(identity.effective, ["iam:PassRole"]);
     if (launch && passRole.length) {
@@ -1077,7 +1123,7 @@ function linkEscalation(
         }
       } else if (matched.length > 4) {
         const conditional = launchConditional || passRole.every((item) => item.conditional);
-        for (const resource of escalationTargets(identity, targets)) {
+        for (const resource of escalationTargets(identity, targets, false)) {
           const reaching = reachingIds(edges, resource.id, assumeWalk);
           if (!matched.some((role) => reaching.has(role.node.id))) continue;
           addEdge({
@@ -1089,25 +1135,28 @@ function linkEscalation(
         }
       }
     }
-    const writes = actionResources(identity.effective, ESCALATION_ACTIONS);
-    if (!writes.length) continue;
-    const label = escalationActionLabel(identity.effective);
+    const writeActions = [...POLICY_ATTACH_ESCALATION_ACTIONS, ...PIVOT_ESCALATION_ACTIONS] as const;
+    const writes = actionResources(identity.effective, writeActions);
+    const policyWrites = actionResources(identity.effective, POLICY_ATTACH_ESCALATION_ACTIONS);
     const reaching = identitiesThatReach(identities, edges, targets, includeServiceLinked);
-    const matched = matchIdentities(writes, reaching).filter((item) => {
-      if (item.node.id === identity.node.id) return false;
-      if (!item.node.arn) return true;
-      const arn = item.node.arn;
-      return ESCALATION_ACTIONS.some(
-        (action) =>
-          actionResources(identity.effective, [action]).some((hit) => resourceGranted(hit, arn)) &&
-          !identity.effective.some((grant) => denyBlocks(grant, action, arn)),
-      );
-    });
-    const global = writes.some(
+    const matched = writes.length
+      ? matchIdentities(writes, reaching).filter((item) => {
+          if (item.node.id === identity.node.id) return false;
+          if (!item.node.arn) return true;
+          const arn = item.node.arn;
+          return writeActions.some(
+            (action) =>
+              actionResources(identity.effective, [action]).some((hit) => resourceGranted(hit, arn)) &&
+              !identity.effective.some((grant) => denyBlocks(grant, action, arn)),
+          );
+        })
+      : [];
+    const global = policyWrites.some(
       (item) =>
         item.notResources.length === 0 &&
         (isStar(item.pattern) || /:(user|role|group|policy)\/\*$/i.test(item.pattern)),
     );
+    const label = escalationActionLabel(identity.effective, writeActions);
     if (matched.length === 1 && matched[0] && !global) {
       const role = matched[0];
       if (reachesOpenTarget(identity, role.node.id, edges, targets, carriesReach)) {
@@ -1122,8 +1171,8 @@ function linkEscalation(
       continue;
     }
     if (global) {
-      const conditional = writes.every((item) => item.conditional);
-      for (const resource of escalationTargets(identity, targets))
+      const conditional = policyWrites.every((item) => item.conditional);
+      for (const resource of escalationTargets(identity, targets, true))
         addEdge({
           from: identity.node.id,
           to: resource.id,
@@ -1135,7 +1184,7 @@ function linkEscalation(
     if (matched.length > 1) {
       const conditional = writes.every((item) => item.conditional);
       const identityWalk = carriesReach;
-      for (const resource of escalationTargets(identity, targets)) {
+      for (const resource of escalationTargets(identity, targets, false)) {
         const reaching = reachingIds(edges, resource.id, identityWalk);
         if (!matched.some((item) => reaching.has(item.node.id))) continue;
         addEdge({
@@ -1151,22 +1200,90 @@ function linkEscalation(
     // does not match a role. A new policy version can still grant the target.
     const versionActions = ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"] as const;
     const version = actionStance(identity.effective, versionActions);
-    if (!version) continue;
-    const scope = actionResources(identity.effective, versionActions);
-    const onPolicy = scope.some(
-      (item) =>
-        (isStar(item.pattern) || /:policy\//i.test(item.pattern)) &&
-        !item.notResources.some((pattern) => isStar(pattern) || resourceMatches(pattern, item.pattern)),
-    );
-    if (!onPolicy) continue;
-    const conditional = !version.solid || scope.every((item) => item.conditional);
-    for (const resource of escalationTargets(identity, targets))
-      addEdge({
-        from: identity.node.id,
-        to: resource.id,
-        kind: conditional ? "conditional" : "escalation",
-        label: escalationLabel(version.name.split(":")[1] ?? version.name, conditional),
-      });
+    if (version) {
+      const scope = actionResources(identity.effective, versionActions);
+      const onPolicy = scope.some(
+        (item) =>
+          (isStar(item.pattern) || /:policy\//i.test(item.pattern)) &&
+          !item.notResources.some((pattern) => isStar(pattern) || resourceMatches(pattern, item.pattern)),
+      );
+      if (onPolicy) {
+        const conditional = !version.solid || scope.every((item) => item.conditional);
+        for (const resource of escalationTargets(identity, targets, true))
+          addEdge({
+            from: identity.node.id,
+            to: resource.id,
+            kind: conditional ? "conditional" : "escalation",
+            label: escalationLabel(version.name.split(":")[1] ?? version.name, conditional),
+          });
+        continue;
+      }
+    }
+    // Boundary removal does not create permissions; it escalates only when a removable boundary
+    // actually restricts an unconstrained policy that otherwise reaches a target.
+    linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge);
+  }
+}
+
+function unboundedGrants(identity: Identity, identities: Map<string, Identity>): Grant[] {
+  const grants = [...identity.rawOwned];
+  for (const groupId of identity.groups) {
+    const group = identities.get(groupId);
+    if (group) grants.push(...group.rawOwned);
+  }
+  return grants;
+}
+
+function linkBoundaryRemovalEscalation(
+  identity: Identity,
+  identities: Map<string, Identity>,
+  targets: Map<string, GNode>,
+  edges: GEdge[],
+  addEdge: (edge: GEdge) => void,
+): void {
+  const pairs: readonly { action: (typeof BOUNDARY_REMOVAL_ACTIONS)[number]; kinds: readonly NodeKind[] }[] = [
+    { action: "iam:DeleteUserPermissionsBoundary", kinds: ["user", "service-account"] },
+    { action: "iam:DeleteRolePermissionsBoundary", kinds: ["role"] },
+  ];
+  const emitted = new Set<string>();
+  for (const { action, kinds } of pairs) {
+    const scope = actionResources(identity.effective, [action]);
+    if (!scope.length) continue;
+    for (const victim of identities.values()) {
+      if (!victim.boundary || !victim.node.arn || !kinds.includes(victim.node.kind)) continue;
+      const assumeLink =
+        victim.node.id === identity.node.id
+          ? undefined
+          : edges.find(
+              (edge) =>
+                edge.from === identity.node.id &&
+                edge.to === victim.node.id &&
+                (edge.kind === "assume" || edge.kind === "cross-account" || edge.kind === "conditional"),
+            );
+      if (victim.node.id !== identity.node.id && !assumeLink) continue;
+      const matchingScope = scope.filter((item) => resourceGranted(item, victim.node.arn!));
+      if (!matchingScope.length) continue;
+      if (identity.effective.some((grant) => denyBlocks(grant, action, victim.node.arn!))) continue;
+      const unbounded = unboundedGrants(victim, identities);
+      const actionConditional = matchingScope.every((item) => item.conditional);
+      const assumeCond = assumeLink?.kind === "conditional";
+      for (const [target, resource] of targets) {
+        if (emitted.has(resource.id)) continue;
+        if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
+        const before = directAccess(victim.effective, target, victim.node.account);
+        if (before && !before.conditional) continue;
+        const after = directAccess(unbounded, target, victim.node.account);
+        if (!after) continue;
+        emitted.add(resource.id);
+        const conditional = actionConditional || assumeCond || after.conditional;
+        addEdge({
+          from: identity.node.id,
+          to: resource.id,
+          kind: conditional ? "conditional" : "escalation",
+          label: escalationLabel(action.split(":")[1] ?? action, conditional),
+        });
+      }
+    }
   }
 }
 
@@ -1183,17 +1300,22 @@ function reachesOpenTarget(
   walk: (edge: GEdge) => boolean,
 ): boolean {
   for (const [target, node] of targets) {
-    if (isUnconditionalAdmin(identity.effective, target)) continue;
+    if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
     if (reachingIds(edges, node.id, walk).has(nodeId)) return true;
   }
   return false;
 }
 
 /** Escalation is a finding only on targets this identity does not already administer. */
-function escalationTargets(identity: Identity, targets: Map<string, GNode>): GNode[] {
+function escalationTargets(
+  identity: Identity,
+  targets: Map<string, GNode>,
+  sameAccountOnly: boolean,
+): GNode[] {
   const open: GNode[] = [];
   for (const [target, node] of targets) {
-    if (!isUnconditionalAdmin(identity.effective, target)) open.push(node);
+    if (sameAccountOnly && !sameAccountAsTarget(identity.node.account, target)) continue;
+    if (!isUnconditionalAdmin(identity.effective, target, identity.node.account)) open.push(node);
   }
   return open;
 }
@@ -1203,8 +1325,8 @@ function escalationLabel(label: string, conditional: boolean): string {
   return label.includes("(unverified)") ? label : `${label} (unverified)`;
 }
 
-function escalationActionLabel(grants: Grant[]): string {
-  const hit = hasAction(grants, ESCALATION_ACTIONS);
+function escalationActionLabel(grants: Grant[], actions: readonly string[] = ESCALATION_ACTIONS): string {
+  const hit = hasAction(grants, actions);
   if (!hit) return "iam change";
   if (grants.some((grant) => grant.actions.some((action) => isStar(action) || action.toLowerCase() === "iam:*")))
     return "iam:*";
@@ -1311,8 +1433,8 @@ function rolesThatReach(
   );
 }
 
-function isUnconditionalAdmin(grants: Grant[], target: string): boolean {
-  const access = directAccess(grants, target);
+function isUnconditionalAdmin(grants: Grant[], target: string, identityAccount?: string): boolean {
+  const access = directAccess(grants, target, identityAccount);
   return Boolean(access && !access.conditional && access.label === "admin (*)");
 }
 
