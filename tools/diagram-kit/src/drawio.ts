@@ -251,21 +251,61 @@ interface TextDefaults {
   fontWeight?: number;
 }
 
-/** Splits draw.io rich labels into text blocks, one per `<font>` run, keeping color and size. */
-function htmlToSpecs(value: string, fallback: TextDefaults, splitPlainLines = false): TextSpec[] {
+function htmlBlockToText(inner: string): string {
+  return decodeEntities(
+    inner
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  )
+    .replace(/\u00a0/g, " ")
+    .trim();
+}
+
+/** Splits draw.io rich labels into text blocks, one per `<font>` run (or explicit `<div>` block for diagram-kit exports). */
+function htmlToSpecs(
+  value: string,
+  fallback: TextDefaults,
+  options: { preservePlainBreaks?: boolean; explicitBlocks?: boolean } = {},
+): TextSpec[] {
   if (!value.trim()) return [];
-  if (!/<font\b/i.test(value)) {
-    const text = htmlToText(value);
-    if (!text) return [];
-    if (splitPlainLines && text.includes("\n")) {
-      const lines = text.split("\n").filter(Boolean);
-      const subDefaults = withDefaults({ color: fallback.color });
-      return lines.map((line, index) => ({
-        text: line,
-        ...(index === 0 ? withDefaults(fallback) : subDefaults),
-      }));
+  if (options.explicitBlocks) {
+    const blocks = [...value.matchAll(/<div\b[^>]*>([\s\S]*?)<\/div>/gi)];
+    if (blocks.length > 0) {
+      const specs: TextSpec[] = [];
+      blocks.forEach((match, index) => {
+        const inner = match[1] ?? "";
+        const text = htmlBlockToText(inner);
+        if (!text) return;
+        const fontMatch = /<font\b([^>]*)>/i.exec(inner);
+        const attrs = fontMatch ? attributes(fontMatch[1] ?? "") : {};
+        const size = /font-size:\s*([\d.]+)px/.exec(attrs.style ?? "")?.[1];
+        const bold = /<(?:b|strong)\b/i.test(inner);
+        specs.push({
+          text,
+          ...withDefaults(
+            index === 0
+              ? {
+                  color: colorOf(attrs.color) ?? fallback.color,
+                  fontSize: size ? Number(size) : fallback.fontSize,
+                  fontWeight: bold ? 700 : fallback.fontWeight,
+                }
+              : {
+                  color: colorOf(attrs.color),
+                  fontSize: size ? Number(size) : undefined,
+                  fontWeight: bold ? 700 : undefined,
+                },
+          ),
+        });
+      });
+      if (specs.length > 0) return specs;
     }
-    return [{ text, ...withDefaults(fallback) }];
+  }
+  if (!/<font\b/i.test(value)) {
+    const text =
+      options.preservePlainBreaks && !/<[a-z!/][^>]*>/i.test(value)
+        ? value.replace(/\u00a0/g, " ").trim()
+        : htmlToText(value);
+    return text ? [{ text, ...withDefaults(fallback) }] : [];
   }
   const specs: TextSpec[] = [];
   let last = 0;
@@ -742,8 +782,13 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
       continue;
     }
 
+    const specOptions = {
+      preservePlainBreaks: fromDiagramKit,
+      explicitBlocks: fromDiagramKit && style.diagramKitBlocks === "1",
+    };
+
     if (style.diagramKitIcon && !style.diagramKitShape) {
-      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, fromDiagramKit);
+      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, specOptions);
       const size = positive(style.diagramKitIconSize) ?? Math.min(width, height);
       elements.push({
         tag: "Icon",
@@ -759,7 +804,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     }
 
     const image = style.image ? iconFromImage(style.image) : null;
-    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, fromDiagramKit);
+    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, specOptions);
     const iconAbove =
       cell.base === "image" ||
       (cell.base === "label" &&

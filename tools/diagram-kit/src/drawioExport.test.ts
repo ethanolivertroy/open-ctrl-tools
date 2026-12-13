@@ -176,4 +176,60 @@ describe("exportDrawio", () => {
     const roundTripLayout = await layoutDiagram(again);
     expect(checkLayout(again, roundTripLayout)).toEqual([]);
   });
+
+  it("preserves embedded line breaks and blank lines inside text blocks while keeping multi-block boundaries", async () => {
+    const diagram = parseDiagram({
+      title: "Multiline blocks",
+      elements: [
+        {
+          tag: "Shape",
+          id: "single",
+          x: 0,
+          y: 0,
+          width: 160,
+          height: 80,
+          texts: [{ text: "Resource\nowner", fontSize: 18, fontWeight: 700 }],
+        },
+        {
+          tag: "Icon",
+          id: "blank",
+          icon: "lucide:user",
+          x: 220,
+          y: 0,
+          texts: [{ text: "Line 1\n\nLine 3", fontSize: 18 }],
+        },
+        {
+          tag: "Shape",
+          id: "multi",
+          x: 420,
+          y: 0,
+          width: 180,
+          height: 90,
+          texts: [
+            { text: "Resource\nowner", fontSize: 16, fontWeight: 700, color: "#112233" },
+            { text: "a < b & c\n\n</div>safe", fontSize: 11, color: "#556677" },
+          ],
+        },
+      ],
+    });
+    const xml = exportDrawio(diagram);
+    const again = importDrawio(xml);
+    const byId = new Map(again.elements.map((element) => [element.id, element]));
+
+    expect(byId.get("single")).toMatchObject({
+      tag: "Shape",
+      texts: [{ text: "Resource\nowner", fontSize: 18, fontWeight: 700 }],
+    });
+    expect(byId.get("blank")).toMatchObject({
+      tag: "Icon",
+      texts: [{ text: "Line 1\n\nLine 3", fontSize: 18 }],
+    });
+    expect(byId.get("multi")).toMatchObject({
+      tag: "Shape",
+      texts: [
+        { text: "Resource\nowner", fontSize: 16, fontWeight: 700, color: "#112233" },
+        { text: "a < b & c\n\n</div>safe", fontSize: 11, color: "#556677" },
+      ],
+    });
+  });
 });
