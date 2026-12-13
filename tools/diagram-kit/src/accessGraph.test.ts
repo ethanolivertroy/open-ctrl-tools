@@ -375,12 +375,13 @@ describe("access graph", () => {
     );
     expect(kinds(writer.findings)).toContain("escalation:rewriter");
 
+    const versionPolicyArn = `arn:aws:iam::${PROD}:policy/PaymentsReadPolicy`;
     const version = graph(
       account({
         users: [
-          user("versioner", [
-            inline("ver", [statement("iam:CreatePolicyVersion", `arn:aws:iam::${PROD}:policy/PaymentsReadPolicy`)]),
-          ]),
+          user("versioner", [inline("ver", [statement("iam:CreatePolicyVersion", versionPolicyArn)])], {
+            AttachedManagedPolicies: [{ PolicyName: "PaymentsReadPolicy", PolicyArn: versionPolicyArn }],
+          }),
         ],
         roles: [exec],
       }),
@@ -1400,19 +1401,47 @@ describe("access graph", () => {
     );
     expect(kinds(conditionalLaunch.findings)).toEqual(["conditional:launcher"]);
 
+    const editableArn = `arn:aws:iam::${PROD}:policy/EditablePolicy`;
     const versioned = graph(
       account({
-        users: [user("editor", [inline("ver", [statement("iam:CreatePolicyVersion", "*")])])],
+        users: [
+          user("editor", [inline("ver", [statement("iam:CreatePolicyVersion", "*")])], {
+            AttachedManagedPolicies: [{ PolicyName: "EditablePolicy", PolicyArn: editableArn }],
+          }),
+        ],
       }),
     );
     expect(kinds(versioned.findings)).toEqual(["escalation:editor"]);
+    const unattachedVersion = graph(
+      account({
+        users: [user("editor", [inline("ver", [statement("iam:CreatePolicyVersion", editableArn)])])],
+        policies: [
+          {
+            PolicyName: "EditablePolicy",
+            Arn: editableArn,
+            AttachmentCount: 0,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:ListAllMyBuckets", "*")] },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(unattachedVersion.findings).toEqual([]);
     const versionDenied = graph(
       account({
         users: [
           user("editor", [
             inline("ver", [statement("iam:CreatePolicyVersion", "*")]),
             inline("no", [{ Effect: "Deny", Action: "iam:CreatePolicyVersion", Resource: "*" }]),
-          ]),
+          ], {
+            AttachedManagedPolicies: [{ PolicyName: "EditablePolicy", PolicyArn: editableArn }],
+          }),
         ],
       }),
     );
@@ -1420,11 +1449,12 @@ describe("access graph", () => {
   });
 
   it("does not keep a membership edge when the user denies the group's escalation", () => {
+    const shipperPolicyArn = `arn:aws:iam::${PROD}:policy/ShipperPolicy`;
     const group = {
       GroupName: "Shippers",
       Arn: `arn:aws:iam::${PROD}:group/Shippers`,
       GroupPolicyList: [inline("ver", [statement("iam:CreatePolicyVersion", "*")])],
-      AttachedManagedPolicies: [],
+      AttachedManagedPolicies: [{ PolicyName: "ShipperPolicy", PolicyArn: shipperPolicyArn }],
     };
     const deny = { Effect: "Deny", Action: "iam:CreatePolicyVersion", Resource: "*" };
     const result = graph(

@@ -1203,30 +1203,9 @@ function linkEscalation(
     // can grant target access even when the target principal does not yet reach the target.
     if (linkSelfPolicyWriteEscalation(identity, identities, targets, edges, addEdge)) continue;
 
-    // CreatePolicyVersion can author a brand-new policy document granting arbitrary access.
-    const createVersion = actionStance(identity.effective, ["iam:CreatePolicyVersion"]);
-    if (createVersion) {
-      const scope = actionResources(identity.effective, ["iam:CreatePolicyVersion"]);
-      const onPolicy = scope.some(
-        (item) =>
-          (isStar(item.pattern) || /:policy\//i.test(item.pattern)) &&
-          !item.notResources.some((pattern) => isStar(pattern) || resourceMatches(pattern, item.pattern)),
-      );
-      if (onPolicy) {
-        const conditional = !createVersion.solid || scope.every((item) => item.conditional);
-        for (const resource of escalationTargets(identity, targets, true))
-          addEdge({
-            from: identity.node.id,
-            to: resource.id,
-            kind: conditional ? "conditional" : "escalation",
-            label: escalationLabel("CreatePolicyVersion", conditional),
-          });
-        continue;
-      }
-    }
-    // SetDefaultPolicyVersion cannot create new permissions; it escalates only when an attached
-    // policy has an existing non-default version whose grants reach a target.
-    linkSetDefaultPolicyVersionEscalation(identity, identities, policies, targets, edges, addEdge);
+    // CreatePolicyVersion and SetDefaultPolicyVersion only take effect on customer-managed
+    // policies attached to a usable identity (self, caller's group, or an assumable role).
+    linkPolicyVersionEscalation(identity, identities, policies, targets, edges, addEdge);
     // Boundary removal does not create permissions; it escalates only when a removable boundary
     // actually restricts an unconstrained policy that otherwise reaches a target.
     linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge);
@@ -1327,7 +1306,33 @@ function linkSelfPolicyWriteEscalation(
   return emitted.size > 0;
 }
 
-function linkSetDefaultPolicyVersionEscalation(
+function usablePolicyHolders(
+  identity: Identity,
+  identities: Map<string, Identity>,
+  edges: GEdge[],
+): { holder: Identity; policyArns: string[]; assumeCond: boolean }[] {
+  const customOnly = (arns: string[]): string[] =>
+    [...new Set(arns)].filter((arn) => !/^arn:aws[^:]*:iam::aws:policy\//i.test(arn));
+  const holders: { holder: Identity; policyArns: string[]; assumeCond: boolean }[] = [];
+  const selfArns = [...identity.attachedPolicyArns];
+  for (const groupId of identity.groups) {
+    const group = identities.get(groupId);
+    if (group) selfArns.push(...group.attachedPolicyArns);
+  }
+  const ownCustom = customOnly(selfArns);
+  if (ownCustom.length) holders.push({ holder: identity, policyArns: ownCustom, assumeCond: false });
+  for (const other of identities.values()) {
+    if (other.node.id === identity.node.id || other.node.kind !== "role") continue;
+    const roleCustom = customOnly(other.attachedPolicyArns);
+    if (!roleCustom.length) continue;
+    const link = assumeLinkTo(edges, identity.node.id, other.node.id);
+    if (!link) continue;
+    holders.push({ holder: other, policyArns: roleCustom, assumeCond: link.kind === "conditional" });
+  }
+  return holders;
+}
+
+function linkPolicyVersionEscalation(
   identity: Identity,
   identities: Map<string, Identity>,
   policies: PolicyIndex,
@@ -1335,48 +1340,50 @@ function linkSetDefaultPolicyVersionEscalation(
   edges: GEdge[],
   addEdge: (edge: GEdge) => void,
 ): void {
-  const scope = actionResources(identity.effective, ["iam:SetDefaultPolicyVersion"]);
-  if (!scope.length) return;
-  const holders: { holder: Identity; policyArns: string[]; assumeCond: boolean }[] = [];
-  const selfArns = [...identity.attachedPolicyArns];
-  for (const groupId of identity.groups) {
-    const group = identities.get(groupId);
-    if (group) selfArns.push(...group.attachedPolicyArns);
-  }
-  if (selfArns.length) holders.push({ holder: identity, policyArns: [...new Set(selfArns)], assumeCond: false });
-  for (const other of identities.values()) {
-    if (other.node.id === identity.node.id || other.node.kind !== "role" || !other.attachedPolicyArns.length) continue;
-    const link = assumeLinkTo(edges, identity.node.id, other.node.id);
-    if (!link) continue;
-    holders.push({ holder: other, policyArns: other.attachedPolicyArns, assumeCond: link.kind === "conditional" });
-  }
+  const specs: readonly {
+    action: "iam:CreatePolicyVersion" | "iam:SetDefaultPolicyVersion";
+    versionsOf: (policyArn: string) => Grant[][];
+  }[] = [
+    { action: "iam:CreatePolicyVersion", versionsOf: () => [[SYNTHETIC_ADMIN_GRANT]] },
+    {
+      action: "iam:SetDefaultPolicyVersion",
+      versionsOf: (policyArn) => policies.inactiveVersionsByArn.get(policyArn.toLowerCase()) ?? [],
+    },
+  ];
+  const holders = usablePolicyHolders(identity, identities, edges);
+  if (!holders.length) return;
   const emitted = new Set<string>();
-  for (const { holder, policyArns, assumeCond } of holders) {
-    const holderDenies = holder.effective.filter((grant) => grant.effect === "Deny");
-    for (const policyArn of policyArns) {
-      const matchingScope = scope.filter((item) => resourceGranted(item, policyArn));
-      if (!matchingScope.length) continue;
-      if (identity.effective.some((grant) => denyBlocks(grant, "iam:SetDefaultPolicyVersion", policyArn))) continue;
-      const inactive = policies.inactiveVersionsByArn.get(policyArn.toLowerCase());
-      if (!inactive?.length) continue;
-      const actionConditional = matchingScope.every((item) => item.conditional);
-      for (const versionGrants of inactive) {
-        const candidate = constrain([...versionGrants, ...holderDenies], holder.boundary);
-        for (const [target, resource] of targets) {
-          if (emitted.has(resource.id)) continue;
-          if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
-          const before = directAccess(holder.effective, target, holder.node.account);
-          if (before && !before.conditional) continue;
-          const after = directAccess(candidate, target, holder.node.account);
-          if (!after) continue;
-          emitted.add(resource.id);
-          const conditional = actionConditional || assumeCond || after.conditional;
-          addEdge({
-            from: identity.node.id,
-            to: resource.id,
-            kind: conditional ? "conditional" : "escalation",
-            label: escalationLabel("SetDefaultPolicyVersion", conditional),
-          });
+  for (const { action, versionsOf } of specs) {
+    const scope = actionResources(identity.effective, [action]);
+    if (!scope.length) continue;
+    const label = action.split(":")[1] ?? action;
+    for (const { holder, policyArns, assumeCond } of holders) {
+      const holderDenies = holder.effective.filter((grant) => grant.effect === "Deny");
+      for (const policyArn of policyArns) {
+        const matchingScope = scope.filter((item) => resourceGranted(item, policyArn));
+        if (!matchingScope.length) continue;
+        if (identity.effective.some((grant) => denyBlocks(grant, action, policyArn))) continue;
+        const versionSets = versionsOf(policyArn);
+        if (!versionSets.length) continue;
+        const actionConditional = matchingScope.every((item) => item.conditional);
+        for (const versionGrants of versionSets) {
+          const candidate = constrain([...versionGrants, ...holderDenies], holder.boundary);
+          for (const [target, resource] of targets) {
+            if (emitted.has(resource.id)) continue;
+            if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
+            const before = directAccess(holder.effective, target, holder.node.account);
+            if (before && !before.conditional) continue;
+            const after = directAccess(candidate, target, holder.node.account);
+            if (!after) continue;
+            emitted.add(resource.id);
+            const conditional = actionConditional || assumeCond || after.conditional;
+            addEdge({
+              from: identity.node.id,
+              to: resource.id,
+              kind: conditional ? "conditional" : "escalation",
+              label: escalationLabel(label, conditional),
+            });
+          }
         }
       }
     }
