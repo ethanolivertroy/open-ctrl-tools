@@ -132,6 +132,10 @@ interface Grant extends Stmt {
   policyName: string;
   shortLabel?: string;
   boundaryUnknown?: boolean;
+  /** Additional boundary action constraints that must also match when neither pattern covered the other. */
+  actionGates?: string[][];
+  /** Additional boundary resource constraints that must also match when neither pattern covered the other. */
+  resourceGates?: string[][];
 }
 
 interface PrincipalRef {
@@ -427,6 +431,32 @@ function wildcardEq(pattern: string, value: string): boolean {
   return pi === p.length;
 }
 
+/** True when two IAM `*`/`?` glob patterns match at least one common string. */
+function patternsOverlap(left: string, right: string): boolean {
+  if (left.length > 512 || right.length > 512) return false;
+  const a = left.toLowerCase();
+  const b = right.toLowerCase();
+  const cols = b.length + 1;
+  let prev = new Uint8Array(cols);
+  prev[0] = 1;
+  for (let j = 0; j < b.length && b[j] === "*"; j++) prev[j + 1] = 1;
+  for (let i = 0; i < a.length; i++) {
+    const next = new Uint8Array(cols);
+    const ac = a[i]!;
+    if (ac === "*" && prev[0]) next[0] = 1;
+    for (let j = 0; j < b.length; j++) {
+      const bc = b[j]!;
+      let ok = false;
+      if (ac === "*" && (prev[j + 1] || next[j])) ok = true;
+      else if (bc === "*" && (next[j] || prev[j + 1])) ok = true;
+      else if (prev[j] && (ac === "?" || bc === "?" || ac === bc)) ok = true;
+      if (ok) next[j + 1] = 1;
+    }
+    prev = next;
+  }
+  return prev[b.length] === 1;
+}
+
 function s3BucketArn(arn: string): string | undefined {
   const match = /^arn:aws:s3:::([^/]+)$/i.exec(arn) ?? /^arn:aws:s3:::([^/]+)\/.+$/i.exec(arn);
   return match ? `arn:aws:s3:::${match[1]}` : undefined;
@@ -481,8 +511,15 @@ function actionReaches(action: string, specific: boolean, target: string): boole
 
 function resourceApplies(grant: Grant | Stmt, target: string): boolean {
   if (grant.notResources.some((pattern) => resourceMatches(pattern, target))) return false;
-  if (grant.resources.length === 0) return grant.notResources.length > 0;
-  return grant.resources.some((pattern) => resourceMatches(pattern, target));
+  const ok =
+    grant.resources.length === 0
+      ? grant.notResources.length > 0
+      : grant.resources.some((pattern) => resourceMatches(pattern, target));
+  if (!ok) return false;
+  const gates = "resourceGates" in grant ? grant.resourceGates : undefined;
+  if (gates)
+    for (const gate of gates) if (!gate.some((pattern) => resourceMatches(pattern, target))) return false;
+  return true;
 }
 
 function excludedForService(action: string, notActions: string[], service: string): boolean {
@@ -504,11 +541,54 @@ function blockedByNot(action: string, notActions: string[], target?: string, gra
   return [...targetServices].every((service) => excludedForService(action, notActions, service));
 }
 
+function gatedActionReaches(
+  action: string,
+  actionGates: string[][] | undefined,
+  notActions: string[],
+  specific: boolean,
+  target: string,
+  grant: Grant,
+): boolean {
+  if (!actionGates?.length) return actionReaches(action, specific, target);
+  const targetService = serviceOfArn(target);
+  const serviceAllowed = (pattern: string): boolean => {
+    const svc = serviceOfAction(pattern)?.toLowerCase();
+    return !svc || !targetService || svc === targetService;
+  };
+  if (!serviceAllowed(action)) return false;
+  if (!specific && /:(List|Describe)/i.test(action)) return false;
+  let anyReaches = actionReaches(action, specific, target);
+  for (const gate of actionGates) {
+    const usable = gate.filter(
+      (pattern) =>
+        patternsOverlap(action, pattern) &&
+        !blockedByNot(pattern, notActions, target, grant) &&
+        serviceAllowed(pattern) &&
+        (specific || !/:(List|Describe)/i.test(pattern)),
+    );
+    if (!usable.length) return false;
+    if (usable.some((pattern) => actionReaches(pattern, specific, target))) anyReaches = true;
+  }
+  return anyReaches;
+}
+
 function reachableActions(grant: Grant, target: string): string[] {
   if (grant.effect !== "Allow" || !resourceApplies(grant, target)) return [];
-  const specific = grant.resources.some((pattern) => isSpecificResource(pattern, target));
+  const specific =
+    grant.resources.some((pattern) => isSpecificResource(pattern, target)) ||
+    (grant.resourceGates ?? []).some((gate) => gate.some((pattern) => isSpecificResource(pattern, target)));
   return grant.actions.filter(
-    (action) => !blockedByNot(action, grant.notActions, target, grant) && actionReaches(action, specific, target),
+    (action) =>
+      !blockedByNot(action, grant.notActions, target, grant) &&
+      gatedActionReaches(action, grant.actionGates, grant.notActions, specific, target, grant),
+  );
+}
+
+function grantActionDenied(denies: Grant[], grant: Grant, action: string, target: string): boolean {
+  return denies.some(
+    (deny) =>
+      denyBlocks(deny, action, target) ||
+      (grant.actionGates ?? []).some((gate) => gate.every((pattern) => denyBlocks(deny, pattern, target))),
   );
 }
 
@@ -551,6 +631,8 @@ function isFullAdmin(grant: Grant): boolean {
     !grant.boundaryUnknown &&
     grant.notActions.length === 0 &&
     grant.notResources.length === 0 &&
+    !(grant.actionGates?.length) &&
+    !(grant.resourceGates?.length) &&
     grant.actions.some((action) => isStar(action)) &&
     grant.resources.some((resource) => isStar(resource))
   );
@@ -569,7 +651,7 @@ function directAccess(
   const denies = grants.filter((grant) => grant.effect === "Deny");
   const summarize = (candidates: Grant[]): string | undefined => {
     const surviving = candidates.filter((grant) =>
-      reachableActions(grant, target).some((action) => !denies.some((deny) => denyBlocks(deny, action, target))),
+      reachableActions(grant, target).some((action) => !grantActionDenied(denies, grant, action, target)),
     );
     if (!surviving.length) return undefined;
     if (surviving.some((grant) => isFullAdmin(grant))) return "admin (*)";
@@ -613,40 +695,64 @@ function constrain(identity: Grant[], boundary: Grant[] | "missing" | undefined)
   for (const grant of identity) {
     if (grant.effect !== "Allow") continue;
     for (const gate of gates) {
-      const actions = overlapList(grant.actions, gate.actions);
+      const actionSlices = patternSlices(grant.actions, gate.actions);
       // NotResource alone is every resource except those, same as grantPatterns.
-      const resources = overlapList(grantPatterns(grant), grantPatterns(gate));
-      if (!actions.length || !resources.length) continue;
+      const resourceSlices = patternSlices(grantPatterns(grant), grantPatterns(gate));
+      if (!actionSlices.length || !resourceSlices.length) continue;
       const notActions = [...grant.notActions, ...gate.notActions];
-      if (actions.every((action) => blockedByNot(action, notActions))) continue;
-      allows.push({
-        ...grant,
-        actions,
-        resources,
-        notActions,
-        notResources: [...grant.notResources, ...gate.notResources],
-        conditional: grant.conditional || gate.conditional,
-        shortLabel: grant.shortLabel && gate.shortLabel ? undefined : (grant.shortLabel ?? gate.shortLabel),
-      });
+      const notResources = [...grant.notResources, ...gate.notResources];
+      const baseActionGates = [...(grant.actionGates ?? []), ...(gate.actionGates ?? [])];
+      const baseResourceGates = [...(grant.resourceGates ?? []), ...(gate.resourceGates ?? [])];
+      for (const aSlice of actionSlices) {
+        if (aSlice.patterns.every((action) => blockedByNot(action, notActions))) continue;
+        const actionGates = [...baseActionGates, ...aSlice.gates];
+        for (const rSlice of resourceSlices) {
+          const resourceGates = [...baseResourceGates, ...rSlice.gates];
+          allows.push({
+            ...grant,
+            actions: aSlice.patterns,
+            resources: rSlice.patterns,
+            notActions,
+            notResources,
+            ...(actionGates.length ? { actionGates } : {}),
+            ...(resourceGates.length ? { resourceGates } : {}),
+            conditional: grant.conditional || gate.conditional,
+            shortLabel: grant.shortLabel && gate.shortLabel ? undefined : (grant.shortLabel ?? gate.shortLabel),
+          });
+        }
+      }
     }
   }
   return [...allows, ...denies];
 }
 
-function overlapList(left: string[], right: string[]): string[] {
-  const out: string[] = [];
+function patternSlices(left: string[], right: string[]): { patterns: string[]; gates: string[][] }[] {
+  const exact: string[] = [];
+  const pairs: [string, string][] = [];
+  const seenPairs = new Set<string>();
   for (const a of left)
     for (const b of right) {
-      if (patternCovers(a, b)) out.push(b);
-      else if (patternCovers(b, a)) out.push(a);
+      if (patternCovers(a, b)) exact.push(b);
+      else if (patternCovers(b, a)) exact.push(a);
+      else if (patternsOverlap(a, b)) {
+        const key = `${a.toLowerCase()}\0${b.toLowerCase()}`;
+        if (!seenPairs.has(key)) {
+          seenPairs.add(key);
+          pairs.push([a, b]);
+        }
+      }
     }
-  return [...new Set(out)];
+  const out: { patterns: string[]; gates: string[][] }[] = [];
+  if (exact.length) out.push({ patterns: [...new Set(exact)], gates: [] });
+  for (const [a, b] of pairs) out.push({ patterns: [a], gates: [[b]] });
+  return out;
 }
 
 interface ScopedPattern {
   pattern: string;
   conditional: boolean;
   notResources: string[];
+  resourceGates?: string[][];
 }
 
 function grantPatterns(grant: Grant): string[] {
@@ -655,8 +761,26 @@ function grantPatterns(grant: Grant): string[] {
   return grant.notResources.length ? ["*"] : [];
 }
 
-function patternDenied(grants: Grant[], action: string, pattern: string): boolean {
-  return grants.some((deny) => denyBlocks(deny, action, pattern));
+function patternDenied(
+  grants: Grant[],
+  action: string,
+  pattern: string,
+  resourceGates?: string[][],
+): boolean {
+  return (
+    grants.some((deny) => denyBlocks(deny, action, pattern)) ||
+    (resourceGates ?? []).some((gate) =>
+      gate.every((candidate) => grants.some((deny) => denyBlocks(deny, action, candidate))),
+    )
+  );
+}
+
+function grantAllowsAction(grant: Grant, name: string): boolean {
+  if (!grant.actions.some((action) => patternCovers(action, name))) return false;
+  if (blockedByNot(name, grant.notActions)) return false;
+  for (const gate of grant.actionGates ?? [])
+    if (!gate.some((pattern) => patternCovers(pattern, name))) return false;
+  return true;
 }
 
 /** An allow still in force after Deny. `solid` is false when only a condition remains. */
@@ -666,9 +790,10 @@ function actionStance(grants: Grant[], wanted: readonly string[]): { name: strin
     let conditional = false;
     for (const grant of grants) {
       if (grant.effect !== "Allow" || grant.boundaryUnknown || grant.policyName === "__trust__") continue;
-      if (!grant.actions.some((action) => patternCovers(action, name))) continue;
-      if (blockedByNot(name, grant.notActions)) continue;
-      const open = grantPatterns(grant).filter((pattern) => !patternDenied(grants, name, pattern));
+      if (!grantAllowsAction(grant, name)) continue;
+      const open = grantPatterns(grant).filter(
+        (pattern) => !patternDenied(grants, name, pattern, grant.resourceGates),
+      );
       if (!open.length) continue;
       if (grant.conditional) conditional = true;
       else solid = true;
@@ -687,13 +812,16 @@ function actionResources(grants: Grant[], wanted: readonly string[]): ScopedPatt
   for (const grant of grants) {
     // A trust policy has no Resource. It is not permission to call the action on *.
     if (grant.effect !== "Allow" || grant.boundaryUnknown || grant.policyName === "__trust__") continue;
-    const names = wanted.filter(
-      (name) => grant.actions.some((action) => patternCovers(action, name)) && !blockedByNot(name, grant.notActions),
-    );
+    const names = wanted.filter((name) => grantAllowsAction(grant, name));
     if (!names.length) continue;
     for (const pattern of grantPatterns(grant)) {
-      if (names.every((name) => patternDenied(grants, name, pattern))) continue;
-      out.push({ pattern, conditional: grant.conditional, notResources: grant.notResources });
+      if (names.every((name) => patternDenied(grants, name, pattern, grant.resourceGates))) continue;
+      out.push({
+        pattern,
+        conditional: grant.conditional,
+        notResources: grant.notResources,
+        ...(grant.resourceGates?.length ? { resourceGates: grant.resourceGates } : {}),
+      });
     }
   }
   return out;
@@ -701,7 +829,10 @@ function actionResources(grants: Grant[], wanted: readonly string[]): ScopedPatt
 
 function resourceGranted(item: ScopedPattern, target: string): boolean {
   if (!resourceMatches(item.pattern, target)) return false;
-  return !item.notResources.some((pattern) => resourceMatches(pattern, target));
+  if (item.notResources.some((pattern) => resourceMatches(pattern, target))) return false;
+  for (const gate of item.resourceGates ?? [])
+    if (!gate.some((pattern) => resourceMatches(pattern, target))) return false;
+  return true;
 }
 
 // --- graph linking ---------------------------------------------------------

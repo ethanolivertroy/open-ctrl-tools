@@ -1647,6 +1647,62 @@ describe("access graph", () => {
     expect(kinds(split.findings)).toEqual(["direct:reader"]);
   });
 
+  it("preserves overlapping wildcard actions and resources in permissions boundaries", () => {
+    const reportsProd = "arn:aws:s3:::reports-prod";
+    const reportsDev = "arn:aws:s3:::reports-dev";
+    const logsProd = "arn:aws:s3:::logs-prod";
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/OverlapBoundary`;
+    const overlapBoundary = {
+      PolicyName: "OverlapBoundary",
+      Arn: boundaryArn,
+      DefaultVersionId: "v1",
+      PolicyVersionList: [
+        {
+          VersionId: "v1",
+          IsDefaultVersion: true,
+          Document: {
+            Version: "2012-10-17",
+            Statement: [
+              statement("s3:*Object", "arn:aws:s3:::*-prod/*"),
+              statement(["iam:*Role", "lambda:CreateFunction"], "*"),
+            ],
+          },
+        },
+      ],
+    };
+    const roleArn = `arn:aws:iam::${PROD}:role/Worker`;
+    const result = graph(
+      account({
+        users: [
+          user("reader", [inline("read", [statement("s3:Get*", "arn:aws:s3:::reports-*/*")])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+          user("lister", [inline("list", [statement("s3:List*", "*")])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+          user(
+            "launcher",
+            [inline("launch", [statement("iam:Pass*", roleArn), statement("lambda:CreateFunction", "*")])],
+            { PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn } },
+          ),
+        ],
+        roles: [
+          role(
+            "Worker",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${reportsDev}/*`)])],
+          ),
+        ],
+        policies: [overlapBoundary],
+      }),
+      [reportsProd, reportsDev, logsProd],
+    );
+    expect(result.findings).toEqual([
+      expect.objectContaining({ kind: "escalation", who: "launcher", target: reportsDev }),
+      expect.objectContaining({ kind: "direct", who: "reader", target: reportsProd }),
+    ]);
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");
