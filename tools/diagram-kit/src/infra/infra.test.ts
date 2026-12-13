@@ -230,7 +230,7 @@ describe("infrastructure inventory", () => {
         resource("aws_route_table", "public", { id: "rtb-1", route: [] }),
         resource("aws_route", "default", {
           route_table_id: "rtb-1",
-          cidr_block: "0.0.0.0/0",
+          destination_cidr_block: "0.0.0.0/0",
           gateway_id: "igw-1",
         }),
         resource("aws_route_table_association", "edge", { subnet_id: "subnet-1", route_table_id: "rtb-1" }),
@@ -251,6 +251,43 @@ describe("infrastructure inventory", () => {
       { kind: "boundary", name: "App" },
     );
     expect(standalone.elements.some((element) => element.id === "subnet:vpc-1-public")).toBe(true);
+
+    const standaloneV6 = importInfra(
+      show([
+        resource("aws_vpc", "app", { id: "vpc-1", cidr_block: "10.1.0.0/16", tags: { Name: "app" } }),
+        resource("aws_subnet", "edge", {
+          id: "subnet-1",
+          vpc_id: "vpc-1",
+          cidr_block: "10.1.0.0/24",
+          availability_zone: "us-east-1a",
+          map_public_ip_on_launch: false,
+          tags: { Name: "edge" },
+        }),
+        resource("aws_route_table", "public", { id: "rtb-1", route: [] }),
+        resource("aws_route", "default_v6", {
+          route_table_id: "rtb-1",
+          destination_cidr_block: "",
+          destination_ipv6_cidr_block: "::/0",
+          gateway_id: "igw-1",
+        }),
+        resource("aws_route_table_association", "edge", { subnet_id: "subnet-1", route_table_id: "rtb-1" }),
+        resource("aws_lb", "web", {
+          id: "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/x",
+          arn: "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/x",
+          name: "web",
+          internal: false,
+          subnets: ["subnet-1"],
+          security_groups: [],
+        }),
+        resource("aws_lb_listener", "https", {
+          load_balancer_arn: "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/web/x",
+          port: 443,
+          protocol: "HTTPS",
+        }),
+      ]),
+      { kind: "boundary", name: "App" },
+    );
+    expect(standaloneV6.elements.some((element) => element.id === "subnet:vpc-1-public")).toBe(true);
 
     const modern = importInfra(
       show([

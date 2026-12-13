@@ -448,6 +448,11 @@ function readPeer(values: Record<string, unknown>): PeerLink | undefined {
 
 function routesToInternet(route: Record<string, unknown>): boolean {
   const gateway = str(route.gateway_id) ?? "";
-  const destination = str(route.cidr_block) ?? str(route.ipv6_cidr_block) ?? "";
+  const destination =
+    str(route.destination_cidr_block) ??
+    str(route.destination_ipv6_cidr_block) ??
+    str(route.cidr_block) ??
+    str(route.ipv6_cidr_block) ??
+    "";
   return gateway.startsWith("igw-") && (destination === "0.0.0.0/0" || destination === "::/0");
 }

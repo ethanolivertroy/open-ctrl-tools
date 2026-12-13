@@ -403,8 +403,28 @@ function patternCovers(broader: string, narrower: string): boolean {
 
 function wildcardEq(pattern: string, value: string): boolean {
   if (pattern.length > 512 || value.length > 2048) return false;
-  const body = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-  return new RegExp(`^${body}$`, "i").test(value);
+  const p = pattern.toLowerCase();
+  const v = value.toLowerCase();
+  let pi = 0;
+  let vi = 0;
+  let starPi = -1;
+  let starVi = 0;
+  while (vi < v.length) {
+    if (pi < p.length && (p[pi] === "?" || p[pi] === v[vi])) {
+      pi++;
+      vi++;
+    } else if (pi < p.length && p[pi] === "*") {
+      starPi = pi++;
+      starVi = vi;
+    } else if (starPi !== -1) {
+      pi = starPi + 1;
+      vi = ++starVi;
+    } else {
+      return false;
+    }
+  }
+  while (pi < p.length && p[pi] === "*") pi++;
+  return pi === p.length;
 }
 
 function s3BucketArn(arn: string): string | undefined {
@@ -429,7 +449,7 @@ function isSpecificResource(pattern: string, target: string): boolean {
   if (!resourceMatches(pattern, target) || isStar(pattern)) return false;
   const name = target.split(/[:/]/).filter(Boolean).at(-1) ?? "";
   if (name.length < 3) return false;
-  const literal = pattern.replace(/\*/g, "").toLowerCase();
+  const literal = pattern.replace(/[*?]/g, "").toLowerCase();
   return literal.includes(name.toLowerCase()) || literal.includes(name.slice(0, Math.min(8, name.length)).toLowerCase());
 }
 

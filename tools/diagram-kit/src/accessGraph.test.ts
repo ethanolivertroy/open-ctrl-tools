@@ -1540,6 +1540,26 @@ describe("access graph", () => {
     expect(ids(result.diagram)).not.toContain(`user-${PROD}-carol`);
   });
 
+  it("matches IAM single-character ? wildcards in actions, resources, and denies", () => {
+    const reports1 = "arn:aws:s3:::reports-1";
+    const reports12 = "arn:aws:s3:::reports-12";
+    const matched = graph(
+      account({
+        users: [
+          user("reader", [inline("read", [statement("s3:Get?bject", "arn:aws:s3:::reports-?/*")])]),
+          user("blocked", [
+            inline("allow", [statement("s3:GetObject", "arn:aws:s3:::reports-?/*")]),
+            inline("deny", [{ Effect: "Deny", Action: "s3:Get?bject", Resource: "arn:aws:s3:::reports-?/*" }]),
+          ]),
+        ],
+      }),
+      [reports1, reports12],
+    );
+    expect(matched.findings).toEqual([
+      expect.objectContaining({ kind: "direct", who: "reader", target: reports1 }),
+    ]);
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");
