@@ -1329,12 +1329,16 @@ describe("access graph", () => {
     expect(kinds(passed.findings)).toEqual(["direct:LambdaExec"]);
 
     const readerArn = `arn:aws:iam::${PROD}:user/reader`;
+    const editorArn = `arn:aws:iam::${PROD}:user/editor`;
     const written = graph(
       account({
         users: [
           user("reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
           user("editor", [
-            inline("write", [statement("iam:AttachUserPolicy", "*", { NotResource: readerArn })]),
+            inline("write", [statement("iam:AttachUserPolicy", "*", { NotResource: [readerArn, editorArn] })]),
+          ]),
+          user("keymaker", [
+            inline("keys", [statement("iam:CreateAccessKey", "*", { NotResource: readerArn })]),
           ]),
         ],
       }),
@@ -1870,6 +1874,132 @@ describe("access graph", () => {
         who: "escapee",
         target: LEDGER,
         detail: "DeleteUserPermissionsBoundary",
+      }),
+    ]);
+  });
+
+  it("detects self-scoped policy writes while respecting boundaries and denies", () => {
+    const selfArn = `arn:aws:iam::${PROD}:user/editor`;
+    const allowed = graph(
+      account({
+        users: [user("editor", [inline("put", [statement("iam:PutUserPolicy", selfArn)])])],
+      }),
+      [LEDGER],
+    );
+    expect(allowed.findings).toEqual([
+      expect.objectContaining({ kind: "escalation", who: "editor", target: LEDGER, detail: "PutUserPolicy" }),
+    ]);
+
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/LogsOnlyPut`;
+    const bounded = graph(
+      account({
+        users: [
+          user("editor", [inline("put", [statement("iam:PutUserPolicy", selfArn)])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "LogsOnlyPut",
+            Arn: boundaryArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: {
+                  Version: "2012-10-17",
+                  Statement: [statement("s3:GetObject", `${LOGS}/*`), statement("iam:PutUserPolicy", "*")],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(bounded.findings).toEqual([
+      expect.objectContaining({ kind: "escalation", who: "editor", target: LOGS, detail: "PutUserPolicy" }),
+    ]);
+
+    const denied = graph(
+      account({
+        users: [
+          user("editor", [
+            inline("put", [statement("iam:PutUserPolicy", selfArn)]),
+            inline("no-ledger", [{ Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] }]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(denied.findings).toEqual([]);
+  });
+
+  it("only flags SetDefaultPolicyVersion when an attached policy has an inactive target-reaching version", () => {
+    const singleArn = `arn:aws:iam::${PROD}:policy/ListOnly`;
+    const singleVersion = graph(
+      account({
+        users: [
+          user("switcher", [inline("ver", [statement("iam:SetDefaultPolicyVersion", singleArn)])], {
+            AttachedManagedPolicies: [{ PolicyName: "ListOnly", PolicyArn: singleArn }],
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "ListOnly",
+            Arn: singleArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:ListAllMyBuckets", "*")] },
+              },
+            ],
+          },
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(singleVersion.findings).toEqual([]);
+
+    const rollbackArn = `arn:aws:iam::${PROD}:policy/RollbackRead`;
+    const rollback = graph(
+      account({
+        users: [
+          user("switcher", [inline("ver", [statement("iam:SetDefaultPolicyVersion", rollbackArn)])], {
+            AttachedManagedPolicies: [{ PolicyName: "RollbackRead", PolicyArn: rollbackArn }],
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "RollbackRead",
+            Arn: rollbackArn,
+            DefaultVersionId: "v2",
+            PolicyVersionList: [
+              {
+                VersionId: "v2",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:ListAllMyBuckets", "*")] },
+              },
+              {
+                VersionId: "v1",
+                IsDefaultVersion: false,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:GetObject", `${LEDGER}/*`)] },
+              },
+            ],
+          },
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(rollback.findings).toEqual([
+      expect.objectContaining({
+        kind: "escalation",
+        who: "switcher",
+        target: LEDGER,
+        detail: "SetDefaultPolicyVersion",
       }),
     ]);
   });

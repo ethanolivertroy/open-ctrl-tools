@@ -189,6 +189,8 @@ interface Identity {
   boundary?: Grant[] | "missing";
   /** Owned plus IAM group policies, after this identity's boundary. Trust is not included. */
   effective: Grant[];
+  /** ARNs of customer/AWS managed policies attached directly to this identity. */
+  attachedPolicyArns: string[];
   groups: string[];
   serviceLinked: boolean;
 }
@@ -302,7 +304,7 @@ export function buildAccessGraph(input: AccessGraphInput): AccessGraphResult {
 
   linkGroups(identities, targetNodes, addEdge, input.includeServiceLinked === true);
   linkAssume(identities, roleByArn, nodes, addNode, addEdge, notes, input.includeServiceLinked === true);
-  linkEscalation(identities, roleByArn, targetNodes, edges, addEdge, input.includeServiceLinked === true);
+  linkEscalation(identities, roleByArn, policies, targetNodes, edges, addEdge, input.includeServiceLinked === true);
   linkOkta(okta, roleByArn, addEdge, notes, input.includeServiceLinked === true);
 
   const overview = targets.length === 0;
@@ -1089,6 +1091,7 @@ function accountsDiffer(left: string | undefined, right: string | undefined): bo
 function linkEscalation(
   identities: Map<string, Identity>,
   roleByArn: Map<string, Identity>,
+  policies: PolicyIndex,
   targets: Map<string, GNode>,
   edges: GEdge[],
   addEdge: (edge: GEdge) => void,
@@ -1196,32 +1199,187 @@ function linkEscalation(
       }
       continue;
     }
-    // CreatePolicyVersion and SetDefaultPolicyVersion name a policy ARN, which
-    // does not match a role. A new policy version can still grant the target.
-    const versionActions = ["iam:CreatePolicyVersion", "iam:SetDefaultPolicyVersion"] as const;
-    const version = actionStance(identity.effective, versionActions);
-    if (version) {
-      const scope = actionResources(identity.effective, versionActions);
+    // Self-scoped permission-creating writes (on the caller, one of its groups, or an assumable role)
+    // can grant target access even when the target principal does not yet reach the target.
+    if (linkSelfPolicyWriteEscalation(identity, identities, targets, edges, addEdge)) continue;
+
+    // CreatePolicyVersion can author a brand-new policy document granting arbitrary access.
+    const createVersion = actionStance(identity.effective, ["iam:CreatePolicyVersion"]);
+    if (createVersion) {
+      const scope = actionResources(identity.effective, ["iam:CreatePolicyVersion"]);
       const onPolicy = scope.some(
         (item) =>
           (isStar(item.pattern) || /:policy\//i.test(item.pattern)) &&
           !item.notResources.some((pattern) => isStar(pattern) || resourceMatches(pattern, item.pattern)),
       );
       if (onPolicy) {
-        const conditional = !version.solid || scope.every((item) => item.conditional);
+        const conditional = !createVersion.solid || scope.every((item) => item.conditional);
         for (const resource of escalationTargets(identity, targets, true))
           addEdge({
             from: identity.node.id,
             to: resource.id,
             kind: conditional ? "conditional" : "escalation",
-            label: escalationLabel(version.name.split(":")[1] ?? version.name, conditional),
+            label: escalationLabel("CreatePolicyVersion", conditional),
           });
         continue;
       }
     }
+    // SetDefaultPolicyVersion cannot create new permissions; it escalates only when an attached
+    // policy has an existing non-default version whose grants reach a target.
+    linkSetDefaultPolicyVersionEscalation(identity, identities, policies, targets, edges, addEdge);
     // Boundary removal does not create permissions; it escalates only when a removable boundary
     // actually restricts an unconstrained policy that otherwise reaches a target.
     linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge);
+  }
+}
+
+const SYNTHETIC_ADMIN_GRANT: Grant = {
+  ...allow(["*"], ["*"]),
+  policyName: "__escalated__",
+};
+
+function assumeLinkTo(edges: GEdge[], fromId: string, toId: string): GEdge | undefined {
+  return edges.find(
+    (edge) =>
+      edge.from === fromId &&
+      edge.to === toId &&
+      (edge.kind === "assume" || edge.kind === "cross-account" || edge.kind === "conditional"),
+  );
+}
+
+function linkSelfPolicyWriteEscalation(
+  identity: Identity,
+  identities: Map<string, Identity>,
+  targets: Map<string, GNode>,
+  edges: GEdge[],
+  addEdge: (edge: GEdge) => void,
+): boolean {
+  const candidates: {
+    targetArn: string;
+    holder: Identity;
+    actions: readonly string[];
+    assumeCond: boolean;
+  }[] = [];
+  if (identity.node.arn) {
+    if (identity.node.kind === "user" || identity.node.kind === "service-account")
+      candidates.push({
+        targetArn: identity.node.arn,
+        holder: identity,
+        actions: ["iam:PutUserPolicy", "iam:AttachUserPolicy"],
+        assumeCond: false,
+      });
+    else if (identity.node.kind === "role")
+      candidates.push({
+        targetArn: identity.node.arn,
+        holder: identity,
+        actions: ["iam:PutRolePolicy", "iam:AttachRolePolicy"],
+        assumeCond: false,
+      });
+  }
+  for (const groupId of identity.groups) {
+    const group = identities.get(groupId);
+    if (group?.node.arn)
+      candidates.push({
+        targetArn: group.node.arn,
+        holder: identity,
+        actions: ["iam:PutGroupPolicy", "iam:AttachGroupPolicy"],
+        assumeCond: false,
+      });
+  }
+  for (const other of identities.values()) {
+    if (other.node.id === identity.node.id || other.node.kind !== "role" || !other.node.arn) continue;
+    const link = assumeLinkTo(edges, identity.node.id, other.node.id);
+    if (!link) continue;
+    candidates.push({
+      targetArn: other.node.arn,
+      holder: other,
+      actions: ["iam:PutRolePolicy", "iam:AttachRolePolicy"],
+      assumeCond: link.kind === "conditional",
+    });
+  }
+  const emitted = new Set<string>();
+  for (const candidate of candidates) {
+    for (const action of candidate.actions) {
+      const matchingScope = actionResources(identity.effective, [action]).filter((item) =>
+        resourceGranted(item, candidate.targetArn),
+      );
+      if (!matchingScope.length) continue;
+      if (identity.effective.some((grant) => denyBlocks(grant, action, candidate.targetArn))) continue;
+      const actionConditional = matchingScope.every((item) => item.conditional);
+      const holderDenies = candidate.holder.effective.filter((grant) => grant.effect === "Deny");
+      const elevated = constrain([SYNTHETIC_ADMIN_GRANT, ...holderDenies], candidate.holder.boundary);
+      for (const [target, resource] of targets) {
+        if (emitted.has(resource.id)) continue;
+        if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
+        const after = directAccess(elevated, target, candidate.holder.node.account);
+        if (!after) continue;
+        emitted.add(resource.id);
+        const conditional = actionConditional || candidate.assumeCond || after.conditional;
+        addEdge({
+          from: identity.node.id,
+          to: resource.id,
+          kind: conditional ? "conditional" : "escalation",
+          label: escalationLabel(action.split(":")[1] ?? action, conditional),
+        });
+      }
+    }
+  }
+  return emitted.size > 0;
+}
+
+function linkSetDefaultPolicyVersionEscalation(
+  identity: Identity,
+  identities: Map<string, Identity>,
+  policies: PolicyIndex,
+  targets: Map<string, GNode>,
+  edges: GEdge[],
+  addEdge: (edge: GEdge) => void,
+): void {
+  const scope = actionResources(identity.effective, ["iam:SetDefaultPolicyVersion"]);
+  if (!scope.length) return;
+  const holders: { holder: Identity; policyArns: string[]; assumeCond: boolean }[] = [];
+  const selfArns = [...identity.attachedPolicyArns];
+  for (const groupId of identity.groups) {
+    const group = identities.get(groupId);
+    if (group) selfArns.push(...group.attachedPolicyArns);
+  }
+  if (selfArns.length) holders.push({ holder: identity, policyArns: [...new Set(selfArns)], assumeCond: false });
+  for (const other of identities.values()) {
+    if (other.node.id === identity.node.id || other.node.kind !== "role" || !other.attachedPolicyArns.length) continue;
+    const link = assumeLinkTo(edges, identity.node.id, other.node.id);
+    if (!link) continue;
+    holders.push({ holder: other, policyArns: other.attachedPolicyArns, assumeCond: link.kind === "conditional" });
+  }
+  const emitted = new Set<string>();
+  for (const { holder, policyArns, assumeCond } of holders) {
+    const holderDenies = holder.effective.filter((grant) => grant.effect === "Deny");
+    for (const policyArn of policyArns) {
+      const matchingScope = scope.filter((item) => resourceGranted(item, policyArn));
+      if (!matchingScope.length) continue;
+      if (identity.effective.some((grant) => denyBlocks(grant, "iam:SetDefaultPolicyVersion", policyArn))) continue;
+      const inactive = policies.inactiveVersionsByArn.get(policyArn.toLowerCase());
+      if (!inactive?.length) continue;
+      const actionConditional = matchingScope.every((item) => item.conditional);
+      for (const versionGrants of inactive) {
+        const candidate = constrain([...versionGrants, ...holderDenies], holder.boundary);
+        for (const [target, resource] of targets) {
+          if (emitted.has(resource.id)) continue;
+          if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
+          const before = directAccess(holder.effective, target, holder.node.account);
+          if (before && !before.conditional) continue;
+          const after = directAccess(candidate, target, holder.node.account);
+          if (!after) continue;
+          emitted.add(resource.id);
+          const conditional = actionConditional || assumeCond || after.conditional;
+          addEdge({
+            from: identity.node.id,
+            to: resource.id,
+            kind: conditional ? "conditional" : "escalation",
+            label: escalationLabel("SetDefaultPolicyVersion", conditional),
+          });
+        }
+      }
+    }
   }
 }
 
@@ -2039,6 +2197,7 @@ function shortArn(arn: string): string {
 
 interface PolicyIndex {
   byArn: Map<string, Grant[]>;
+  inactiveVersionsByArn: Map<string, Grant[][]>;
   unevaluated: string[];
   unreadable: string[];
 }
@@ -2048,7 +2207,12 @@ function parseAws(
   notes: string[],
 ): { identities: Map<string, Identity>; policies: PolicyIndex } {
   const identities = new Map<string, Identity>();
-  const policies: PolicyIndex = { byArn: new Map(), unevaluated: [], unreadable: [] };
+  const policies: PolicyIndex = {
+    byArn: new Map(),
+    inactiveVersionsByArn: new Map(),
+    unevaluated: [],
+    unreadable: [],
+  };
   const payloads = payloadList(value).map((payload) => validateAccountPayload(payload, notes));
   for (const payload of payloads) indexPolicies(payload.Policies, policies);
   for (const payload of payloads) readAccountIdentities(payload, identities, policies, notes);
@@ -2111,8 +2275,28 @@ function indexPolicies(value: unknown, policies: PolicyIndex): void {
       policies.unreadable.push(name);
       continue;
     }
-    if (arn) policies.byArn.set(arn.toLowerCase(), grantsFrom(document, name));
+    if (arn) {
+      const key = arn.toLowerCase();
+      policies.byArn.set(key, grantsFrom(document, name));
+      const inactive: Grant[][] = [];
+      for (const candidate of versions) {
+        if (candidate === version) continue;
+        const parsed = parsePolicyDocument(candidate.Document);
+        if (parsed) inactive.push(grantsFrom(parsed, name));
+      }
+      if (inactive.length) policies.inactiveVersionsByArn.set(key, inactive);
+    }
   }
+}
+
+function attachedPolicyArnsOf(value: Record<string, unknown>): string[] {
+  const arns: string[] = [];
+  for (const attached of asList(value.AttachedManagedPolicies)) {
+    if (!isRecord(attached)) continue;
+    const arn = asString(attached.PolicyArn);
+    if (arn) arns.push(arn);
+  }
+  return arns;
 }
 
 function addIamGroup(value: unknown, identities: Map<string, Identity>, policies: PolicyIndex): void {
@@ -2134,6 +2318,7 @@ function addIamGroup(value: unknown, identities: Map<string, Identity>, policies
         arn,
       },
       rawOwned: attachGrants(value, "GroupPolicyList", policies),
+      attachedPolicyArns: attachedPolicyArnsOf(value),
       groups: [],
       serviceLinked: false,
     }),
@@ -2162,6 +2347,7 @@ function addIamUser(value: unknown, identities: Map<string, Identity>, policies:
         arn,
       },
       rawOwned: attachGrants(value, "UserPolicyList", policies),
+      attachedPolicyArns: attachedPolicyArnsOf(value),
       boundary: boundaryOf(value, policies),
       groups: groups.map((group) => iamId("group", account, group)),
       serviceLinked: false,
@@ -2198,6 +2384,7 @@ function addIamRole(
         arn,
       },
       rawOwned: attachGrants(value, "RolePolicyList", policies),
+      attachedPolicyArns: attachedPolicyArnsOf(value),
       trust,
       boundary: boundaryOf(value, policies),
       groups: [],
@@ -2209,6 +2396,7 @@ function addIamRole(
 function finishIdentity(partial: {
   node: GNode;
   rawOwned: Grant[];
+  attachedPolicyArns: string[];
   trust?: Grant[];
   boundary?: Grant[] | "missing";
   groups: string[];
@@ -2223,6 +2411,7 @@ function finishIdentity(partial: {
     trust,
     ...(partial.boundary !== undefined ? { boundary: partial.boundary } : {}),
     effective: owned,
+    attachedPolicyArns: partial.attachedPolicyArns,
     groups: partial.groups,
     serviceLinked: partial.serviceLinked,
   };
