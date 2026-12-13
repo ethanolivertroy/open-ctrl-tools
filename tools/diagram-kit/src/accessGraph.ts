@@ -485,22 +485,37 @@ function resourceApplies(grant: Grant | Stmt, target: string): boolean {
   return grant.resources.some((pattern) => resourceMatches(pattern, target));
 }
 
-function blockedByNot(action: string, notActions: string[]): boolean {
-  return notActions.some((pattern) => patternCovers(pattern, action));
+function excludedForService(action: string, notActions: string[], service: string): boolean {
+  return notActions.some((pattern) => {
+    const excluded = serviceOfAction(pattern)?.toLowerCase();
+    if (excluded !== service) return false;
+    if (pattern.endsWith(":*")) return true;
+    if (action.startsWith("*:")) return patternCovers(pattern, `${service}:${action.slice(2)}`);
+    return false;
+  });
+}
+
+function blockedByNot(action: string, notActions: string[], target?: string, grant?: Grant): boolean {
+  if (notActions.some((pattern) => patternCovers(pattern, action))) return true;
+  if (!target || (!isStar(action) && !action.startsWith("*:"))) return false;
+  const named = serviceOfArn(target);
+  const targetServices = grant ? servicesOnTarget(grant, target) : new Set(named ? [named] : []);
+  if (targetServices.size === 0) return false;
+  return [...targetServices].every((service) => excludedForService(action, notActions, service));
 }
 
 function reachableActions(grant: Grant, target: string): string[] {
   if (grant.effect !== "Allow" || !resourceApplies(grant, target)) return [];
   const specific = grant.resources.some((pattern) => isSpecificResource(pattern, target));
   return grant.actions.filter(
-    (action) => !blockedByNot(action, grant.notActions) && actionReaches(action, specific, target),
+    (action) => !blockedByNot(action, grant.notActions, target, grant) && actionReaches(action, specific, target),
   );
 }
 
 function denyBlocks(deny: Grant, action: string, target: string): boolean {
   if (deny.effect !== "Deny" || deny.conditional || deny.boundaryUnknown) return false;
   if (!resourceApplies(deny, target)) return false;
-  if (blockedByNot(action, deny.notActions)) return false;
+  if (blockedByNot(action, deny.notActions, target, deny)) return false;
   if (deny.actions.some((pattern) => patternCovers(pattern, action))) return true;
   // Allow * is broader than Deny s3:*. The deny still removes that service on this target.
   if (!isStar(action) && !action.endsWith(":*")) return false;
@@ -589,7 +604,7 @@ function constrain(identity: Grant[], boundary: Grant[] | "missing" | undefined)
   if (!boundary) return identity;
   if (boundary === "missing")
     return identity.map((grant) => (grant.effect === "Allow" ? { ...grant, boundaryUnknown: true } : grant));
-  const gates = boundary.filter((grant) => grant.effect === "Allow" && !grant.conditional);
+  const gates = boundary.filter((grant) => grant.effect === "Allow");
   const denies = [
     ...identity.filter((grant) => grant.effect === "Deny"),
     ...boundary.filter((grant) => grant.effect === "Deny"),
@@ -615,8 +630,6 @@ function constrain(identity: Grant[], boundary: Grant[] | "missing" | undefined)
       });
     }
   }
-  if (!gates.length && boundary.some((grant) => grant.effect === "Allow" && grant.conditional))
-    return identity.map((grant) => (grant.effect === "Allow" ? { ...grant, boundaryUnknown: true } : grant));
   return [...allows, ...denies];
 }
 
@@ -1728,7 +1741,9 @@ function parseAws(
 ): { identities: Map<string, Identity>; policies: PolicyIndex } {
   const identities = new Map<string, Identity>();
   const policies: PolicyIndex = { byArn: new Map(), unevaluated: [], unreadable: [] };
-  for (const payload of payloadList(value)) readAccount(payload, identities, policies, notes);
+  const payloads = payloadList(value).map((payload) => validateAccountPayload(payload, notes));
+  for (const payload of payloads) indexPolicies(payload.Policies, policies);
+  for (const payload of payloads) readAccountIdentities(payload, identities, policies, notes);
   inheritGroups(identities);
   policies.unevaluated = [...new Set(policies.unevaluated)].sort();
   policies.unreadable = [...new Set(policies.unreadable)].sort();
@@ -1742,12 +1757,7 @@ function payloadList(value: unknown): unknown[] {
   return [value];
 }
 
-function readAccount(
-  payload: unknown,
-  identities: Map<string, Identity>,
-  policies: PolicyIndex,
-  notes: string[],
-): void {
+function validateAccountPayload(payload: unknown, notes: string[]): Record<string, unknown> {
   if (!isRecord(payload))
     throw new AccessGraphError(
       "expected get-account-authorization-details JSON with UserDetailList, GroupDetailList, RoleDetailList, or Policies",
@@ -1763,7 +1773,15 @@ function readAccount(
     throw new AccessGraphError(
       "expected get-account-authorization-details JSON with UserDetailList, GroupDetailList, RoleDetailList, or Policies",
     );
-  indexPolicies(payload.Policies, policies);
+  return payload;
+}
+
+function readAccountIdentities(
+  payload: Record<string, unknown>,
+  identities: Map<string, Identity>,
+  policies: PolicyIndex,
+  notes: string[],
+): void {
   for (const group of asList(payload.GroupDetailList)) addIamGroup(group, identities, policies);
   for (const user of asList(payload.UserDetailList)) addIamUser(user, identities, policies);
   for (const role of asList(payload.RoleDetailList)) addIamRole(role, identities, policies, notes);

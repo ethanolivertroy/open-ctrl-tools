@@ -1560,6 +1560,93 @@ describe("access graph", () => {
     ]);
   });
 
+  it("applies NotAction exclusions to the target's service", () => {
+    const dynamo = `arn:aws:dynamodb:us-east-1:${PROD}:table/orders`;
+    const excluded = graph(
+      account({
+        users: [
+          user("non-s3", [
+            inline("exclude", [{ Effect: "Allow", NotAction: ["s3:*", "iam:*", "sts:*"], Resource: "*" }]),
+          ]),
+        ],
+      }),
+      [LEDGER, dynamo],
+    );
+    expect(excluded.findings).toEqual([
+      expect.objectContaining({ kind: "direct", who: "non-s3", target: dynamo }),
+    ]);
+  });
+
+  it("preserves conditional grants when a permissions boundary also has unconditional gates", () => {
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/MixedBoundary`;
+    const mixedBoundary = {
+      PolicyName: "MixedBoundary",
+      Arn: boundaryArn,
+      DefaultVersionId: "v1",
+      PolicyVersionList: [
+        {
+          VersionId: "v1",
+          IsDefaultVersion: true,
+          Document: {
+            Version: "2012-10-17",
+            Statement: [
+              statement("s3:GetObject", `${LOGS}/*`),
+              statement("s3:GetObject", `${LEDGER}/*`, {
+                Condition: { StringEquals: { "aws:PrincipalTag/env": "prod" } },
+              }),
+            ],
+          },
+        },
+      ],
+    };
+    const result = graph(
+      account({
+        users: [
+          user("reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [mixedBoundary],
+      }),
+      [LEDGER],
+    );
+    expect(result.findings).toEqual([
+      expect.objectContaining({ kind: "conditional", who: "reader", target: LEDGER }),
+    ]);
+    const edge = rel(result.diagram, `user-${PROD}-reader`, resourceId(LEDGER));
+    expect(edge?.lineStyle).toBe("dotted");
+    expect(edge?.role).toBe("unverified");
+  });
+
+  it("indexes managed policies from all AWS payloads before resolving identities", () => {
+    const policyArn = `arn:aws:iam::${PROD}:policy/ReadLedger`;
+    const page1 = account({
+      users: [
+        user("reader", [], {
+          AttachedManagedPolicies: [{ PolicyName: "ReadLedger", PolicyArn: policyArn }],
+        }),
+      ],
+    });
+    const page2 = account({
+      policies: [
+        {
+          PolicyName: "ReadLedger",
+          Arn: policyArn,
+          DefaultVersionId: "v1",
+          PolicyVersionList: [
+            {
+              VersionId: "v1",
+              IsDefaultVersion: true,
+              Document: { Version: "2012-10-17", Statement: [statement("s3:GetObject", `${LEDGER}/*`)] },
+            },
+          ],
+        },
+      ],
+    });
+    const split = graph([page1, page2], [LEDGER]);
+    expect(kinds(split.findings)).toEqual(["direct:reader"]);
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");
