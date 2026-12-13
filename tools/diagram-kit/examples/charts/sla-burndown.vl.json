@@ -1,0 +1,52 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "title": { "text": "Pen test remediation burn-down", "subtitle": "Fictional data: 32 findings from the Q3 test, 45-day SLA" },
+  "description": "Burn-down of open pen test findings from 32 on September 1, 2026 against an ideal straight line to zero at the October 16 SLA date. 7 findings remain open on October 13.",
+  "width": 520,
+  "height": 260,
+  "data": {
+    "values": [
+      { "date": "2026-09-01", "series": "Remaining", "open": 32 },
+      { "date": "2026-09-08", "series": "Remaining", "open": 29 },
+      { "date": "2026-09-15", "series": "Remaining", "open": 24 },
+      { "date": "2026-09-22", "series": "Remaining", "open": 20 },
+      { "date": "2026-09-29", "series": "Remaining", "open": 14 },
+      { "date": "2026-10-06", "series": "Remaining", "open": 11 },
+      { "date": "2026-10-13", "series": "Remaining", "open": 7 },
+      { "date": "2026-09-01", "series": "Ideal", "open": 32 },
+      { "date": "2026-10-16", "series": "Ideal", "open": 0 }
+    ]
+  },
+  "layer": [
+    {
+      "mark": { "type": "line", "point": true, "strokeWidth": 2 },
+      "encoding": {
+        "x": { "field": "date", "type": "temporal", "title": null, "axis": { "format": "%b %d" } },
+        "y": { "field": "open", "type": "quantitative", "title": "Open findings" },
+        "color": {
+          "field": "series",
+          "type": "nominal",
+          "title": null,
+          "legend": { "symbolType": "stroke", "symbolStrokeWidth": 2, "symbolSize": 300 },
+          "scale": { "domain": ["Remaining", "Ideal"], "range": ["#3F72B8", "#6B7280"] }
+        },
+        "strokeDash": {
+          "field": "series",
+          "type": "nominal",
+          "title": null,
+          "scale": { "domain": ["Remaining", "Ideal"], "range": [[1, 0], [5, 4]] }
+        }
+      }
+    },
+    {
+      "data": { "values": [{ "date": "2026-10-16", "label": "SLA due Oct 16" }] },
+      "layer": [
+        { "mark": { "type": "rule", "color": "#D13212", "strokeWidth": 1.5 }, "encoding": { "x": { "field": "date", "type": "temporal" } } },
+        {
+          "mark": { "type": "text", "align": "right", "dx": -6, "dy": -110, "color": "#D13212", "fontWeight": 600 },
+          "encoding": { "x": { "field": "date", "type": "temporal" }, "text": { "field": "label" } }
+        }
+      ]
+    }
+  ]
+}

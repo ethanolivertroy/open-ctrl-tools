@@ -1,0 +1,156 @@
+{
+  "nodes": [
+    {
+      "id": "vpc-0pay0001",
+      "labels": ["AWSVpc"],
+      "properties": {
+        "vpcid": "vpc-0pay0001",
+        "name": "payments",
+        "cidr_block": "10.42.0.0/16",
+        "region": "us-east-1",
+        "account_id": "123456789012"
+      }
+    },
+    {
+      "id": "subnet-pub1a",
+      "labels": ["EC2Subnet"],
+      "properties": {
+        "subnetid": "subnet-pub1a",
+        "name": "public-a",
+        "cidr_block": "10.42.0.0/24",
+        "availability_zone": "us-east-1a",
+        "map_public_ip_on_launch": true,
+        "region": "us-east-1"
+      }
+    },
+    {
+      "id": "subnet-pub1b",
+      "labels": ["EC2Subnet"],
+      "properties": {
+        "subnetid": "subnet-pub1b",
+        "name": "public-b",
+        "cidr_block": "10.42.1.0/24",
+        "availability_zone": "us-east-1b",
+        "map_public_ip_on_launch": true,
+        "region": "us-east-1"
+      }
+    },
+    {
+      "id": "subnet-priv1a",
+      "labels": ["EC2Subnet"],
+      "properties": {
+        "subnetid": "subnet-priv1a",
+        "name": "private-a",
+        "cidr_block": "10.42.10.0/24",
+        "availability_zone": "us-east-1a",
+        "map_public_ip_on_launch": false,
+        "region": "us-east-1"
+      }
+    },
+    {
+      "id": "subnet-priv1b",
+      "labels": ["EC2Subnet"],
+      "properties": {
+        "subnetid": "subnet-priv1b",
+        "name": "private-b",
+        "cidr_block": "10.42.11.0/24",
+        "availability_zone": "us-east-1b",
+        "map_public_ip_on_launch": false,
+        "region": "us-east-1"
+      }
+    },
+    {
+      "id": "sg-0alb",
+      "labels": ["EC2SecurityGroup"],
+      "properties": {
+        "groupid": "sg-0alb",
+        "name": "payments-alb",
+        "region": "us-east-1",
+        "ingress": [
+          {
+            "protocol": "tcp",
+            "from_port": 443,
+            "to_port": 443,
+            "cidrs": ["0.0.0.0/0", "203.0.113.10/32"]
+          }
+        ],
+        "egress": [{ "protocol": "-1", "cidrs": ["0.0.0.0/0"] }]
+      }
+    },
+    {
+      "id": "sg-0app",
+      "labels": ["EC2SecurityGroup"],
+      "properties": {
+        "groupid": "sg-0app",
+        "name": "payments-api",
+        "region": "us-east-1",
+        "ingress": [
+          { "protocol": "tcp", "from_port": 443, "to_port": 443, "security_groups": ["sg-0alb"] }
+        ],
+        "egress": [{ "protocol": "-1", "cidrs": ["0.0.0.0/0"] }]
+      }
+    },
+    {
+      "id": "sg-0db",
+      "labels": ["EC2SecurityGroup"],
+      "properties": {
+        "groupid": "sg-0db",
+        "name": "payments-db",
+        "region": "us-east-1",
+        "ingress": [
+          { "protocol": "tcp", "from_port": 5432, "to_port": 5432, "security_groups": ["sg-0app"] }
+        ],
+        "egress": [{ "protocol": "-1", "cidrs": ["0.0.0.0/0"] }]
+      }
+    },
+    {
+      "id": "lb-payments-web",
+      "labels": ["ELBv2LoadBalancer"],
+      "properties": {
+        "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/payments-web/abc",
+        "name": "payments-web",
+        "scheme": "internet-facing",
+        "type": "application",
+        "region": "us-east-1",
+        "listeners": [{ "protocol": "HTTPS", "port": 443 }]
+      }
+    },
+    {
+      "id": "ecs-payments-api",
+      "labels": ["ECSService"],
+      "properties": { "name": "payments-api", "region": "us-east-1" }
+    },
+    {
+      "id": "rds-payments-db",
+      "labels": ["RDSInstance"],
+      "properties": {
+        "id": "db-payments",
+        "db_instance_identifier": "payments-db",
+        "name": "payments-db",
+        "engine": "postgres",
+        "port": 5432,
+        "storage_encrypted": true,
+        "publicly_accessible": false,
+        "region": "us-east-1"
+      }
+    }
+  ],
+  "relationships": [
+    { "start": "subnet-pub1a", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "subnet-pub1b", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "subnet-priv1a", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "subnet-priv1b", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "sg-0alb", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "sg-0app", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "sg-0db", "end": "vpc-0pay0001", "type": "MEMBER_OF_AWS_VPC" },
+    { "start": "lb-payments-web", "end": "subnet-pub1a", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "lb-payments-web", "end": "subnet-pub1b", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "lb-payments-web", "end": "sg-0alb", "type": "MEMBER_OF_EC2_SECURITY_GROUP" },
+    { "start": "ecs-payments-api", "end": "subnet-priv1a", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "ecs-payments-api", "end": "subnet-priv1b", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "ecs-payments-api", "end": "sg-0app", "type": "MEMBER_OF_EC2_SECURITY_GROUP" },
+    { "start": "rds-payments-db", "end": "subnet-priv1a", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "rds-payments-db", "end": "subnet-priv1b", "type": "MEMBER_OF_EC2_SUBNET" },
+    { "start": "rds-payments-db", "end": "sg-0db", "type": "MEMBER_OF_EC2_SECURITY_GROUP" }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "fictional": true,
+  "organization": "Northwind Ledger",
+  "establishment": "Ireland",
+  "controllers": [
+    {
+      "id": "ctrl-northwind",
+      "name": "Northwind Ledger Ltd",
+      "contractLocation": "IRL"
+    }
+  ],
+  "systems": [
+    { "id": "sys-harbor", "name": "Harbor HRIS", "location": "IRL" },
+    { "id": "sys-quay", "name": "Quay Ledger", "location": "IRL" },
+    { "id": "sys-beacon", "name": "Beacon Logs", "location": "DEU" },
+    { "id": "sys-desk", "name": "Liffey Desk", "location": "IRL" },
+    { "id": "sys-ridge", "name": "Ridge Archive", "location": "USA" }
+  ],
+  "controllerProcessingActivities": [
+    {
+      "id": "act-payroll",
+      "name": "Run payroll",
+      "purpose": "Pay employees and withhold tax",
+      "businessFunction": "Human resources",
+      "lawfulBases": ["Contract", "Legal obligation"],
+      "categoriesOfIndividuals": ["Employees"],
+      "dataCategories": [
+        { "name": "Identification", "retention": "7 years", "system": "Harbor HRIS" },
+        { "name": "Financial", "retention": "7 years", "system": "Harbor HRIS" },
+        { "name": "Authentication", "retention": "Until the account closes", "system": "Harbor HRIS" }
+      ],
+      "systems": ["sys-harbor"],
+      "dataLocations": ["IRL"],
+      "retention": "7 years after employment ends",
+      "securityMeasures": ["Encryption at rest"],
+      "protection": "TLS 1.2+",
+      "customFields": { "rosterCode": "HR-1" }
+    },
+    {
+      "id": "act-benefits",
+      "name": "Administer health benefits",
+      "purpose": "Provide employee health benefits",
+      "businessFunction": "Human resources",
+      "lawfulBases": ["Contract"],
+      "categoriesOfIndividuals": ["Employees"],
+      "dataCategories": [
+        {
+          "name": "Health data",
+          "specialCategory": true,
+          "retention": "6 years",
+          "system": "Harbor HRIS"
+        }
+      ],
+      "systems": ["sys-harbor"],
+      "vendors": ["vnd-medley"],
+      "dataLocations": ["IRL"],
+      "retention": "6 years",
+      "securityMeasures": ["Encryption at rest"],
+      "protection": "TLS 1.2+"
+    },
+    {
+      "id": "act-ledger",
+      "name": "Provide the ledger",
+      "purpose": "Run the ledger product for customers",
+      "businessFunction": "IT",
+      "lawfulBases": ["Contract"],
+      "categoriesOfIndividuals": ["Customers"],
+      "dataCategories": [
+        { "name": "Public product status", "sensitivity": "public", "system": "Quay Ledger" },
+        { "name": "Contact", "retention": "Life of the account", "system": "Quay Ledger" },
+        {
+          "name": "Customer ledger entries",
+          "sensitivity": "customer-shareable",
+          "retention": "Life of the account",
+          "system": "Quay Ledger"
+        },
+        { "name": "Technical and usage data", "retention": "13 months", "system": "Beacon Logs" }
+      ],
+      "systems": ["sys-quay", "sys-beacon"],
+      "vendors": ["vnd-liffey"],
+      "dataLocations": ["IRL", "DEU"],
+      "retention": "Life of the account",
+      "securityMeasures": ["Encryption at rest"],
+      "protection": "TLS 1.2+"
+    },
+    {
+      "id": "act-support",
+      "name": "Answer support",
+      "purpose": "Answer customer support requests",
+      "businessFunction": "Customer service",
+      "lawfulBases": ["Legitimate interests"],
+      "categoriesOfIndividuals": ["Customers"],
+      "dataCategories": [
+        { "name": "Contact", "system": "Liffey Desk" },
+        {
+          "name": "Communication content",
+          "retention": "2 years",
+          "system": "Ridge Archive"
+        }
+      ],
+      "systems": ["sys-desk", "sys-ridge"],
+      "vendors": ["vnd-helpdesk"],
+      "dataLocations": ["IRL", "USA"],
+      "storageTransferMechanism": "Standard contractual clauses",
+      "retention": "2 years",
+      "securityMeasures": ["Encryption at rest"],
+      "protection": "TLS 1.2+"
+    }
+  ],
+  "processorCategoriesOfProcessing": [
+    {
+      "id": "act-host",
+      "name": "Host customer content",
+      "purpose": "Store content for customer controllers",
+      "dataCategories": [
+        {
+          "name": "Communication content",
+          "retention": "30 days",
+          "system": "Ridge Archive",
+          "specialCategoryData": false
+        }
+      ],
+      "systems": [{ "id": "sys-ridge", "name": "Ridge Archive", "location": "USA" }],
+      "vendors": ["vnd-ridge"],
+      "controllers": ["Bright Mill Co"],
+      "dataLocations": ["USA"],
+      "storageTransferMechanism": "Standard contractual clauses",
+      "retention": "30 days",
+      "securityMeasures": ["Encryption at rest"],
+      "protection": "TLS 1.2+"
+    }
+  ],
+  "dataProcessingVendors": {
+    "results": [
+      {
+        "id": "vnd-paywell",
+        "name": "Paywell Inc",
+        "location": "USA",
+        "transferMechanism": "Standard contractual clauses",
+        "handlesSpecialCategoryData": false,
+        "processingActivities": ["Run payroll"]
+      },
+      {
+        "id": "vnd-medley",
+        "name": "Medley Benefits",
+        "countryCode": "USA",
+        "transferMechanism": "Standard contractual clauses",
+        "handlesSpecialCategoryData": true,
+        "processingActivities": [{ "name": "Administer health benefits" }]
+      },
+      {
+        "id": "vnd-liffey",
+        "name": "Liffey Cloud",
+        "location": "IRL"
+      },
+      {
+        "id": "vnd-helpdesk",
+        "name": "Helpdesk Co",
+        "location": "GBR",
+        "transferMechanism": "Adequacy decision"
+      },
+      {
+        "id": "vnd-ridge",
+        "name": "Ridge Storage LLC",
+        "location": "USA",
+        "transferMechanism": "Standard contractual clauses",
+        "handlesSpecialCategoryData": false
+      }
+    ]
+  }
+}

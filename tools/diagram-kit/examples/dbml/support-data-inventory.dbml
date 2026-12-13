@@ -1,0 +1,83 @@
+// Fictional customer support platform for Acme Cloud, drawn as a data inventory.
+// Personal data is noted two ways: [pii: '<category>'] or a column note starting "PII:".
+// Render: ./bin/diagram-kit render examples/dbml/support-data-inventory.dbml --engine dbml --out /tmp/support.png
+
+Project acme_support {
+  database_type: 'PostgreSQL'
+  Note: 'Acme Cloud support data inventory (fictional)'
+}
+
+Enum ticket_channel {
+  email
+  chat
+  phone
+  portal
+}
+
+TableGroup customers {
+  accounts
+  contacts
+}
+
+TableGroup cases {
+  tickets
+  messages
+  call_recordings
+  attachments
+}
+
+Table accounts {
+  id uuid [pk]
+  company_name varchar [not null]
+  plan varchar [not null]
+  region varchar [not null, note: 'Data residency: us or eu']
+  Note: 'Owner: Customer Success. Business data only. Retention: life of contract plus 1 year.'
+}
+
+Table contacts {
+  id uuid [pk]
+  account_id uuid [not null, ref: > accounts.id]
+  full_name varchar [not null, pii: 'identity']
+  email varchar [not null, pii: 'contact']
+  phone varchar [pii: 'contact']
+  job_title varchar
+  Note: 'Owner: Customer Success. Synced from the CRM nightly. Deleted on erasure request within 30 days.'
+}
+
+Table tickets {
+  id bigint [pk]
+  account_id uuid [not null, ref: > accounts.id]
+  requester_id uuid [not null, ref: > contacts.id]
+  channel ticket_channel [not null]
+  subject varchar [not null, note: 'PII: free text, may contain personal data']
+  status varchar [not null]
+  opened_at timestamp [not null]
+  Note: 'Owner: Support. Retention: 3 years after close, then redacted.'
+}
+
+Table messages {
+  id bigint [pk]
+  ticket_id bigint [not null, ref: > tickets.id]
+  author_id uuid [ref: > contacts.id]
+  body text [not null, note: 'PII: free text']
+  sent_at timestamp [not null]
+  Note: 'Owner: Support. Redacted with the ticket.'
+}
+
+Table call_recordings {
+  id uuid [pk]
+  ticket_id bigint [not null, ref: > tickets.id]
+  audio_object_key varchar [not null, pii: 'voice']
+  transcript text [pii: 'free text']
+  duration_s int
+  Note: 'Owner: Support. Encrypted at rest with a per-region key. Retention: 90 days.'
+}
+
+Table attachments {
+  id uuid [pk]
+  message_id bigint [not null, ref: > messages.id]
+  file_name varchar [not null]
+  object_key varchar [not null, note: 'PII: customer files, scanned for secrets on upload']
+  sha256 char(64) [not null]
+  Note: 'Owner: Support. Retention: 1 year.'
+}

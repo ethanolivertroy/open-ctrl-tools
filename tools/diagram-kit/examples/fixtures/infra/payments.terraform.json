@@ -1,0 +1,255 @@
+{
+  "format_version": "1.0",
+  "terraform_version": "1.9.8",
+  "values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_vpc.payments",
+          "mode": "managed",
+          "type": "aws_vpc",
+          "name": "payments",
+          "values": {
+            "id": "vpc-0pay0001",
+            "arn": "arn:aws:ec2:us-east-1:123456789012:vpc/vpc-0pay0001",
+            "cidr_block": "10.42.0.0/16",
+            "tags": { "Name": "payments" }
+          }
+        },
+        {
+          "address": "aws_subnet.public_a",
+          "mode": "managed",
+          "type": "aws_subnet",
+          "name": "public_a",
+          "values": {
+            "id": "subnet-pub1a",
+            "vpc_id": "vpc-0pay0001",
+            "cidr_block": "10.42.0.0/24",
+            "availability_zone": "us-east-1a",
+            "map_public_ip_on_launch": true,
+            "tags": { "Name": "public-a" }
+          }
+        },
+        {
+          "address": "aws_subnet.public_b",
+          "mode": "managed",
+          "type": "aws_subnet",
+          "name": "public_b",
+          "values": {
+            "id": "subnet-pub1b",
+            "vpc_id": "vpc-0pay0001",
+            "cidr_block": "10.42.1.0/24",
+            "availability_zone": "us-east-1b",
+            "map_public_ip_on_launch": true,
+            "tags": { "Name": "public-b" }
+          }
+        },
+        {
+          "address": "aws_subnet.private_a",
+          "mode": "managed",
+          "type": "aws_subnet",
+          "name": "private_a",
+          "values": {
+            "id": "subnet-priv1a",
+            "vpc_id": "vpc-0pay0001",
+            "cidr_block": "10.42.10.0/24",
+            "availability_zone": "us-east-1a",
+            "map_public_ip_on_launch": false,
+            "tags": { "Name": "private-a" }
+          }
+        },
+        {
+          "address": "aws_subnet.private_b",
+          "mode": "managed",
+          "type": "aws_subnet",
+          "name": "private_b",
+          "values": {
+            "id": "subnet-priv1b",
+            "vpc_id": "vpc-0pay0001",
+            "cidr_block": "10.42.11.0/24",
+            "availability_zone": "us-east-1b",
+            "map_public_ip_on_launch": false,
+            "tags": { "Name": "private-b" }
+          }
+        },
+        {
+          "address": "aws_security_group.alb",
+          "mode": "managed",
+          "type": "aws_security_group",
+          "name": "alb",
+          "values": {
+            "id": "sg-0alb",
+            "name": "payments-alb",
+            "vpc_id": "vpc-0pay0001",
+            "ingress": [
+              {
+                "protocol": "tcp",
+                "from_port": 443,
+                "to_port": 443,
+                "cidr_blocks": ["0.0.0.0/0", "203.0.113.10/32"],
+                "ipv6_cidr_blocks": [],
+                "security_groups": [],
+                "self": false
+              }
+            ],
+            "egress": [
+              {
+                "protocol": "-1",
+                "cidr_blocks": ["0.0.0.0/0"],
+                "ipv6_cidr_blocks": [],
+                "security_groups": [],
+                "self": false
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_security_group.app",
+          "mode": "managed",
+          "type": "aws_security_group",
+          "name": "app",
+          "values": {
+            "id": "sg-0app",
+            "name": "payments-api",
+            "vpc_id": "vpc-0pay0001",
+            "ingress": [
+              {
+                "protocol": "tcp",
+                "from_port": 443,
+                "to_port": 443,
+                "cidr_blocks": [],
+                "ipv6_cidr_blocks": [],
+                "security_groups": ["sg-0alb"],
+                "self": false
+              }
+            ],
+            "egress": [
+              {
+                "protocol": "-1",
+                "cidr_blocks": ["0.0.0.0/0"],
+                "ipv6_cidr_blocks": [],
+                "security_groups": [],
+                "self": false
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_security_group.db",
+          "mode": "managed",
+          "type": "aws_security_group",
+          "name": "db",
+          "values": {
+            "id": "sg-0db",
+            "name": "payments-db",
+            "vpc_id": "vpc-0pay0001",
+            "ingress": [
+              {
+                "protocol": "tcp",
+                "from_port": 5432,
+                "to_port": 5432,
+                "cidr_blocks": [],
+                "ipv6_cidr_blocks": [],
+                "security_groups": ["sg-0app"],
+                "self": false
+              }
+            ],
+            "egress": [
+              {
+                "protocol": "-1",
+                "cidr_blocks": ["0.0.0.0/0"],
+                "ipv6_cidr_blocks": [],
+                "security_groups": [],
+                "self": false
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_lb.web",
+          "mode": "managed",
+          "type": "aws_lb",
+          "name": "web",
+          "values": {
+            "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/payments-web/abc",
+            "arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/payments-web/abc",
+            "name": "payments-web",
+            "internal": false,
+            "load_balancer_type": "application",
+            "subnets": ["subnet-pub1a", "subnet-pub1b"],
+            "security_groups": ["sg-0alb"]
+          }
+        },
+        {
+          "address": "aws_lb_listener.https",
+          "mode": "managed",
+          "type": "aws_lb_listener",
+          "name": "https",
+          "values": {
+            "load_balancer_arn": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/payments-web/abc",
+            "port": 443,
+            "protocol": "HTTPS"
+          }
+        },
+        {
+          "address": "aws_ecs_service.api",
+          "mode": "managed",
+          "type": "aws_ecs_service",
+          "name": "api",
+          "values": {
+            "id": "arn:aws:ecs:us-east-1:123456789012:service/payments/payments-api",
+            "name": "payments-api",
+            "network_configuration": [
+              {
+                "subnets": ["subnet-priv1a", "subnet-priv1b"],
+                "security_groups": ["sg-0app"]
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_iam_role.task",
+          "mode": "managed",
+          "type": "aws_iam_role",
+          "name": "task",
+          "values": { "id": "payments-task", "name": "payments-task" }
+        }
+      ],
+      "child_modules": [
+        {
+          "address": "module.database",
+          "resources": [
+            {
+              "address": "module.database.aws_db_subnet_group.payments",
+              "mode": "managed",
+              "type": "aws_db_subnet_group",
+              "name": "payments",
+              "values": {
+                "name": "payments-db-subnets",
+                "vpc_id": "vpc-0pay0001",
+                "subnet_ids": ["subnet-priv1a", "subnet-priv1b"]
+              }
+            },
+            {
+              "address": "module.database.aws_db_instance.payments",
+              "mode": "managed",
+              "type": "aws_db_instance",
+              "name": "payments",
+              "values": {
+                "id": "db-payments",
+                "identifier": "payments-db",
+                "engine": "postgres",
+                "port": 5432,
+                "db_subnet_group_name": "payments-db-subnets",
+                "vpc_security_group_ids": ["sg-0db"],
+                "publicly_accessible": false,
+                "storage_encrypted": true,
+                "arn": "arn:aws:rds:us-east-1:123456789012:db:payments-db"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

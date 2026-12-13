@@ -1,0 +1,111 @@
+# Fictional Northwind Analytics crosswalk.
+# Build a real one from Vanta listFrameworks and getFrameworkRequirements, or from
+# the SOC 2, ISO 27001, and NIST 800-53 columns of common-controls.csv.
+# Write the file, then pass it to diagram-kit. NIST 800-53 is the FedRAMP catalog.
+note: Fictional sample. Not a customer program.
+fictional: true
+owner: Northwind Analytics GRC
+asOf: "2026-06-15"
+frameworks:
+  - id: soc2
+    name: SOC 2 TSC
+  - id: iso27001
+    name: ISO 27001
+  - id: nist80053
+    name: NIST 800-53
+controls:
+  - id: CC6-MFA
+    name: Workforce MFA
+    section: Access control
+    mappings:
+      - framework: soc2
+        requirement: CC6.1
+        name: Logical access
+      - framework: iso27001
+        requirement: A.5.15
+        name: Access control
+      - framework: nist80053
+        requirement: IA-2
+        name: Identification
+  - id: CC6-REV
+    name: Access reviews
+    section: Access control
+    mappings:
+      - framework: soc2
+        requirement: CC6.2
+        name: Access removal
+      - framework: soc2
+        requirement: CC6.3
+        name: Prior access
+      - framework: iso27001
+        requirement: A.5.18
+        name: Access rights
+      - framework: nist80053
+        requirement: AC-2
+        name: Account management
+  - id: CC6-TRM
+    name: Leaver removal
+    section: Access control
+    mappings:
+      - framework: soc2
+        requirement: CC6.5
+        name: Discontinue access
+      - framework: nist80053
+        requirement: AC-2
+        name: Account management
+  - id: CC7-LOG
+    name: Audit logging
+    section: Operations
+    mappings:
+      - framework: soc2
+        requirement: CC7.2
+        name: Monitor the system
+      - framework: iso27001
+        requirement: A.8.15
+        name: Logging
+      - framework: nist80053
+        requirement: AU-2
+        name: Event logging
+  - id: CC7-IR
+    name: Incident response
+    section: Operations
+    mappings:
+      - framework: soc2
+        requirement: CC7.3
+        name: Evaluate events
+      - framework: iso27001
+        requirement: A.5.24
+        name: Incident management
+      - framework: nist80053
+        requirement: IR-4
+        name: Incident handling
+  - id: CC7-PEN
+    name: Penetration test
+    section: Operations
+    mappings:
+      - framework: soc2
+        requirement: CC7.1
+        name: Detect changes
+      - framework: iso27001
+        requirement: A.8.8
+        name: Vulnerabilities
+      - framework: nist80053
+        requirement: CA-8
+        name: Penetration testing
+  - id: CC8-CHG
+    name: Change approval
+    section: Change and privacy
+    mappings:
+      - framework: soc2
+        requirement: CC8.1
+        name: Manages changes
+      - framework: iso27001
+        requirement: A.8.32
+        name: Change management
+      - framework: nist80053
+        requirement: CM-3
+        name: Change control
+  - id: P1-DSR
+    name: Privacy requests
+    section: Change and privacy
+    mappings: []

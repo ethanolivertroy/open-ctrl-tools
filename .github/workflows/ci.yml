@@ -45,6 +45,7 @@ jobs:
       python_scripts: ${{ steps.filter.outputs.python_scripts }}
       wilma: ${{ steps.filter.outputs.wilma }}
       controlbot: ${{ steps.filter.outputs.controlbot }}
+      diagram_kit: ${{ steps.filter.outputs.diagram_kit }}
       drata_cli: ${{ steps.filter.outputs.drata_cli }}
       grclanker: ${{ steps.filter.outputs.grclanker }}
       mesh_security_trainer: ${{ steps.filter.outputs.mesh_security_trainer }}
@@ -95,6 +96,7 @@ jobs:
           echo "python_scripts=$(has_match '^(auditors/duo-audit/|auditors/okta-inspector-py/|auditors/slack-audit/|auditors/splunk-audit/|skills/nist-cybersecurity-skills/scripts/|skills/security-skills/skills/iac-security-scanner/scripts/|demos/bsidesorl-2025-grcengcloud/|demos/codex-grc-agent-demo/|demos/databricks-grc-demo/|demos/nist-cybersecurity-mlx-pipeline/|demos/pcidss-mcp-training/)')" >> "$GITHUB_OUTPUT"
           echo "wilma=$(has_match '^auditors/wilma/')" >> "$GITHUB_OUTPUT"
           echo "controlbot=$(has_match '^tools/controlbot/')" >> "$GITHUB_OUTPUT"
+          echo "diagram_kit=$(has_match '^tools/diagram-kit/')" >> "$GITHUB_OUTPUT"
           echo "drata_cli=$(has_match '^tools/drata-cli/')" >> "$GITHUB_OUTPUT"
           echo "grclanker=$(has_match '^tools/grclanker/')" >> "$GITHUB_OUTPUT"
           echo "mesh_security_trainer=$(has_match '^tools/mesh-security-trainer/')" >> "$GITHUB_OUTPUT"
@@ -322,6 +324,27 @@ jobs:
           cache-dependency-path: tools/controlbot/package-lock.json
       - run: npm ci
       - run: npm test && npm run typecheck
+
+  diagram-kit:
+    name: tools/diagram-kit
+    needs: changes
+    if: needs.changes.outputs.diagram_kit == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/diagram-kit
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/diagram-kit/package-lock.json
+      - name: Install poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
 
   drata-cli:
     name: tools/drata-cli

@@ -1,0 +1,61 @@
+{
+  "channel": { "name": "inc-checkout-0314" },
+  "messages": [
+    {
+      "type": "message",
+      "subtype": "channel_join",
+      "user": "U_ADA",
+      "text": "Ada joined the channel",
+      "ts": "1773479600.000000"
+    },
+    {
+      "type": "message",
+      "subtype": "bot_message",
+      "username": "PagerDuty",
+      "text": "PagerDuty page: checkout error rate above 8%",
+      "ts": "1773479640.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_ADA",
+      "user_profile": { "display_name": "Ada" },
+      "text": "Ada declares SEV-1 and opens the bridge",
+      "ts": "1773480120.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_SAM",
+      "user_profile": { "display_name": "Sam" },
+      "text": "Status page set to investigating",
+      "ts": "1773480660.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_JUN",
+      "user_profile": { "display_name": "Jun" },
+      "text": "Rollback of checkout-api 2.4.1 started",
+      "ts": "1773481680.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_JUN",
+      "user_profile": { "display_name": "Jun" },
+      "text": "Rollback finished and the error rate is back under the threshold",
+      "ts": "1773490200.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_SAM",
+      "user_profile": { "display_name": "Sam" },
+      "text": "Notified customers by email",
+      "ts": "1773490920.000000"
+    },
+    {
+      "type": "message",
+      "user": "U_ADA",
+      "user_profile": { "display_name": "Ada" },
+      "text": "Incident resolved, follow-ups filed",
+      "ts": "1773495600.000000"
+    }
+  ]
+}

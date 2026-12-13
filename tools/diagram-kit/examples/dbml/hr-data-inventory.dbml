@@ -1,0 +1,75 @@
+// Fictional HR system for Northwind Labs, drawn as a data inventory.
+// Columns that hold personal data carry [pii: '<category>'].
+// Render: ./bin/diagram-kit render examples/dbml/hr-data-inventory.dbml --engine dbml --out /tmp/hr.png
+
+Project northwind_hr {
+  database_type: 'PostgreSQL'
+  Note: 'Northwind Labs HR data inventory (fictional)'
+}
+
+Enum data_class {
+  public
+  internal
+  confidential
+  restricted
+}
+
+TableGroup people {
+  employees
+  home_addresses
+  emergency_contacts
+}
+
+TableGroup compensation {
+  payroll_runs
+  bank_accounts
+}
+
+Table employees {
+  id uuid [pk]
+  employee_number varchar [unique, not null]
+  legal_name varchar [not null, pii: 'identity']
+  work_email varchar [unique, not null, pii: 'contact']
+  date_of_birth date [pii: 'identity']
+  national_id_hash varchar [pii: 'government id (hashed)']
+  department varchar
+  manager_id uuid [ref: > employees.id]
+  classification data_class [not null]
+  hired_at date
+  Note: 'Owner: People Ops. System of record: Workday sync. Retention: 7 years after separation.'
+}
+
+Table home_addresses {
+  id uuid [pk]
+  employee_id uuid [not null, ref: > employees.id]
+  street varchar [note: 'PII: location']
+  city varchar [note: 'PII: location']
+  country char(2)
+  Note: 'Owner: People Ops. Retention: deleted 90 days after separation.'
+}
+
+Table emergency_contacts {
+  id uuid [pk]
+  employee_id uuid [not null, ref: > employees.id]
+  contact_name varchar [pii: 'third-party identity']
+  phone varchar [pii: 'contact']
+  relationship varchar
+  Note: 'Owner: People Ops. Third-party personal data; collected with consent.'
+}
+
+Table payroll_runs {
+  id uuid [pk]
+  employee_id uuid [not null, ref: > employees.id]
+  period_end date [not null]
+  gross_pay numeric(12,2) [pii: 'financial']
+  bank_account_id uuid [ref: > bank_accounts.id]
+  Note: 'Owner: Finance. Retention: 7 years (tax).'
+}
+
+Table bank_accounts {
+  id uuid [pk]
+  employee_id uuid [not null, ref: > employees.id]
+  iban_last4 char(4) [pii: 'financial']
+  token varchar [not null, note: 'Vault token; the full number never lands here']
+  Note: 'Owner: Finance. Restricted. Access via payroll-admins group only.'
+}

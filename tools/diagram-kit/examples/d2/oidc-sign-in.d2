@@ -1,0 +1,19 @@
+# Fictional OIDC sign-in with MFA, as a D2 sequence diagram.
+shape: sequence_diagram
+
+employee: Employee
+browser: Browser
+app: Payroll app
+idp: Okta
+
+employee -> browser: open payroll
+browser -> app: GET /payroll
+app -> browser: 302 to IdP (state, PKCE)
+browser -> idp: authorize request
+idp -> employee: MFA challenge
+employee -> idp: WebAuthn
+idp -> browser: 302 with code
+browser -> app: code + state
+app -> idp: token request (code verifier)
+idp -> app: ID token, access token
+app -> browser: session cookie (Secure, HttpOnly)

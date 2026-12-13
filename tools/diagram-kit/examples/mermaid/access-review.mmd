@@ -1,0 +1,8 @@
+flowchart LR
+  classDef done fill:#ECFDF3,stroke:#12B76A
+  start([Request]) --> decide{Approved?}
+  subgraph Review
+    fix[Revise]
+  end
+  decide -->|yes| ship[Ship it]:::done
+  decide -->|no| fix

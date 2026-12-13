@@ -1,0 +1,45 @@
+// OAuth 2.0 device authorization grant, RFC 8628 sections 3.1 to 3.5.
+title OAuth 2.0 Device Authorization Grant (RFC 8628)
+autoNumber nested
+device [label: "Device Client", icon: tv, color: blue]
+user [label: "User", icon: user, color: green]
+browser [label: "User's Browser", icon: globe, color: green]
+authServer [label: "Authorization Server", icon: shield, color: orange]
+
+device > authServer: POST /device_authorization with client_id and scope
+activate authServer
+authServer --> device: device_code, user_code, verification_uri, expires_in, interval
+deactivate authServer
+device > user: Display verification_uri and user_code
+user > browser: Open verification_uri on secondary device
+activate browser
+browser > authServer: GET verification_uri
+authServer --> browser: User code entry page
+user > browser: Enter user_code
+browser > authServer: Submit user_code
+authServer --> browser: Login prompt
+user > browser: Enter credentials
+browser > authServer: Authenticate user
+authServer --> browser: Consent page for requested scopes
+user > browser: Approve access
+browser > authServer: Grant authorization
+authServer --> browser: Device approved, return to device
+deactivate browser
+
+loop [label: poll every interval seconds until approved or expired] {
+  device > authServer: POST /token with grant_type device_code, device_code, client_id
+  activate authServer
+  alt [label: user has not yet approved] {
+    authServer --> device: 400 error authorization_pending
+  }
+  else [label: polling too fast] {
+    authServer --> device: 400 error slow_down
+    device > device: Increase polling interval by 5 seconds
+  }
+  else [label: user approved] {
+    authServer --> device: 200 access_token, token_type, expires_in, refresh_token
+  }
+  deactivate authServer
+}
+
+device > user: Signed in, access granted

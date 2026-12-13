@@ -1,0 +1,68 @@
+{
+  "incident": {
+    "id": "PT4KHLK",
+    "title": "Checkout API outage",
+    "summary": "[#1042] Checkout API outage",
+    "status": "resolved",
+    "urgency": "high",
+    "created_at": "2026-03-14T09:14:00Z"
+  },
+  "log_entries": [
+    {
+      "id": "R1",
+      "type": "trigger_log_entry",
+      "summary": "Triggered through the API: checkout error rate above 8%",
+      "created_at": "2026-03-14T09:14:00Z",
+      "agent": { "type": "service_reference", "summary": "Checkout monitoring" }
+    },
+    {
+      "id": "R2",
+      "type": "acknowledge_log_entry",
+      "summary": "Acknowledged by Ada Lovelace",
+      "created_at": "2026-03-14T09:18:00Z",
+      "agent": { "type": "user_reference", "summary": "Ada Lovelace" }
+    },
+    {
+      "id": "R3",
+      "type": "annotate_log_entry",
+      "summary": "Ada declares SEV-1 and opens the bridge",
+      "created_at": "2026-03-14T09:22:00Z",
+      "agent": { "type": "user_reference", "summary": "Ada Lovelace" }
+    },
+    {
+      "id": "R4",
+      "type": "annotate_log_entry",
+      "summary": "Status page set to investigating",
+      "created_at": "2026-03-14T09:31:00Z",
+      "agent": { "type": "user_reference", "summary": "Sam Rivera" }
+    },
+    {
+      "id": "R5",
+      "type": "annotate_log_entry",
+      "summary": "Rollback of checkout-api 2.4.1 started",
+      "created_at": "2026-03-14T09:48:00Z",
+      "agent": { "type": "user_reference", "summary": "Jun Park" }
+    },
+    {
+      "id": "R6",
+      "type": "annotate_log_entry",
+      "summary": "Rollback finished, error rate back under the threshold",
+      "created_at": "2026-03-14T12:10:00Z",
+      "agent": { "type": "user_reference", "summary": "Jun Park" }
+    },
+    {
+      "id": "R7",
+      "type": "notify_log_entry",
+      "summary": "Notified customers by email",
+      "created_at": "2026-03-14T12:22:00Z",
+      "agent": { "type": "user_reference", "summary": "Sam Rivera" }
+    },
+    {
+      "id": "R8",
+      "type": "resolve_log_entry",
+      "summary": "Resolved by Ada Lovelace",
+      "created_at": "2026-03-14T13:40:00Z",
+      "agent": { "type": "user_reference", "summary": "Ada Lovelace" }
+    }
+  ]
+}

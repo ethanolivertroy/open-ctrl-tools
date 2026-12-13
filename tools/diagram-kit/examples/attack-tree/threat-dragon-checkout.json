@@ -1,0 +1,36 @@
+{
+  "version": "2.2.0",
+  "summary": { "title": "Fictional shop" },
+  "detail": {
+    "diagrams": [
+      {
+        "title": "Checkout",
+        "cells": [
+          {
+            "data": {
+              "name": "Checkout API",
+              "type": "tm.Process",
+              "threats": [
+                {
+                  "title": "Replay a captured charge",
+                  "type": "Repudiation",
+                  "severity": "High",
+                  "mitigation": "Detect the duplicate charge (IR-005)",
+                  "status": "Open",
+                  "modelType": "STRIDE"
+                }
+              ]
+            }
+          },
+          {
+            "data": {
+              "name": "Shopper",
+              "type": "tm.Actor",
+              "threats": []
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

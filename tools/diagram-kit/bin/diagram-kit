@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+loader="${here}/node_modules/tsx/dist/esm/index.mjs"
+if [[ ! -f "${loader}" ]]; then
+  echo "diagram-kit: dependencies are not installed. Run: (cd \"${here}\" && npm ci)" >&2
+  exit 1
+fi
+exec node --import "${loader}" "${here}/src/cli.ts" "$@"

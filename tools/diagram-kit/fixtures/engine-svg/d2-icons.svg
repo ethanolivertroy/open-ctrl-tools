@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-d2-version="v0.9.0" preserveAspectRatio="xMinYMin meet" viewBox="0 0 562 547"><svg class="d2-3279223640 d2-svg" width="562" height="547" viewBox="-101 -101 562 547"><rect x="-101" y="-101" width="562" height="547" rx="0" fill="#FFFFFF" class=" fill-N7" stroke-width="0" /><style type="text/css"><![CDATA[
+.d2-3279223640 .text-bold {
+	font-family: "d2-3279223640-font-bold";
+}
+@font-face {
+	font-family: d2-3279223640-font-bold;
+	src: url("data:application/font-woff;base64,d09GRg==");
+}]]></style><style type="text/css"><![CDATA[.shape {
+  shape-rendering: geometricPrecision;
+  stroke-linejoin: round;
+}
+.connection {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.blend {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+		.d2-3279223640 .fill-N1{fill:#0A0F25;}
+		.d2-3279223640 .fill-N7{fill:#FFFFFF;}
+		.d2-3279223640 .fill-B1{fill:#0D32B2;}
+		.d2-3279223640 .fill-B6{fill:#F7F8FE;}
+		.d2-3279223640 .stroke-B1{stroke:#0D32B2;}
+		.d2-3279223640 .stroke-B2{stroke:#0D32B2;}.appendix text.text{fill:#0A0F25}.md{--color-fg-default:#0A0F25;--color-fg-muted:#676C7E;--color-fg-subtle:#9499AB;--color-canvas-default:#FFFFFF;--color-canvas-subtle:#EEF1F8;--color-border-default:#0D32B2;--color-border-muted:#0D32B2;--color-neutral-muted:#EEF1F8;--color-accent-fg:#0D32B2;--color-accent-emphasis:#0D32B2;--color-attention-subtle:#676C7E;--color-danger-fg:red;}.light-code{display: block}.dark-code{display: none}]]></style><g class="Zm4="><g class="shape" ><rect x="0" y="0" width="184" height="92" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-B6" style="stroke-width:2;" /></g><image href="aws:lambda" x="69" y="23" width="46" height="46" /><text x="92" y="21" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Payroll function</text></g><g class="bG9jaw=="><g class="shape" ><image href="lucide:lock" x="28" y="192" width="128" height="128" stroke="#0D32B2" fill="#FFFFFF" class=" stroke-B1 fill-N7" style="stroke-width:2;" /></g><text x="92" y="341" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Vault</text></g><g class="cmF3"><g class="shape" ><rect x="244" y="0" width="106" height="92" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-B6" style="stroke-width:2;" /></g><image href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" x="274" y="23" width="46" height="46" /><text x="297" y="21" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Pixel</text></g><g class="d2Vi"><g class="shape" ><rect x="235" y="210" width="125" height="92" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-B6" style="stroke-width:2;" /></g><image href="https://example.com/x.svg" x="274.5" y="233" width="46" height="46" /><text x="297.5" y="231" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Remote</text></g><g class="KGZuIC0mZ3Q7IGxvY2spWzBd"><marker id="mk-d2-3279223640-3488378134" markerWidth="10" markerHeight="12" refX="7" refY="6" viewBox="0 0 10 12" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="0,0 10,6 0,12" fill="#0D32B2" class="connection fill-B1" stroke-width="2" /> </marker><path d="M 92 94 C 92 132 92 152 92 188" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-3279223640-3488378134)" mask="url(#d2-3279223640)" /></g><g class="KHJhdyAtJmd0OyB3ZWIpWzBd"><path d="M 297 94 C 297 132 297 155.600006 297 206" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-3279223640-3488378134)" mask="url(#d2-3279223640)" /></g><mask id="d2-3279223640" maskUnits="userSpaceOnUse" x="-101" y="-101" width="562" height="547">
+<rect x="-101" y="-101" width="562" height="547" fill="white"></rect>
+
+</mask></svg></svg>

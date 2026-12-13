@@ -1,0 +1,41 @@
+// Fictional incident handling workflow for Northwind.
+// Illustrates a multi-lane BPMN process with severity escalation,
+// customer-data triage, notification, and post-incident review.
+title Incident handling workflow (fictional)
+
+Northwind [color: blue] {
+  Monitoring and staff [color: gray] {
+    Event or report [type: event, icon: bell]
+    Open incident channel [icon: message-square]
+  }
+  Incident Commander [color: blue] {
+    Set severity and log ticket [icon: clipboard-list]
+    "SEV-1?" [type: gateway]
+    "Customer data affected?" [type: gateway]
+    Write postmortem and track actions [icon: list-checks]
+    Incident closed [type: event, icon: check]
+  }
+  Owning engineering team [color: green] {
+    Investigate and analyze [icon: search]
+    Contain and mitigate [icon: shield]
+    Recover and remediate [icon: wrench]
+  }
+  Leadership and Legal [color: purple] {
+    "Notify leadership, Legal, and Security" [icon: megaphone]
+    Notify affected customers per policy [icon: mail]
+  }
+}
+
+Event or report > Open incident channel
+Open incident channel > Set severity and log ticket
+Set severity and log ticket > "SEV-1?"
+"SEV-1?" > "Notify leadership, Legal, and Security" : SEV-1
+"SEV-1?" > Investigate and analyze : SEV-2 to 4
+"Notify leadership, Legal, and Security" > Investigate and analyze
+Investigate and analyze > Contain and mitigate
+Contain and mitigate > Recover and remediate
+Recover and remediate > "Customer data affected?"
+"Customer data affected?" > Notify affected customers per policy : Yes
+"Customer data affected?" > Write postmortem and track actions : No
+Notify affected customers per policy > Write postmortem and track actions
+Write postmortem and track actions > Incident closed

@@ -1,0 +1,50 @@
+// Fictional identity and access logging store for Contoso Labs, drawn as a data inventory.
+// Shows schema-qualified tables, a bare [pii] tag, and a header color per table.
+// Render: ./bin/diagram-kit render examples/dbml/access-log-inventory.dbml --engine dbml --out /tmp/access.png
+
+Project contoso_access {
+  database_type: 'PostgreSQL'
+  Note: 'Contoso Labs identity and access log inventory (fictional)'
+}
+
+Table iam.users [headercolor: #1F3A5F] {
+  id uuid [pk]
+  username varchar [unique, not null, pii: 'identity']
+  email varchar [unique, not null, pii: 'contact']
+  mfa_enrolled boolean [not null]
+  disabled_at timestamp
+  Note: 'Owner: IT. Source: the identity provider via SCIM. Retention: 1 year after deprovisioning.'
+}
+
+Table iam.devices [headercolor: #1F3A5F] {
+  id uuid [pk]
+  user_id uuid [not null]
+  serial varchar [not null, pii]
+  managed boolean [not null]
+  Note: 'Owner: IT. From MDM.'
+}
+
+Table audit.sign_ins [headercolor: #4B2A6B] {
+  id bigint [pk]
+  user_id uuid [not null]
+  device_id uuid
+  source_ip inet [not null, pii: 'network identifier']
+  geo_country char(2)
+  result varchar [not null]
+  at timestamp [not null]
+  Note: 'Owner: Security. Retention: 400 days for incident response.'
+}
+
+Table audit.admin_actions [headercolor: #4B2A6B] {
+  id bigint [pk]
+  actor_id uuid [not null]
+  target varchar [not null]
+  action varchar [not null]
+  at timestamp [not null]
+  Note: 'Owner: Security. Append-only; write access via the log pipeline role only.'
+}
+
+Ref: iam.devices.user_id > iam.users.id
+Ref: audit.sign_ins.user_id > iam.users.id
+Ref: audit.sign_ins.device_id > iam.devices.id
+Ref: audit.admin_actions.actor_id > iam.users.id

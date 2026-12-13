@@ -1,0 +1,45 @@
+# Fictional postmortem. Northwind checkout, not a real incident.
+# Times are Pacific Daylight Time. 14 Mar 2026 is after the US clock change.
+title: Checkout API outage
+timezone: America/Los_Angeles
+severity: SEV-1
+startedAt: "2026-03-14T02:11:00-07:00"
+breakAfter: 45m
+milestones:
+  detected: "2026-03-14T02:14:00-07:00"
+  declared: "2026-03-14T02:22:00-07:00"
+  mitigated: "2026-03-14T05:10:00-07:00"
+  resolved: "2026-03-14T06:40:00-07:00"
+events:
+  - at: "2026-03-14T02:14:00-07:00"
+    lane: detection
+    label: PagerDuty page, checkout error rate above 8%
+    milestone: detected
+    actor: monitoring
+  - at: "2026-03-14T02:22:00-07:00"
+    lane: triage
+    label: Declares SEV-1 and opens the bridge
+    milestone: declared
+    actor: Ada
+  - at: "2026-03-14T02:31:00-07:00"
+    lane: comms
+    label: Status page set to investigating
+    actor: Sam
+  - at: "2026-03-14T02:48:00-07:00"
+    lane: mitigation
+    label: Rollback of checkout-api 2.4.1 started
+    actor: Jun
+  - at: "2026-03-14T05:10:00-07:00"
+    lane: mitigation
+    label: Rollback finished, error rate back under the threshold
+    milestone: mitigated
+    actor: Jun
+  - at: "2026-03-14T05:22:00-07:00"
+    lane: comms
+    label: Affected customers emailed
+    actor: Sam
+  - at: "2026-03-14T06:40:00-07:00"
+    lane: recovery
+    label: Incident resolved, follow-ups filed
+    milestone: resolved
+    actor: Ada

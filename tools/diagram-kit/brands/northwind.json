@@ -1,0 +1,121 @@
+{
+  "id": "northwind",
+  "name": "Northwind",
+  "status": "provisional",
+  "statusNote": "Fictional example brand profile bundled with diagram-kit to demonstrate palette mapping, WCAG contrast checks, wordmark validation, and provisional-profile notices. Replace or add your own profile in brands/ before publishing external diagrams.",
+  "sources": [
+    {
+      "name": "Northwind Brand Guidelines (example profile)",
+      "url": "https://brand.northwind.example/guidelines",
+      "used": "Fictional sample palette, typography, naming, and logo rules illustrating the diagram-kit brand profile schema."
+    }
+  ],
+  "theme": {
+    "background": "#FFFFFF",
+    "textColor": "#0F172A",
+    "mutedTextColor": "#0F172A",
+    "lineColor": "#64748B",
+    "groupColor": "#0F172A"
+  },
+  "palette": {
+    "ink": { "hex": "#0F172A", "use": "Text, including secondary text, outlines of processes and frames, personal data flows" },
+    "slate": { "hex": "#64748B", "use": "Connectors, telemetry flows, public flows (dotted), and the INTERNAL banner outline" },
+    "pebble": { "hex": "#94A3B8", "use": "Light decorative borders only. At 2.56:1 on white it is under the 3:1 needed by flows and outlines that carry meaning" },
+    "mist": { "hex": "#E2E8F0", "use": "Shape fills, the CUSTOMER-SHAREABLE and INTERNAL banner fills, lane headers" },
+    "paper": { "hex": "#F8FAFC", "use": "Quiet fills for external entities and boundary backgrounds, and fills under alert outlines (CONFIDENTIAL banner, threat tags), where alert keeps 3:1" },
+    "white": { "hex": "#FFFFFF", "use": "Background and the PUBLIC banner fill" },
+    "accent": { "hex": "#0284C7", "use": "Primary accent: customer content flows, in-scope boundaries, and the PUBLIC banner outline. Lines and outlines only: at 4.09:1 on white it is too light for small text" },
+    "alert": { "hex": "#E53E3E", "use": "Trust boundaries, credentials and secrets, threat tags. Lines and outlines only: at 4.12:1 on white it is too light for small text" }
+  },
+  "colorMap": {
+    "#1A1A1A": "ink",
+    "#232F3E": "ink",
+    "#333333": "ink",
+    "#1E4620": "ink",
+    "#1F3A5F": "ink",
+    "#4B2A6B": "ink",
+    "#5C4400": "ink",
+    "#6A4C80": "ink",
+    "#6B1010": "ink",
+    "#6C8EBF": "ink",
+    "#9673A6": "ink",
+    "#147EBA": "ink",
+    "#248814": "ink",
+    "#5D8A3C": "ink",
+    "#545B64": "slate",
+    "#555555": "slate",
+    "#666666": "slate",
+    "#888888": "slate",
+    "#2F6FAD": "slate",
+    "#D6B656": "slate",
+    "#8C4FFF": "slate",
+    "#00A4A6": "slate",
+    "#7AA116": "slate",
+    "#D86613": "slate",
+    "#CD2264": "slate",
+    "#47515E": "slate",
+    "#AAB7B8": "slate",
+    "#777777": "slate",
+    "#999999": "pebble",
+    "#BBBBBB": "pebble",
+    "#DAE8FC": "mist",
+    "#FFF2CC": "mist",
+    "#E1D5E7": "mist",
+    "#EEEEEE": "mist",
+    "#E8E8E8": "mist",
+    "#B6BABF": "mist",
+    "#F8CECC": "paper",
+    "#F5F5F5": "paper",
+    "#E6F6F7": "paper",
+    "#F2F6E8": "paper",
+    "#F7FAFD": "paper",
+    "#F6F0FA": "paper",
+    "#D5E8D4": "white",
+    "#FFFFFF": "white",
+    "#82B366": "accent",
+    "#D79B00": "accent",
+    "#1F4E79": "accent",
+    "#B85450": "alert"
+  },
+  "textColorMap": {
+    "#545B64": "ink",
+    "#555555": "ink",
+    "#666666": "ink",
+    "#888888": "ink",
+    "#2F6FAD": "ink",
+    "#D6B656": "ink",
+    "#8C4FFF": "ink",
+    "#00A4A6": "ink",
+    "#7AA116": "ink",
+    "#D86613": "ink",
+    "#CD2264": "ink",
+    "#47515E": "ink",
+    "#AAB7B8": "ink",
+    "#777777": "ink",
+    "#999999": "ink",
+    "#BBBBBB": "ink",
+    "#82B366": "ink",
+    "#D79B00": "ink",
+    "#1F4E79": "ink",
+    "#B85450": "ink"
+  },
+  "flowStyles": {
+    "#777777": "dotted"
+  },
+  "fonts": {
+    "primary": "Northwind Sans",
+    "stack": "Inter, 'Helvetica Neue', Arial, sans-serif",
+    "allowed": ["Northwind Sans", "Inter", "Helvetica", "Helvetica Neue", "Arial", "sans-serif"],
+    "note": "Northwind Sans is a fictional example brand typeface that is not bundled. It stays out of the font stack until bundled, because layout measures text with Inter and substituting an unmeasured local font would shift labels. SVG, PNG, and layout all use the bundled Inter."
+  },
+  "naming": {
+    "preferred": "Northwind",
+    "pattern": "north[\\s._-]*wind",
+    "note": "Write the brand name as one word, Northwind."
+  },
+  "logo": {
+    "inDiagrams": false,
+    "iconRefs": ["lucide:compass"],
+    "note": "Do not place the Northwind compass mark inside technical diagrams; use plain text labels instead."
+  }
+}
