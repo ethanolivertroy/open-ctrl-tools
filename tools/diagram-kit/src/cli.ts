@@ -16,64 +16,53 @@ import { fileURLToPath } from "node:url";
 
 import { Command, InvalidArgumentError, Option } from "commander";
 
-import { buildAccessGraph } from "./accessGraph.js";
-import {
-  AttackDataError,
-  attackHeatmap,
-  bundledAttackMatrix,
-  exportAttackLayer,
-  loadAttackMatrix,
-  loadDetections,
-  type HeatmapFit,
-  type SubtechniqueMode,
-} from "./attack.js";
-import { type Brand, brandIds, loadBrand } from "./brand.js";
-import { exportDrawio, placeForDrawio } from "./drawioExport.js";
-import { importDrawio, isDrawioPath } from "./drawio.js";
-import { importAttackTree } from "./attackTree.js";
-import { type EraserSyntax, importEraserCode } from "./eraser.js";
-import { layoutDiagram } from "./layout.js";
-import { type IncidentImportOptions, importIncidentText, layoutIncidentTimeline } from "./incidentTimeline.js";
-import { type MermaidSyntax, importMermaid } from "./mermaid.js";
-import { importPrivacyMap, type PrivacyView } from "./privacyMap.js";
-import { type HeatmapScale, riskHeatmap } from "./riskHeatmap.js";
-import { didYouMean, suggestIcons } from "./icons/registry.js";
-import { diffDiagrams, diffDrawioDocuments, formatDiff, formatDiffMarkdown } from "./diff.js";
-import { buildControlCoverage, buildFrameworkCrosswalk } from "./controlCoverage.js";
-import {
-  driftAgainstInventory,
-  formatDrift,
-  formatDriftMarkdown,
-  importInfra,
-  type InfraKind,
-} from "./infra/index.js";
-import { type Issue, type PrintPage, importEraser, listIcons, renderDiagram } from "./index.js";
-import { getEngine, languageFor, listEngines, renderWithEngine, requireFeature } from "./engines/registry.js";
-import {
-  type DiagramEngine,
-  type EngineFeature,
-  type EngineFormat,
-  type EngineInputKind,
-  type EngineRenderResult,
-  type EngineSource,
-  ENGINE_FEATURES,
-  featureLabel,
-  formatLabel,
+import type { HeatmapFit, SubtechniqueMode } from "./attack.js";
+import type { Brand } from "./brand.js";
+import type { Issue, PrintPage } from "./check.js";
+import type {
+  DiagramEngine,
+  EngineFeature,
+  EngineFormat,
+  EngineInputKind,
+  EngineLanguage,
+  EngineRenderResult,
+  EngineSource,
 } from "./engines/types.js";
-import { MermaidError, formatMermaidError } from "./mermaidError.js";
-import { detectMermaidType, isMermaidPath } from "./mermaidTypes.js";
-import { readStructuredFile } from "./structuredFile.js";
-import { STRUCTURIZR_SOURCE_FORMATS, type StructurizrSourceFormat } from "./structurizr.js";
-import {
-  exportStructurizrFileSource,
-  importStructurizrFile,
-  isStructurizrPath,
-  listStructurizrFileViews,
-  structurizrFileDependencies,
-} from "./structurizrFile.js";
-import { IMPORTERS, getImporter } from "./importers.js";
-import { type Diagram, DiagramParseError, diagramJsonSchema, parseDiagram } from "./schema.js";
-import { STARTER_DIAGRAM } from "./starter.js";
+import type { EraserSyntax } from "./eraser.js";
+import type { IncidentImportOptions } from "./incidentTimeline.js";
+import type { InfraKind } from "./infra/index.js";
+import type { MermaidSyntax } from "./mermaid.js";
+import type { PrivacyView } from "./privacyMap.js";
+import type { HeatmapScale } from "./riskHeatmap.js";
+import type { Diagram } from "./schema.js";
+import type { StructurizrSourceFormat } from "./structurizr.js";
+
+const STRUCTURIZR_SOURCE_FORMATS: readonly StructurizrSourceFormat[] = ["dot", "d2", "plantuml"];
+const KNOWN_LANGUAGE_EXTENSIONS: readonly string[] = [
+  ".vl.json",
+  ".vg.json",
+  ".plantuml",
+  ".drawio",
+  ".dbml",
+  ".puml",
+  ".dot",
+  ".dio",
+  ".gv",
+  ".d2",
+];
+
+function isStructurizrPath(path: string): boolean {
+  return /\.dsl$/i.test(path);
+}
+
+function isDrawioPath(path: string): boolean {
+  const lower = path.toLowerCase();
+  return lower.endsWith(".drawio") || lower.endsWith(".dio");
+}
+
+function isMermaidPath(path: string): boolean {
+  return /\.(mmd|mermaid)$/i.test(path);
+}
 
 function readJson(path: string): unknown {
   return parseJsonText(path, readFileSync(path, "utf8"));
@@ -163,10 +152,13 @@ function printNotes(diagram: { source?: Record<string, unknown> }): void {
   if (Array.isArray(notes)) for (const note of notes) console.error(`note: ${String(note)}`);
 }
 
-function stem(path: string): string {
-  const language = languageFor(path);
-  const extension = language?.extensions.find((candidate) => path.toLowerCase().endsWith(candidate));
-  if (extension) return basename(path).slice(0, -extension.length);
+function stem(path: string, lookupLanguage?: (path: string) => EngineLanguage | undefined): string {
+  const lower = path.toLowerCase();
+  const language = lookupLanguage?.(path);
+  const matched =
+    language?.extensions.find((candidate) => lower.endsWith(candidate)) ??
+    KNOWN_LANGUAGE_EXTENSIONS.find((candidate) => lower.endsWith(candidate));
+  if (matched) return basename(path).slice(0, -matched.length);
   return basename(path)
     .replace(/\.(json|mmd|mermaid|dsl)$/i, "")
     .replace(/\.(diagram|eraser)$/i, "");
@@ -189,14 +181,21 @@ function sourceNotes(diagram: Diagram): string[] {
  * extension or a leading brace) is diagram JSON; a `.mmd`/`.mermaid` file or
  * text that opens with a Mermaid header is Mermaid.
  */
-function readSource(path: string, engine: DiagramEngine, view?: string, brand?: string): RenderInput {
+async function readSource(
+  path: string,
+  engine: DiagramEngine,
+  view?: string,
+  brand?: string,
+): Promise<RenderInput> {
   if (isStructurizrPath(path)) return readStructurizrSource(path, engine, view, brand);
+  const { languageFor } = await import("./engines/registry.js");
   const text = readFileSync(path, "utf8");
   const language = languageFor(path);
   if (language) return { source: { kind: "text", language: language.id, text }, notes: [] };
   const trimmed = text.trimStart();
   if (/\.json$/i.test(path) || trimmed.startsWith("{") || trimmed.startsWith("["))
     return { source: { kind: "diagram", value: parseJsonText(path, text) }, notes: [] };
+  const { detectMermaidType } = await import("./mermaidTypes.js");
   if (isMermaidPath(path) || detectMermaidType(text)) return { source: { kind: "mermaid", text }, notes: [] };
   throw new Error(
     `${path} is neither diagram JSON, Structurizr DSL (.dsl), nor Mermaid (no diagram header such as flowchart, sequenceDiagram, or C4Context)`,
@@ -214,7 +213,13 @@ function refuseViewWithoutStructurizr(inputs: string[], view: string | undefined
  * that reads DOT, D2, or PlantUML instead, as that language. A brand profile
  * replaces the workspace's own styles, whose colors are outside its palette.
  */
-function readStructurizrSource(path: string, engine: DiagramEngine, view?: string, brand?: string): RenderInput {
+async function readStructurizrSource(
+  path: string,
+  engine: DiagramEngine,
+  view?: string,
+  brand?: string,
+): Promise<RenderInput> {
+  const { exportStructurizrFileSource, importStructurizrFile } = await import("./structurizrFile.js");
   const ignoreStyles = brand !== undefined && brand !== "none";
   const language = engine.inputs.includes("diagram")
     ? undefined
@@ -236,8 +241,10 @@ function readStructurizrSource(path: string, engine: DiagramEngine, view?: strin
 }
 
 /** Refuses a model-only flag on an engine that does not build the model, naming the flag. */
-function refuseUnless(engine: DiagramEngine, feature: EngineFeature, used: boolean | undefined): void {
-  if (used) requireFeature(engine, feature);
+async function refuseUnless(engine: DiagramEngine, feature: EngineFeature, used: boolean | undefined): Promise<void> {
+  if (!used) return;
+  const { requireFeature } = await import("./engines/registry.js");
+  requireFeature(engine, feature);
 }
 
 function canonicalPath(path: string): string {
@@ -267,6 +274,7 @@ function outputPaths(
   out: string | undefined,
   format: EngineFormat,
   auditSidecar = false,
+  lookupLanguage?: (path: string) => EngineLanguage | undefined,
 ): string[] {
   const many = inputs.length > 1;
   const existingDirectory = out !== undefined && existsSync(out) && statSync(out).isDirectory();
@@ -281,7 +289,7 @@ function outputPaths(
       );
   }
   const targets = inputs.map((input) =>
-    out && !intoDirectory ? out : join(out ?? dirname(input), `${stem(input)}.${format}`),
+    out && !intoDirectory ? out : join(out ?? dirname(input), `${stem(input, lookupLanguage)}.${format}`),
   );
   const inputByCanonical = new Map<string, string>();
   for (const input of inputs) inputByCanonical.set(canonicalPath(input), input);
@@ -339,8 +347,11 @@ function launcherCommand(): string {
   return shellWord(path.includes(sep) ? path : `.${sep}${path}`);
 }
 
-function describeError(error: unknown): string {
-  if (error instanceof MermaidError) return formatMermaidError(error);
+async function describeError(error: unknown): Promise<string> {
+  if (error instanceof Error && error.name === "MermaidError") {
+    const { MermaidError, formatMermaidError } = await import("./mermaidError.js");
+    if (error instanceof MermaidError) return formatMermaidError(error);
+  }
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -420,10 +431,11 @@ interface RenderFlags {
 }
 
 async function renderFile(input: string, target: string, flags: RenderFlags): Promise<boolean> {
+  const { getEngine, renderWithEngine } = await import("./engines/registry.js");
   const engine = getEngine(flags.engine ?? "native");
   const format = inferFormat(target, flags.format, engine);
-  refuseUnless(engine, "audit", flags.auditSidecar);
-  const { source, notes } = readSource(input, engine, flags.view, flags.brand);
+  await refuseUnless(engine, "audit", flags.auditSidecar);
+  const { source, notes } = await readSource(input, engine, flags.view, flags.brand);
   const result = await renderWithEngine(engine.id, source, {
     baseDir: dirname(resolve(input)),
     reroute: flags.reroute,
@@ -433,7 +445,7 @@ async function renderFile(input: string, target: string, flags: RenderFlags): Pr
     brand: flags.brand,
     ...(flags.layout ? { layout: flags.layout } : {}),
   });
-  const payload = outputOf(result, format, engine.id);
+  const payload = await outputOf(result, format, engine.id);
   writeOutput(target, payload);
   const sidecar = flags.auditSidecar ? auditSidecarPath(target) : undefined;
   if (sidecar) {
@@ -450,7 +462,7 @@ async function renderFile(input: string, target: string, flags: RenderFlags): Pr
   return !failed(result.issues, Boolean(flags.strict));
 }
 
-function outputOf(result: EngineRenderResult, format: EngineFormat, engine: string): string | Buffer {
+async function outputOf(result: EngineRenderResult, format: EngineFormat, engine: string): Promise<string | Buffer> {
   const payload = ((): string | Buffer | undefined => {
     switch (format) {
       case "svg":
@@ -467,7 +479,10 @@ function outputOf(result: EngineRenderResult, format: EngineFormat, engine: stri
       }
     }
   })();
-  if (payload === undefined) throw new Error(`the ${engine} engine returned no ${formatLabel(format)}`);
+  if (payload === undefined) {
+    const { formatLabel } = await import("./engines/types.js");
+    throw new Error(`the ${engine} engine returned no ${formatLabel(format)}`);
+  }
   return payload;
 }
 
@@ -483,22 +498,24 @@ function auditSidecarPath(target: string): string {
 
 /** Renders every input, reporting a bad file and moving on to the rest. */
 async function renderAll(inputs: string[], flags: RenderFlags): Promise<boolean> {
+  const { getEngine, languageFor } = await import("./engines/registry.js");
   const engine = getEngine(flags.engine ?? "native");
-  refuseUnless(engine, "audit", flags.auditSidecar);
-  refuseUnless(engine, "reroute", flags.reroute);
+  await refuseUnless(engine, "audit", flags.auditSidecar);
+  await refuseUnless(engine, "reroute", flags.reroute);
   refuseViewWithoutStructurizr(inputs, flags.view);
   const targets = outputPaths(
     inputs,
     flags.out,
     inferFormat(flags.out, flags.format, engine),
     Boolean(flags.auditSidecar),
+    languageFor,
   );
   let ok = true;
   for (const [index, input] of inputs.entries()) {
     try {
       ok = (await renderFile(input, targets[index]!, flags)) && ok;
     } catch (error) {
-      console.error(`${input}: ${describeError(error)}`);
+      console.error(`${input}: ${await describeError(error)}`);
       ok = false;
     }
   }
@@ -510,12 +527,8 @@ const BRAND_HELP =
 
 const ENGINE_HELP = "engine that draws the picture (see `diagram-kit engines`)";
 
-function layoutHelp(): string {
-  const offered = listEngines()
-    .filter((engine) => engine.layouts?.length)
-    .map((engine) => `${engine.id}: ${engine.layouts!.join(", ")}`);
-  return `layout algorithm, for an engine that offers several${offered.length ? ` (${offered.join("; ")})` : ""}`;
-}
+const LAYOUT_HELP =
+  "layout algorithm, for an engine that offers several (d2: dagre, elk, tala)";
 const VIEW_HELP = "for Structurizr .dsl inputs, the view to draw, by key or number (default: the first; see import-structurizr --list-views)";
 
 function addRenderOptions(command: Command): Command {
@@ -532,7 +545,7 @@ function addRenderOptions(command: Command): Command {
     .option("--reroute", "ignore stored connector routes and route everything")
     .option("--brand <id>", BRAND_HELP)
     .option("--engine <name>", ENGINE_HELP, "native")
-    .option("--layout <name>", layoutHelp())
+    .option("--layout <name>", LAYOUT_HELP)
     .option("--view <key>", VIEW_HELP)
     .option("-q, --quiet", "only print errors");
 }
@@ -572,7 +585,7 @@ program
   .option("--reroute", "check with every connector re-routed")
   .option("--brand <id>", BRAND_HELP)
   .option("--engine <name>", ENGINE_HELP, "native")
-  .option("--layout <name>", layoutHelp())
+  .option("--layout <name>", LAYOUT_HELP)
   .option("--view <key>", VIEW_HELP)
   .option("--strict", "exit non-zero on warnings as well as errors")
   .option("--for-audit", "also fail drafts, missing approvers, and expired reviews")
@@ -597,10 +610,11 @@ program
         page?: PrintPage;
       },
     ) => {
+      const { getEngine, renderWithEngine } = await import("./engines/registry.js");
       const engine = getEngine(flags.engine);
-      refuseUnless(engine, "audit", flags.forAudit);
-      refuseUnless(engine, "reroute", flags.reroute);
-      refuseUnless(engine, "layout-check", flags.page !== undefined);
+      await refuseUnless(engine, "audit", flags.forAudit);
+      await refuseUnless(engine, "reroute", flags.reroute);
+      await refuseUnless(engine, "layout-check", flags.page !== undefined);
       refuseViewWithoutStructurizr(inputs, flags.view);
       if (!engine.features.includes("layout-check") && !flags.json)
         console.error(
@@ -611,7 +625,7 @@ program
       for (const input of inputs) {
         let issues: Issue[];
         try {
-          const { source, notes } = readSource(input, engine, flags.view, flags.brand);
+          const { source, notes } = await readSource(input, engine, flags.view, flags.brand);
           if (!flags.json) for (const note of notes) console.error(`note: ${note}`);
           const result = await renderWithEngine(engine.id, source, {
             baseDir: dirname(resolve(input)),
@@ -628,7 +642,7 @@ program
             {
               level: "error",
               code: "invalid-diagram",
-              message: describeError(error),
+              message: await describeError(error),
               ids: [],
             },
           ];
@@ -650,14 +664,19 @@ function drawioPage(value: string): number | string {
  * `diff` and `export-drawio` work on diagram-kit's model. A Mermaid file has to
  * be imported into it first, which only the native engine does.
  */
-function refuseMermaidModelInput(path: string, feature: EngineFeature): void {
+async function refuseMermaidModelInput(path: string, feature: EngineFeature): Promise<void> {
   if (/\.json$/i.test(path) || isDrawioPath(path) || isStructurizrPath(path)) return;
+  const [{ languageFor }, { featureLabel }] = await Promise.all([
+    import("./engines/registry.js"),
+    import("./engines/types.js"),
+  ]);
   const language = languageFor(path);
   if (language)
     throw new Error(
       `${path} is ${language.name}. ${featureLabel(feature)} works on diagram-kit's JSON model, which only the native engine reads; ` +
         `${language.name} files render as pictures only. Redraw it as diagram JSON to use ${featureLabel(feature)}.`,
     );
+  const { detectMermaidType } = await import("./mermaidTypes.js");
   if (!isMermaidPath(path) && !detectMermaidType(readFileSync(path, "utf8"))) return;
   throw new Error(
     `${path} is Mermaid. ${featureLabel(feature)} works on diagram-kit's JSON model, so import it with the native engine first: ` +
@@ -665,11 +684,17 @@ function refuseMermaidModelInput(path: string, feature: EngineFeature): void {
   );
 }
 
-function loadDiagram(path: string, page?: number | string, view?: string): Diagram {
-  if (isStructurizrPath(path)) return importStructurizrFile(path, { view });
-  return isDrawioPath(path)
-    ? importDrawio(readFileSync(path, "utf8"), page !== undefined ? { page } : {})
-    : parseDiagram(readJson(path));
+async function loadDiagram(path: string, page?: number | string, view?: string): Promise<Diagram> {
+  if (isStructurizrPath(path)) {
+    const { importStructurizrFile } = await import("./structurizrFile.js");
+    return importStructurizrFile(path, { view });
+  }
+  if (isDrawioPath(path)) {
+    const { importDrawio } = await import("./drawio.js");
+    return importDrawio(readFileSync(path, "utf8"), page !== undefined ? { page } : {});
+  }
+  const { parseDiagram } = await import("./schema.js");
+  return parseDiagram(readJson(path));
 }
 
 program
@@ -686,21 +711,23 @@ program
   .option("--view <key>", "Structurizr view to compare, by key or number (default: the first)")
   .option("--engine <name>", "only the native engine compares diagrams; another engine is refused", "native")
   .action(
-    (
+    async (
       before: string,
       after: string,
       flags: { json?: boolean; markdown?: boolean; exitCode?: boolean; page?: string; view?: string; engine: string },
     ) => {
+    const { getEngine, requireFeature } = await import("./engines/registry.js");
     requireFeature(getEngine(flags.engine), "diff");
-    for (const path of [before, after]) refuseMermaidModelInput(path, "diff");
+    for (const path of [before, after]) await refuseMermaidModelInput(path, "diff");
     refuseViewWithoutStructurizr([before, after], flags.view);
     const page = flags.page !== undefined ? drawioPage(flags.page) : undefined;
     if (page !== undefined && !isDrawioPath(before) && !isDrawioPath(after))
       throw new Error("--page applies to .drawio files");
+    const { diffDiagrams, diffDrawioDocuments, formatDiff, formatDiffMarkdown } = await import("./diff.js");
     const diff =
       isDrawioPath(before) && isDrawioPath(after)
         ? diffDrawioDocuments(readFileSync(before, "utf8"), readFileSync(after, "utf8"), page)
-        : diffDiagrams(loadDiagram(before, page, flags.view), loadDiagram(after, page, flags.view));
+        : diffDiagrams(await loadDiagram(before, page, flags.view), await loadDiagram(after, page, flags.view));
     const text = flags.json
       ? JSON.stringify(diff, null, 2)
       : flags.markdown
@@ -739,6 +766,7 @@ program
       inventory: string,
       flags: { out?: string; kind?: InfraKind; name?: string; render?: boolean; strict?: boolean },
     ) => {
+      const { importInfra } = await import("./infra/index.js");
       const diagram = importInfra(readJson(inventory), {
         kind: flags.kind,
         name: flags.name,
@@ -774,11 +802,13 @@ program
   )
   .option("--name <name>", "override the boundary name stored by import-infra")
   .action(
-    (
+    async (
       diagramPath: string,
       inventoryPath: string,
       flags: { json?: boolean; markdown?: boolean; kind?: InfraKind; name?: string },
     ) => {
+      const [{ driftAgainstInventory, formatDrift, formatDriftMarkdown }, { parseDiagram }] =
+        await Promise.all([import("./infra/index.js"), import("./schema.js")]);
       const report = driftAgainstInventory(parseDiagram(readJson(diagramPath)), readJson(inventoryPath), {
         kind: flags.kind,
         name: flags.name,
@@ -820,6 +850,7 @@ program
         strict?: boolean;
       },
     ) => {
+      const { importEraser, importEraserCode } = await import("./eraser.js");
       const diagram = flags.syntax
         ? importEraserCode(readFileSync(input, "utf8"), flags.syntax, { title: flags.title })
         : importEraser(readEraserJson(input), { title: flags.title });
@@ -865,6 +896,7 @@ program
         strict?: boolean;
       },
     ) => {
+      const { importAttackTree } = await import("./attackTree.js");
       const diagram = importAttackTree(readFileSync(input, "utf8"), {
         title: flags.title,
         direction: flags.direction,
@@ -889,7 +921,7 @@ program
   .argument("[query...]", "words to match")
   .option("-n, --limit <n>", "maximum results", parseLimit, 50)
   .option("--json", "print as JSON")
-  .action((query: string[], flags: { limit: number; json?: boolean }) => {
+  .action(async (query: string[], flags: { limit: number; json?: boolean }) => {
     const words = query.join(" ");
     if (!words.trim()) {
       console.error(
@@ -899,6 +931,7 @@ program
       process.exitCode = 1;
       return;
     }
+    const { didYouMean, listIcons, suggestIcons } = await import("./icons/registry.js");
     const matches = listIcons(words);
     const results = matches.slice(0, flags.limit);
     if (flags.json) console.log(JSON.stringify(results, null, 2));
@@ -935,6 +968,12 @@ program
   .argument("[id]", "engine to show")
   .option("--json", "print as JSON")
   .action(async (id: string | undefined, flags: { json?: boolean }) => {
+    const [{ getEngine, listEngines }, { ENGINE_FEATURES, featureLabel, formatLabel }, { IMPORTERS }] =
+      await Promise.all([
+        import("./engines/registry.js"),
+        import("./engines/types.js"),
+        import("./importers.js"),
+      ]);
     const chosen = id ? [getEngine(id)] : listEngines();
     const rows = await Promise.all(
       chosen.map(async (engine) => ({
@@ -1008,7 +1047,8 @@ program
   .description("list the importers that turn other tools' files into diagram-kit's JSON model")
   .argument("[id]", "importer to show")
   .option("--json", "print as JSON")
-  .action((id: string | undefined, flags: { json?: boolean }) => {
+  .action(async (id: string | undefined, flags: { json?: boolean }) => {
+    const { IMPORTERS, getImporter } = await import("./importers.js");
     const chosen = id ? [getImporter(id)] : [...IMPORTERS];
     if (flags.json) {
       console.log(JSON.stringify(id ? chosen[0] : chosen, null, 2));
@@ -1030,7 +1070,8 @@ program
   .description("list the brand profiles, or show one profile's palette, fonts, and rules")
   .argument("[id]", "brand profile to show")
   .option("--json", "print as JSON")
-  .action((id: string | undefined, flags: { json?: boolean }) => {
+  .action(async (id: string | undefined, flags: { json?: boolean }) => {
+    const { brandIds, loadBrand } = await import("./brand.js");
     if (!id) {
       const brands = brandIds().map(loadBrand);
       if (flags.json) {
@@ -1084,6 +1125,7 @@ program
         strict?: boolean;
       },
     ) => {
+      const { importDrawio } = await import("./drawio.js");
       const diagram = importDrawio(readFileSync(input, "utf8"), {
         title: flags.title,
         fontScale: flags.fontScale,
@@ -1139,6 +1181,7 @@ program
         strict?: boolean;
       },
     ) => {
+      const { importIncidentText, layoutIncidentTimeline } = await import("./incidentTimeline.js");
       const diagram = layoutIncidentTimeline(
         importIncidentText(readFileSync(input, "utf8"), {
           title: flags.title,
@@ -1181,6 +1224,7 @@ program
       input: string,
       flags: { out?: string; title?: string; syntax?: MermaidSyntax; render?: boolean; strict?: boolean },
     ) => {
+      const { importMermaid } = await import("./mermaid.js");
       const diagram = importMermaid(readFileSync(input, "utf8"), {
         title: flags.title,
         syntax: flags.syntax,
@@ -1231,6 +1275,8 @@ program
         strict?: boolean;
       },
     ) => {
+      const { exportStructurizrFileSource, importStructurizrFile, listStructurizrFileViews } =
+        await import("./structurizrFile.js");
       if (flags.listViews) {
         for (const view of listStructurizrFileViews(input))
           console.log(`${String(view.number).padStart(2)}  ${view.key.padEnd(24)} ${view.title}`);
@@ -1277,6 +1323,7 @@ program
       input: string,
       flags: { out?: string; title?: string; view?: PrivacyView; render?: boolean; strict?: boolean },
     ) => {
+      const { importPrivacyMap } = await import("./privacyMap.js");
       const diagram = importPrivacyMap(readJson(input), { title: flags.title, view: flags.view });
       const target =
         flags.out ?? join(dirname(input), `${stem(input).replace(/\.diagram$/i, "")}.diagram.json`);
@@ -1319,6 +1366,7 @@ program
     }) => {
       if (flags.aws.length === 0 && !flags.okta)
         throw new Error("pass --aws with get-account-authorization-details JSON, --okta with a groups bundle, or both");
+      const { buildAccessGraph } = await import("./accessGraph.js");
       const sources = [...flags.aws, ...(flags.okta ? [flags.okta] : [])];
       const { diagram, findings, omitted } = buildAccessGraph({
         aws: flags.aws.map(readExport),
@@ -1355,13 +1403,16 @@ program
   .option("--view <key>", VIEW_HELP)
   .option("--engine <name>", "native or drawio; an engine without .drawio export is refused", "native")
   .action(async (input: string, flags: { out?: string; view?: string; engine: string }) => {
+    const { getEngine, requireFeature } = await import("./engines/registry.js");
     requireFeature(getEngine(flags.engine), "drawio-export");
-    refuseMermaidModelInput(input, "drawio-export");
+    await refuseMermaidModelInput(input, "drawio-export");
     refuseViewWithoutStructurizr([input], flags.view);
-    const diagram = isStructurizrPath(input)
-      ? importStructurizrFile(input, { view: flags.view })
-      : loadDiagram(input, undefined, flags.view);
+    const diagram = await loadDiagram(input, undefined, flags.view);
     if (isStructurizrPath(input)) printNotes(diagram);
+    const [{ layoutDiagram }, { exportDrawio, placeForDrawio }] = await Promise.all([
+      import("./layout.js"),
+      import("./drawioExport.js"),
+    ]);
     const layout = await layoutDiagram(diagram, { baseDir: dirname(resolve(input)) });
     const xml = exportDrawio(placeForDrawio(diagram, layout), { title: diagram.title });
     const target = flags.out ?? join(dirname(input), `${stem(input)}.drawio`);
@@ -1403,6 +1454,7 @@ program
         throw new Error(
           `${input} is not a JSON risk export. Vanta's API and the listRiskScenarios tool return JSON; save that response and pass the file here.`,
         );
+      const { riskHeatmap } = await import("./riskHeatmap.js");
       const diagram = riskHeatmap(readJson(input), {
         title: flags.title,
         scale: flags.scale,
@@ -1447,6 +1499,7 @@ async function writeAttackHeatmap(
   },
 ): Promise<void> {
   if (flags.detections && flags.layer) throw new Error("pass --detections or --layer, not both");
+  const { attackHeatmap, bundledAttackMatrix, loadAttackMatrix, loadDetections } = await import("./attack.js");
   const matrix = flags.matrix ? loadAttackMatrix(flags.matrix) : bundledAttackMatrix();
   const detections = flags.detections ? loadDetections(flags.detections) : undefined;
   const layer = flags.layer ? readJson(flags.layer) : undefined;
@@ -1465,6 +1518,7 @@ async function writeAttackHeatmap(
   if (flags.out) writeOutput(flags.out, json);
   else if (!flags.png && !flags.svg && !flags.pdf) process.stdout.write(json);
   if (!flags.png && !flags.svg && !flags.pdf) return;
+  const { renderDiagram } = await import("./renderDiagram.js");
   const rendered = await renderDiagram(result.diagram, { scale: 2, page: flags.page });
   report(label, rendered.issues, false);
   if (failed(rendered.issues, true)) {
@@ -1475,17 +1529,19 @@ async function writeAttackHeatmap(
     writeOutput(flags.svg, rendered.svg);
     console.error(`wrote ${flags.svg}`);
   }
-  if (flags.png) {
-    const png = await renderDiagram(result.diagram, { format: "png", scale: 2 });
-    if (!png.png) throw new Error("PNG render produced no image");
-    writeOutput(flags.png, png.png);
-    console.error(`wrote ${flags.png}`);
-  }
-  if (flags.pdf) {
-    const pdf = await renderDiagram(result.diagram, { format: "pdf" });
-    if (!pdf.pdf) throw new Error("PDF render produced no document");
-    writeOutput(flags.pdf, pdf.pdf);
-    console.error(`wrote ${flags.pdf}`);
+  if (flags.png || flags.pdf) {
+    const { describeLayout } = await import("./render/describe.js");
+    const description = describeLayout(rendered.layout, result.diagram.description);
+    if (flags.png) {
+      const { svgToPng } = await import("./render/png.js");
+      writeOutput(flags.png, svgToPng(rendered.svg, { scale: 2, title: rendered.layout.title, description }));
+      console.error(`wrote ${flags.png}`);
+    }
+    if (flags.pdf) {
+      const { svgToPdf } = await import("./render/pdf.js");
+      writeOutput(flags.pdf, svgToPdf(rendered.svg, { title: rendered.layout.title, description }));
+      console.error(`wrote ${flags.pdf}`);
+    }
   }
 }
 
@@ -1519,12 +1575,7 @@ addAttackView(
       "draw an ATT&CK tactic heatmap colored by detection coverage (none, partial, full)",
     ),
 ).action(async (flags) => {
-  try {
-    await writeAttackHeatmap("attack-heatmap", flags);
-  } catch (error) {
-    if (error instanceof AttackDataError) throw error;
-    throw error;
-  }
+  await writeAttackHeatmap("attack-heatmap", flags);
 });
 
 addAttackView(
@@ -1545,7 +1596,9 @@ program
   .option("--name <text>", "layer name")
   .option("-o, --out <path>", "where to write the layer JSON (default: stdout)")
   .action(
-    (flags: { detections?: string; matrix?: string; platform?: string[]; name?: string; out?: string }) => {
+    async (flags: { detections?: string; matrix?: string; platform?: string[]; name?: string; out?: string }) => {
+      const { bundledAttackMatrix, exportAttackLayer, loadAttackMatrix, loadDetections } =
+        await import("./attack.js");
       const matrix = flags.matrix ? loadAttackMatrix(flags.matrix) : bundledAttackMatrix();
       const detections = flags.detections ? loadDetections(flags.detections) : undefined;
       const layer = exportAttackLayer({
@@ -1562,7 +1615,13 @@ program
     },
   );
 
-function writeBuiltDiagram(input: string, out: string | undefined, suffix: string, build: (data: unknown, sourceName: string) => Diagram): void {
+async function writeBuiltDiagram(
+  input: string,
+  out: string | undefined,
+  suffix: string,
+  build: (data: unknown, sourceName: string) => Diagram,
+): Promise<void> {
+  const { readStructuredFile } = await import("./structuredFile.js");
   const diagram = build(readStructuredFile(input), input);
   const target = out ?? join(dirname(input), `${stem(input)}.${suffix}.json`);
   writeOutput(target, `${JSON.stringify(diagram, null, 2)}\n`);
@@ -1574,8 +1633,9 @@ program
   .description("build a control coverage heatmap from a Vanta-shaped controls export (JSON or YAML)")
   .argument("<file>", "controls, tests, and evidence export")
   .option("-o, --out <path>", "where to write the diagram JSON")
-  .action((input: string, flags: { out?: string }) => {
-    writeBuiltDiagram(input, flags.out, "coverage", (data, sourceName) =>
+  .action(async (input: string, flags: { out?: string }) => {
+    const { buildControlCoverage } = await import("./controlCoverage.js");
+    await writeBuiltDiagram(input, flags.out, "coverage", (data, sourceName) =>
       buildControlCoverage(data, { sourceName }),
     );
   });
@@ -1585,8 +1645,9 @@ program
   .description("build a SOC 2, ISO 27001, and NIST 800-53 crosswalk from a mappings file (JSON or YAML)")
   .argument("<file>", "control to requirement mappings")
   .option("-o, --out <path>", "where to write the diagram JSON")
-  .action((input: string, flags: { out?: string }) => {
-    writeBuiltDiagram(input, flags.out, "crosswalk", (data, sourceName) =>
+  .action(async (input: string, flags: { out?: string }) => {
+    const { buildFrameworkCrosswalk } = await import("./controlCoverage.js");
+    await writeBuiltDiagram(input, flags.out, "crosswalk", (data, sourceName) =>
       buildFrameworkCrosswalk(data, { sourceName }),
     );
   });
@@ -1594,7 +1655,8 @@ program
 program
   .command("schema")
   .description("print the JSON Schema for diagram files")
-  .action(() => {
+  .action(async () => {
+    const { diagramJsonSchema } = await import("./schema.js");
     console.log(JSON.stringify(diagramJsonSchema(), null, 2));
   });
 
@@ -1602,8 +1664,9 @@ program
   .command("init")
   .description("write a starter diagram to edit")
   .argument("<path>", "file to create")
-  .action((path: string) => {
+  .action(async (path: string) => {
     if (existsSync(path)) throw new Error(`${path} already exists`);
+    const { STARTER_DIAGRAM } = await import("./starter.js");
     writeOutput(path, `${JSON.stringify(STARTER_DIAGRAM, null, 2)}\n`);
     console.error(
       `${path} is a fictional example (a web app on AWS). Replace every element before it stands for a real system. ` +
@@ -1622,16 +1685,17 @@ addRenderOptions(
     )
     .argument("<input>", "diagram JSON, Structurizr DSL (.dsl), or Mermaid (.mmd) file"),
 ).action(async (input: string, flags: RenderFlags) => {
+  const { getEngine, languageFor } = await import("./engines/registry.js");
   const engine = getEngine(flags.engine ?? "native");
-  refuseUnless(engine, "reroute", flags.reroute);
+  await refuseUnless(engine, "reroute", flags.reroute);
   refuseViewWithoutStructurizr([input], flags.view);
-  const target = outputPaths([input], flags.out, inferFormat(flags.out, flags.format, engine))[0]!;
+  const target = outputPaths([input], flags.out, inferFormat(flags.out, flags.format, engine), false, languageFor)[0]!;
   const run = async (): Promise<boolean> => {
     try {
       await renderFile(input, target, flags);
       return true;
     } catch (error) {
-      console.error(`${input}: ${describeError(error)}`);
+      console.error(`${input}: ${await describeError(error)}`);
       return false;
     }
   };
@@ -1645,10 +1709,13 @@ addRenderOptions(
   // which stay inside that directory tree, so watch the tree and the files the last render read.
   const dir = realpathSync(dirname(resolve(input)));
   const structurizr = isStructurizrPath(input);
+  const structurizrDeps = structurizr
+    ? (await import("./structurizrFile.js")).structurizrFileDependencies
+    : undefined;
   let names = new Set([basename(input)]);
   const track = (): void => {
-    if (structurizr)
-      names = new Set([basename(input), ...structurizrFileDependencies(input).map((path) => relative(dir, path))]);
+    if (structurizrDeps)
+      names = new Set([basename(input), ...structurizrDeps(input).map((path) => relative(dir, path))]);
   };
   track();
   watch(dir, { recursive: structurizr }, (_event, changed) => {
@@ -1660,7 +1727,6 @@ addRenderOptions(
 });
 
 program.parseAsync(process.argv).catch((error: unknown) => {
-  if (error instanceof DiagramParseError) console.error(error.message);
-  else console.error(error instanceof Error ? error.message : String(error));
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 });

@@ -2229,6 +2229,111 @@ describe("access graph", () => {
     ]);
   });
 
+  it("keeps collapsed pivot and PassRole escalations unverified when downstream target access is conditional", () => {
+    const cond = { Condition: { Bool: { "aws:MultiFactorAuthPresent": "true" } } };
+    const peerAArn = `arn:aws:iam::${PROD}:user/peer-a`;
+    const peerBArn = `arn:aws:iam::${PROD}:user/peer-b`;
+    const solidPeerArn = `arn:aws:iam::${PROD}:user/peer-solid`;
+    const gatedRoleArn = `arn:aws:iam::${PROD}:role/GatedReader`;
+
+    // Collapsed multi-peer pivot: both peers only reach LEDGER conditionally (one directly, one via conditional assume).
+    const allConditionalPivot = graph(
+      account({
+        roles: [
+          role(
+            "GatedReader",
+            [{ Effect: "Allow", Principal: { AWS: peerBArn }, Action: "sts:AssumeRole", ...cond }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("peer-a", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`, cond)])]),
+          user("peer-b", [inline("assume", [statement("sts:AssumeRole", gatedRoleArn)])]),
+          user("pivoter", [
+            inline("keys", [statement("iam:CreateAccessKey", [peerAArn, peerBArn])]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    const condEdge = rel(allConditionalPivot.diagram, `user-${PROD}-pivoter`, resourceId(LEDGER));
+    expect(condEdge?.role).toBe("unverified");
+    expect(condEdge?.label).toContain("(unverified)");
+    expect(allConditionalPivot.findings.filter((finding) => finding.who === "pivoter")).toEqual([
+      expect.objectContaining({ kind: "conditional", who: "pivoter", target: LEDGER }),
+    ]);
+
+    // Collapsed multi-peer pivot: adding one peer with unconditional reach keeps the collapsed edge solid.
+    const mixedPivot = graph(
+      account({
+        users: [
+          user("peer-a", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`, cond)])]),
+          user("peer-solid", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+          user("pivoter", [
+            inline("keys", [statement("iam:CreateAccessKey", [peerAArn, solidPeerArn])]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    const solidPivotEdge = rel(mixedPivot.diagram, `user-${PROD}-pivoter`, resourceId(LEDGER));
+    expect(solidPivotEdge?.role).not.toBe("unverified");
+    expect(mixedPivot.findings.filter((finding) => finding.who === "pivoter")).toEqual([
+      expect.objectContaining({ kind: "escalation", who: "pivoter", target: LEDGER }),
+    ]);
+
+    // Collapsed PassRole (>4 roles): when all 5 roles reach LEDGER only conditionally, stay unverified.
+    const condRoles = [1, 2, 3, 4, 5].map((n) =>
+      role(
+        `CondExec${n}`,
+        [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+        [inline("read", [statement("s3:GetObject", `${LEDGER}/*`, cond)])],
+      ),
+    );
+    const allConditionalPass = graph(
+      account({
+        roles: condRoles,
+        users: [
+          user("launcher", [
+            inline("ship", [statement("iam:PassRole", "*"), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    const condPassEdge = rel(allConditionalPass.diagram, `user-${PROD}-launcher`, resourceId(LEDGER));
+    expect(condPassEdge?.role).toBe("unverified");
+    expect(condPassEdge?.label).toContain("(unverified)");
+    expect(allConditionalPass.findings.filter((finding) => finding.who === "launcher")).toEqual([
+      expect.objectContaining({ kind: "conditional", who: "launcher", target: LEDGER }),
+    ]);
+
+    // Collapsed PassRole (>4 roles): if even one of the 5 roles has unconditional reach, stay solid escalation.
+    const mixedPass = graph(
+      account({
+        roles: [
+          ...condRoles.slice(0, 4),
+          role(
+            "SolidExec5",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("launcher", [
+            inline("ship", [statement("iam:PassRole", "*"), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+      }),
+      [LEDGER],
+    );
+    const solidPassEdge = rel(mixedPass.diagram, `user-${PROD}-launcher`, resourceId(LEDGER));
+    expect(solidPassEdge?.role).not.toBe("unverified");
+    expect(mixedPass.findings.filter((finding) => finding.who === "launcher")).toEqual([
+      expect.objectContaining({ kind: "escalation", who: "launcher", target: LEDGER }),
+    ]);
+  });
+
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
     const dir = tempDir("access-graph");
     const out = join(dir, "who.json");

@@ -1,7 +1,7 @@
 import { applyBrand, loadBrand } from "../brand.js";
 import { DRAWIO_EXTENSIONS, importDrawio } from "../drawio.js";
 import { exportDrawio, placeForDrawio } from "../drawioExport.js";
-import { renderDiagram } from "../index.js";
+import { renderDiagram } from "../renderDiagram.js";
 import { type Diagram, parseDiagram } from "../schema.js";
 import { NATIVE_MERMAID_TYPES, importModelMermaid } from "./native.js";
 import {

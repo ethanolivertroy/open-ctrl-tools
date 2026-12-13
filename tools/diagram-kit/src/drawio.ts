@@ -9,7 +9,9 @@ import {
   type Diagram,
   type DiagramElement,
   type GroupElement,
+  ROLES,
   type RelationshipElement,
+  type Role,
   SHAPES,
   type ShapeElement,
   type TextSpec,
@@ -250,11 +252,20 @@ interface TextDefaults {
 }
 
 /** Splits draw.io rich labels into text blocks, one per `<font>` run, keeping color and size. */
-function htmlToSpecs(value: string, fallback: TextDefaults): TextSpec[] {
+function htmlToSpecs(value: string, fallback: TextDefaults, splitPlainLines = false): TextSpec[] {
   if (!value.trim()) return [];
   if (!/<font\b/i.test(value)) {
     const text = htmlToText(value);
-    return text ? [{ text, ...withDefaults(fallback) }] : [];
+    if (!text) return [];
+    if (splitPlainLines && text.includes("\n")) {
+      const lines = text.split("\n").filter(Boolean);
+      const subDefaults = withDefaults({ color: fallback.color });
+      return lines.map((line, index) => ({
+        text: line,
+        ...(index === 0 ? withDefaults(fallback) : subDefaults),
+      }));
+    }
+    return [{ text, ...withDefaults(fallback) }];
   }
   const specs: TextSpec[] = [];
   let last = 0;
@@ -314,6 +325,10 @@ function outlinePatternOf(value: string | undefined): ShapeElement["outlinePatte
     default:
       return undefined;
   }
+}
+
+function roleOf(value: string | undefined): Role | undefined {
+  return value && (ROLES as readonly string[]).includes(value) ? (value as Role) : undefined;
 }
 
 function colorOf(value: string | undefined): string | undefined {
@@ -563,6 +578,8 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
       : [];
   // Eraser exports its stadium-shaped "oval" as a draw.io ellipse.
   const fromEraser = /<diagram\b[^>]*\bid="eraser-export"/.test(document);
+  // Files written by exportDrawio already use Inter sizing, so they do not need draw.io's 0.9 scale.
+  const fromDiagramKit = /<mxfile\b[^>]*\b(?:host|type)="diagram-kit"/.test(document);
   const byId = new Map(cells.map((cell) => [cell.id, cell]));
   const layers = new Set(cells.filter((cell) => !cell.vertex && !cell.edge).map((cell) => cell.id));
   const childCount = new Map<string, number>();
@@ -639,7 +656,12 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const stroke = colorOf(style.strokeColor);
     const fill = colorOf(style.fillColor);
     const borderWidth = positive(style.strokeWidth);
-    const common = { id, ...(containerId ? { containerId } : {}) };
+    const role = roleOf(style.diagramKitRole);
+    const common = {
+      id,
+      ...(containerId ? { containerId } : {}),
+      ...(role ? { role } : {}),
+    };
 
     if (width < 1 || height < 1) {
       // Zero-area cells are anchors that free-standing lines attach to; keep them invisible.
@@ -677,6 +699,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         bgColor: (lane ? colorOf(style.swimlaneFillColor) : fill) ?? "transparent",
         ...(stroke && dashStyle(style) ? { borderStyle: dashStyle(style) } : {}),
         ...(stroke && borderWidth ? { borderWidth } : {}),
+        ...(style.diagramKitIcon ? { icon: style.diagramKitIcon } : {}),
       };
       const titleStyle = style.diagramKitTitleStyle;
       if (titleStyle === "plain" || titleStyle === "tab" || titleStyle === "lane")
@@ -712,6 +735,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         ...(style.whiteSpace === "wrap" ? { wrap: true } : {}),
         ...(fontSize ? { fontSize } : {}),
         ...(fontColor ? { color: fontColor } : {}),
+        ...(fill ? { bgColor: fill } : {}),
         ...(fontWeight ? { fontWeight } : {}),
         hAlign: style.align === "center" ? "center" : style.align === "right" ? "right" : "left",
       });
@@ -719,7 +743,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     }
 
     if (style.diagramKitIcon && !style.diagramKitShape) {
-      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight });
+      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, fromDiagramKit);
       const size = positive(style.diagramKitIconSize) ?? Math.min(width, height);
       elements.push({
         tag: "Icon",
@@ -735,7 +759,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     }
 
     const image = style.image ? iconFromImage(style.image) : null;
-    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight });
+    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, fromDiagramKit);
     const iconAbove =
       cell.base === "image" ||
       (cell.base === "label" &&
@@ -817,6 +841,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const style = cell.style;
     const color = colorOf(style.strokeColor);
     const lineWidth = positive(style.strokeWidth);
+    const edgeRole = roleOf(style.diagramKitRole);
     const labels = [htmlToText(cell.value), ...(edgeLabels.get(cell.id) ?? [])].filter(Boolean);
     const offset =
       cell.parent && byId.get(cell.parent)?.vertex
@@ -919,6 +944,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const relationship: RelationshipElement = {
       tag: "Relationship",
       id: ids.get(cell.id) ?? numberedId("edge", edgeIndex),
+      ...(edgeRole ? { role: edgeRole } : {}),
       from,
       to,
       ...(points ? { points: points.map((p): [number, number] => [round(p.x), round(p.y)]) } : {}),
@@ -943,7 +969,9 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         : {}),
     layout: { mode: "fixed" },
     routing: { mode: "preserve" },
-    theme: { fontScale: options.fontScale ?? (fromEraser ? ERASER_FONT_SCALE : 0.9) },
+    theme: {
+      fontScale: options.fontScale ?? (fromEraser ? ERASER_FONT_SCALE : fromDiagramKit ? 1 : 0.9),
+    },
     source: {
       tool: fromEraser ? "eraser (draw.io export)" : "drawio",
       ...(notes.length ? { notes } : {}),

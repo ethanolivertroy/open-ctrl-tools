@@ -1,4 +1,4 @@
-import { renderDiagram } from "../index.js";
+import { renderDiagram } from "../renderDiagram.js";
 import { importMermaid } from "../mermaid.js";
 import type { Diagram } from "../schema.js";
 import { MermaidError } from "../mermaidError.js";

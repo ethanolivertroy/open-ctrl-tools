@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { checkLayout } from "./check.js";
 import { importDrawio } from "./drawio.js";
 import { exportDrawio, placeForDrawio } from "./drawioExport.js";
 import { layoutDiagram } from "./layout.js";
 import { parseDiagram } from "./schema.js";
+import { STARTER_DIAGRAM } from "./starter.js";
 
 describe("exportDrawio", () => {
   it("round-trips shapes, labels, and arrowheads through draw.io XML", async () => {
@@ -137,5 +139,41 @@ describe("exportDrawio", () => {
         elements: [{ tag: "Shape", id: "a", x: 0, y: 0, width: 80, height: 40, color: "red;fillColor=#000" }],
       }),
     ).toThrow(/color/);
+  });
+
+  it("round-trips the starter diagram cleanly: keeps fontScale 1, group icon, roles, banner fill, and icon subtitles", async () => {
+    const layout = await layoutDiagram(STARTER_DIAGRAM);
+    const xml = exportDrawio(placeForDrawio(STARTER_DIAGRAM, layout), { title: STARTER_DIAGRAM.title });
+    const again = importDrawio(xml);
+    expect(again.theme?.fontScale).toBe(1);
+
+    const byId = new Map(again.elements.map((element) => [element.id, element]));
+    expect(byId.get("classification")).toMatchObject({
+      tag: "Textbox",
+      text: "INTERNAL · DRAFT",
+      bgColor: "#FFF2CC",
+      color: "#5C4400",
+    });
+    expect(byId.get("boundary")).toMatchObject({
+      tag: "Group",
+      role: "trust-boundary",
+      borderStyle: "dashed",
+    });
+    expect(byId.get("vpc")).toMatchObject({
+      tag: "Group",
+      icon: "aws:group-virtual-private-cloud-vpc",
+    });
+    expect(byId.get("monitoring")).toMatchObject({
+      tag: "Icon",
+      role: "external",
+      texts: [{ text: "Datadog" }, { text: "third party" }],
+    });
+    expect(byId.get("customers")).toMatchObject({
+      tag: "Icon",
+      texts: [{ text: "Customers" }, { text: "browser" }],
+    });
+
+    const roundTripLayout = await layoutDiagram(again);
+    expect(checkLayout(again, roundTripLayout)).toEqual([]);
   });
 });

@@ -227,6 +227,7 @@ function iconStyle(element: IconElement): string {
     "html=1",
     `diagramKitIcon=${token(element.icon, "icon")}`,
     `diagramKitIconSize=${num(element.size ?? 48)}`,
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "strokeColor=none",
     "fillColor=none",
   ]);
@@ -238,10 +239,11 @@ function textStyle(element: TextboxElement): string {
     "text",
     "html=1",
     "strokeColor=none",
-    "fillColor=none",
+    element.bgColor ? `fillColor=${colorToken(element.bgColor)}` : "fillColor=none",
     `align=${align}`,
     "verticalAlign=top",
     element.width ? "whiteSpace=wrap" : "whiteSpace=nowrap",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.fontSize ? `fontSize=${num(element.fontSize)}` : "",
     element.fontWeight && element.fontWeight >= 600 ? "fontStyle=1" : "",
     element.color ? `fontColor=${colorToken(element.color)}` : "",
@@ -260,6 +262,8 @@ function groupStyle(element: GroupElement): string {
     lane ? "horizontal=0" : "verticalAlign=top",
     lane ? "startSize=40" : "",
     element.titleStyle ? `diagramKitTitleStyle=${element.titleStyle}` : "",
+    element.icon ? `diagramKitIcon=${token(element.icon, "icon")}` : "",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     lane
       ? `fillColor=${colorToken(element.titleBgColor ?? element.bgColor ?? "#EEEEEE")}`
       : element.color
@@ -287,6 +291,7 @@ function shapeStyle(element: ShapeElement): string {
     `diagramKitShape=${shape}`,
     element.outlinePattern ? `diagramKitOutline=${token(element.outlinePattern, "outline")}` : "",
     element.icon ? `diagramKitIcon=${token(element.icon, "icon")}` : "",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "strokeColor=none",
     `fillColor=${colorToken(element.bgColor ?? "none")}`,
     ...strokeExtras(element),
@@ -329,6 +334,7 @@ function lineStyle(
     nativeArrow("end", end),
     `diagramKitStartArrow=${arrowToken(start)}`,
     `diagramKitEndArrow=${arrowToken(end)}`,
+    element.tag === "Relationship" && element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "",
     element.lineWidth ? `strokeWidth=${num(element.lineWidth)}` : "",
     dash(element.lineStyle),

@@ -223,4 +223,46 @@ describe("risk heatmap", () => {
     expect(result.layout.bounds.width).toBeLessThanOrEqual(1600);
     expect(result.layout.bounds.height).toBeLessThanOrEqual(1350);
   });
+
+  it("sizes legend columns to fit risk IDs without truncation and respects the width budget", async () => {
+    for (const scale of [5, 3] as const) {
+      const diagram = riskHeatmap(read("northwind-register.json"), { scale });
+      const idCells = diagram.elements.filter(
+        (element): element is TextboxElement =>
+          element.tag === "Textbox" && /^legend-\d+-id$/.test(element.id),
+      );
+      expect(idCells).toHaveLength(11);
+      expect(idCells.filter((cell) => cell.text.endsWith("..."))).toEqual([]);
+      expect(idCells.map((cell) => cell.text)).toContain("plaintext-backups");
+      expect(idCells.map((cell) => cell.text)).toContain("region-outage");
+      const layout = await layoutDiagram(diagram);
+      expect(checkLayout(diagram, layout)).toEqual([]);
+      expect(layout.bounds.width).toBeLessThanOrEqual(1600);
+    }
+
+    // Even when every column carries very long text, the legend stays within the budget and passes layout checks.
+    const wide = riskHeatmap([
+      {
+        riskId: "very-long-risk-identifier-that-would-otherwise-blow-out-the-table",
+        description:
+          "A very long risk description spanning many words about multi-region failover, backup verification, and customer recovery commitments",
+        likelihood: 4,
+        impact: 5,
+        residualLikelihood: 2,
+        residualImpact: 3,
+        treatment: "Mitigate",
+        owner: "principal-security-architecture@northwind-enterprise.example",
+        controls: [
+          { controlId: "A.5.29" },
+          { controlId: "A.5.30" },
+          { controlId: "A.8.24" },
+          { controlId: "A.8.15" },
+          { controlId: "A.8.8" },
+        ],
+      },
+    ]);
+    const wideLayout = await layoutDiagram(wide);
+    expect(checkLayout(wide, wideLayout)).toEqual([]);
+    expect(wideLayout.bounds.width).toBeLessThanOrEqual(1600);
+  });
 });
