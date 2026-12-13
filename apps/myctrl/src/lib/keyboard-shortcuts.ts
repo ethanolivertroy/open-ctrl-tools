@@ -46,7 +46,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
 export function isInputElement(target: EventTarget | null): boolean {
   if (!target || !(target instanceof HTMLElement)) return false;
   return (
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
+    ['INPUT', 'TEXTAREA', 'SELECT', 'RICH-INPUT'].includes(target.tagName) ||
     target.isContentEditable
   );
 }

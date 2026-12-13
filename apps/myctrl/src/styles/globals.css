@@ -984,3 +984,157 @@
 :root:not(.dark) .explorer-topic-underline-tint {
   background: rgba(245, 158, 11, 0.16);
 }
+
+/* ============================================
+   <rich-input> Search Field & Custom Highlights
+   ============================================ */
+
+rich-input.myctrl-rich-input {
+  display: block;
+  width: 100%;
+  --ri-input-bg: var(--color-background);
+  --ri-input-border: var(--color-border);
+  --ri-input-radius: var(--radius-lg);
+  --ri-input-color: var(--color-foreground);
+  --ri-placeholder-color: var(--color-muted-foreground);
+  --ri-icon-color: var(--color-muted-foreground);
+  --ri-primary: var(--color-primary);
+  --ri-focus-ring: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  --ri-clear-bg: var(--color-muted);
+  --ri-clear-color: var(--color-muted-foreground);
+  --ri-clear-hover-bg: var(--color-secondary);
+  --ri-clear-hover-color: var(--color-foreground);
+  --ri-popover-bg: var(--color-card);
+  --ri-popover-border: var(--color-border);
+  --ri-popover-radius: var(--radius-lg);
+  --ri-popover-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.28), 0 6px 14px -4px rgba(0, 0, 0, 0.16);
+  --ri-header-bg: var(--color-muted);
+  --ri-header-color: var(--color-muted-foreground);
+  --ri-item-title-color: var(--color-foreground);
+  --ri-item-desc-color: var(--color-muted-foreground);
+  --ri-item-selected-bg: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  --ri-item-active-bg: var(--color-muted);
+  --ri-keyword-color: var(--ctp-subtext0);
+  --ri-operator-color: var(--ctp-red);
+  --ri-combinator-color: var(--ctp-mauve);
+  --ri-delimiter-color: var(--ctp-sapphire);
+  --ri-invalid-color: var(--ctp-red);
+}
+
+rich-input.myctrl-rich-input::part(control) {
+  min-height: 2.625rem;
+  padding: 0 0.75rem;
+}
+
+rich-input.myctrl-rich-input::part(input) {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  padding: 0.5rem 0;
+}
+
+rich-input.myctrl-rich-input::part(icon) {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.5rem;
+  color: var(--color-muted-foreground);
+  background-image: none;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+rich-input.myctrl-rich-input::part(popover) {
+  font-family: var(--font-sans);
+  min-width: 260px;
+  max-width: min(440px, calc(100vw - 2rem));
+  max-height: 280px;
+}
+
+rich-input.myctrl-rich-input::part(suggestions-header) {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+}
+
+rich-input.myctrl-rich-input::part(suggestion-item) {
+  font-size: 0.8125rem;
+  padding: 0.4375rem 0.75rem;
+}
+
+rich-input.myctrl-rich-input::part(suggestion-title) {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+/* Borderless command-palette variant inside CommandDialog */
+rich-input.myctrl-rich-input--command {
+  --ri-input-bg: transparent;
+  --ri-input-border: transparent;
+  --ri-input-radius: 0px;
+  --ri-focus-ring: transparent;
+}
+
+rich-input.myctrl-rich-input--command::part(control) {
+  min-height: 3rem;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0.75rem;
+}
+
+rich-input.myctrl-rich-input--command::part(input) {
+  padding: 0.75rem 0;
+}
+
+/* CSS Custom Highlight API syntax highlighting for structured search keywords */
+::highlight(framework) {
+  background-color: color-mix(in srgb, var(--ctp-blue) 18%, transparent);
+  color: var(--ctp-blue);
+}
+
+::highlight(category) {
+  background-color: color-mix(in srgb, var(--ctp-mauve) 18%, transparent);
+  color: var(--ctp-mauve);
+}
+
+::highlight(type) {
+  background-color: color-mix(in srgb, var(--ctp-teal) 18%, transparent);
+  color: var(--ctp-teal);
+}
+
+::highlight(baseline) {
+  background-color: color-mix(in srgb, var(--ctp-peach) 20%, transparent);
+  color: var(--ctp-peach);
+}
+
+::highlight(family) {
+  background-color: color-mix(in srgb, var(--ctp-green) 18%, transparent);
+  color: var(--ctp-green);
+}
+
+::highlight(tag) {
+  background-color: color-mix(in srgb, var(--ctp-pink) 18%, transparent);
+  color: var(--ctp-pink);
+}
+
+::highlight(rich-input-keyword) {
+  color: var(--ctp-subtext0);
+}
+
+::highlight(rich-input-operator) {
+  color: var(--ctp-red);
+}
+
+::highlight(rich-input-combinator) {
+  color: var(--ctp-mauve);
+}
+
+::highlight(rich-input-delimiter) {
+  color: var(--ctp-sapphire);
+}
+
+::highlight(rich-input-invalid) {
+  text-decoration: underline wavy var(--ctp-red);
+  text-decoration-skip-ink: none;
+}

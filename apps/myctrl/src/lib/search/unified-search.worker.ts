@@ -4,6 +4,7 @@ import type { SearchEntryType, UnifiedSearchEntry } from '@/data/types';
 import { CATEGORY_PREFIX_MAP, UNIFIED_SEARCH_ENDPOINT } from '@/lib/search-constants';
 import { restoreIndex, type CompactPayload } from './compact-index';
 import { UNIFIED_SEARCH_FUSE_KEYS, UNIFIED_SEARCH_FUSE_OPTIONS } from './fuse-config';
+import { runUnifiedRichSearch } from './rich-query';
 import type {
   FrameworkOption,
   SerializedUnifiedSearchEntry,
@@ -85,12 +86,34 @@ let entries: UnifiedSearchEntry[] | null = null;
 let rawPayload: CompactPayload<UnifiedSearchPayload> | null = null;
 let fuse: Fuse<UnifiedSearchEntry> | null = null;
 let frameworkOptions: FrameworkOption[] = [];
+let familyOptions: string[] = [];
+let tagOptions: string[] = [];
 let loadPromise: Promise<void> | null = null;
 
 // Cache last query candidates so toggling filters/pages does not re-run Fuse
 let lastQuery = '';
 let lastCandidates: UnifiedSearchEntry[] = [];
 let lastSearchTimeMs: number | null = null;
+
+function collectFacets(items: readonly UnifiedSearchEntry[]): {
+  families: string[];
+  tags: string[];
+} {
+  const familySet = new Set<string>();
+  const tagSet = new Set<string>();
+  for (const entry of items) {
+    if (entry.type === 'control' && entry.family) {
+      familySet.add(entry.family);
+    }
+    for (const tag of entry.tags) {
+      if (tag) tagSet.add(tag);
+    }
+  }
+  return {
+    families: Array.from(familySet).sort((a, b) => a.localeCompare(b)),
+    tags: Array.from(tagSet).sort((a, b) => a.localeCompare(b)),
+  };
+}
 
 function ensureLoaded(): Promise<void> {
   if (!loadPromise) {
@@ -103,6 +126,9 @@ function ensureLoaded(): Promise<void> {
         rawPayload = payload;
         entries = payload.entries.map(inflateEntry);
         frameworkOptions = payload.frameworkOptions;
+        const facets = collectFacets(entries);
+        familyOptions = facets.families;
+        tagOptions = facets.tags;
         lastQuery = '';
         lastCandidates = entries;
         lastSearchTimeMs = null;
@@ -145,7 +171,13 @@ export interface SearchWorkerInitMessage {
 export type SearchWorkerRequest = SearchWorkerInitMessage | SearchWorkerQueryMessage;
 
 export type SearchWorkerResponse =
-  | { type: 'ready'; entryCount: number; frameworkOptions: FrameworkOption[] }
+  | {
+      type: 'ready';
+      entryCount: number;
+      frameworkOptions: FrameworkOption[];
+      familyOptions: string[];
+      tagOptions: string[];
+    }
   | { type: 'error'; message: string; requestId?: number }
   | {
       type: 'results';
@@ -156,6 +188,8 @@ export type SearchWorkerResponse =
       typeCounts: Record<string, number>;
       searchTimeMs: number | null;
       frameworkOptions: FrameworkOption[];
+      familyOptions: string[];
+      tagOptions: string[];
     };
 
 function runQuery(msg: SearchWorkerQueryMessage): SearchWorkerResponse {
@@ -166,15 +200,14 @@ function runQuery(msg: SearchWorkerQueryMessage): SearchWorkerResponse {
   const trimmed = msg.q.trim();
   if (trimmed !== lastQuery) {
     lastQuery = trimmed;
-    if (!trimmed) {
-      lastCandidates = entries;
-      lastSearchTimeMs = null;
-    } else {
-      const start = performance.now();
-      const matches = getFuse().search(trimmed);
-      lastSearchTimeMs = performance.now() - start;
-      lastCandidates = matches.map((m) => m.item);
-    }
+    const { candidates, searchTimeMs } = runUnifiedRichSearch(
+      entries,
+      getFuse,
+      trimmed,
+      frameworkOptions,
+    );
+    lastCandidates = candidates;
+    lastSearchTimeMs = searchTimeMs;
   }
 
   let filtered = lastCandidates;
@@ -237,6 +270,8 @@ function runQuery(msg: SearchWorkerQueryMessage): SearchWorkerResponse {
     typeCounts,
     searchTimeMs: lastSearchTimeMs,
     frameworkOptions,
+    familyOptions,
+    tagOptions,
   };
 }
 
@@ -249,6 +284,8 @@ self.addEventListener('message', (event: MessageEvent<SearchWorkerRequest>) => {
           type: 'ready',
           entryCount: entries?.length ?? 0,
           frameworkOptions,
+          familyOptions,
+          tagOptions,
         };
         self.postMessage(res);
       })

@@ -11,6 +11,11 @@ import {
   type CommandProps as UiCommandProps,
 } from '@ui-sdk/react/command';
 import { Search } from 'lucide-react';
+import {
+  RichSearchInput,
+  type RichSearchInputHandle,
+  type RichSearchInputProps,
+} from '@/components/search/RichSearchInput';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
@@ -140,6 +145,49 @@ function CommandInput({ className, value, onValueChange, onChange, ...props }: C
   );
 }
 
+interface CommandRichInputProps
+  extends Omit<RichSearchInputProps, 'variant' | 'onClosedKeyDown'> {}
+
+const CommandRichInput = React.forwardRef<RichSearchInputHandle, CommandRichInputProps>(
+  function CommandRichInput({ value, onValueChange, className, ...props }, ref) {
+    const bridge = React.useContext(CommandBridgeContext);
+
+    React.useEffect(() => {
+      if (!bridge) return;
+      bridge.setControlledQuery(value);
+    }, [bridge, value]);
+
+    React.useEffect(() => {
+      if (!bridge) return;
+      bridge.setControlledHandler(onValueChange);
+      return () => bridge.setControlledHandler(undefined);
+    }, [bridge, onValueChange]);
+
+    return (
+      <div className="flex items-center border-b border-border" data-slot="command-input-wrapper">
+        <UiCommandInput
+          data-slot="command-input"
+          render={(slotProps) => (
+            <RichSearchInput
+              ref={ref}
+              variant="command"
+              value={value}
+              onValueChange={onValueChange}
+              onClosedKeyDown={(nativeEvent) => {
+                slotProps.onKeyDown?.(
+                  nativeEvent as unknown as React.KeyboardEvent<HTMLInputElement>,
+                );
+              }}
+              className={className}
+              {...props}
+            />
+          )}
+        />
+      </div>
+    );
+  },
+);
+
 function CommandList({
   className,
   ...props
@@ -225,6 +273,7 @@ export {
   Command,
   CommandDialog,
   CommandInput,
+  CommandRichInput,
   CommandList,
   CommandEmpty,
   CommandGroup,
