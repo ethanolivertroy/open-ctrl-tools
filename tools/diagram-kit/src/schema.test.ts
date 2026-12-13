@@ -33,6 +33,28 @@ describe("parseDiagram", () => {
     }
   });
 
+  it("rejects impossible calendar dates in audit and evidence fields", () => {
+    expect(() =>
+      parseDiagram({
+        audit: { lastVerified: "2020-99-99" },
+        elements: [],
+      }),
+    ).toThrow(/valid calendar date/);
+    expect(() =>
+      parseDiagram({
+        elements: [
+          { tag: "Shape", id: "e", text: "Exhibit", evidence: { exhibit: "Log", verified: "2026-02-30" } },
+        ],
+      }),
+    ).toThrow(/valid calendar date/);
+    expect(() =>
+      parseDiagram({
+        audit: { lastVerified: "2024-02-29", expires: "2025-02-28" },
+        elements: [],
+      }),
+    ).not.toThrow();
+  });
+
   it("produces a JSON Schema for editors and agents", () => {
     const schema = diagramJsonSchema() as { type?: string; properties?: Record<string, unknown> };
     expect(schema.type).toBe("object");

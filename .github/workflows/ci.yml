@@ -340,6 +340,8 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: tools/diagram-kit/package-lock.json
+      - name: Install poppler-utils
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: npm ci
       - run: npm run check
       - run: npm test

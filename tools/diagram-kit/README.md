@@ -1116,7 +1116,7 @@ supplies one limited to the workspace's directory. `IMPORTERS` is the list
 ```bash
 npm ci
 npm run check   # TypeScript
-npm test        # vitest, including CLI integration tests
+npm test        # vitest, including CLI integration tests (PDF tests use poppler: pdftotext, pdfinfo, pdftoppm)
 npm run coverage  # the same tests with a v8 line and branch report in coverage/
 ```
 

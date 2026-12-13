@@ -535,6 +535,23 @@ describe("evidence freshness", () => {
     expect(checkAudit(diagram({}, [exhibit("2026-10-01")]), { today })).toEqual([]);
   });
 
+  it("rejects impossible calendar dates instead of treating them as fresh", () => {
+    for (const bad of ["2020-99-99", "2026-02-30", "2025-02-29"]) {
+      const freshness = evidenceFreshness(bad, "2026-10-19");
+      expect(freshness.fresh, bad).toBe(false);
+      expect(freshness.ageDays, bad).toBeUndefined();
+      expect(freshness.problem, bad).toMatch(/invalid verified date/);
+      const unparsed: Diagram = {
+        title: "Unparsed fixture",
+        elements: [exhibit(bad)],
+      };
+      expect(checkAudit(unparsed, { today })[0]).toMatchObject({
+        level: "error",
+        code: "stale-evidence",
+      });
+    }
+  });
+
   it("flags a future date, a date older than a year, and a date after the diagram was verified", () => {
     expect(checkAudit(diagram({}, [exhibit("2027-01-01")]), { today })[0]).toMatchObject({
       level: "error",

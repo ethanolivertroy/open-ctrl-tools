@@ -134,6 +134,24 @@ describe("cli --engine drawio", () => {
     expect(readFileSync(svg, "utf8")).toContain("Approve");
   });
 
+  it("refuses to overwrite a .drawio source file in place", { timeout: CLI_TIMEOUT_MS }, () => {
+    const { dir, flow } = flowFile();
+    const written = join(dir, "change.drawio");
+    expect(run("render", flow, "--engine", "drawio", "-o", written).status).toBe(0);
+    const original = `${readFileSync(written, "utf8")}<!-- keep -->`;
+    writeFileSync(written, original);
+
+    const implicit = run("render", written, "--engine", "drawio");
+    expect(implicit.status).toBe(1);
+    expect(implicit.stderr).toContain("refusing to overwrite input file");
+    expect(readFileSync(written, "utf8")).toBe(original);
+
+    const explicit = run("render", written, "--engine", "drawio", "-o", written);
+    expect(explicit.status).toBe(1);
+    expect(explicit.stderr).toContain("refusing to overwrite input file");
+    expect(readFileSync(written, "utf8")).toBe(original);
+  });
+
   it("reads .dio files wherever it reads .drawio", { timeout: CLI_TIMEOUT_MS }, () => {
     const { dir, flow } = flowFile();
     const dio = join(dir, "change.dio");

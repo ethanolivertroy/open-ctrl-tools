@@ -240,11 +240,21 @@ function refuseUnless(engine: DiagramEngine, feature: EngineFeature, used: boole
   if (used) requireFeature(engine, feature);
 }
 
+function canonicalPath(path: string): string {
+  const resolved = resolve(path);
+  try {
+    return realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
 /**
  * Decides where each input renders. `--out` names a file for one input and a
  * directory for several (created if needed); two inputs that would write the
- * same file, or a format that contradicts the file's extension, are an error
- * rather than a silent overwrite or a mislabeled file.
+ * same file, a target that would overwrite an input file, or a format that
+ * contradicts the file's extension, are an error rather than a silent
+ * overwrite or a mislabeled file.
  */
 function outputPaths(inputs: string[], out: string | undefined, format: EngineFormat): string[] {
   const many = inputs.length > 1;
@@ -262,14 +272,22 @@ function outputPaths(inputs: string[], out: string | undefined, format: EngineFo
   const targets = inputs.map((input) =>
     out && !intoDirectory ? out : join(out ?? dirname(input), `${stem(input)}.${format}`),
   );
+  const inputByCanonical = new Map<string, string>();
+  for (const input of inputs) inputByCanonical.set(canonicalPath(input), input);
   const writers = new Map<string, string>();
   targets.forEach((target, index) => {
-    const other = writers.get(resolve(target));
+    const resolved = canonicalPath(target);
+    const source = inputByCanonical.get(resolved);
+    if (source)
+      throw new Error(
+        `refusing to overwrite input file ${source}; pass -o <path> or --format png|svg|pdf to write elsewhere`,
+      );
+    const other = writers.get(resolved);
     if (other)
       throw new Error(
         `${other} and ${inputs[index]} would both write ${target}; render them to different directories`,
       );
-    writers.set(resolve(target), inputs[index]!);
+    writers.set(resolved, inputs[index]!);
   });
   return targets;
 }

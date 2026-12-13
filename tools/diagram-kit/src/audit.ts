@@ -216,7 +216,22 @@ function notationDash(diagram: Diagram, element: Element): boolean {
   return record.tool === "eraser" && typeof record.syntax === "string" && NOTATION_SYNTAX.has(record.syntax);
 }
 
+function isValidIsoDay(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
 function daysBetween(from: string, to: string): number {
+  if (!isValidIsoDay(from) || !isValidIsoDay(to)) return Number.NaN;
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
@@ -239,16 +254,22 @@ export function evidenceFreshness(
   lastVerified?: string,
 ): EvidenceFreshness {
   if (!verified) return { fresh: null };
+  if (!isValidIsoDay(verified))
+    return { fresh: false, problem: `has invalid verified date "${verified}"; expected a valid YYYY-MM-DD calendar date` };
+  if (!isValidIsoDay(today))
+    return { fresh: false, problem: `could not compare verified date "${verified}" against invalid date "${today}"` };
   if (verified > today)
     return { fresh: false, problem: `was verified on ${verified}, which is in the future` };
   const ageDays = daysBetween(verified, today);
+  if (!Number.isFinite(ageDays))
+    return { fresh: false, problem: `has invalid verified date "${verified}"; expected a valid YYYY-MM-DD calendar date` };
   if (ageDays > MAX_REVIEW_DAYS)
     return {
       fresh: false,
       ageDays,
       problem: `was verified on ${verified}, ${ageDays} days ago; evidence older than a year needs a fresh exhibit`,
     };
-  if (lastVerified && verified > lastVerified)
+  if (lastVerified && isValidIsoDay(lastVerified) && verified > lastVerified)
     return {
       fresh: false,
       ageDays,
@@ -301,10 +322,16 @@ function checkMetadata(diagram: Diagram, options: AuditOptions, issues: Issue[])
       error("audit-metadata", "audit.approver is required for --for-audit");
   }
   const today = isoDay(options.today ?? new Date());
-  if (audit.lastVerified && audit.lastVerified > today)
+  const validLastVerified = audit.lastVerified ? isValidIsoDay(audit.lastVerified) : false;
+  const validExpires = audit.expires ? isValidIsoDay(audit.expires) : false;
+  if (audit.lastVerified && !validLastVerified)
+    error("audit-metadata", `audit.lastVerified ${audit.lastVerified} is not a valid calendar date`);
+  else if (audit.lastVerified && audit.lastVerified > today)
     error("audit-metadata", `audit.lastVerified ${audit.lastVerified} is in the future`);
-  if (audit.lastVerified && audit.expires) {
-    const days = daysBetween(audit.lastVerified, audit.expires);
+  if (audit.expires && !validExpires)
+    error("audit-metadata", `audit.expires ${audit.expires} is not a valid calendar date`);
+  if (validLastVerified && validExpires) {
+    const days = daysBetween(audit.lastVerified!, audit.expires!);
     if (days <= 0) error("audit-metadata", "audit.expires must be after audit.lastVerified");
     else if (days > MAX_REVIEW_DAYS)
       error(
@@ -312,7 +339,7 @@ function checkMetadata(diagram: Diagram, options: AuditOptions, issues: Issue[])
         `audit.expires is ${days} days after audit.lastVerified; reverify at least yearly`,
       );
   }
-  if (audit.expires && audit.expires < today)
+  if (validExpires && audit.expires! < today)
     issues.push({
       level: forAudit ? "error" : "warning",
       code: "audit-metadata",
@@ -645,9 +672,10 @@ function checkEvidenceFreshness(diagram: Diagram, options: AuditOptions, issues:
       continue;
     }
     if (freshness.fresh) continue;
-    const future = (verified ?? "") > today;
+    const invalid = !verified || !isValidIsoDay(verified);
+    const future = !invalid && verified > today;
     issues.push({
-      level: future || forAudit ? "error" : "warning",
+      level: invalid || future || forAudit ? "error" : "warning",
       code: "stale-evidence",
       message: `${element.id} evidence "${exhibit}" ${freshness.problem}`,
       ids: [element.id],
