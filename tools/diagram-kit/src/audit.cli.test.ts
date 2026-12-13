@@ -196,4 +196,38 @@ describe("render --audit-sidecar", () => {
       expect(pack.title).toBe("Review");
     },
   );
+
+  it(
+    "refuses to overwrite an input file with an audit sidecar",
+    { timeout: CLI_TIMEOUT_MS },
+    () => {
+      const dir = tempDir("audit-sidecar-overwrite");
+      const model = join(dir, "model.json");
+      const auditInput = join(dir, "model.audit.json");
+      const content = JSON.stringify({
+        title: "Model",
+        elements: [{ tag: "Shape", id: "review", text: "Review", controlIds: ["AM-006"] }],
+      });
+      writeFileSync(model, content);
+      writeFileSync(auditInput, content);
+
+      const single = spawnSync(
+        bin,
+        ["render", auditInput, "-o", join(dir, "model.png"), "--audit-sidecar"],
+        { encoding: "utf8" },
+      );
+      expect(single.status).toBe(1);
+      expect(single.stderr).toContain("refusing to overwrite input file");
+      expect(readFileSync(auditInput, "utf8")).toBe(content);
+
+      const multi = spawnSync(
+        bin,
+        ["render", model, auditInput, "--audit-sidecar"],
+        { encoding: "utf8" },
+      );
+      expect(multi.status).toBe(1);
+      expect(multi.stderr).toContain("refusing to overwrite input file");
+      expect(readFileSync(auditInput, "utf8")).toBe(content);
+    },
+  );
 });

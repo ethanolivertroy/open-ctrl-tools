@@ -241,22 +241,33 @@ function refuseUnless(engine: DiagramEngine, feature: EngineFeature, used: boole
 }
 
 function canonicalPath(path: string): string {
-  const resolved = resolve(path);
-  try {
-    return realpathSync(resolved);
-  } catch {
-    return resolved;
+  let current = resolve(path);
+  const trailing: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(current), ...trailing);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(path);
+      trailing.unshift(basename(current));
+      current = parent;
+    }
   }
 }
 
 /**
  * Decides where each input renders. `--out` names a file for one input and a
  * directory for several (created if needed); two inputs that would write the
- * same file, a target that would overwrite an input file, or a format that
- * contradicts the file's extension, are an error rather than a silent
- * overwrite or a mislabeled file.
+ * same file, a target or audit sidecar that would overwrite an input file, or a
+ * format that contradicts the file's extension, are an error rather than a
+ * silent overwrite or a mislabeled file.
  */
-function outputPaths(inputs: string[], out: string | undefined, format: EngineFormat): string[] {
+function outputPaths(
+  inputs: string[],
+  out: string | undefined,
+  format: EngineFormat,
+  auditSidecar = false,
+): string[] {
   const many = inputs.length > 1;
   const existingDirectory = out !== undefined && existsSync(out) && statSync(out).isDirectory();
   if (out && many && !existingDirectory && /\.(png|svg|pdf|drawio)$/i.test(out))
@@ -275,8 +286,8 @@ function outputPaths(inputs: string[], out: string | undefined, format: EngineFo
   const inputByCanonical = new Map<string, string>();
   for (const input of inputs) inputByCanonical.set(canonicalPath(input), input);
   const writers = new Map<string, string>();
-  targets.forEach((target, index) => {
-    const resolved = canonicalPath(target);
+  const claim = (destination: string, input: string): void => {
+    const resolved = canonicalPath(destination);
     const source = inputByCanonical.get(resolved);
     if (source)
       throw new Error(
@@ -285,9 +296,14 @@ function outputPaths(inputs: string[], out: string | undefined, format: EngineFo
     const other = writers.get(resolved);
     if (other)
       throw new Error(
-        `${other} and ${inputs[index]} would both write ${target}; render them to different directories`,
+        `${other} and ${input} would both write ${destination}; render them to different directories`,
       );
-    writers.set(resolved, inputs[index]!);
+    writers.set(resolved, input);
+  };
+  targets.forEach((target, index) => {
+    const input = inputs[index]!;
+    claim(target, input);
+    if (auditSidecar) claim(auditSidecarPath(target), input);
   });
   return targets;
 }
@@ -471,7 +487,12 @@ async function renderAll(inputs: string[], flags: RenderFlags): Promise<boolean>
   refuseUnless(engine, "audit", flags.auditSidecar);
   refuseUnless(engine, "reroute", flags.reroute);
   refuseViewWithoutStructurizr(inputs, flags.view);
-  const targets = outputPaths(inputs, flags.out, inferFormat(flags.out, flags.format, engine));
+  const targets = outputPaths(
+    inputs,
+    flags.out,
+    inferFormat(flags.out, flags.format, engine),
+    Boolean(flags.auditSidecar),
+  );
   let ok = true;
   for (const [index, input] of inputs.entries()) {
     try {
