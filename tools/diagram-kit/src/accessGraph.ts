@@ -174,6 +174,10 @@ interface Grant extends Stmt {
   policyName: string;
   shortLabel?: string;
   boundaryUnknown?: boolean;
+  /** Where this grant came from, so escalation checks only clear denies the caller can actually remove. */
+  sourceKind?: "inline" | "managed" | "boundary";
+  /** ARN of the user, group, or role that carries this inline or attached managed policy. */
+  ownerArn?: string;
   /** Additional boundary action constraints that must also match when neither pattern covered the other. */
   actionGates?: string[][];
   /** Additional boundary resource constraints that must also match when neither pattern covered the other. */
@@ -763,7 +767,9 @@ function constrain(identity: Grant[], boundary: Grant[] | "missing" | undefined)
   const gates = boundary.filter((grant) => grant.effect === "Allow");
   const denies = [
     ...identity.filter((grant) => grant.effect === "Deny"),
-    ...boundary.filter((grant) => grant.effect === "Deny"),
+    ...boundary
+      .filter((grant) => grant.effect === "Deny")
+      .map((grant) => ({ ...grant, sourceKind: "boundary" as const })),
   ];
   const allows: Grant[] = [];
   for (const grant of identity) {
@@ -1179,6 +1185,7 @@ function linkEscalation(
         }
       }
     }
+    const coveredTargets = new Set<string>();
     const reaching = identitiesThatReach(identities, edges, targets, includeServiceLinked);
     const pivotMatches: { item: Identity; action: (typeof PIVOT_ESCALATION_ACTIONS)[number]; conditional: boolean }[] = [];
     for (const item of reaching) {
@@ -1210,10 +1217,11 @@ function linkEscalation(
           kind: match.conditional ? "conditional" : "escalation",
           label: escalationLabel(label, match.conditional),
         });
+        for (const [, resource] of targets)
+          if (reachingIds(edges, resource.id, carriesReach).has(match.item.node.id))
+            coveredTargets.add(resource.id);
       }
-      continue;
-    }
-    if (pivotMatches.length > 1) {
+    } else if (pivotMatches.length > 1) {
       const identityWalk = carriesReach;
       for (const resource of escalationTargets(identity, targets, false)) {
         const reachingIdsForTarget = reachingIds(edges, resource.id, identityWalk);
@@ -1229,19 +1237,13 @@ function linkEscalation(
           kind: conditional ? "conditional" : "escalation",
           label: escalationLabel(label, conditional),
         });
+        coveredTargets.add(resource.id);
       }
-      continue;
     }
-    // Permission-creating policy writes (exact or wildcard) onto a usable holder — the caller,
-    // one of its groups, or an assumable role — evaluated against the holder's boundary and denies.
-    if (linkSelfPolicyWriteEscalation(identity, identities, targets, edges, addEdge)) continue;
-
-    // CreatePolicyVersion and SetDefaultPolicyVersion only take effect on customer-managed
-    // policies attached to a usable identity (self, caller's group, or an assumable role).
-    linkPolicyVersionEscalation(identity, identities, policies, targets, edges, addEdge);
-    // Boundary removal does not create permissions; it escalates only when a removable boundary
-    // actually restricts an unconstrained policy that otherwise reaches a target.
-    linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge);
+    // Evaluate remaining mechanisms for any targets not already covered by a pivot.
+    linkSelfPolicyWriteEscalation(identity, identities, targets, edges, addEdge, coveredTargets);
+    linkPolicyVersionEscalation(identity, identities, policies, targets, edges, addEdge, coveredTargets);
+    linkBoundaryRemovalEscalation(identity, identities, targets, edges, addEdge, coveredTargets);
   }
 }
 
@@ -1310,13 +1312,34 @@ function assumeLinkTo(edges: GEdge[], fromId: string, toId: string): GEdge | und
   );
 }
 
+function removalActionForDeny(deny: Grant): string | undefined {
+  if (!deny.ownerArn || !deny.sourceKind || deny.sourceKind === "boundary") return undefined;
+  const owner = deny.ownerArn.toLowerCase();
+  if (owner.includes(":user/")) return deny.sourceKind === "inline" ? "iam:DeleteUserPolicy" : "iam:DetachUserPolicy";
+  if (owner.includes(":role/")) return deny.sourceKind === "inline" ? "iam:DeleteRolePolicy" : "iam:DetachRolePolicy";
+  if (owner.includes(":group/"))
+    return deny.sourceKind === "inline" ? "iam:DeleteGroupPolicy" : "iam:DetachGroupPolicy";
+  return undefined;
+}
+
+function canCallerRemoveDeny(caller: Identity, deny: Grant): boolean {
+  const action = removalActionForDeny(deny);
+  if (!action || !deny.ownerArn) return false;
+  return (
+    actionResources(caller.effective, [action]).some(
+      (item) => !item.conditional && resourceGranted(item, deny.ownerArn!),
+    ) && !caller.effective.some((grant) => denyBlocks(grant, action, deny.ownerArn!))
+  );
+}
+
 function linkSelfPolicyWriteEscalation(
   identity: Identity,
   identities: Map<string, Identity>,
   targets: Map<string, GNode>,
   edges: GEdge[],
   addEdge: (edge: GEdge) => void,
-): boolean {
+  coveredTargets: Set<string>,
+): void {
   const candidates: {
     targetArn: string;
     holder: Identity;
@@ -1360,22 +1383,10 @@ function linkSelfPolicyWriteEscalation(
       assumeCond: link.kind === "conditional",
     });
   }
-  const emitted = new Set<string>();
-  const canClearOwnPolicy = (targetArn: string, deleteAction: string): boolean =>
-    actionResources(identity.effective, [deleteAction]).some(
-      (item) => !item.conditional && resourceGranted(item, targetArn),
-    ) && !identity.effective.some((grant) => denyBlocks(grant, deleteAction, targetArn));
   for (const candidate of candidates) {
-    const deleteAction =
-      candidate.actions[0] === "iam:PutUserPolicy"
-        ? "iam:DeleteUserPolicy"
-        : candidate.actions[0] === "iam:PutRolePolicy"
-          ? "iam:DeleteRolePolicy"
-          : "iam:DeleteGroupPolicy";
-    const clearsDenies = canClearOwnPolicy(candidate.targetArn, deleteAction);
-    const holderDenies = clearsDenies
-      ? []
-      : candidate.holder.effective.filter((grant) => grant.effect === "Deny");
+    const holderDenies = candidate.holder.effective.filter(
+      (grant) => grant.effect === "Deny" && !canCallerRemoveDeny(identity, grant),
+    );
     const elevated = constrain([SYNTHETIC_ADMIN_GRANT, ...holderDenies], candidate.holder.boundary);
     for (const action of candidate.actions) {
       const matchingScope = actionResources(identity.effective, [action]).filter((item) =>
@@ -1386,11 +1397,11 @@ function linkSelfPolicyWriteEscalation(
       const actionConditional = matchingScope.every((item) => item.conditional);
       const actionLabel = escalationActionLabel(identity.effective, [action]);
       for (const [target, resource] of targets) {
-        if (emitted.has(resource.id)) continue;
+        if (coveredTargets.has(resource.id)) continue;
         if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
         const after = directAccess(elevated, target, candidate.holder.node.account);
         if (!after) continue;
-        emitted.add(resource.id);
+        coveredTargets.add(resource.id);
         const conditional = actionConditional || candidate.assumeCond || after.conditional;
         addEdge({
           from: identity.node.id,
@@ -1401,7 +1412,6 @@ function linkSelfPolicyWriteEscalation(
       }
     }
   }
-  return emitted.size > 0;
 }
 
 function usablePolicyHolders(
@@ -1437,6 +1447,7 @@ function linkPolicyVersionEscalation(
   targets: Map<string, GNode>,
   edges: GEdge[],
   addEdge: (edge: GEdge) => void,
+  coveredTargets: Set<string>,
 ): void {
   const specs: readonly {
     action: "iam:CreatePolicyVersion" | "iam:SetDefaultPolicyVersion";
@@ -1450,7 +1461,6 @@ function linkPolicyVersionEscalation(
   ];
   const holders = usablePolicyHolders(identity, identities, edges);
   if (!holders.length) return;
-  const emitted = new Set<string>();
   for (const { action, versionsOf } of specs) {
     const scope = actionResources(identity.effective, [action]);
     if (!scope.length) continue;
@@ -1467,13 +1477,13 @@ function linkPolicyVersionEscalation(
         for (const versionGrants of versionSets) {
           const candidate = constrain([...versionGrants, ...holderDenies], holder.boundary);
           for (const [target, resource] of targets) {
-            if (emitted.has(resource.id)) continue;
+            if (coveredTargets.has(resource.id)) continue;
             if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
             const before = directAccess(holder.effective, target, holder.node.account);
             if (before && !before.conditional) continue;
             const after = directAccess(candidate, target, holder.node.account);
             if (!after) continue;
-            emitted.add(resource.id);
+            coveredTargets.add(resource.id);
             const conditional = actionConditional || assumeCond || after.conditional;
             addEdge({
               from: identity.node.id,
@@ -1503,26 +1513,19 @@ function linkBoundaryRemovalEscalation(
   targets: Map<string, GNode>,
   edges: GEdge[],
   addEdge: (edge: GEdge) => void,
+  coveredTargets: Set<string>,
 ): void {
   const pairs: readonly { action: (typeof BOUNDARY_REMOVAL_ACTIONS)[number]; kinds: readonly NodeKind[] }[] = [
     { action: "iam:DeleteUserPermissionsBoundary", kinds: ["user", "service-account"] },
     { action: "iam:DeleteRolePermissionsBoundary", kinds: ["role"] },
   ];
-  const emitted = new Set<string>();
   for (const { action, kinds } of pairs) {
     const scope = actionResources(identity.effective, [action]);
     if (!scope.length) continue;
     for (const victim of identities.values()) {
       if (!victim.boundary || !victim.node.arn || !kinds.includes(victim.node.kind)) continue;
       const assumeLink =
-        victim.node.id === identity.node.id
-          ? undefined
-          : edges.find(
-              (edge) =>
-                edge.from === identity.node.id &&
-                edge.to === victim.node.id &&
-                (edge.kind === "assume" || edge.kind === "cross-account" || edge.kind === "conditional"),
-            );
+        victim.node.id === identity.node.id ? undefined : assumeLinkTo(edges, identity.node.id, victim.node.id);
       if (victim.node.id !== identity.node.id && !assumeLink) continue;
       const matchingScope = scope.filter((item) => resourceGranted(item, victim.node.arn!));
       if (!matchingScope.length) continue;
@@ -1531,13 +1534,13 @@ function linkBoundaryRemovalEscalation(
       const actionConditional = matchingScope.every((item) => item.conditional);
       const assumeCond = assumeLink?.kind === "conditional";
       for (const [target, resource] of targets) {
-        if (emitted.has(resource.id)) continue;
+        if (coveredTargets.has(resource.id)) continue;
         if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
         const before = directAccess(victim.effective, target, victim.node.account);
         if (before && !before.conditional) continue;
         const after = directAccess(unbounded, target, victim.node.account);
         if (!after) continue;
-        emitted.add(resource.id);
+        coveredTargets.add(resource.id);
         const conditional = actionConditional || assumeCond || after.conditional;
         addEdge({
           from: identity.node.id,
@@ -2413,7 +2416,7 @@ function addIamGroup(value: unknown, identities: Map<string, Identity>, policies
         ...(account ? { account } : {}),
         arn,
       },
-      rawOwned: attachGrants(value, "GroupPolicyList", policies),
+      rawOwned: attachGrants(value, "GroupPolicyList", policies, arn),
       attachedPolicyArns: attachedPolicyArnsOf(value),
       groups: [],
       serviceLinked: false,
@@ -2442,7 +2445,7 @@ function addIamUser(value: unknown, identities: Map<string, Identity>, policies:
         ...(account ? { account } : {}),
         arn,
       },
-      rawOwned: attachGrants(value, "UserPolicyList", policies),
+      rawOwned: attachGrants(value, "UserPolicyList", policies, arn),
       attachedPolicyArns: attachedPolicyArnsOf(value),
       boundary: boundaryOf(value, policies),
       groups: groups.map((group) => iamId("group", account, group)),
@@ -2479,7 +2482,7 @@ function addIamRole(
         ...(account ? { account } : {}),
         arn,
       },
-      rawOwned: attachGrants(value, "RolePolicyList", policies),
+      rawOwned: attachGrants(value, "RolePolicyList", policies, arn),
       attachedPolicyArns: attachedPolicyArnsOf(value),
       trust,
       boundary: boundaryOf(value, policies),
@@ -2537,7 +2540,12 @@ function boundaryOf(value: Record<string, unknown>, policies: PolicyIndex): Gran
   return known ?? "missing";
 }
 
-function attachGrants(value: Record<string, unknown>, inlineKey: string, policies: PolicyIndex): Grant[] {
+function attachGrants(
+  value: Record<string, unknown>,
+  inlineKey: string,
+  policies: PolicyIndex,
+  ownerArn: string,
+): Grant[] {
   const grants: Grant[] = [];
   for (const inline of asList(value[inlineKey])) {
     if (!isRecord(inline)) continue;
@@ -2547,7 +2555,13 @@ function attachGrants(value: Record<string, unknown>, inlineKey: string, policie
       policies.unreadable.push(name);
       continue;
     }
-    grants.push(...grantsFrom(document, name));
+    grants.push(
+      ...grantsFrom(document, name).map((grant) => ({
+        ...grant,
+        sourceKind: "inline" as const,
+        ownerArn,
+      })),
+    );
   }
   for (const attached of asList(value.AttachedManagedPolicies)) {
     if (!isRecord(attached)) continue;
@@ -2560,7 +2574,15 @@ function attachGrants(value: Record<string, unknown>, inlineKey: string, policie
         policies.unevaluated.push(name);
       continue;
     }
-    grants.push(...known.map((grant) => ({ ...grant, policyName: name, shortLabel: grant.shortLabel })));
+    grants.push(
+      ...known.map((grant) => ({
+        ...grant,
+        policyName: name,
+        shortLabel: grant.shortLabel,
+        sourceKind: "managed" as const,
+        ownerArn,
+      })),
+    );
   }
   return grants;
 }

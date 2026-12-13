@@ -2019,6 +2019,62 @@ describe("access graph", () => {
     );
     expect(unusable.findings.filter((finding) => finding.who === "role-writer")).toEqual([]);
     expect(unusable.findings.filter((finding) => finding.who === "key-maker")).toEqual([]);
+
+    // DeleteUserPolicy cannot remove a managed-policy deny or an inherited group deny.
+    const denyPolicyArn = `arn:aws:iam::${PROD}:policy/DenyLedger`;
+    const managedDeny = graph(
+      account({
+        users: [
+          user(
+            "editor",
+            [
+              inline("put", [statement(["iam:PutUserPolicy", "iam:DeleteUserPolicy"], selfArn)]),
+            ],
+            { AttachedManagedPolicies: [{ PolicyName: "DenyLedger", PolicyArn: denyPolicyArn }] },
+          ),
+        ],
+        policies: [
+          {
+            PolicyName: "DenyLedger",
+            Arn: denyPolicyArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: {
+                  Version: "2012-10-17",
+                  Statement: [{ Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] }],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(managedDeny.findings).toEqual([]);
+
+    // Finding a pivot to one target still evaluates remaining escalation mechanisms for other targets.
+    const readerArn = `arn:aws:iam::${PROD}:user/ledger-reader`;
+    const callerArn = `arn:aws:iam::${PROD}:user/multi`;
+    const multiTarget = graph(
+      account({
+        users: [
+          user("ledger-reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+          user("multi", [
+            inline("both", [
+              statement("iam:CreateAccessKey", readerArn),
+              statement("iam:PutUserPolicy", callerArn),
+            ]),
+          ]),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(
+      multiTarget.findings.filter((finding) => finding.who === "multi").map((finding) => `${finding.kind}:${finding.target}`).sort(),
+    ).toEqual([`escalation:${LOGS}`, `escalation:${LEDGER}`]);
   });
 
   it("only flags SetDefaultPolicyVersion when an attached policy has an inactive target-reaching version", () => {
