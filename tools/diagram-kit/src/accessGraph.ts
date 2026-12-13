@@ -879,29 +879,30 @@ function linkAssume(
     if (role.node.kind !== "role" || !role.node.arn) continue;
     if (role.serviceLinked && !includeServiceLinked) continue;
     const trust = trustStatements(role);
-    const deniedPrincipals = new Set<string>();
+    const deniedByAction = new Map<string, Set<string>>(
+      ASSUME_ACTIONS.map((name) => [name, new Set<string>()]),
+    );
     for (const statement of trust) {
       if (statement.effect !== "Deny" || statement.conditional) continue;
-      const assumes =
-        statement.actions.some((action) => isStar(action) || ASSUME_ACTIONS.some((name) => patternCovers(action, name)));
-      if (!assumes) continue;
-      for (const principal of statement.principals) deniedPrincipals.add(principal.id.toLowerCase());
+      for (const name of ASSUME_ACTIONS) {
+        if (!statementAppliesToAction(statement, name)) continue;
+        const set = deniedByAction.get(name)!;
+        for (const principal of statement.principals) set.add(principal.id.toLowerCase());
+      }
     }
-    const principalDenied = (id: string): boolean => principalCovered(deniedPrincipals, id);
+    const assumeDenied = (id: string): boolean => principalCovered(deniedByAction.get("sts:AssumeRole")!, id);
     for (const statement of trust) {
       if (statement.effect === "Deny") continue;
-      const assumes = statement.actions.some((action) =>
-        ASSUME_ACTIONS.some((name) => patternCovers(action, name)),
-      ) || statement.actions.some((action) => isStar(action));
-      if (!assumes && statement.actions.length) continue;
+      const allowedActions = ASSUME_ACTIONS.filter((name) => statementAppliesToAction(statement, name));
+      if (!allowedActions.length) continue;
       if (!statement.principals.length) continue;
       for (const principal of statement.principals) {
         if (principal.type === "service") {
           services += 1;
           continue;
         }
-        if (principalDenied(principal.id)) continue;
         if (principal.type === "any" || principal.id === "*") {
+          if (allowedActions.every((name) => principalCovered(deniedByAction.get(name)!, principal.id))) continue;
           const node = standingNode("principal-any", "account-root", "Any AWS principal", "trust allows *");
           addNode(node);
           nodes.set(node.id, node);
@@ -914,11 +915,13 @@ function linkAssume(
           continue;
         }
         if (principal.type === "federated") continue;
+        if (!allowedActions.includes("sts:AssumeRole")) continue;
+        if (assumeDenied(principal.id)) continue;
         const account = accountOf(principal.id) ?? (principal.id.match(/^\d{12}$/) ? principal.id : undefined);
         const root = isRoot(principal.id);
         if (root && account) {
           const stance = (identity: Identity): "solid" | "conditional" | undefined => {
-            if (!identity.node.arn || principalDenied(identity.node.arn)) return undefined;
+            if (!identity.node.arn || assumeDenied(identity.node.arn)) return undefined;
             if (canAssume(identity.effective, role.node.arn!)) return "solid";
             if (assumeIsConditional(identity.effective, role.node.arn!)) return "conditional";
             return undefined;
@@ -954,7 +957,7 @@ function linkAssume(
         const known = roleByArn.get(principal.id.toLowerCase()) ?? identityByArn(identities, principal.id);
         if (known) {
           if (known.serviceLinked && !includeServiceLinked) continue;
-          if (principalDenied(known.node.arn ?? principal.id)) continue;
+          if (assumeDenied(known.node.arn ?? principal.id)) continue;
           const allowed = canAssume(known.effective, role.node.arn);
           const conditional = statement.conditional || !allowed || assumeIsConditional(known.effective, role.node.arn);
           if (!allowed && !statement.conditional) {
@@ -1352,10 +1355,10 @@ function linkOkta(
     notes.push(`${unmapped} Okta app assignments name a role that is not in the IAM export.`);
 }
 
-function statementAppliesToSaml(statement: Stmt): boolean {
-  if (blockedByNot("sts:AssumeRoleWithSAML", statement.notActions)) return false;
+function statementAppliesToAction(statement: Stmt, actionName: string): boolean {
+  if (blockedByNot(actionName, statement.notActions)) return false;
   if (!statement.actions.length) return true;
-  return statement.actions.some((action) => patternCovers(action, "sts:AssumeRoleWithSAML"));
+  return statement.actions.some((action) => patternCovers(action, actionName));
 }
 
 function statementMatchesFederated(statement: Stmt, providerArn: string | undefined): boolean {
@@ -1375,7 +1378,10 @@ function trustDeniesAssignment(role: Identity, providerArn: string | undefined):
     : [
         ...new Set(
           statements
-            .filter((statement) => statement.effect === "Allow" && statementAppliesToSaml(statement))
+            .filter(
+              (statement) =>
+                statement.effect === "Allow" && statementAppliesToAction(statement, "sts:AssumeRoleWithSAML"),
+            )
             .flatMap((statement) =>
               statement.principals
                 .filter((principal) => principal.type === "federated")
@@ -1384,7 +1390,12 @@ function trustDeniesAssignment(role: Identity, providerArn: string | undefined):
         ),
       ];
   return statements.some((statement) => {
-    if (statement.effect !== "Deny" || statement.conditional || !statementAppliesToSaml(statement)) return false;
+    if (
+      statement.effect !== "Deny" ||
+      statement.conditional ||
+      !statementAppliesToAction(statement, "sts:AssumeRoleWithSAML")
+    )
+      return false;
     if (statement.principals.some((principal) => principal.type === "any" || principal.id === "*")) return true;
     const deniedFederated = new Set(
       statement.principals
@@ -1402,7 +1413,7 @@ function trustConfirmsAssignment(role: Identity, providerArn: string | undefined
   const matched = trustStatements(role).filter(
     (statement) =>
       statement.effect === "Allow" &&
-      statementAppliesToSaml(statement) &&
+      statementAppliesToAction(statement, "sts:AssumeRoleWithSAML") &&
       statementMatchesFederated(statement, providerArn),
   );
   return matched.some((statement) => !statement.conditional);

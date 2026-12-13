@@ -1771,6 +1771,25 @@ describe("access graph", () => {
     expect(samlDenied.findings.filter((finding) => finding.who === "Ada North")).toEqual([]);
     expect(rel(samlDenied.diagram, oktaGroupId("blocked", "00gblocked"), `role-${PROD}-samlblockedbyprovider`)).toBeUndefined();
     expect(rel(samlDenied.diagram, oktaGroupId("blocked", "00gblocked"), `role-${PROD}-samlblockedbystar`)).toBeUndefined();
+
+    // A SAML-only Deny to Principal: "*" must not block ordinary sts:AssumeRole paths.
+    const mixedTrust = graph(
+      account({
+        roles: [
+          role(
+            "AssumeOnly",
+            [
+              { Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:root` }, Action: "sts:AssumeRole" },
+              { Effect: "Deny", Principal: "*", Action: "sts:AssumeRoleWithSAML" },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [user("caller", [inline("assume", [statement("sts:AssumeRole", `arn:aws:iam::${PROD}:role/AssumeOnly`)])])],
+      }),
+      [LEDGER],
+    );
+    expect(kinds(mixedTrust.findings)).toEqual(["direct:caller"]);
   });
 
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
