@@ -1,0 +1,41 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "title": { "text": "Open vulnerability findings by severity", "subtitle": "Fictional data, month-end counts, FY26" },
+  "description": "Line chart of open vulnerability findings at each month end from April to September 2026, one line per severity. Critical findings fall from 6 to 1 and high findings from 24 to 11.",
+  "width": 520,
+  "height": 260,
+  "data": {
+    "values": [
+      { "month": "2026-04-30", "severity": "Critical", "open": 6 },
+      { "month": "2026-05-31", "severity": "Critical", "open": 5 },
+      { "month": "2026-06-30", "severity": "Critical", "open": 4 },
+      { "month": "2026-07-31", "severity": "Critical", "open": 3 },
+      { "month": "2026-08-31", "severity": "Critical", "open": 2 },
+      { "month": "2026-09-30", "severity": "Critical", "open": 1 },
+      { "month": "2026-04-30", "severity": "High", "open": 24 },
+      { "month": "2026-05-31", "severity": "High", "open": 22 },
+      { "month": "2026-06-30", "severity": "High", "open": 19 },
+      { "month": "2026-07-31", "severity": "High", "open": 17 },
+      { "month": "2026-08-31", "severity": "High", "open": 13 },
+      { "month": "2026-09-30", "severity": "High", "open": 11 },
+      { "month": "2026-04-30", "severity": "Medium", "open": 41 },
+      { "month": "2026-05-31", "severity": "Medium", "open": 44 },
+      { "month": "2026-06-30", "severity": "Medium", "open": 39 },
+      { "month": "2026-07-31", "severity": "Medium", "open": 36 },
+      { "month": "2026-08-31", "severity": "Medium", "open": 34 },
+      { "month": "2026-09-30", "severity": "Medium", "open": 30 }
+    ]
+  },
+  "mark": { "type": "line", "point": true, "strokeWidth": 2 },
+  "encoding": {
+    "x": { "field": "month", "type": "temporal", "timeUnit": "yearmonth", "title": null, "axis": { "format": "%b %Y" } },
+    "y": { "field": "open", "type": "quantitative", "title": "Open findings" },
+    "color": {
+      "field": "severity",
+      "type": "nominal",
+      "title": "Severity",
+      "sort": ["Critical", "High", "Medium"],
+      "scale": { "domain": ["Critical", "High", "Medium"], "range": ["#D13212", "#D97706", "#3F72B8"] }
+    }
+  }
+}

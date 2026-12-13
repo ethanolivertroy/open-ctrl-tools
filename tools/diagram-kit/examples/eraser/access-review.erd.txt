@@ -1,0 +1,66 @@
+// Fictional access review data model (ERD example).
+// Review.membershipId has no declared relation, so it is listed but not connected.
+title Access review data model (fictional)
+notation crows-feet
+
+User [icon: user, color: blue] {
+  id string pk
+  email string unique
+  name string nullable
+  createdAt timestamp
+  deletedAt timestamp nullable
+}
+
+Team [icon: users, color: blue] {
+  id string pk
+  name string
+  ssoEnforced boolean
+}
+
+Membership [icon: id-card, color: purple] {
+  id string pk
+  role Role
+  userId string fk
+  teamId string fk
+  createdAt timestamp
+}
+
+ApiKey [icon: key, color: orange] {
+  id string pk
+  hashedKey string unique
+  userId string fk
+  lastUsedAt timestamp nullable
+  revokedAt timestamp nullable
+}
+
+Campaign [icon: calendar, color: green] {
+  id string pk
+  teamId string fk
+  dueAt timestamp
+  closedAt timestamp nullable
+}
+
+Review [icon: clipboard-check, color: green] {
+  id string pk
+  campaignId string fk
+  reviewerId string fk
+  membershipId string
+  decision Decision nullable
+  decidedAt timestamp nullable
+}
+
+Evidence [icon: file-check, color: teal] {
+  id string pk
+  reviewId string fk
+  sha256 string
+  storedAt string
+  createdAt timestamp
+}
+
+Membership.userId > User.id
+Membership.teamId > Team.id
+ApiKey.userId > User.id
+Campaign.teamId > Team.id
+Review.campaignId > Campaign.id
+Review.reviewerId > User.id
+Evidence.reviewId > Review.id

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" data-d2-version="v0.9.0" preserveAspectRatio="xMinYMin meet" viewBox="0 0 582 947"><svg class="d2-2632288458 d2-svg" width="582" height="947" viewBox="-101 -125 582 947"><rect x="-101" y="-125" width="582" height="947" rx="0" fill="#FFFFFF" class=" fill-N7" stroke-width="0" /><style type="text/css"><![CDATA[
+.d2-2632288458 .text {
+	font-family: "d2-2632288458-font-regular";
+}
+@font-face {
+	font-family: d2-2632288458-font-regular;
+	src: url("data:application/font-woff;base64,d09GRg==");
+}
+.d2-2632288458 .text-bold {
+	font-family: "d2-2632288458-font-bold";
+}
+@font-face {
+	font-family: d2-2632288458-font-bold;
+	src: url("data:application/font-woff;base64,d09GRg==");
+}
+.d2-2632288458 .text-italic {
+	font-family: "d2-2632288458-font-italic";
+}
+@font-face {
+	font-family: d2-2632288458-font-italic;
+	src: url("data:application/font-woff;base64,d09GRg==");
+}]]></style><style type="text/css"><![CDATA[.shape {
+  shape-rendering: geometricPrecision;
+  stroke-linejoin: round;
+}
+.connection {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.blend {
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+}
+
+		.d2-2632288458 .fill-N1{fill:#0A0F25;}
+		.d2-2632288458 .fill-N2{fill:#676C7E;}
+		.d2-2632288458 .fill-N7{fill:#FFFFFF;}
+		.d2-2632288458 .fill-B1{fill:#0D32B2;}
+		.d2-2632288458 .fill-B2{fill:#0D32B2;}
+		.d2-2632288458 .fill-B3{fill:#E3E9FD;}
+		.d2-2632288458 .fill-B4{fill:#E3E9FD;}
+		.d2-2632288458 .fill-B5{fill:#EDF0FD;}
+		.d2-2632288458 .fill-B6{fill:#F7F8FE;}
+		.d2-2632288458 .fill-AA5{fill:#F7F8FE;}
+		.d2-2632288458 .stroke-B1{stroke:#0D32B2;}
+		.d2-2632288458 .stroke-B2{stroke:#0D32B2;}.appendix text.text{fill:#0A0F25}.md{--color-fg-default:#0A0F25;--color-fg-muted:#676C7E;--color-fg-subtle:#9499AB;--color-canvas-default:#FFFFFF;--color-canvas-subtle:#EEF1F8;--color-border-default:#0D32B2;--color-border-muted:#0D32B2;--color-neutral-muted:#EEF1F8;--color-accent-fg:#0D32B2;--color-accent-emphasis:#0D32B2;--color-attention-subtle:#676C7E;--color-danger-fg:red;}.light-code{display: block}.dark-code{display: none}]]></style><g class="dXNlcg=="><g class="shape" ><path d="M 287 65 H 196 V 64 C 196 53 206 43 222 38 C 213 34 208 28 208 21 C 208 9 223 0 241 0 C 260 0 275 9 275 21 C 275 28 270 34 261 38 C 277 43 287 53 287 64 V 65 H 287 Z" stroke="#0D32B2" fill="#E3E9FD" class=" stroke-B1 fill-B3" style="stroke-width:2;" /></g><text x="241.5" y="-9" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Employee</text></g><g class="Y29ycA=="><g class="shape" ><rect x="0" y="117" width="380" height="604" stroke="#dc2626" fill="#E3E9FD" class=" fill-B4" style="stroke-width:2;stroke-dasharray:8.000000,7.892511;" /></g><text x="190" y="710" fill="#0A0F25" class="text fill-N1" style="text-anchor:middle;font-size:28px">Trust boundary - Corp VPC</text></g><g class="aWRw"><g class="shape" ><rect x="0" y="0" width="122" height="65" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-B6" style="stroke-width:2;" /></g><text x="61" y="38.5" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">Okta (IdP)</text></g><g class="Y29ycC5hcGk="><g class="shape" ><rect x="60" y="177" width="144" height="65" stroke="#0D32B2" fill="#EDF0FD" class=" stroke-B1 fill-B5" style="stroke-width:2;" /></g><text x="132" y="215.5" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">API gateway</text></g><g class="Y29ycC5zdmM="><g class="shape" ><rect x="68" y="353" width="128" height="81" stroke="#0D32B2" fill="#EDF0FD" class=" stroke-B1 fill-B5" style="stroke-width:2;" /></g><text x="132" y="391.5" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px"><tspan x="132" dy="0">HR service</tspan><tspan x="132" dy="18">(multi line)</tspan></text></g><g class="Y29ycC5kYg=="><g class="shape" ><path d="M 68 568 C 68 544 125 544 132 544 C 138 544 195 544 195 568 V 637 C 195 661 138 661 132 661 C 125 661 68 661 68 637 V 568 Z" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-AA5" style="stroke-width:2;" /><path d="M 68 568 C 68 592 125 592 132 592 C 138 592 195 592 195 568" stroke="#0D32B2" fill="#F7F8FE" class=" stroke-B1 fill-AA5" style="stroke-width:2;" /></g><text x="131.5" y="620.5" fill="#0A0F25" class="text-bold fill-N1" style="text-anchor:middle;font-size:16px">HR DB (PII)</text></g><g class="Y29ycC4oYXBpIC0mZ3Q7IHN2YylbMF0="><marker id="mk-d2-2632288458-3488378134" markerWidth="10" markerHeight="12" refX="7" refY="6" viewBox="0 0 10 12" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="0,0 10,6 0,12" fill="#0D32B2" class="connection fill-B1" stroke-width="2" /> </marker><path d="M 132 244 L 132 349" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-2632288458-3488378134)" mask="url(#d2-2632288458)" /><text x="159.5" y="304" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">mTLS</text></g><g class="Y29ycC4oc3ZjIC0mZ3Q7IGRiKVswXQ=="><path d="M 131 436 L 131 540" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-2632288458-3488378134)" mask="url(#d2-2632288458)" /><text x="165.5" y="495" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">TLS, PII</text></g><g class="KHVzZXIgLSZndDsgY29ycC5hcGkpWzBd"><path d="M 245 67 L 245 199 S 245 209 235 209 L 208 209" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-2632288458-3488378134)" mask="url(#d2-2632288458)" /><text x="301" y="164" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">HTTPS / SSO</text></g><g class="KGNvcnAuYXBpIC0mZ3Q7IGlkcClbMF0="><path d="M 91 175 L 91 69" stroke="#0D32B2" fill="none" class="connection stroke-B1" style="stroke-width:2;" marker-end="url(#mk-d2-2632288458-3488378134)" mask="url(#d2-2632288458)" /><text x="65" y="155" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">OIDC</text></g><g class="KGlkcCAmbHQ7LSZndDsgdXNlcilbMF0="><marker id="mk-d2-2632288458-2864536236" markerWidth="10" markerHeight="12" refX="3" refY="6" viewBox="0 0 10 12" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="10,0 0,6 10,12" fill="#0D32B2" class="connection fill-B2" stroke-width="2" /> </marker><marker id="mk-d2-2632288458-2177206569" markerWidth="10" markerHeight="12" refX="7" refY="6" viewBox="0 0 10 12" orient="auto" markerUnits="userSpaceOnUse"> <polygon points="0,0 10,6 0,12" fill="#0D32B2" class="connection fill-B2" stroke-width="2" /> </marker><path d="M 126 32 L 209 32" stroke="#0D32B2" fill="none" class="connection stroke-B2" style="stroke-width:2;stroke-dasharray:6.000000,5.919384;" marker-start="url(#mk-d2-2632288458-2864536236)" marker-end="url(#mk-d2-2632288458-2177206569)" mask="url(#d2-2632288458)" /><text x="168" y="22" fill="#676C7E" class="text-italic fill-N2" style="text-anchor:middle;font-size:16px">MFA</text></g><mask id="d2-2632288458" maskUnits="userSpaceOnUse" x="-101" y="-125" width="582" height="947">
+<rect x="-101" y="-125" width="582" height="947" fill="white"></rect>
+<rect x="136" y="288" width="47" height="20" fill="rgba(0,0,0,0.75)"></rect>
+<rect x="135" y="479" width="61" height="20" fill="rgba(0,0,0,0.75)"></rect>
+<rect x="249" y="148" width="104" height="20" fill="rgba(0,0,0,0.75)"></rect>
+<rect x="43" y="139" width="44" height="20" fill="rgba(0,0,0,0.75)"></rect>
+<rect x="149" y="6" width="38" height="20" fill="rgba(0,0,0,0.75)"></rect>
+</mask></svg></svg>

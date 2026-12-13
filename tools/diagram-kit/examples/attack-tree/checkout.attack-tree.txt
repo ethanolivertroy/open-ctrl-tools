@@ -1,0 +1,19 @@
+# Fictional shop. The control tags show the metadata shape.
+# They are not a claim that these controls mitigate a real system.
+
+goal Take over a paid shopper account
+  or Steal the session
+    leaf Replay a stolen cookie [skill: low, cost: $, likelihood: high]
+      mitigate Require a fresh login [AM-002]
+    leaf Guess the password [skill: med, cost: low, likelihood: medium]
+      mitigate Require a second factor [control: AM-002]
+  and Abuse a staff account
+    leaf Phish the support desk [skill: med, cost: med, likelihood: med]
+      mitigate Alert on the password reset [IR-005]
+    leaf Reuse a leftover admin token [skill: high, cost: $$, likelihood: low]
+      mitigate Remove standing admin access [AM-004]
+  or Tamper with the payment
+    leaf Alter the price in the request [skill: med, cost: $, likelihood: med]
+      mitigate Reject an unsigned price [CRY-002]
+    leaf Replay a captured charge [skill: low, cost: low, likelihood: low]
+      mitigate Detect the duplicate charge [IR-005]

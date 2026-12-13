@@ -1,0 +1,23 @@
+digraph {
+	compound = "true"
+	newrank = "true"
+	label = "Audit log pipeline: terraform graph (fictional)"
+	labelloc = "t"
+	subgraph "root" {
+		"[root] aws_cloudtrail.org (expand)" [label = "aws_cloudtrail.org", shape = "box"]
+		"[root] aws_kms_key.logs (expand)" [label = "aws_kms_key.logs", shape = "box"]
+		"[root] aws_s3_bucket.audit_logs (expand)" [label = "aws_s3_bucket.audit_logs", shape = "box"]
+		"[root] aws_s3_bucket_object_lock_configuration.audit_logs (expand)" [label = "aws_s3_bucket_object_lock_configuration.audit_logs", shape = "box"]
+		"[root] aws_s3_bucket_policy.audit_logs (expand)" [label = "aws_s3_bucket_policy.audit_logs", shape = "box"]
+		"[root] aws_sns_topic.log_alerts (expand)" [label = "aws_sns_topic.log_alerts", shape = "box"]
+		"[root] provider[\"registry.terraform.io/hashicorp/aws\"]" [label = "provider[\"registry.terraform.io/hashicorp/aws\"]", shape = "diamond"]
+		"[root] aws_cloudtrail.org (expand)" -> "[root] aws_s3_bucket_policy.audit_logs (expand)"
+		"[root] aws_cloudtrail.org (expand)" -> "[root] aws_sns_topic.log_alerts (expand)"
+		"[root] aws_cloudtrail.org (expand)" -> "[root] aws_kms_key.logs (expand)"
+		"[root] aws_kms_key.logs (expand)" -> "[root] provider[\"registry.terraform.io/hashicorp/aws\"]"
+		"[root] aws_s3_bucket.audit_logs (expand)" -> "[root] aws_kms_key.logs (expand)"
+		"[root] aws_s3_bucket_object_lock_configuration.audit_logs (expand)" -> "[root] aws_s3_bucket.audit_logs (expand)"
+		"[root] aws_s3_bucket_policy.audit_logs (expand)" -> "[root] aws_s3_bucket.audit_logs (expand)"
+		"[root] aws_sns_topic.log_alerts (expand)" -> "[root] provider[\"registry.terraform.io/hashicorp/aws\"]"
+	}
+}

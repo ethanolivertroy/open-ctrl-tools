@@ -1,0 +1,32 @@
+{
+  "name": "Fictional shop checkout",
+  "description": "Fictional shop used to show a pytm import. Not a real system.",
+  "findings": [
+    {
+      "id": "1",
+      "threat_id": "INP01",
+      "target": "Checkout API",
+      "description": "Replay a captured charge",
+      "severity": "High",
+      "likelihood": "Medium",
+      "mitigations": "Detect the duplicate charge (IR-005)"
+    },
+    {
+      "id": "2",
+      "threat_id": "AA01",
+      "target": "Checkout API",
+      "description": "Guess the password",
+      "severity": "Low",
+      "mitigations": "Require a second factor"
+    },
+    {
+      "id": "3",
+      "threat_id": "SC01",
+      "target": "Support desk",
+      "description": "Phish the support desk",
+      "severity": "not-a-level",
+      "likelihood": "High",
+      "mitigations": "Alert on the password reset (IR-005)"
+    }
+  ]
+}

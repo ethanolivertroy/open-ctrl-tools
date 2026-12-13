@@ -1,0 +1,25 @@
+// Quarterly access review states for one grant (fictional process).
+digraph access_review {
+  label = "Access review: grant lifecycle (fictional)";
+  labelloc = t;
+  rankdir = LR;
+  node [shape = box, style = "rounded,filled"];
+
+  requested  [label = "Requested", shape = oval];
+  approved   [label = "Approved by\nresource owner"];
+  active     [label = "Active grant", fillcolor = "#DAE8FC"];
+  in_review  [label = "In quarterly review", fillcolor = "#FFF2CC"];
+  revoked    [label = "Revoked", fillcolor = "#F8CECC"];
+  expired    [label = "Expired (90 days)", fillcolor = "#F8CECC"];
+  closed     [label = "Closed", shape = doublecircle, fillcolor = "#D5E8D4"];
+
+  requested -> approved [label = "owner approves"];
+  requested -> closed   [label = "denied"];
+  approved  -> active   [label = "provisioned (SCIM)"];
+  active    -> in_review [label = "review opens"];
+  in_review -> active   [label = "certified"];
+  in_review -> revoked  [label = "not certified", color = "#B85450"];
+  active    -> expired  [label = "no use in 90 days", style = dashed];
+  revoked   -> closed   [label = "deprovisioned"];
+  expired   -> closed   [label = "deprovisioned"];
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v6.json",
+  "title": { "text": "SOC 2 Type II readiness plan", "subtitle": "Fictional data: workstreams by owner, status as of October 23, 2026" },
+  "description": "Gantt-style timeline of six SOC 2 readiness workstreams from August to December 2026, colored by status. Access review automation and vendor reassessment are done, logging and key rotation are in progress, and the policy refresh is at risk.",
+  "width": 560,
+  "data": {
+    "values": [
+      { "workstream": "Access review automation", "owner": "IT", "start": "2026-08-03", "end": "2026-09-11", "status": "Done" },
+      { "workstream": "Vendor reassessment", "owner": "GRC", "start": "2026-08-17", "end": "2026-10-02", "status": "Done" },
+      { "workstream": "Central logging and alerts", "owner": "Security", "start": "2026-09-01", "end": "2026-11-06", "status": "In progress" },
+      { "workstream": "KMS key rotation", "owner": "Platform", "start": "2026-09-21", "end": "2026-11-13", "status": "In progress" },
+      { "workstream": "Policy refresh and attestation", "owner": "GRC", "start": "2026-10-05", "end": "2026-11-20", "status": "At risk" },
+      { "workstream": "Evidence dry run", "owner": "GRC", "start": "2026-11-23", "end": "2026-12-18", "status": "Not started" }
+    ]
+  },
+  "layer": [
+    {
+      "mark": { "type": "bar", "cornerRadius": 3, "height": { "band": 0.6 } },
+      "encoding": {
+        "y": { "field": "workstream", "type": "nominal", "sort": null, "title": null },
+        "x": { "field": "start", "type": "temporal", "title": null, "axis": { "format": "%b %d" } },
+        "x2": { "field": "end" },
+        "color": {
+          "field": "status",
+          "type": "nominal",
+          "title": "Status",
+          "scale": {
+            "domain": ["Done", "In progress", "At risk", "Not started"],
+            "range": ["#2E8B57", "#3F72B8", "#D13212", "#AAB7B8"]
+          }
+        }
+      }
+    },
+    {
+      "data": { "values": [{ "today": "2026-10-23", "label": "Today" }] },
+      "layer": [
+        { "mark": { "type": "rule", "strokeDash": [3, 3], "color": "#232F3E" }, "encoding": { "x": { "field": "today", "type": "temporal" } } },
+        {
+          "mark": { "type": "text", "y": -6, "color": "#232F3E", "fontWeight": 600 },
+          "encoding": { "x": { "field": "today", "type": "temporal" }, "text": { "field": "label" } }
+        }
+      ]
+    }
+  ]
+}

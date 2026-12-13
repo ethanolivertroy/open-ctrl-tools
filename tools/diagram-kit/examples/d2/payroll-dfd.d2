@@ -1,0 +1,37 @@
+# Fictional payroll data flow for a threat model. Render with:
+#   diagram-kit render examples/d2/payroll-dfd.d2 --layout elk
+direction: right
+
+employee: Employee {
+  shape: person
+}
+
+corp: Trust boundary: Corp AWS account {
+  style.stroke-dash: 4
+
+  edge: Edge {
+    waf: AWS WAF {icon: aws:waf}
+    alb: Load balancer {icon: aws:elastic-load-balancing}
+    waf -> alb: HTTPS
+  }
+
+  app: Payroll service {icon: aws:lambda}
+  db: Payroll DB (PII) {
+    shape: cylinder
+    icon: aws:rds
+  }
+  kms: KMS key {icon: aws:key-management-service}
+  logs: Audit log {icon: aws:cloudtrail}
+
+  edge.alb -> app: mTLS
+  app -> db: TLS, PII
+  db -> kms: encrypt at rest {style.stroke-dash: 3}
+  app -> logs: access events
+}
+
+idp: Okta (IdP) {icon: lucide:shield-check}
+bank: Partner bank (SFTP) {icon: lucide:landmark}
+
+employee -> corp.edge.waf: HTTPS / SSO
+corp.app -> idp: OIDC
+corp.app -> bank: payment file, PGP

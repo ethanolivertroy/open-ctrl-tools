@@ -1,0 +1,60 @@
+{
+  "name": "diagram-kit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Diagram-as-code renderer for architecture and data-flow diagrams: JSON source in, SVG, PNG, and PDF out.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "diagram-kit": "./bin/diagram-kit"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "vendor-icons": "tsx scripts/vendorCloudIcons.ts",
+    "install-d2": "npm install --no-save --no-audit --no-fund @d2lang/d2@0.1.34",
+    "fetch-plantuml": "tsx scripts/fetchPlantuml.ts"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "commander": "15.0.0",
+    "elkjs": "^0.11.1",
+    "fontkit": "^2.0.4",
+    "lucide-static": "1.48.0",
+    "simple-icons": "16.33.0",
+    "tsx": "^4.23.13",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/fontkit": "2.0.9",
+    "@types/node": "22.14.1",
+    "@vitest/coverage-v8": "4.1.11",
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.11"
+  },
+  "optionalDependencies": {
+    "@hpcc-js/wasm-graphviz": "1.30.0",
+    "@softwaretechnik/dbml-renderer": "1.0.31",
+    "pele": "1.9.0",
+    "vega": "6.4.0",
+    "vega-lite": "6.5.0"
+  },
+  "peerDependencies": {
+    "@d2lang/d2": "0.1.34"
+  },
+  "peerDependenciesMeta": {
+    "@d2lang/d2": {
+      "optional": true
+    }
+  }
+}

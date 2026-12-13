@@ -1,0 +1,107 @@
+{
+  "name": "Fictional detection rules for the Enterprise subset",
+  "rules": [
+    {
+      "id": "DET-PHISH-1",
+      "name": "Attachment sandbox detonation",
+      "techniques": ["T1566.001"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-PHISH-2",
+      "name": "Newly registered link domain",
+      "techniques": ["T1566.002"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-EXPL-1",
+      "name": "Public app exploit attempt",
+      "techniques": ["T1190"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-PS-1",
+      "name": "Encoded PowerShell",
+      "techniques": ["T1059.001"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-SH-1",
+      "name": "Reverse shell one-liners",
+      "techniques": ["T1059.004"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-TASK-1",
+      "name": "Scheduled task created",
+      "techniques": ["T1053.005"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-CRON-1",
+      "name": "Cron file modified",
+      "techniques": ["T1053.003"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-LSASS-1",
+      "name": "LSASS memory read",
+      "techniques": ["T1003.001"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-SHADOW-1",
+      "name": "passwd or shadow read",
+      "techniques": ["T1003.008"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-SPRAY-1",
+      "name": "Password spray",
+      "techniques": ["T1110.003"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-CLOUD-1",
+      "name": "New cloud access key",
+      "techniques": ["T1078.004"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-SSH-1",
+      "name": "SSH from a new host",
+      "techniques": ["T1021.004"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-C2-1",
+      "name": "Beacon over HTTPS",
+      "techniques": ["T1071.001"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-RANSOM-1",
+      "name": "Mass file encryption",
+      "techniques": ["T1486"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-EXFIL-1",
+      "name": "Upload to cloud storage",
+      "techniques": ["T1567.002"],
+      "coverage": "full"
+    },
+    {
+      "id": "DET-SCAN-1",
+      "name": "External vulnerability scan",
+      "techniques": ["T1595.002"],
+      "coverage": "partial"
+    },
+    {
+      "id": "DET-C2CH-1",
+      "name": "Exfil over the C2 channel",
+      "techniques": ["T1041"],
+      "coverage": "none"
+    }
+  ]
+}

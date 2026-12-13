@@ -1,0 +1,162 @@
+{
+  "note": "Fictional Northwind Analytics export shaped like a Vanta controls list joined to tests and evidence documents. Fetch a real one with the Vanta tools listControls, getControlDetailsAndStatus, listTests, getAutomatedTestDetails, listEvidenceRequests, and getEvidenceRequestDetailsTool, write it to a file, and pass that file to diagram-kit. Do not put live credentials in the file.",
+  "fictional": true,
+  "owner": "Northwind Analytics GRC",
+  "asOf": "2026-06-15",
+  "framework": "SOC 2",
+  "controls": [
+    {
+      "id": "ctrl-policies",
+      "externalId": "CC1-POL",
+      "name": "Policy acknowledgement",
+      "section": "CC1 Control environment",
+      "status": "OK",
+      "tests": [{ "id": "t-policies", "name": "Staff acknowledged the handbook", "status": "PASS" }],
+      "documents": [{ "id": "d-policies", "name": "Acknowledgement export", "verified": "2026-05-20" }]
+    },
+    {
+      "id": "ctrl-board",
+      "externalId": "CC1-BRD",
+      "name": "Board oversight",
+      "section": "CC1 Control environment",
+      "status": "OK",
+      "tests": [{ "id": "t-board", "name": "Minutes record the review", "status": "PASS" }],
+      "documents": [{ "id": "d-board", "name": "Q1 board minutes", "verified": "2026-03-01" }]
+    },
+    {
+      "id": "ctrl-risk",
+      "externalId": "CC3-RSK",
+      "name": "Annual risk assessment",
+      "section": "CC3 Risk assessment",
+      "status": "OK",
+      "tests": [{ "id": "t-risk", "name": "Assessment completed", "status": "PASS" }],
+      "documents": [{ "id": "d-risk", "name": "Risk register", "verified": "2025-06-14" }]
+    },
+    {
+      "id": "ctrl-vendor",
+      "externalId": "CC3-VND",
+      "name": "Vendor review",
+      "section": "CC3 Risk assessment",
+      "status": "OK",
+      "tests": [{ "id": "t-vendor", "name": "Critical vendors reviewed", "status": "PASS" }],
+      "documents": [{ "id": "d-vendor", "name": "Vendor review pack", "verified": "2025-01-10" }]
+    },
+    {
+      "id": "ctrl-mfa",
+      "externalId": "CC6-MFA",
+      "name": "Workforce MFA",
+      "section": "CC6 Logical access",
+      "status": "OK",
+      "tests": [{ "id": "t-mfa", "name": "MFA required for production", "status": "PASS" }],
+      "documents": [{ "id": "d-mfa", "name": "IdP MFA report", "verified": "2026-06-01" }]
+    },
+    {
+      "id": "ctrl-review",
+      "externalId": "CC6-REV",
+      "name": "Access reviews",
+      "section": "CC6 Logical access",
+      "status": "OK",
+      "tests": [{ "id": "t-review", "name": "Quarterly review closed", "status": "PASS" }],
+      "documents": [{ "id": "d-review", "name": "Access review workbook", "verified": "2024-12-01" }]
+    },
+    {
+      "id": "ctrl-terminate",
+      "externalId": "CC6-TRM",
+      "name": "Leaver access removal",
+      "section": "CC6 Logical access",
+      "status": "NEEDS_WORK",
+      "tests": [{ "id": "t-terminate", "name": "Leavers disabled within one day", "status": "FAIL" }],
+      "documents": [{ "id": "d-terminate", "name": "HR termination sample", "verified": "2026-05-01" }]
+    },
+    {
+      "id": "ctrl-privileged",
+      "externalId": "CC6-PRV",
+      "name": "Privileged access",
+      "section": "CC6 Logical access",
+      "status": "OK",
+      "tests": [{ "id": "t-privileged", "name": "Admin list matches tickets", "status": "PASS" }],
+      "documents": []
+    },
+    {
+      "id": "ctrl-logging",
+      "externalId": "CC7-LOG",
+      "name": "Audit logging",
+      "section": "CC7 System operations",
+      "status": "OK",
+      "tests": [{ "id": "t-logging", "name": "Production logs retained", "status": "PASS" }],
+      "documents": [{ "id": "d-logging", "name": "Log retention config", "verified": "2026-04-15" }]
+    },
+    {
+      "id": "ctrl-incident",
+      "externalId": "CC7-IR",
+      "name": "Incident response",
+      "section": "CC7 System operations",
+      "status": "OK",
+      "tests": [{ "id": "t-incident", "name": "Tabletop completed", "status": "PASS" }],
+      "documents": [{ "id": "d-incident", "name": "Tabletop notes", "verified": "2026-02-02" }]
+    },
+    {
+      "id": "ctrl-pentest",
+      "externalId": "CC7-PEN",
+      "name": "Penetration test",
+      "section": "CC7 System operations",
+      "status": "OK",
+      "tests": [{ "id": "t-pentest", "name": "Annual test filed", "status": "PASS" }],
+      "documents": [{ "id": "d-pentest", "name": "Pen test report", "verified": "2025-06-13" }]
+    },
+    {
+      "id": "ctrl-change",
+      "externalId": "CC8-CHG",
+      "name": "Change approval",
+      "section": "CC8 Change management",
+      "status": "OK",
+      "tests": [{ "id": "t-change", "name": "Production changes have a ticket", "status": "PASS" }],
+      "documents": [{ "id": "d-change", "name": "Change sample", "verified": "2026-05-28" }]
+    },
+    {
+      "id": "ctrl-emergency",
+      "externalId": "CC8-EMG",
+      "name": "Emergency changes",
+      "section": "CC8 Change management",
+      "status": "DEACTIVATED",
+      "tests": [],
+      "documents": [{ "id": "d-emergency", "name": "Old emergency procedure", "verified": "2023-04-01" }]
+    },
+    {
+      "id": "ctrl-backups",
+      "externalId": "A1-BAK",
+      "name": "Backups restored",
+      "section": "A1 Availability",
+      "status": "OK",
+      "tests": [{ "id": "t-backups", "name": "Restore test passed", "status": "PASS" }],
+      "documents": [{ "id": "d-backups", "name": "Restore record", "verified": "2026-06-10" }]
+    },
+    {
+      "id": "ctrl-recovery",
+      "externalId": "A1-DR",
+      "name": "Disaster recovery",
+      "section": "A1 Availability",
+      "status": "OK",
+      "tests": [{ "id": "t-recovery", "name": "Recovery exercise", "status": "IN_PROGRESS" }],
+      "documents": []
+    },
+    {
+      "id": "ctrl-encryption",
+      "externalId": "C1-ENC",
+      "name": "Encryption at rest",
+      "section": "C1 Confidentiality",
+      "status": "OK",
+      "tests": [{ "id": "t-encryption", "name": "Volumes encrypted", "status": "PASS" }],
+      "documents": [{ "id": "d-encryption", "name": "Storage encryption report", "verified": "2026-01-20" }]
+    },
+    {
+      "id": "ctrl-privacy",
+      "externalId": "P1-DSR",
+      "name": "Privacy requests",
+      "section": "P1 Privacy",
+      "status": "NOT_APPLICABLE",
+      "tests": [],
+      "documents": []
+    }
+  ]
+}

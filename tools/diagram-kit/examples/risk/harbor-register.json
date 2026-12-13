@@ -1,0 +1,53 @@
+{
+  "note": "Fictional 3-point register. Scores are already 1 to 3, so the heatmap is a native 3x3 and does not fold them.",
+  "title": "Harbor risk heatmap",
+  "scale": 3,
+  "results": {
+    "data": [
+      {
+        "riskId": "pier-fire",
+        "description": "A pier shed fire stops loading",
+        "likelihood": 2,
+        "impact": 3,
+        "residualLikelihood": 1,
+        "residualImpact": 2,
+        "treatment": "Mitigate",
+        "owner": "eden@harbor.example",
+        "controls": [{ "controlId": "H-12", "controlType": "TREATMENT_PLAN" }]
+      },
+      {
+        "riskId": "tide-gauge",
+        "description": "The tide gauge fails during a storm",
+        "likelihood": 3,
+        "impact": 2,
+        "residualLikelihood": 2,
+        "residualImpact": 2,
+        "treatment": "Mitigate",
+        "owner": "finn@harbor.example",
+        "controls": [{ "controlId": "H-4", "controlType": "TREATMENT_PLAN" }]
+      },
+      {
+        "riskId": "spill",
+        "description": "Fuel spill while bunkering",
+        "likelihood": 2,
+        "impact": 3,
+        "residualLikelihood": 1,
+        "residualImpact": 2,
+        "treatment": "Transfer",
+        "owner": "eden@harbor.example",
+        "controls": [{ "controlId": "H-9", "controlType": "TREATMENT_PLAN" }]
+      },
+      {
+        "riskId": "radio",
+        "description": "Harbor radio has no spare",
+        "likelihood": 1,
+        "impact": 2,
+        "residualLikelihood": 1,
+        "residualImpact": 2,
+        "treatment": "Accept",
+        "owner": "finn@harbor.example",
+        "controls": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,1502 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import { AccessGraphError, buildAccessGraph, type AccessFinding } from "./accessGraph.js";
+import { checkAudit } from "./audit.js";
+import { checkLayout } from "./check.js";
+import { layoutDiagram } from "./layout.js";
+import { renderDiagram } from "./index.js";
+import type { Diagram, RelationshipElement } from "./schema.js";
+import { tempDir } from "./testFixtures.js";
+
+const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..");
+const fixtureDir = join(packageDir, "examples", "access-graph");
+const PROD = "111122223333";
+const AUDIT = "444455556666";
+const LEDGER = "arn:aws:s3:::northwind-payments-ledger";
+const LOGS = "arn:aws:s3:::northwind-logs";
+
+const read = (name: string): unknown => JSON.parse(readFileSync(join(fixtureDir, name), "utf8")) as unknown;
+
+function statement(
+  action: string | string[],
+  resource: string | string[],
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return { Effect: "Allow", Action: action, Resource: resource, ...extra };
+}
+
+function inline(name: string, statements: Record<string, unknown>[]): Record<string, unknown> {
+  return { PolicyName: name, PolicyDocument: { Version: "2012-10-17", Statement: statements } };
+}
+
+function user(
+  name: string,
+  policy: Record<string, unknown>[] = [],
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const path = typeof extra.Path === "string" ? extra.Path : "/";
+  const body = path === "/" ? name : `${path.replace(/^\//, "")}${name}`;
+  return {
+    Path: path,
+    UserName: name,
+    Arn: `arn:aws:iam::${PROD}:user/${body}`,
+    GroupList: [],
+    AttachedManagedPolicies: [],
+    UserPolicyList: policy,
+    ...extra,
+  };
+}
+
+function role(
+  name: string,
+  trust: Record<string, unknown>[],
+  policy: Record<string, unknown>[] = [],
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    Path: "/",
+    RoleName: name,
+    Arn: `arn:aws:iam::${PROD}:role/${name}`,
+    AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: trust },
+    AttachedManagedPolicies: [],
+    RolePolicyList: policy,
+    ...extra,
+  };
+}
+
+function account(parts: {
+  users?: Record<string, unknown>[];
+  groups?: Record<string, unknown>[];
+  roles?: Record<string, unknown>[];
+  policies?: Record<string, unknown>[];
+  truncated?: boolean;
+}): Record<string, unknown> {
+  return {
+    UserDetailList: parts.users ?? [],
+    GroupDetailList: parts.groups ?? [],
+    RoleDetailList: parts.roles ?? [],
+    Policies: parts.policies ?? [],
+    IsTruncated: parts.truncated ?? false,
+  };
+}
+
+function graph(aws: unknown, targets: string[] = [LEDGER], extra: Parameters<typeof buildAccessGraph>[0] = {}) {
+  return buildAccessGraph({ aws, targets, ...extra });
+}
+
+function ids(diagram: Diagram): string[] {
+  return diagram.elements.map((element) => element.id);
+}
+
+function rel(diagram: Diagram, from: string, to: string): RelationshipElement | undefined {
+  return edgesBetween(diagram, from, to)[0];
+}
+
+function edgesBetween(diagram: Diagram, from: string, to: string): RelationshipElement[] {
+  return diagram.elements.filter(
+    (element): element is RelationshipElement =>
+      element.tag === "Relationship" && element.from === from && element.to === to,
+  );
+}
+
+function kinds(findings: AccessFinding[]): string[] {
+  return findings.map((finding) => `${finding.kind}:${finding.who}`).sort();
+}
+
+const saml = {
+  Effect: "Allow",
+  Principal: { Federated: `arn:aws:iam::${PROD}:saml-provider/Okta` },
+  Action: "sts:AssumeRoleWithSAML",
+  Condition: { StringEquals: { "SAML:aud": "https://signin.aws.amazon.com/saml" } },
+};
+
+describe("access graph", () => {
+  it("draws a direct allow and treats admin star as reaching the resource", () => {
+    const reader = graph(
+      account({
+        users: [user("reader", [inline("read", [statement(["s3:GetObject", "s3:ListBucket"], [LEDGER, `${LEDGER}/*`])])])],
+      }),
+    );
+    expect(kinds(reader.findings)).toEqual(["direct:reader"]);
+    expect(rel(reader.diagram, `user-${PROD}-reader`, `resource-${slug(LEDGER)}`)?.label).toContain("s3:GetObject");
+
+    const admin = graph(account({ users: [user("root", [inline("all", [statement("*", "*")])])]}));
+    expect(admin.findings[0]?.detail).toContain("admin (*)");
+  });
+
+  it("does not treat list, describe, or another service's create as access to the bucket", () => {
+    const listed = graph(
+      account({ users: [user("lister", [inline("list", [statement("s3:ListAllMyBuckets", "*")])])]}),
+    );
+    expect(listed.findings).toEqual([]);
+    const created = graph(
+      account({ users: [user("maker", [inline("fn", [statement("lambda:CreateFunction", "*")])])]}),
+    );
+    expect(created.findings).toEqual([]);
+  });
+
+  it("lets an explicit deny win, including a URL-encoded policy document", () => {
+    const denied = graph(
+      account({
+        users: [
+          user("blocked", [
+            inline("both", [
+              statement("s3:*", "*"),
+              { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] },
+            ]),
+          ]),
+        ],
+      }),
+    );
+    expect(denied.findings).toEqual([]);
+
+    const encoded = encodeURIComponent(
+      JSON.stringify({ Version: "2012-10-17", Statement: [statement("s3:GetObject", `${LEDGER}/*`)] }),
+    );
+    const decoded = graph(account({ users: [user("encoded", [{ PolicyName: "enc", PolicyDocument: encoded }])] }));
+    expect(kinds(decoded.findings)).toEqual(["direct:encoded"]);
+  });
+
+  it("intersects a permissions boundary and marks a missing boundary document unverified", () => {
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/LogsOnly`;
+    const logsOnly = {
+      PolicyName: "LogsOnly",
+      Arn: boundaryArn,
+      DefaultVersionId: "v1",
+      PolicyVersionList: [
+        {
+          VersionId: "v1",
+          IsDefaultVersion: true,
+          Document: { Version: "2012-10-17", Statement: [statement(["s3:GetObject", "s3:ListBucket"], [LOGS, `${LOGS}/*`])] },
+        },
+      ],
+    };
+    const bounded = graph(
+      account({
+        users: [
+          user("bounded", [inline("wide", [statement("s3:*", "*")])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [logsOnly],
+      }),
+    );
+    expect(bounded.findings).toEqual([]);
+
+    const logs = graph(
+      account({
+        users: [
+          user("bounded", [inline("wide", [statement("s3:*", "*")])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [logsOnly],
+      }),
+      [LOGS],
+    );
+    expect(logs.findings[0]?.detail).toContain("s3:GetObject");
+    expect(logs.findings[0]?.detail).not.toContain("admin");
+
+    const missing = graph(
+      account({
+        users: [
+          user("unknown-boundary", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: `arn:aws:iam::${PROD}:policy/NotInExport` },
+          }),
+        ],
+      }),
+    );
+    expect(missing.findings[0]?.kind).toBe("conditional");
+    expect(missing.findings[0]?.detail).toContain("(unverified)");
+    const edge = rel(missing.diagram, `user-${PROD}-unknown-boundary`, `resource-${slug(LEDGER)}`);
+    expect(edge?.lineStyle).toBe("dotted");
+    expect(edge?.role).toBe("unverified");
+  });
+
+  it("does not let a group admin pass a boundary that only allows the logs bucket", () => {
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/LogsOnly`;
+    const result = graph(
+      account({
+        groups: [
+          {
+            GroupName: "ProdAdmins",
+            Arn: `arn:aws:iam::${PROD}:group/ProdAdmins`,
+            GroupPolicyList: [inline("admin", [statement("*", "*")])],
+            AttachedManagedPolicies: [],
+          },
+        ],
+        users: [
+          user("member", [], {
+            GroupList: ["ProdAdmins"],
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "LogsOnly",
+            Arn: boundaryArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:GetObject", `${LOGS}/*`)] },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(ids(result.diagram)).not.toContain(`user-${PROD}-member`);
+    expect(kinds(result.findings).some((item) => item.endsWith(":member"))).toBe(false);
+  });
+
+  it("draws a cross-account assume only when the caller may call sts:AssumeRole", () => {
+    const payments = role(
+      "PaymentsRead",
+      [
+        saml,
+        {
+          Effect: "Allow",
+          Principal: { AWS: `arn:aws:iam::${AUDIT}:role/SecurityBreakGlass` },
+          Action: "sts:AssumeRole",
+        },
+      ],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const breaker = {
+      ...role("SecurityBreakGlass", [saml], [
+        inline("assume", [statement("sts:AssumeRole", `arn:aws:iam::${PROD}:role/PaymentsRead`)]),
+      ]),
+      Arn: `arn:aws:iam::${AUDIT}:role/SecurityBreakGlass`,
+    };
+    const both = graph(account({ roles: [payments, breaker] }));
+    expect(kinds(both.findings)).toContain("cross-account:SecurityBreakGlass");
+    const edge = rel(both.diagram, `role-${AUDIT}-securitybreakglass`, `role-${PROD}-paymentsread`);
+    expect(edge?.lineStyle).toBe("dashed");
+    expect(edge?.role).toBe("external");
+    expect(edge?.label).toBe("cross-account assume");
+
+    const nobody = {
+      ...role("Nobody", [saml], []),
+      Arn: `arn:aws:iam::${AUDIT}:role/Nobody`,
+    };
+    const trustOnly = graph(
+      account({
+        roles: [
+          role(
+            "PaymentsRead",
+            [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${AUDIT}:role/Nobody` }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+          nobody,
+        ],
+      }),
+    );
+    expect(trustOnly.findings.some((finding) => finding.who === "Nobody" && finding.kind === "cross-account")).toBe(false);
+    expect(rel(trustOnly.diagram, `role-${AUDIT}-nobody`, `role-${PROD}-paymentsread`)?.label).toBe("trust only (unverified)");
+  });
+
+  it("names an account root when the other account's identity policies are not in the export", () => {
+    const result = graph(
+      account({
+        roles: [
+          role(
+            "PaymentsRead",
+            [{ Effect: "Allow", Principal: { AWS: "arn:aws:iam::999988887777:root" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+      }),
+    );
+    expect(result.findings.some((finding) => finding.who === "Account 999988887777" && finding.kind === "cross-account")).toBe(
+      true,
+    );
+    expect(result.diagram.elements.some((element) => element.tag === "Shape" && element.texts?.some((text) => text.text.includes("not in export")))).toBe(
+      true,
+    );
+  });
+
+  it("counts PassRole only together with a launch action, and UpdateAssumeRolePolicy as escalation", () => {
+    const exec = role(
+      "LambdaExec",
+      [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const launched = graph(
+      account({
+        users: [
+          user("svc-ci", [
+            inline("ship", [
+              statement("iam:PassRole", `arn:aws:iam::${PROD}:role/LambdaExec`),
+              statement("lambda:CreateFunction", "*"),
+            ]),
+          ]),
+        ],
+        roles: [exec],
+      }),
+    );
+    expect(kinds(launched.findings)).toContain("escalation:svc-ci");
+    expect(rel(launched.diagram, `user-${PROD}-svc-ci`, `role-${PROD}-lambdaexec`)?.label).toContain("PassRole");
+
+    const passOnly = graph(
+      account({
+        users: [user("passer", [inline("pass", [statement("iam:PassRole", `arn:aws:iam::${PROD}:role/LambdaExec`)])])],
+        roles: [exec],
+      }),
+    );
+    expect(kinds(passOnly.findings).some((item) => item.includes("passer"))).toBe(false);
+
+    const writer = graph(
+      account({
+        users: [
+          user("rewriter", [
+            inline("trust", [statement("iam:UpdateAssumeRolePolicy", `arn:aws:iam::${PROD}:role/LambdaExec`)]),
+          ]),
+        ],
+        roles: [exec],
+      }),
+    );
+    expect(kinds(writer.findings)).toContain("escalation:rewriter");
+
+    const version = graph(
+      account({
+        users: [
+          user("versioner", [
+            inline("ver", [statement("iam:CreatePolicyVersion", `arn:aws:iam::${PROD}:policy/PaymentsReadPolicy`)]),
+          ]),
+        ],
+        roles: [exec],
+      }),
+    );
+    expect(rel(version.diagram, `user-${PROD}-versioner`, `resource-${slug(LEDGER)}`)?.label).toContain("CreatePolicyVersion");
+  });
+
+  it("links an Okta group id to the role in a roleArn,samlProviderArn pair", () => {
+    const result = buildAccessGraph({
+      aws: account({
+        roles: [role("ProdAdmin", [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])])],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00gADMIN",
+            profile: { name: "aws-prod-admins" },
+            users: [{ id: "00uada", profile: { login: "ada@northwind.example", firstName: "Ada", lastName: "North" } }],
+          },
+        ],
+        apps: [
+          {
+            label: "AWS Production",
+            name: "amazon_aws",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [
+              {
+                id: "00gADMIN",
+                profile: {
+                  role: `arn:aws:iam::${PROD}:role/ProdAdmin,arn:aws:iam::${PROD}:saml-provider/Okta`,
+                },
+              },
+            ],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    expect(kinds(result.findings)).toEqual(["direct:Ada North"]);
+    const edge = rel(result.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`);
+    expect(edge?.label).toBe("SAML via AWS Production");
+    expect(edge?.lineStyle).toBeUndefined();
+  });
+
+  it("draws a non-audience condition as unverified and keeps a SAML audience check solid", () => {
+    const tagged = graph(
+      account({
+        roles: [
+          role("ContractorRead", [saml], [
+            inline("tagged", [
+              statement(["s3:GetObject"], `${LEDGER}/*`, {
+                Condition: { StringEquals: { "aws:PrincipalTag/tier": "contractor" } },
+              }),
+            ]),
+          ]),
+        ],
+      }),
+    );
+    expect(tagged.findings[0]?.kind).toBe("conditional");
+    expect(tagged.findings[0]?.detail).toContain("(unverified)");
+
+    const subject = buildAccessGraph({
+      aws: account({
+        roles: [
+          role(
+            "ProdAdmin",
+            [
+              {
+                ...saml,
+                Condition: {
+                  StringEquals: {
+                    "SAML:aud": "https://signin.aws.amazon.com/saml",
+                    "SAML:sub": "ada@northwind.example",
+                  },
+                },
+              },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00gADMIN",
+            profile: { name: "aws-prod-admins" },
+            users: [{ id: "00uada", profile: { login: "ada@northwind.example", firstName: "Ada", lastName: "North" } }],
+          },
+        ],
+        apps: [
+          {
+            label: "AWS Production",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [
+              {
+                id: "00gADMIN",
+                profile: { role: `arn:aws:iam::${PROD}:role/ProdAdmin,arn:aws:iam::${PROD}:saml-provider/Okta` },
+              },
+            ],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    expect(rel(subject.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`)?.label).toBe(
+      "SAML via AWS Production (unverified)",
+    );
+    expect(subject.findings.find((finding) => finding.who === "Ada North")?.kind).toBe("conditional");
+
+    const mfaTrust = buildAccessGraph({
+      aws: account({
+        roles: [
+          role(
+            "ProdAdmin",
+            [
+              {
+                ...saml,
+                Condition: {
+                  StringEquals: { "SAML:aud": "https://signin.aws.amazon.com/saml" },
+                  Bool: { "aws:MultiFactorAuthPresent": "true" },
+                },
+              },
+            ],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00gADMIN",
+            profile: { name: "aws-prod-admins" },
+            users: [{ id: "00uada", profile: { login: "ada@northwind.example", firstName: "Ada", lastName: "North" } }],
+          },
+        ],
+        apps: [
+          {
+            label: "AWS Production",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [{ id: "00gADMIN", profile: { role: `arn:aws:iam::${PROD}:role/ProdAdmin` } }],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    expect(rel(mfaTrust.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`)?.label).toContain("(unverified)");
+  });
+
+  it("drops identities with no path to the named resource", () => {
+    const result = graph(
+      account({
+        users: [
+          user("payer", [inline("pay", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+          user("logger", [inline("logs", [statement("s3:GetObject", `${LOGS}/*`)])]),
+        ],
+      }),
+    );
+    expect(ids(result.diagram)).toContain(`user-${PROD}-payer`);
+    expect(ids(result.diagram)).not.toContain(`user-${PROD}-logger`);
+  });
+
+  it("collapses a shared path on the picture and still names every person", () => {
+    const people = ["gina", "hiro", "june", "ken", "lila", "mo", "ned"];
+    const result = buildAccessGraph({
+      aws: account({
+        roles: [role("Read", [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])])],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00greaders",
+            profile: { name: "readers" },
+            users: people.map((name) => ({
+              id: `00u${name}`,
+              profile: { login: `${name}@northwind.example`, firstName: name, lastName: "Example" },
+            })),
+          },
+        ],
+        apps: [
+          {
+            label: "AWS",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [{ id: "00greaders", profile: { role: `arn:aws:iam::${PROD}:role/Read` } }],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    expect(result.diagram.elements.some((element) => element.tag === "Shape" && element.texts?.[0]?.text === "7 users")).toBe(
+      true,
+    );
+    expect(people.every((name) => result.findings.some((finding) => finding.who === `${name} Example`))).toBe(true);
+    expect(result.omitted).toBe(0);
+
+    const expanded = buildAccessGraph({
+      aws: account({
+        roles: [role("Read", [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])])],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00greaders",
+            profile: { name: "readers" },
+            users: people.map((name) => ({
+              id: `00u${name}`,
+              profile: { login: `${name}@northwind.example`, firstName: name, lastName: "Example" },
+            })),
+          },
+        ],
+        apps: [
+          {
+            label: "AWS",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [{ id: "00greaders", profile: { role: `arn:aws:iam::${PROD}:role/Read` } }],
+          },
+        ],
+      },
+      targets: [LEDGER],
+      expandUsers: true,
+    });
+    expect(people.every((name) => ids(expanded.diagram).includes(`user-${name}-northwind-example`))).toBe(true);
+  });
+
+  it("omits service-linked roles unless asked, and does not invent a path for an unknown managed policy", () => {
+    const linked = role(
+      "AWSServiceRoleForSupport",
+      [{ Effect: "Allow", Principal: { Service: "support.amazonaws.com" }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+      { Path: "/aws-service-role/support.amazonaws.com/" },
+    );
+    const hidden = graph(account({ roles: [linked] }));
+    expect(ids(hidden.diagram).some((id) => id.includes("support"))).toBe(false);
+    const shown = graph(account({ roles: [linked] }), [LEDGER], { includeServiceLinked: true });
+    expect(ids(shown.diagram).some((id) => id.includes("awsserviceroleforsupport"))).toBe(true);
+
+    const unknown = graph(
+      account({
+        users: [
+          user("ec2", [], {
+            AttachedManagedPolicies: [
+              { PolicyName: "AmazonEC2FullAccess", PolicyArn: "arn:aws:iam::aws:policy/AmazonEC2FullAccess" },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(unknown.findings).toEqual([]);
+    expect(unknown.diagram.source?.notes).toEqual(expect.arrayContaining([expect.stringContaining("AmazonEC2FullAccess")]));
+  });
+
+  it("notes a truncated export and stays deterministic", () => {
+    const payload = account({
+      users: [user("reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])])],
+      truncated: true,
+    });
+    const first = graph(payload);
+    const second = graph(payload);
+    expect(first.diagram.source?.notes).toEqual(expect.arrayContaining([expect.stringContaining("IsTruncated")]));
+    expect(JSON.stringify(first.diagram)).toBe(JSON.stringify(second.diagram));
+    expect(JSON.stringify(first.findings)).toBe(JSON.stringify(second.findings));
+  });
+
+  it("treats power user as S3 access and not as an IAM escalation", () => {
+    const result = graph(
+      account({
+        users: [
+          user("power", [], {
+            AttachedManagedPolicies: [
+              { PolicyName: "PowerUserAccess", PolicyArn: "arn:aws:iam::aws:policy/PowerUserAccess" },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(result.findings[0]?.kind).toBe("direct");
+    expect(result.findings[0]?.detail).toContain("power user (not iam)");
+    expect(result.diagram.elements.some((element) => element.tag === "Relationship" && element.role === undefined && element.label?.includes("iam:"))).toBe(
+      false,
+    );
+  });
+
+  it("shows admins and cross-account trusts when no target is named", () => {
+    const result = buildAccessGraph({
+      aws: account({
+        users: [
+          user("admin", [inline("all", [statement("*", "*")])]),
+          user("reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+        ],
+      }),
+    });
+    expect(ids(result.diagram)).toContain(`user-${PROD}-admin`);
+    expect(ids(result.diagram)).not.toContain(`user-${PROD}-reader`);
+    expect(result.diagram.source?.notes).toEqual(expect.arrayContaining([expect.stringContaining("No target was named")]));
+    expect(result.findings).toEqual([]);
+  });
+
+  it("refuses an empty export and a focused graph past 80 nodes", () => {
+    expect(() => buildAccessGraph({})).toThrow(AccessGraphError);
+    const users = Array.from({ length: 81 }, (_, index) =>
+      user(`person${index}`, [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+    );
+    expect(() => graph(account({ users }), [LEDGER], { expandUsers: true, collapseAt: 100 })).toThrow(/above 80/);
+  });
+
+  it("does not treat a role trust policy as permission to assume other roles", () => {
+    const attackerArn = `arn:aws:iam::${PROD}:role/Attacker`;
+    const result = graph(
+      account({
+        roles: [
+          role(
+            "Victim",
+            [{ Effect: "Allow", Principal: { AWS: attackerArn }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+          role("Attacker", [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }], []),
+        ],
+      }),
+    );
+    expect(rel(result.diagram, `role-${PROD}-attacker`, `role-${PROD}-victim`)?.label).toBe("trust only (unverified)");
+  });
+
+  it("reads a policy whose Statement is one object, and prefers a customer document over a managed-policy name", () => {
+    const single = graph(
+      account({
+        users: [
+          user("solo", [
+            {
+              PolicyName: "one",
+              PolicyDocument: {
+                Version: "2012-10-17",
+                Statement: { Effect: "Allow", Action: "s3:GetObject", Resource: `${LEDGER}/*` },
+              },
+            },
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(single.findings)).toEqual(["direct:solo"]);
+
+    const customerArn = `arn:aws:iam::${PROD}:policy/AdministratorAccess`;
+    const named = graph(
+      account({
+        users: [
+          user("narrow", [], {
+            AttachedManagedPolicies: [{ PolicyName: "AdministratorAccess", PolicyArn: customerArn }],
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "AdministratorAccess",
+            Arn: customerArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("s3:GetObject", `${LOGS}/*`)] },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(named.findings).toEqual([]);
+  });
+
+  it("keeps a PassRole escalation when more than four roles match, and an AddUserToGroup hop", () => {
+    const roles = ["A", "B", "C", "D", "E"].map((name) =>
+      role(name, [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+    );
+    const many = graph(
+      account({
+        roles,
+        users: [
+          user("launcher", [
+            inline("ship", [
+              statement(
+                "iam:PassRole",
+                roles.map((item) => String(item.Arn)),
+              ),
+              statement("lambda:CreateFunction", "*"),
+            ]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(many.findings)).toContain("escalation:launcher");
+    expect(rel(many.diagram, `user-${PROD}-launcher`, `resource-${slug(LEDGER)}`)?.label).toContain("PassRole");
+
+    const grouped = graph(
+      account({
+        groups: [
+          {
+            GroupName: "Readers",
+            Arn: `arn:aws:iam::${PROD}:group/Readers`,
+            GroupPolicyList: [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+            AttachedManagedPolicies: [],
+          },
+        ],
+        users: [
+          user("joiner", [
+            inline("join", [statement("iam:AddUserToGroup", `arn:aws:iam::${PROD}:group/Readers`)]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(grouped.findings)).toContain("escalation:joiner");
+  });
+
+  it("collapses a multi-match hop only onto targets those identities reach", () => {
+    const ledgerRoles = ["A", "B", "C", "D", "E"].map((name) =>
+      role(name, [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+    );
+    const passed = graph(
+      account({
+        roles: [
+          ...ledgerRoles,
+          role("Logs", [saml], [inline("read", [statement("s3:GetObject", `${LOGS}/*`)])]),
+        ],
+        users: [
+          user("launcher", [
+            inline("ship", [
+              statement(
+                "iam:PassRole",
+                ledgerRoles.map((item) => String(item.Arn)),
+              ),
+              statement("lambda:CreateFunction", "*"),
+            ]),
+          ]),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(rel(passed.diagram, `user-${PROD}-launcher`, `resource-${slug(LEDGER)}`)?.label).toContain("PassRole");
+    expect(rel(passed.diagram, `user-${PROD}-launcher`, `resource-${slug(LOGS)}`)).toBeUndefined();
+    expect(passed.findings.filter((finding) => finding.who === "launcher").map((finding) => finding.target)).toEqual([
+      LEDGER,
+    ]);
+
+    const readers = ["ada", "bea"].map((name) => user(name, [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]));
+    const written = graph(
+      account({
+        users: [
+          ...readers,
+          user("logs", [inline("read", [statement("s3:GetObject", `${LOGS}/*`)])]),
+          user("editor", [
+            inline("write", [
+              statement(
+                "iam:AttachUserPolicy",
+                readers.map((item) => String(item.Arn)),
+              ),
+            ]),
+          ]),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(rel(written.diagram, `user-${PROD}-editor`, `resource-${slug(LEDGER)}`)?.label).toContain("AttachUserPolicy");
+    expect(rel(written.diagram, `user-${PROD}-editor`, `resource-${slug(LOGS)}`)).toBeUndefined();
+    expect(written.findings.filter((finding) => finding.who === "editor").map((finding) => finding.target)).toEqual([
+      LEDGER,
+    ]);
+  });
+
+  it("does not call a group administrator an escalation because they also hold PassRole", () => {
+    const result = graph(
+      account({
+        groups: [
+          {
+            GroupName: "ProdAdmins",
+            Arn: `arn:aws:iam::${PROD}:group/ProdAdmins`,
+            GroupPolicyList: [inline("admin", [statement("*", "*")])],
+            AttachedManagedPolicies: [],
+          },
+        ],
+        roles: [
+          role(
+            "LambdaExec",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("member", [
+            inline("ship", [
+              statement("iam:PassRole", `arn:aws:iam::${PROD}:role/LambdaExec`),
+              statement("lambda:CreateFunction", "*"),
+            ]),
+          ], { GroupList: ["ProdAdmins"] }),
+        ],
+      }),
+    );
+    expect(kinds(result.findings)).toContain("direct:member");
+    expect(kinds(result.findings).some((item) => item.startsWith("escalation:"))).toBe(false);
+  });
+
+  it("lets a deny on the user block a group allow, and a group deny block the user's own allow", () => {
+    const deny = { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] };
+    const readers = {
+      GroupName: "Readers",
+      Arn: `arn:aws:iam::${PROD}:group/Readers`,
+      GroupPolicyList: [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+      AttachedManagedPolicies: [],
+    };
+    const blockers = {
+      GroupName: "Blockers",
+      Arn: `arn:aws:iam::${PROD}:group/Blockers`,
+      GroupPolicyList: [inline("no", [deny])],
+      AttachedManagedPolicies: [],
+    };
+    const userDenied = graph(
+      account({
+        groups: [readers],
+        users: [user("member", [inline("no", [deny])], { GroupList: ["Readers"] })],
+      }),
+    );
+    expect(userDenied.findings).toEqual([]);
+    const groupDenied = graph(
+      account({
+        groups: [blockers],
+        users: [user("member", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])], { GroupList: ["Blockers"] })],
+      }),
+    );
+    expect(groupDenied.findings).toEqual([]);
+  });
+
+  it("does not inherit a group path to a resource the member denies", () => {
+    const readers = {
+      GroupName: "Readers",
+      Arn: `arn:aws:iam::${PROD}:group/Readers`,
+      GroupPolicyList: [
+        inline("read", [statement("s3:GetObject", [`${LEDGER}/*`, `${LOGS}/*`])]),
+      ],
+      AttachedManagedPolicies: [],
+    };
+    const result = graph(
+      account({
+        groups: [readers],
+        users: [
+          user(
+            "member",
+            [inline("no", [{ Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] }])],
+            { GroupList: ["Readers"] },
+          ),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(result.findings.filter((finding) => finding.who === "member").map((finding) => finding.target)).toEqual([
+      LOGS,
+    ]);
+  });
+
+  it("treats query, invoke, and publish on a star resource as access", () => {
+    const table = `arn:aws:dynamodb:us-east-1:${PROD}:table/Ledger`;
+    const queried = graph(
+      account({ users: [user("reader", [inline("q", [statement("dynamodb:Query", "*")])])]}),
+      [table],
+    );
+    expect(kinds(queried.findings)).toEqual(["direct:reader"]);
+
+    const fn = `arn:aws:lambda:us-east-1:${PROD}:function:charge`;
+    const invoked = graph(
+      account({ users: [user("caller", [inline("call", [statement("lambda:InvokeFunction", "*")])])]}),
+      [fn],
+    );
+    expect(kinds(invoked.findings)).toEqual(["direct:caller"]);
+
+    const listed = graph(
+      account({ users: [user("lister", [inline("list", [statement("dynamodb:ListTables", "*")])])]}),
+      [table],
+    );
+    expect(listed.findings).toEqual([]);
+  });
+
+  it("does not draw an account root for an account whose identity policies are already in the export", () => {
+    const result = graph(
+      account({
+        roles: [
+          role(
+            "Local",
+            [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:root` }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [user("bystander", [inline("logs", [statement("s3:GetObject", `${LOGS}/*`)])])],
+      }),
+    );
+    expect(kinds(result.findings)).toEqual(["direct:Local"]);
+    expect(
+      result.diagram.elements.some(
+        (element) => element.tag === "Shape" && element.texts?.some((text) => text.text.startsWith("Account ")),
+      ),
+    ).toBe(false);
+  });
+
+  it("draws a conditional assume when the role trusts the account root", () => {
+    const roleArn = `arn:aws:iam::${PROD}:role/PaymentsRead`;
+    const trusted = role(
+      "PaymentsRead",
+      [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:root` }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const mfa = statement("sts:AssumeRole", roleArn, {
+      Condition: { Bool: { "aws:MultiFactorAuthPresent": "true" } },
+    });
+    const both = graph(
+      account({
+        roles: [trusted],
+        users: [
+          user("solid", [inline("assume", [statement("sts:AssumeRole", roleArn)])]),
+          user("mfa", [inline("assume", [mfa])]),
+        ],
+      }),
+    );
+    expect(rel(both.diagram, `user-${PROD}-solid`, `role-${PROD}-paymentsread`)?.label).toBe("assume role");
+    expect(rel(both.diagram, `user-${PROD}-mfa`, `role-${PROD}-paymentsread`)?.label).toBe(
+      "assume role (unverified)",
+    );
+    expect(kinds(both.findings)).toEqual(["conditional:mfa", "direct:solid"]);
+
+    const onlyMfa = graph(
+      account({
+        roles: [trusted],
+        users: [user("mfa", [inline("assume", [mfa])])],
+      }),
+    );
+    expect(kinds(onlyMfa.findings)).toEqual(["conditional:mfa"]);
+    expect(
+      onlyMfa.diagram.elements.some(
+        (element) => element.tag === "Shape" && element.texts?.some((text) => text.text.startsWith("Account ")),
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps separate stand-ins when two collapsed cohorts share only their first hop", () => {
+    const only = ["gina", "hiro", "june", "ken", "lila", "mo", "ned"];
+    const both = ["ada", "bea", "cy", "dee", "eli", "fay", "gus"];
+    const person = (name: string) => ({
+      id: `00u${name}`,
+      profile: { login: `${name}@northwind.example`, firstName: name, lastName: "Example" },
+    });
+    const result = buildAccessGraph({
+      aws: account({
+        roles: [
+          role("Aaa", [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+          role("Mmm", [saml], [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+        ],
+      }),
+      okta: {
+        groups: [
+          { id: "00gonly", profile: { name: "only" }, users: only.map(person) },
+          { id: "00gboth", profile: { name: "both" }, users: both.map(person) },
+        ],
+        apps: [
+          {
+            label: "AWS",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [
+              { id: "00gonly", profile: { role: `arn:aws:iam::${PROD}:role/Aaa` } },
+              { id: "00gboth", profile: { role: `arn:aws:iam::${PROD}:role/Aaa,arn:aws:iam::${PROD}:saml-provider/Okta` } },
+              { id: "00gboth", profile: { role: `arn:aws:iam::${PROD}:role/Mmm,arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            ],
+          },
+        ],
+      },
+      targets: [LEDGER],
+    });
+    const standIns = result.diagram.elements.filter(
+      (element) => element.tag === "Shape" && element.texts?.[0]?.text === "7 users",
+    );
+    expect(standIns).toHaveLength(2);
+    expect([...only, ...both].every((name) => result.findings.some((finding) => finding.who === `${name} Example`))).toBe(true);
+  });
+
+  it("does not draw a PassRole star when no role in the export can reach the target", () => {
+    const result = graph(
+      account({
+        users: [
+          user("launcher", [
+            inline("ship", [statement("iam:PassRole", "*"), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+        roles: [
+          role(
+            "Unrelated",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("logs", [statement("s3:GetObject", `${LOGS}/*`)])],
+          ),
+        ],
+      }),
+    );
+    expect(result.findings).toEqual([]);
+  });
+
+  it("lets a bucket deny override an admin star, and a deny block assume and PassRole", () => {
+    const bucketDeny = { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] };
+    const admin = graph(
+      account({
+        users: [user("root", [inline("all", [statement("*", "*")]), inline("no", [bucketDeny])])],
+      }),
+    );
+    expect(kinds(admin.findings)).toEqual(["escalation:root"]);
+    expect(rel(admin.diagram, `user-${PROD}-root`, `resource-${slug(LEDGER)}`)?.label).toBe("iam:*");
+
+    const roleArn = `arn:aws:iam::${PROD}:role/LambdaExec`;
+    const exec = role(
+      "LambdaExec",
+      [
+        { Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:user/caller` }, Action: "sts:AssumeRole" },
+        { Effect: "Deny", Principal: { AWS: `arn:aws:iam::${PROD}:user/blocked` }, Action: "sts:AssumeRole" },
+      ],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const assumed = graph(
+      account({
+        roles: [exec],
+        users: [
+          user("caller", [
+            inline("assume", [statement("sts:AssumeRole", roleArn)]),
+            inline("no", [{ Effect: "Deny", Action: "sts:AssumeRole", Resource: roleArn }]),
+          ]),
+          user("blocked", [inline("assume", [statement("sts:AssumeRole", roleArn)])]),
+          user("launcher", [
+            inline("ship", [statement("iam:PassRole", roleArn), statement("lambda:CreateFunction", "*")]),
+            inline("no", [{ Effect: "Deny", Action: "iam:PassRole", Resource: roleArn }]),
+          ]),
+        ],
+      }),
+    );
+    expect(rel(assumed.diagram, `user-${PROD}-caller`, `role-${PROD}-lambdaexec`)?.label).toBe("trust only (unverified)");
+    expect(rel(assumed.diagram, `user-${PROD}-blocked`, `role-${PROD}-lambdaexec`)).toBeUndefined();
+    expect(kinds(assumed.findings).some((item) => item.startsWith("escalation:launcher"))).toBe(false);
+  });
+
+  it("keeps admin on a resource the identity still administers when another target is denied", () => {
+    const bucketDeny = { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] };
+    const result = graph(
+      account({
+        users: [user("root", [inline("all", [statement("*", "*")]), inline("no", [bucketDeny])])],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(kinds(result.findings)).toEqual(["direct:root", "escalation:root"]);
+    expect(result.findings.find((finding) => finding.target === LOGS)?.detail).toContain("admin (*)");
+    expect(result.findings.find((finding) => finding.target === LEDGER)?.detail).toBe("iam:*");
+    expect(edgesBetween(result.diagram, `user-${PROD}-root`, `resource-${slug(LOGS)}`).map((edge) => edge.label)).toEqual([
+      "admin (*)",
+    ]);
+    expect(edgesBetween(result.diagram, `user-${PROD}-root`, `resource-${slug(LEDGER)}`).map((edge) => edge.label)).toEqual([
+      "iam:*",
+    ]);
+  });
+
+  it("keeps admin (*) when a short PassRole hop also reaches that resource", () => {
+    const bucketDeny = { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] };
+    const roleArn = `arn:aws:iam::${PROD}:role/LambdaExec`;
+    const exec = role(
+      "LambdaExec",
+      [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", [`${LEDGER}/*`, `${LOGS}/*`])])],
+    );
+    const result = graph(
+      account({
+        roles: [exec],
+        users: [
+          user("root", [
+            inline("all", [statement("*", "*")]),
+            inline("no", [bucketDeny]),
+            inline("ship", [statement("iam:PassRole", roleArn), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    const logs = result.findings.find((finding) => finding.who === "root" && finding.target === LOGS);
+    const ledger = result.findings.find((finding) => finding.who === "root" && finding.target === LEDGER);
+    expect(logs).toMatchObject({ kind: "direct", detail: "admin (*)" });
+    expect(ledger?.kind).toBe("escalation");
+    expect(rel(result.diagram, `user-${PROD}-root`, `role-${PROD}-lambdaexec`)?.label).toContain("PassRole");
+
+    const logsOnly = graph(
+      account({
+        roles: [
+          role(
+            "LambdaExec",
+            [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LOGS}/*`)])],
+          ),
+        ],
+        users: [
+          user("root", [
+            inline("all", [statement("*", "*")]),
+            inline("no", [bucketDeny]),
+            inline("ship", [statement("iam:PassRole", roleArn), statement("lambda:CreateFunction", "*")]),
+          ]),
+        ],
+      }),
+      [LEDGER, LOGS],
+    );
+    expect(rel(logsOnly.diagram, `user-${PROD}-root`, `role-${PROD}-lambdaexec`)).toBeUndefined();
+    expect(logsOnly.findings.find((finding) => finding.who === "root" && finding.target === LOGS)?.detail).toBe(
+      "admin (*)",
+    );
+  });
+
+  it("covers a leading action wildcard and a NotResource permissions boundary", () => {
+    const denied = graph(
+      account({
+        users: [
+          user("reader", [
+            inline("read", [statement("s3:GetObject", `${LEDGER}/*`)]),
+            inline("no", [{ Effect: "Deny", Action: "*:Get*", Resource: "*" }]),
+          ]),
+        ],
+      }),
+    );
+    expect(denied.findings).toEqual([]);
+
+    const starred = graph(
+      account({
+        users: [user("reader", [inline("read", [statement("*:Get*", `${LEDGER}/*`)])])],
+      }),
+    );
+    expect(kinds(starred.findings)).toEqual(["direct:reader"]);
+
+    const boundaryArn = `arn:aws:iam::${PROD}:policy/ExceptLogs`;
+    const boundary = {
+      PolicyName: "ExceptLogs",
+      Arn: boundaryArn,
+      DefaultVersionId: "v1",
+      PolicyVersionList: [
+        {
+          VersionId: "v1",
+          IsDefaultVersion: true,
+          Document: {
+            Version: "2012-10-17",
+            Statement: [{ Effect: "Allow", Action: "s3:GetObject", NotResource: [LOGS, `${LOGS}/*`] }],
+          },
+        },
+      ],
+    };
+    const allowed = graph(
+      account({
+        users: [
+          user("bounded", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [boundary],
+      }),
+    );
+    expect(kinds(allowed.findings)).toEqual(["direct:bounded"]);
+
+    const excluded = graph(
+      account({
+        users: [
+          user("bounded", [inline("read", [{ Effect: "Allow", Action: "s3:GetObject", NotResource: `${LOGS}/*` }])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: boundaryArn },
+          }),
+        ],
+        policies: [
+          {
+            ...boundary,
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: {
+                  Version: "2012-10-17",
+                  Statement: [{ Effect: "Allow", Action: "s3:GetObject", NotResource: [LEDGER, `${LEDGER}/*`] }],
+                },
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(excluded.findings).toEqual([]);
+  });
+
+  it("lets a service deny override admin star when the target is a bucket name", () => {
+    const bucketDeny = { Effect: "Deny", Action: "s3:*", Resource: [LEDGER, `${LEDGER}/*`] };
+    const named = graph(
+      account({
+        users: [user("root", [inline("all", [statement("*", "*")]), inline("no", [bucketDeny])])],
+      }),
+      ["northwind-payments-ledger"],
+    );
+    expect(kinds(named.findings)).toEqual(["escalation:root"]);
+    expect(named.findings[0]?.detail).toBe("iam:*");
+  });
+
+  it("treats an account id and its root ARN as the same trust deny", () => {
+    const roleArn = `arn:aws:iam::${PROD}:role/AuditRead`;
+    const auditor = user("auditor", [inline("assume", [statement("sts:AssumeRole", roleArn)])], {
+      Arn: `arn:aws:iam::${AUDIT}:user/auditor`,
+    });
+    const outsider = user("outsider", [inline("assume", [statement("sts:AssumeRole", roleArn)])]);
+    const trusted = (allow: string, deny: string) =>
+      role(
+        "AuditRead",
+        [
+          { Effect: "Allow", Principal: { AWS: allow }, Action: "sts:AssumeRole" },
+          { Effect: "Deny", Principal: { AWS: deny }, Action: "sts:AssumeRole" },
+          { Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:user/outsider` }, Action: "sts:AssumeRole" },
+        ],
+        [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+      );
+    const deniedAccount = graph(
+      account({ roles: [trusted(`arn:aws:iam::${AUDIT}:root`, AUDIT)], users: [auditor, outsider] }),
+    );
+    expect(kinds(deniedAccount.findings)).toEqual(["direct:outsider"]);
+    const deniedRoot = graph(
+      account({ roles: [trusted(AUDIT, `arn:aws:iam::${AUDIT}:root`)], users: [auditor, outsider] }),
+    );
+    expect(kinds(deniedRoot.findings)).toEqual(["direct:outsider"]);
+  });
+
+  it("does not hop to an identity excluded by NotResource", () => {
+    const roleArn = `arn:aws:iam::${PROD}:role/LambdaExec`;
+    const exec = role(
+      "LambdaExec",
+      [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const passed = graph(
+      account({
+        roles: [exec],
+        users: [
+          user("launcher", [
+            inline("ship", [
+              statement("iam:PassRole", "*", { NotResource: roleArn }),
+              statement("lambda:CreateFunction", "*"),
+            ]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(passed.findings)).toEqual(["direct:LambdaExec"]);
+
+    const readerArn = `arn:aws:iam::${PROD}:user/reader`;
+    const written = graph(
+      account({
+        users: [
+          user("reader", [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])]),
+          user("editor", [
+            inline("write", [statement("iam:AttachUserPolicy", "*", { NotResource: readerArn })]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(written.findings)).toEqual(["direct:reader"]);
+
+    const assumed = graph(
+      account({
+        roles: [
+          role(
+            "LambdaExec",
+            [{ Effect: "Allow", Principal: { AWS: `arn:aws:iam::${PROD}:root` }, Action: "sts:AssumeRole" }],
+            [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+          ),
+        ],
+        users: [
+          user("caller", [inline("assume", [statement("sts:AssumeRole", "*", { NotResource: roleArn })])]),
+          user("peer", [inline("assume", [statement("sts:AssumeRole", roleArn)])]),
+        ],
+      }),
+    );
+    expect(kinds(assumed.findings)).toEqual(["direct:peer"]);
+  });
+
+  it("drops a launch or policy-version hop that a deny removes, and a conditional launch stays unverified", () => {
+    const roleArn = `arn:aws:iam::${PROD}:role/LambdaExec`;
+    const exec = role(
+      "LambdaExec",
+      [{ Effect: "Allow", Principal: { Service: "lambda.amazonaws.com" }, Action: "sts:AssumeRole" }],
+      [inline("read", [statement("s3:GetObject", `${LEDGER}/*`)])],
+    );
+    const deniedLaunch = graph(
+      account({
+        roles: [exec],
+        users: [
+          user("launcher", [
+            inline("ship", [statement("iam:PassRole", roleArn), statement("lambda:CreateFunction", "*")]),
+            inline("no", [{ Effect: "Deny", Action: "lambda:CreateFunction", Resource: "*" }]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(deniedLaunch.findings)).toEqual(["direct:LambdaExec"]);
+
+    const conditionalLaunch = graph(
+      account({
+        roles: [exec],
+        users: [
+          user("launcher", [
+            inline("ship", [
+              statement("iam:PassRole", roleArn),
+              statement("lambda:CreateFunction", "*", {
+                Condition: { StringEquals: { "aws:RequestedRegion": "us-east-1" } },
+              }),
+            ]),
+          ]),
+        ],
+      }),
+    );
+    expect(kinds(conditionalLaunch.findings)).toEqual(["conditional:launcher"]);
+
+    const versioned = graph(
+      account({
+        users: [user("editor", [inline("ver", [statement("iam:CreatePolicyVersion", "*")])])],
+      }),
+    );
+    expect(kinds(versioned.findings)).toEqual(["escalation:editor"]);
+    const versionDenied = graph(
+      account({
+        users: [
+          user("editor", [
+            inline("ver", [statement("iam:CreatePolicyVersion", "*")]),
+            inline("no", [{ Effect: "Deny", Action: "iam:CreatePolicyVersion", Resource: "*" }]),
+          ]),
+        ],
+      }),
+    );
+    expect(versionDenied.findings).toEqual([]);
+  });
+
+  it("does not keep a membership edge when the user denies the group's escalation", () => {
+    const group = {
+      GroupName: "Shippers",
+      Arn: `arn:aws:iam::${PROD}:group/Shippers`,
+      GroupPolicyList: [inline("ver", [statement("iam:CreatePolicyVersion", "*")])],
+      AttachedManagedPolicies: [],
+    };
+    const deny = { Effect: "Deny", Action: "iam:CreatePolicyVersion", Resource: "*" };
+    const result = graph(
+      account({
+        groups: [group],
+        users: [
+          user("blocked", [inline("no", [deny])], { GroupList: ["Shippers"] }),
+          user("open", [], { GroupList: ["Shippers"] }),
+        ],
+      }),
+    );
+    expect(kinds(result.findings)).toEqual(["escalation:open"]);
+    expect(rel(result.diagram, `user-${PROD}-blocked`, `group-${PROD}-shippers`)).toBeUndefined();
+  });
+
+  it("renders the Northwind fixture and passes layout and role checks", async () => {
+    const built = buildAccessGraph({
+      aws: [read("prod.iam.json"), read("audit.iam.json")],
+      okta: read("okta.json"),
+      targets: [LEDGER],
+      sources: ["prod.iam.json", "audit.iam.json", "okta.json"],
+    });
+    expect(kinds(built.findings)).toEqual([
+      "cross-account:Sam Idris",
+      "direct:Ada North",
+      "direct:Cara West",
+      "direct:Diego Sol",
+      "direct:legacy-admin",
+      "escalation:Frank Hale",
+      "escalation:svc-ci",
+      "conditional:Ivy Quinn",
+    ].sort());
+    expect(ids(built.diagram)).not.toContain("user-erin-northwind-example");
+    expect(ids(built.diagram)).not.toContain(`user-${PROD}-blocked-reader`);
+    expect(ids(built.diagram)).not.toContain("group-all-employees");
+    expect(built.diagram.audit?.classification).toBe("confidential");
+    expect(built.diagram.audit?.status).toBe("draft");
+    expect(built.diagram.elements.some((element) => element.tag === "Textbox" && element.id === "classification")).toBe(true);
+
+    const layout = await layoutDiagram(built.diagram);
+    const issues = checkLayout(built.diagram, layout);
+    expect(issues.map((issue) => `${issue.level}:${issue.code}:${issue.message}`)).toEqual([]);
+    expect(checkAudit(built.diagram).filter((issue) => issue.code === "dashed-without-role")).toEqual([]);
+
+    const rendered = await renderDiagram(built.diagram, { format: "png", scale: 2 });
+    expect(rendered.issues).toEqual([]);
+    expect(rendered.png?.byteLength).toBeGreaterThan(1000);
+  });
+
+  it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {
+    const dir = tempDir("access-graph");
+    const out = join(dir, "who.json");
+    const bin = join(packageDir, "bin", "diagram-kit");
+    execFileSync(
+      bin,
+      [
+        "access-graph",
+        "--aws",
+        join(fixtureDir, "prod.iam.json"),
+        "--aws",
+        join(fixtureDir, "audit.iam.json"),
+        "--okta",
+        join(fixtureDir, "okta.json"),
+        "--target",
+        LEDGER,
+        "-o",
+        out,
+        "--render",
+        "--strict",
+      ],
+      { stdio: "pipe" },
+    );
+    const diagram = JSON.parse(readFileSync(out, "utf8")) as Diagram;
+    expect(diagram.source?.tool).toBe("access-graph");
+    expect(readFileSync(join(dir, "who.png")).byteLength).toBeGreaterThan(1000);
+  });
+
+  it("refuses a credential file without printing the secret", () => {
+    const dir = tempDir("access-graph-secret");
+    const secret = join(dir, "keys.json");
+    writeFileSync(secret, '{"SecretAccessKey":"AKIAEXAMPLESECRET"}');
+    const result = spawnSync(
+      join(packageDir, "bin", "diagram-kit"),
+      ["access-graph", "--aws", secret, "-o", join(dir, "no.json")],
+      { encoding: "utf8" },
+    );
+    expect(result.status).not.toBe(0);
+    const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+    expect(output).toContain("credential");
+    expect(output).not.toContain("AKIAEXAMPLESECRET");
+  });
+});
+
+function slug(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}

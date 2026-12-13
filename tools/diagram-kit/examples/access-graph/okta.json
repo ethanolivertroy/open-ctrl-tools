@@ -1,0 +1,143 @@
+{
+  "groups": [
+    {
+      "id": "00gprodadmins",
+      "profile": { "name": "aws-prod-admins" },
+      "users": [
+        {
+          "id": "00uada",
+          "profile": {
+            "login": "ada@northwind.example",
+            "email": "ada@northwind.example",
+            "firstName": "Ada",
+            "lastName": "North"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00gpayments",
+      "profile": { "name": "aws-prod-payments" },
+      "users": [
+        {
+          "id": "00ucara",
+          "profile": {
+            "login": "cara@northwind.example",
+            "email": "cara@northwind.example",
+            "firstName": "Cara",
+            "lastName": "West"
+          }
+        },
+        {
+          "id": "00udiego",
+          "profile": {
+            "login": "diego@northwind.example",
+            "email": "diego@northwind.example",
+            "firstName": "Diego",
+            "lastName": "Sol"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00gdeploy",
+      "profile": { "name": "aws-prod-deploy" },
+      "users": [
+        {
+          "id": "00ufrank",
+          "profile": {
+            "login": "frank@northwind.example",
+            "email": "frank@northwind.example",
+            "firstName": "Frank",
+            "lastName": "Hale"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00gcontract",
+      "profile": { "name": "aws-prod-contractors" },
+      "users": [
+        {
+          "id": "00uivy",
+          "profile": {
+            "login": "ivy@northwind.example",
+            "email": "ivy@northwind.example",
+            "firstName": "Ivy",
+            "lastName": "Quinn"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00glogs",
+      "profile": { "name": "aws-prod-logs" },
+      "users": [
+        {
+          "id": "00uerin",
+          "profile": {
+            "login": "erin@northwind.example",
+            "email": "erin@northwind.example",
+            "firstName": "Erin",
+            "lastName": "Moss"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00gaudit",
+      "profile": { "name": "aws-audit-security" },
+      "users": [
+        {
+          "id": "00usam",
+          "profile": {
+            "login": "sam@northwind.example",
+            "email": "sam@northwind.example",
+            "firstName": "Sam",
+            "lastName": "Idris"
+          }
+        }
+      ]
+    },
+    {
+      "id": "00gall",
+      "profile": { "name": "all-employees" },
+      "users": [
+        { "id": "00ugina", "profile": { "login": "gina@northwind.example", "email": "gina@northwind.example", "firstName": "Gina", "lastName": "Orth" } },
+        { "id": "00uhiro", "profile": { "login": "hiro@northwind.example", "email": "hiro@northwind.example", "firstName": "Hiro", "lastName": "Pell" } },
+        { "id": "00ujune", "profile": { "login": "june@northwind.example", "email": "june@northwind.example", "firstName": "June", "lastName": "Berg" } },
+        { "id": "00uken", "profile": { "login": "ken@northwind.example", "email": "ken@northwind.example", "firstName": "Ken", "lastName": "Sato" } },
+        { "id": "00ulila", "profile": { "login": "lila@northwind.example", "email": "lila@northwind.example", "firstName": "Lila", "lastName": "Voss" } },
+        { "id": "00umo", "profile": { "login": "mo@northwind.example", "email": "mo@northwind.example", "firstName": "Mo", "lastName": "Chen" } },
+        { "id": "00uned", "profile": { "login": "ned@northwind.example", "email": "ned@northwind.example", "firstName": "Ned", "lastName": "Park" } },
+        { "id": "00uopal", "profile": { "login": "opal@northwind.example", "email": "opal@northwind.example", "firstName": "Opal", "lastName": "Reid" } }
+      ]
+    }
+  ],
+  "apps": [
+    {
+      "id": "0oaprod",
+      "name": "amazon_aws",
+      "label": "AWS Production",
+      "signOnMode": "SAML_2_0",
+      "settings": { "app": { "identityProviderArn": "arn:aws:iam::111122223333:saml-provider/Okta" } },
+      "groups": [
+        { "id": "00gprodadmins", "profile": { "role": "arn:aws:iam::111122223333:role/ProdAdmin,arn:aws:iam::111122223333:saml-provider/Okta", "samlRoles": ["arn:aws:iam::111122223333:role/ProdAdmin"] } },
+        { "id": "00gpayments", "profile": { "role": "arn:aws:iam::111122223333:role/PaymentsRead,arn:aws:iam::111122223333:saml-provider/Okta" } },
+        { "id": "00gdeploy", "profile": { "role": "arn:aws:iam::111122223333:role/Deploy,arn:aws:iam::111122223333:saml-provider/Okta" } },
+        { "id": "00gcontract", "profile": { "role": "arn:aws:iam::111122223333:role/ContractorRead,arn:aws:iam::111122223333:saml-provider/Okta" } },
+        { "id": "00glogs", "profile": { "role": "arn:aws:iam::111122223333:role/LoggingRead,arn:aws:iam::111122223333:saml-provider/Okta" } }
+      ]
+    },
+    {
+      "id": "0oaaudit",
+      "name": "amazon_aws",
+      "label": "AWS Audit",
+      "signOnMode": "SAML_2_0",
+      "settings": { "app": { "identityProviderArn": "arn:aws:iam::444455556666:saml-provider/Okta" } },
+      "groups": [
+        { "id": "00gaudit", "profile": { "role": "arn:aws:iam::444455556666:role/SecurityBreakGlass,arn:aws:iam::444455556666:saml-provider/Okta" } }
+      ]
+    }
+  ]
+}

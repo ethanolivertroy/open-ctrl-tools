@@ -1,0 +1,44 @@
+# Fictional access-review data model, as D2 SQL tables.
+direction: right
+
+people: {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  email: text {constraint: unique}
+  manager_id: uuid {constraint: foreign_key}
+  employment_status: text
+}
+
+systems: {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  name: text {constraint: unique}
+  data_class: text
+  owner_id: uuid {constraint: foreign_key}
+}
+
+grants: {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  person_id: uuid {constraint: foreign_key}
+  system_id: uuid {constraint: foreign_key}
+  role: text
+  granted_at: timestamptz
+  expires_at: timestamptz
+}
+
+reviews: {
+  shape: sql_table
+  id: uuid {constraint: primary_key}
+  grant_id: uuid {constraint: foreign_key}
+  reviewer_id: uuid {constraint: foreign_key}
+  decision: text
+  decided_at: timestamptz
+}
+
+grants.person_id -> people.id
+grants.system_id -> systems.id
+systems.owner_id -> people.id
+people.manager_id -> people.id
+reviews.grant_id -> grants.id
+reviews.reviewer_id -> people.id

@@ -1,0 +1,11 @@
+sequenceDiagram
+  autonumber
+  actor User
+  participant API
+  User->>API: POST /reviews
+  activate API
+  API->>User: 201
+  deactivate API
+  loop retry
+    User->>API: again
+  end

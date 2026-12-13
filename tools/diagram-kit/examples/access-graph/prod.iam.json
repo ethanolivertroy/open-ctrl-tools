@@ -1,0 +1,323 @@
+{
+  "UserDetailList": [
+    {
+      "Path": "/",
+      "UserName": "legacy-admin",
+      "UserId": "AIDAEXAMPLEADMIN",
+      "Arn": "arn:aws:iam::111122223333:user/legacy-admin",
+      "GroupList": ["ProdAdmins"],
+      "AttachedManagedPolicies": [],
+      "UserPolicyList": []
+    },
+    {
+      "Path": "/service-accounts/",
+      "UserName": "svc-ci",
+      "UserId": "AIDAEXAMPLECI",
+      "Arn": "arn:aws:iam::111122223333:user/service-accounts/svc-ci",
+      "GroupList": [],
+      "AttachedManagedPolicies": [],
+      "UserPolicyList": [
+        {
+          "PolicyName": "DeployFunction",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "iam:PassRole",
+                "Resource": "arn:aws:iam::111122223333:role/LambdaExec"
+              },
+              {
+                "Effect": "Allow",
+                "Action": "lambda:CreateFunction",
+                "Resource": "*"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Path": "/",
+      "UserName": "blocked-reader",
+      "UserId": "AIDAEXAMPLEBLOCK",
+      "Arn": "arn:aws:iam::111122223333:user/blocked-reader",
+      "GroupList": [],
+      "AttachedManagedPolicies": [],
+      "UserPolicyList": [
+        {
+          "PolicyName": "ReadExceptLedger",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              { "Effect": "Allow", "Action": "s3:*", "Resource": "*" },
+              {
+                "Effect": "Deny",
+                "Action": "s3:*",
+                "Resource": [
+                  "arn:aws:s3:::northwind-payments-ledger",
+                  "arn:aws:s3:::northwind-payments-ledger/*"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "GroupDetailList": [
+    {
+      "Path": "/",
+      "GroupName": "ProdAdmins",
+      "GroupId": "AGPAEXAMPLEADMIN",
+      "Arn": "arn:aws:iam::111122223333:group/ProdAdmins",
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "AdministratorAccess",
+          "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      ],
+      "GroupPolicyList": []
+    }
+  ],
+  "RoleDetailList": [
+    {
+      "Path": "/",
+      "RoleName": "ProdAdmin",
+      "RoleId": "AROAEXAMPLEADMIN",
+      "Arn": "arn:aws:iam::111122223333:role/ProdAdmin",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::111122223333:saml-provider/Okta" },
+            "Action": "sts:AssumeRoleWithSAML",
+            "Condition": { "StringEquals": { "SAML:aud": "https://signin.aws.amazon.com/saml" } }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "AdministratorAccess",
+          "PolicyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "Path": "/",
+      "RoleName": "PaymentsRead",
+      "RoleId": "AROAEXAMPLEPAY",
+      "Arn": "arn:aws:iam::111122223333:role/PaymentsRead",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::111122223333:saml-provider/Okta" },
+            "Action": "sts:AssumeRoleWithSAML",
+            "Condition": { "StringEquals": { "SAML:aud": "https://signin.aws.amazon.com/saml" } }
+          },
+          {
+            "Effect": "Allow",
+            "Principal": { "AWS": "arn:aws:iam::444455556666:role/SecurityBreakGlass" },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "PaymentsReadPolicy",
+          "PolicyArn": "arn:aws:iam::111122223333:policy/PaymentsReadPolicy"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "Path": "/",
+      "RoleName": "LambdaExec",
+      "RoleId": "AROAEXAMPLELAMBDA",
+      "Arn": "arn:aws:iam::111122223333:role/LambdaExec",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Service": "lambda.amazonaws.com" },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [
+        {
+          "PolicyName": "PaymentsReadPolicy",
+          "PolicyArn": "arn:aws:iam::111122223333:policy/PaymentsReadPolicy"
+        }
+      ],
+      "RolePolicyList": []
+    },
+    {
+      "Path": "/",
+      "RoleName": "Deploy",
+      "RoleId": "AROAEXAMPLEDEPLOY",
+      "Arn": "arn:aws:iam::111122223333:role/Deploy",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::111122223333:saml-provider/Okta" },
+            "Action": "sts:AssumeRoleWithSAML",
+            "Condition": { "StringEquals": { "SAML:aud": "https://signin.aws.amazon.com/saml" } }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [],
+      "RolePolicyList": [
+        {
+          "PolicyName": "RewritePaymentsTrust",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "iam:UpdateAssumeRolePolicy",
+                "Resource": "arn:aws:iam::111122223333:role/PaymentsRead"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Path": "/",
+      "RoleName": "ContractorRead",
+      "RoleId": "AROAEXAMPLECONTRACT",
+      "Arn": "arn:aws:iam::111122223333:role/ContractorRead",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::111122223333:saml-provider/Okta" },
+            "Action": "sts:AssumeRoleWithSAML",
+            "Condition": { "StringEquals": { "SAML:aud": "https://signin.aws.amazon.com/saml" } }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [],
+      "RolePolicyList": [
+        {
+          "PolicyName": "ContractorLedger",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:ListBucket"],
+                "Resource": [
+                  "arn:aws:s3:::northwind-payments-ledger",
+                  "arn:aws:s3:::northwind-payments-ledger/*"
+                ],
+                "Condition": { "StringEquals": { "aws:PrincipalTag/tier": "contractor" } }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Path": "/",
+      "RoleName": "LoggingRead",
+      "RoleId": "AROAEXAMPLELOGS",
+      "Arn": "arn:aws:iam::111122223333:role/LoggingRead",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Federated": "arn:aws:iam::111122223333:saml-provider/Okta" },
+            "Action": "sts:AssumeRoleWithSAML",
+            "Condition": { "StringEquals": { "SAML:aud": "https://signin.aws.amazon.com/saml" } }
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [],
+      "RolePolicyList": [
+        {
+          "PolicyName": "ReadLogs",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:ListBucket"],
+                "Resource": ["arn:aws:s3:::northwind-logs", "arn:aws:s3:::northwind-logs/*"]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "Path": "/aws-service-role/support.amazonaws.com/",
+      "RoleName": "AWSServiceRoleForSupport",
+      "RoleId": "AROAEXAMPLESLR",
+      "Arn": "arn:aws:iam::111122223333:role/aws-service-role/support.amazonaws.com/AWSServiceRoleForSupport",
+      "AssumeRolePolicyDocument": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Principal": { "Service": "support.amazonaws.com" },
+            "Action": "sts:AssumeRole"
+          }
+        ]
+      },
+      "AttachedManagedPolicies": [],
+      "RolePolicyList": [
+        {
+          "PolicyName": "SupportRead",
+          "PolicyDocument": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": "s3:GetObject",
+                "Resource": "arn:aws:s3:::northwind-payments-ledger/*"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "Policies": [
+    {
+      "PolicyName": "PaymentsReadPolicy",
+      "Arn": "arn:aws:iam::111122223333:policy/PaymentsReadPolicy",
+      "DefaultVersionId": "v1",
+      "PolicyVersionList": [
+        {
+          "VersionId": "v1",
+          "IsDefaultVersion": true,
+          "Document": {
+            "Version": "2012-10-17",
+            "Statement": [
+              {
+                "Effect": "Allow",
+                "Action": ["s3:GetObject", "s3:ListBucket"],
+                "Resource": [
+                  "arn:aws:s3:::northwind-payments-ledger",
+                  "arn:aws:s3:::northwind-payments-ledger/*"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "IsTruncated": false
+}

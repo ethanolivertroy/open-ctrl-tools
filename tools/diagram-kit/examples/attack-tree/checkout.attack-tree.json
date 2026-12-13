@@ -1,0 +1,78 @@
+{
+  "goal": "Take over a paid shopper account",
+  "gate": "or",
+  "title": "Fictional shop attack tree",
+  "description": "Fictional shop. The control tags show the metadata shape. They are not a claim that these controls mitigate a real system.",
+  "direction": "auto",
+  "audit": {
+    "type": "attack-tree",
+    "classification": "internal",
+    "status": "draft",
+    "owner": "grc",
+    "lastVerified": "2026-10-01",
+    "expires": "2027-09-01",
+    "sources": ["examples/attack-tree/checkout.attack-tree.txt"]
+  },
+  "children": [
+    {
+      "label": "Steal the session",
+      "gate": "or",
+      "children": [
+        {
+          "label": "Replay a stolen cookie",
+          "skill": "low",
+          "cost": "$",
+          "likelihood": "high",
+          "mitigations": [{ "label": "Require a fresh login", "controlIds": ["AM-002"] }]
+        },
+        {
+          "label": "Guess the password",
+          "skill": "med",
+          "cost": "low",
+          "likelihood": "med",
+          "mitigations": [{ "label": "Require a second factor", "controlIds": ["AM-002"] }]
+        }
+      ]
+    },
+    {
+      "label": "Abuse a staff account",
+      "gate": "and",
+      "children": [
+        {
+          "label": "Phish the support desk",
+          "skill": "med",
+          "cost": "med",
+          "likelihood": "med",
+          "mitigations": [{ "label": "Alert on the password reset", "controlIds": ["IR-005"] }]
+        },
+        {
+          "label": "Reuse a leftover admin token",
+          "skill": "high",
+          "cost": "$$",
+          "likelihood": "low",
+          "mitigations": [{ "label": "Remove standing admin access", "controlIds": ["AM-004"] }]
+        }
+      ]
+    },
+    {
+      "label": "Tamper with the payment",
+      "gate": "or",
+      "children": [
+        {
+          "label": "Alter the price in the request",
+          "skill": "med",
+          "cost": "$",
+          "likelihood": "med",
+          "mitigations": [{ "label": "Reject an unsigned price", "controlIds": ["CRY-002"] }]
+        },
+        {
+          "label": "Replay a captured charge",
+          "skill": "low",
+          "cost": "low",
+          "likelihood": "low",
+          "mitigations": [{ "label": "Detect the duplicate charge", "controlIds": ["IR-005"] }]
+        }
+      ]
+    }
+  ]
+}
