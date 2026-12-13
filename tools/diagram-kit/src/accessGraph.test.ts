@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,16 @@ function ids(diagram: Diagram): string[] {
   return diagram.elements.map((element) => element.id);
 }
 
+function resourceId(target: string): string {
+  const hash = createHash("sha256").update(target.toLowerCase()).digest("hex").slice(0, 10);
+  return `resource-${slug(target).slice(0, 60)}--${hash}`;
+}
+
+function oktaGroupId(name: string, providerId: string): string {
+  const hash = createHash("sha256").update(providerId.toLowerCase()).digest("hex").slice(0, 10);
+  return `okta-group-${slug(name).slice(0, 60)}--${hash}`;
+}
+
 function rel(diagram: Diagram, from: string, to: string): RelationshipElement | undefined {
   return edgesBetween(diagram, from, to)[0];
 }
@@ -123,7 +134,7 @@ describe("access graph", () => {
       }),
     );
     expect(kinds(reader.findings)).toEqual(["direct:reader"]);
-    expect(rel(reader.diagram, `user-${PROD}-reader`, `resource-${slug(LEDGER)}`)?.label).toContain("s3:GetObject");
+    expect(rel(reader.diagram, `user-${PROD}-reader`, resourceId(LEDGER))?.label).toContain("s3:GetObject");
 
     const admin = graph(account({ users: [user("root", [inline("all", [statement("*", "*")])])]}));
     expect(admin.findings[0]?.detail).toContain("admin (*)");
@@ -213,7 +224,7 @@ describe("access graph", () => {
     );
     expect(missing.findings[0]?.kind).toBe("conditional");
     expect(missing.findings[0]?.detail).toContain("(unverified)");
-    const edge = rel(missing.diagram, `user-${PROD}-unknown-boundary`, `resource-${slug(LEDGER)}`);
+    const edge = rel(missing.diagram, `user-${PROD}-unknown-boundary`, resourceId(LEDGER));
     expect(edge?.lineStyle).toBe("dotted");
     expect(edge?.role).toBe("unverified");
   });
@@ -374,7 +385,7 @@ describe("access graph", () => {
         roles: [exec],
       }),
     );
-    expect(rel(version.diagram, `user-${PROD}-versioner`, `resource-${slug(LEDGER)}`)?.label).toContain("CreatePolicyVersion");
+    expect(rel(version.diagram, `user-${PROD}-versioner`, resourceId(LEDGER))?.label).toContain("CreatePolicyVersion");
   });
 
   it("links an Okta group id to the role in a roleArn,samlProviderArn pair", () => {
@@ -409,7 +420,7 @@ describe("access graph", () => {
       targets: [LEDGER],
     });
     expect(kinds(result.findings)).toEqual(["direct:Ada North"]);
-    const edge = rel(result.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`);
+    const edge = rel(result.diagram, oktaGroupId("aws-prod-admins", "00gADMIN"), `role-${PROD}-prodadmin`);
     expect(edge?.label).toBe("SAML via AWS Production");
     expect(edge?.lineStyle).toBeUndefined();
   });
@@ -474,7 +485,7 @@ describe("access graph", () => {
       },
       targets: [LEDGER],
     });
-    expect(rel(subject.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`)?.label).toBe(
+    expect(rel(subject.diagram, oktaGroupId("aws-prod-admins", "00gADMIN"), `role-${PROD}-prodadmin`)?.label).toBe(
       "SAML via AWS Production (unverified)",
     );
     expect(subject.findings.find((finding) => finding.who === "Ada North")?.kind).toBe("conditional");
@@ -515,7 +526,7 @@ describe("access graph", () => {
       },
       targets: [LEDGER],
     });
-    expect(rel(mfaTrust.diagram, "group-aws-prod-admins", `role-${PROD}-prodadmin`)?.label).toContain("(unverified)");
+    expect(rel(mfaTrust.diagram, oktaGroupId("aws-prod-admins", "00gADMIN"), `role-${PROD}-prodadmin`)?.label).toContain("(unverified)");
   });
 
   it("drops identities with no path to the named resource", () => {
@@ -590,7 +601,11 @@ describe("access graph", () => {
       targets: [LEDGER],
       expandUsers: true,
     });
-    expect(people.every((name) => ids(expanded.diagram).includes(`user-${name}-northwind-example`))).toBe(true);
+    expect(
+      people.every((name) =>
+        ids(expanded.diagram).some((id) => id.startsWith(`okta-user-${name}-northwind-example--`)),
+      ),
+    ).toBe(true);
   });
 
   it("omits service-linked roles unless asked, and does not invent a path for an unknown managed policy", () => {
@@ -757,7 +772,7 @@ describe("access graph", () => {
       }),
     );
     expect(kinds(many.findings)).toContain("escalation:launcher");
-    expect(rel(many.diagram, `user-${PROD}-launcher`, `resource-${slug(LEDGER)}`)?.label).toContain("PassRole");
+    expect(rel(many.diagram, `user-${PROD}-launcher`, resourceId(LEDGER))?.label).toContain("PassRole");
 
     const grouped = graph(
       account({
@@ -803,8 +818,8 @@ describe("access graph", () => {
       }),
       [LEDGER, LOGS],
     );
-    expect(rel(passed.diagram, `user-${PROD}-launcher`, `resource-${slug(LEDGER)}`)?.label).toContain("PassRole");
-    expect(rel(passed.diagram, `user-${PROD}-launcher`, `resource-${slug(LOGS)}`)).toBeUndefined();
+    expect(rel(passed.diagram, `user-${PROD}-launcher`, resourceId(LEDGER))?.label).toContain("PassRole");
+    expect(rel(passed.diagram, `user-${PROD}-launcher`, resourceId(LOGS))).toBeUndefined();
     expect(passed.findings.filter((finding) => finding.who === "launcher").map((finding) => finding.target)).toEqual([
       LEDGER,
     ]);
@@ -827,8 +842,8 @@ describe("access graph", () => {
       }),
       [LEDGER, LOGS],
     );
-    expect(rel(written.diagram, `user-${PROD}-editor`, `resource-${slug(LEDGER)}`)?.label).toContain("AttachUserPolicy");
-    expect(rel(written.diagram, `user-${PROD}-editor`, `resource-${slug(LOGS)}`)).toBeUndefined();
+    expect(rel(written.diagram, `user-${PROD}-editor`, resourceId(LEDGER))?.label).toContain("AttachUserPolicy");
+    expect(rel(written.diagram, `user-${PROD}-editor`, resourceId(LOGS))).toBeUndefined();
     expect(written.findings.filter((finding) => finding.who === "editor").map((finding) => finding.target)).toEqual([
       LEDGER,
     ]);
@@ -1073,7 +1088,7 @@ describe("access graph", () => {
       }),
     );
     expect(kinds(admin.findings)).toEqual(["escalation:root"]);
-    expect(rel(admin.diagram, `user-${PROD}-root`, `resource-${slug(LEDGER)}`)?.label).toBe("iam:*");
+    expect(rel(admin.diagram, `user-${PROD}-root`, resourceId(LEDGER))?.label).toBe("iam:*");
 
     const roleArn = `arn:aws:iam::${PROD}:role/LambdaExec`;
     const exec = role(
@@ -1116,10 +1131,12 @@ describe("access graph", () => {
     expect(kinds(result.findings)).toEqual(["direct:root", "escalation:root"]);
     expect(result.findings.find((finding) => finding.target === LOGS)?.detail).toContain("admin (*)");
     expect(result.findings.find((finding) => finding.target === LEDGER)?.detail).toBe("iam:*");
-    expect(edgesBetween(result.diagram, `user-${PROD}-root`, `resource-${slug(LOGS)}`).map((edge) => edge.label)).toEqual([
+    const logsId = ids(result.diagram).find((id) => id.startsWith(`resource-${slug(LOGS).slice(0, 60)}--`))!;
+    const ledgerId = ids(result.diagram).find((id) => id.startsWith(`resource-${slug(LEDGER).slice(0, 60)}--`))!;
+    expect(edgesBetween(result.diagram, `user-${PROD}-root`, logsId).map((edge) => edge.label)).toEqual([
       "admin (*)",
     ]);
-    expect(edgesBetween(result.diagram, `user-${PROD}-root`, `resource-${slug(LEDGER)}`).map((edge) => edge.label)).toEqual([
+    expect(edgesBetween(result.diagram, `user-${PROD}-root`, ledgerId).map((edge) => edge.label)).toEqual([
       "iam:*",
     ]);
   });
@@ -1436,9 +1453,9 @@ describe("access graph", () => {
       "escalation:svc-ci",
       "conditional:Ivy Quinn",
     ].sort());
-    expect(ids(built.diagram)).not.toContain("user-erin-northwind-example");
+    expect(ids(built.diagram).some((id) => id.includes("erin-northwind-example"))).toBe(false);
     expect(ids(built.diagram)).not.toContain(`user-${PROD}-blocked-reader`);
-    expect(ids(built.diagram)).not.toContain("group-all-employees");
+    expect(ids(built.diagram).some((id) => id.includes("all-employees"))).toBe(false);
     expect(built.diagram.audit?.classification).toBe("confidential");
     expect(built.diagram.audit?.status).toBe("draft");
     expect(built.diagram.elements.some((element) => element.tag === "Textbox" && element.id === "classification")).toBe(true);
@@ -1451,6 +1468,76 @@ describe("access graph", () => {
     const rendered = await renderDiagram(built.diagram, { format: "png", scale: 2 });
     expect(rendered.issues).toEqual([]);
     expect(rendered.png?.byteLength).toBeGreaterThan(1000);
+  });
+
+  it("keeps distinct identities and targets whose names normalize to the same slug", () => {
+    const dotBucket = "arn:aws:s3:::northwind.data";
+    const dashBucket = "arn:aws:s3:::northwind-data";
+    const samlTrust = [
+      {
+        Effect: "Allow",
+        Principal: { Federated: `arn:aws:iam::${PROD}:saml-provider/Okta` },
+        Action: "sts:AssumeRoleWithSAML",
+        Condition: { StringEquals: { "SAML:aud": "https://signin.aws.amazon.com/saml" } },
+      },
+    ];
+    const result = buildAccessGraph({
+      aws: account({
+        groups: [
+          {
+            GroupName: "ops.admins",
+            Arn: `arn:aws:iam::${PROD}:group/ops.admins`,
+            AttachedManagedPolicies: [],
+            GroupPolicyList: [inline("read", [statement("s3:GetObject", `${dotBucket}/*`)])],
+          },
+          {
+            GroupName: "ops-admins",
+            Arn: `arn:aws:iam::${PROD}:group/ops-admins`,
+            AttachedManagedPolicies: [],
+            GroupPolicyList: [],
+          },
+        ],
+        users: [
+          user("alice.smith", [inline("read", [statement("s3:GetObject", `${dotBucket}/*`)])]),
+          user("alice-smith", []),
+          user("bob", [], { GroupList: ["ops.admins"] }),
+          user("carol", [], { GroupList: ["ops-admins"] }),
+        ],
+        roles: [
+          role("App.Read", samlTrust, [inline("read", [statement("s3:GetObject", `${dashBucket}/*`)])]),
+          role("App-Read", samlTrust, []),
+        ],
+      }),
+      okta: {
+        groups: [
+          {
+            id: "00gdot",
+            profile: { name: "aws.prod" },
+            users: [{ id: "00u1", profile: { login: "dan.lee@northwind.example", firstName: "Dan", lastName: "Dot" } }],
+          },
+          {
+            id: "00gdash",
+            profile: { name: "aws-prod" },
+            users: [{ id: "00u2", profile: { login: "dan-lee@northwind.example", firstName: "Dan", lastName: "Dash" } }],
+          },
+        ],
+        apps: [
+          {
+            label: "AWS",
+            settings: { app: { identityProviderArn: `arn:aws:iam::${PROD}:saml-provider/Okta` } },
+            groups: [
+              { id: "00gdot", profile: { role: `arn:aws:iam::${PROD}:role/App.Read` } },
+              { id: "00gdash", profile: { role: `arn:aws:iam::${PROD}:role/App-Read` } },
+            ],
+          },
+        ],
+      },
+      targets: [dotBucket, dashBucket],
+    });
+    expect(kinds(result.findings)).toEqual(["direct:Dan Dot", "direct:alice.smith", "direct:bob"]);
+    expect(ids(result.diagram).filter((id) => id.startsWith("resource-"))).toHaveLength(2);
+    expect(ids(result.diagram)).not.toContain(`user-${PROD}-alice-smith`);
+    expect(ids(result.diagram)).not.toContain(`user-${PROD}-carol`);
   });
 
   it("runs the access-graph command on the fixture", { timeout: 60_000 }, () => {

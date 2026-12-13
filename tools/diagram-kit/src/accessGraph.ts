@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { parseDiagram, type Diagram, type DiagramElement, type ShapeElement } from "./schema.js";
 
 /**
@@ -804,7 +806,7 @@ function linkAssume(
           continue;
         }
         const stub = standingNode(
-          `external-${slug(principal.id)}`,
+          stableId("external", principal.id, principal.id),
           principal.id.includes(":role/") ? "role" : "user",
           shortArn(principal.id),
           "not in this export",
@@ -1664,7 +1666,7 @@ function legendItems(): ShapeElement[] {
 
 function resourceNode(target: string): GNode {
   return {
-    id: `resource-${slug(target)}`,
+    id: stableId("resource", target, target),
     kind: "resource",
     label: shortResource(target),
     subtitle: target.startsWith("arn:") ? (serviceOfArn(target)?.toUpperCase() ?? "resource") : "resource",
@@ -1773,7 +1775,7 @@ function addIamGroup(value: unknown, identities: Map<string, Identity>, policies
   const arn = asString(value.Arn);
   if (!name || !arn) return;
   const account = accountOf(arn);
-  const id = `group-${account ?? "iam"}-${slug(name)}`;
+  const id = iamId("group", account, name);
   identities.set(
     id,
     finishIdentity({
@@ -1800,7 +1802,7 @@ function addIamUser(value: unknown, identities: Map<string, Identity>, policies:
   const account = accountOf(arn);
   const path = asString(value.Path) ?? "/";
   const service = /service/i.test(path) || /^(svc|sa)[-_]/i.test(name);
-  const id = `user-${account ?? "iam"}-${slug(name)}`;
+  const id = iamId("user", account, name, arn);
   const groups = asList(value.GroupList).map((item) => (typeof item === "string" ? item : "")).filter(Boolean);
   identities.set(
     id,
@@ -1815,7 +1817,7 @@ function addIamUser(value: unknown, identities: Map<string, Identity>, policies:
       },
       rawOwned: attachGrants(value, "UserPolicyList", policies),
       boundary: boundaryOf(value, policies),
-      groups: groups.map((group) => `group-${account ?? "iam"}-${slug(group)}`),
+      groups: groups.map((group) => iamId("group", account, group)),
       serviceLinked: false,
     }),
   );
@@ -1833,7 +1835,7 @@ function addIamRole(
   if (!name || !arn) return;
   const account = accountOf(arn);
   const path = asString(value.Path) ?? "/";
-  const id = `role-${account ?? "iam"}-${slug(name)}`;
+  const id = iamId("role", account, name, arn);
   const trustDoc = parsePolicyDocument(value.AssumeRolePolicyDocument);
   const trust = trustDoc ? grantsFrom(trustDoc, "__trust__") : [];
   if (mentionsNotPrincipal(value.AssumeRolePolicyDocument))
@@ -2062,16 +2064,16 @@ function parseOkta(value: unknown, notes: string[]): OktaModel {
       ...asList(isRecord(group) && isRecord(group._embedded) ? group._embedded.users : undefined),
     ];
     for (const user of nested) {
-      const person = oktaUser(user);
+      const person = oktaUser(user, alias);
       if (!person) continue;
       rememberUser(user, person);
       const list = members.get(node.id) ?? [];
-      list.push(person.id);
+      if (!list.includes(person.id)) list.push(person.id);
       members.set(node.id, list);
     }
   }
   for (const user of bundle.users) {
-    const person = oktaUser(user);
+    const person = oktaUser(user, alias);
     if (!person) continue;
     rememberUser(user, person);
     const record = isRecord(user) ? user : undefined;
@@ -2217,10 +2219,10 @@ function oktaGroup(value: unknown): GNode | undefined {
   if (!isRecord(value)) return undefined;
   const profile = isRecord(value.profile) ? value.profile : undefined;
   const name = (profile && asString(profile.name)) ?? asString(value.name);
-  const id = asString(value.id) ?? name;
-  if (!name || !id) return undefined;
+  const providerId = asString(value.id);
+  if (!name) return undefined;
   return {
-    id: `group-${slug(name)}`,
+    id: stableId("okta-group", name, providerId ?? name),
     kind: "group",
     label: name,
     subtitle: "Okta group",
@@ -2228,19 +2230,21 @@ function oktaGroup(value: unknown): GNode | undefined {
   };
 }
 
-function oktaUser(value: unknown): GNode | undefined {
+function oktaUser(value: unknown, alias?: ReadonlyMap<string, string>): GNode | undefined {
   if (!isRecord(value)) return undefined;
   const profile = isRecord(value.profile) ? value.profile : value;
   if (!isRecord(profile)) return undefined;
   const login = asString(profile.login) ?? asString(profile.email);
   if (!login) return undefined;
+  const providerId = asString(value.id);
+  const existingId = (providerId ? alias?.get(providerId) : undefined) ?? alias?.get(login);
   const first = asString(profile.firstName);
   const last = asString(profile.lastName);
   const label = first && last ? `${first} ${last}` : login;
   const userType = asString(profile.userType) ?? "";
   const service = /service/i.test(userType) || /^(svc|sa)[-_]/i.test(login);
   return {
-    id: `user-${slug(login)}`,
+    id: existingId ?? stableId("okta-user", login, providerId ?? login),
     kind: service ? "service-account" : "user",
     label,
     subtitle: service ? "Service account" : "Okta user",
@@ -2282,7 +2286,38 @@ function principalCovered(denied: ReadonlySet<string>, id: string): boolean {
 }
 
 function accountOf(arn: string): string | undefined {
-  return /arn:aws:iam::(\d{12}):/i.exec(arn)?.[1];
+  return /arn:aws[^:]*:iam::(\d{12}):/i.exec(arn)?.[1];
+}
+
+const LOSSLESS_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function shortHash(key: string): string {
+  return createHash("sha256").update(key).digest("hex").slice(0, 10);
+}
+
+/**
+ * Deterministic, collision-safe element ID. Keeps `<prefix>-<slug>` when the
+ * canonical key is already a lossless single-hyphen slug matching `label`;
+ * otherwise appends `--<hash>` of the full canonical key (double-hyphen never
+ * occurs in lossless slugs, so the two forms cannot collide).
+ */
+function stableId(prefix: string, label: string, key: string): string {
+  const normalized = key.toLowerCase();
+  if (normalized.length <= 63 && LOSSLESS_SLUG.test(normalized) && normalized === label.toLowerCase())
+    return `${prefix}-${normalized}`;
+  return `${prefix}-${slug(label).slice(0, 60)}--${shortHash(normalized)}`;
+}
+
+function iamId(
+  kind: "group" | "user" | "role",
+  account: string | undefined,
+  name: string,
+  arn?: string,
+): string {
+  const prefix = `${kind}-${account ?? "iam"}`;
+  const standardArn = account ? `arn:aws:iam::${account}:${kind}/${name}`.toLowerCase() : undefined;
+  const key = arn && arn.toLowerCase() !== standardArn ? arn : name;
+  return stableId(prefix, name, key);
 }
 
 function slug(value: string): string {
