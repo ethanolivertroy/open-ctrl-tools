@@ -1173,11 +1173,11 @@ function linkEscalation(
     }
     const writeActions = [...POLICY_ATTACH_ESCALATION_ACTIONS, ...PIVOT_ESCALATION_ACTIONS] as const;
     const writes = actionResources(identity.effective, writeActions);
-    const policyWrites = actionResources(identity.effective, POLICY_ATTACH_ESCALATION_ACTIONS);
     const reaching = identitiesThatReach(identities, edges, targets, includeServiceLinked);
     const matched = writes.length
       ? matchIdentities(writes, reaching).filter((item) => {
           if (item.node.id === identity.node.id) return false;
+          if (accountsDiffer(identity.node.account, item.node.account)) return false;
           if (!item.node.arn) return true;
           const arn = item.node.arn;
           return writeActions.some(
@@ -1187,13 +1187,8 @@ function linkEscalation(
           );
         })
       : [];
-    const global = policyWrites.some(
-      (item) =>
-        item.notResources.length === 0 &&
-        (isStar(item.pattern) || /:(user|role|group|policy)\/\*$/i.test(item.pattern)),
-    );
     const label = escalationActionLabel(identity.effective, writeActions);
-    if (matched.length === 1 && matched[0] && !global) {
+    if (matched.length === 1 && matched[0]) {
       const role = matched[0];
       if (reachesOpenTarget(identity, role.node.id, edges, targets, carriesReach)) {
         const conditional = writes.every((item) => item.conditional);
@@ -1204,17 +1199,6 @@ function linkEscalation(
           label: escalationLabel(label, conditional),
         });
       }
-      continue;
-    }
-    if (global) {
-      const conditional = policyWrites.every((item) => item.conditional);
-      for (const resource of escalationTargets(identity, targets, true))
-        addEdge({
-          from: identity.node.id,
-          to: resource.id,
-          kind: conditional ? "conditional" : "escalation",
-          label: escalationLabel(label, conditional),
-        });
       continue;
     }
     if (matched.length > 1) {
@@ -1232,8 +1216,8 @@ function linkEscalation(
       }
       continue;
     }
-    // Self-scoped permission-creating writes (on the caller, one of its groups, or an assumable role)
-    // can grant target access even when the target principal does not yet reach the target.
+    // Permission-creating policy writes (exact or wildcard) onto a usable holder — the caller,
+    // one of its groups, or an assumable role — evaluated against the holder's boundary and denies.
     if (linkSelfPolicyWriteEscalation(identity, identities, targets, edges, addEdge)) continue;
 
     // CreatePolicyVersion and SetDefaultPolicyVersion only take effect on customer-managed
@@ -1361,7 +1345,22 @@ function linkSelfPolicyWriteEscalation(
     });
   }
   const emitted = new Set<string>();
+  const canClearOwnPolicy = (targetArn: string, deleteAction: string): boolean =>
+    actionResources(identity.effective, [deleteAction]).some(
+      (item) => !item.conditional && resourceGranted(item, targetArn),
+    ) && !identity.effective.some((grant) => denyBlocks(grant, deleteAction, targetArn));
   for (const candidate of candidates) {
+    const deleteAction =
+      candidate.actions[0] === "iam:PutUserPolicy"
+        ? "iam:DeleteUserPolicy"
+        : candidate.actions[0] === "iam:PutRolePolicy"
+          ? "iam:DeleteRolePolicy"
+          : "iam:DeleteGroupPolicy";
+    const clearsDenies = canClearOwnPolicy(candidate.targetArn, deleteAction);
+    const holderDenies = clearsDenies
+      ? []
+      : candidate.holder.effective.filter((grant) => grant.effect === "Deny");
+    const elevated = constrain([SYNTHETIC_ADMIN_GRANT, ...holderDenies], candidate.holder.boundary);
     for (const action of candidate.actions) {
       const matchingScope = actionResources(identity.effective, [action]).filter((item) =>
         resourceGranted(item, candidate.targetArn),
@@ -1369,8 +1368,7 @@ function linkSelfPolicyWriteEscalation(
       if (!matchingScope.length) continue;
       if (identity.effective.some((grant) => denyBlocks(grant, action, candidate.targetArn))) continue;
       const actionConditional = matchingScope.every((item) => item.conditional);
-      const holderDenies = candidate.holder.effective.filter((grant) => grant.effect === "Deny");
-      const elevated = constrain([SYNTHETIC_ADMIN_GRANT, ...holderDenies], candidate.holder.boundary);
+      const actionLabel = escalationActionLabel(identity.effective, [action]);
       for (const [target, resource] of targets) {
         if (emitted.has(resource.id)) continue;
         if (isUnconditionalAdmin(identity.effective, target, identity.node.account)) continue;
@@ -1382,7 +1380,7 @@ function linkSelfPolicyWriteEscalation(
           from: identity.node.id,
           to: resource.id,
           kind: conditional ? "conditional" : "escalation",
-          label: escalationLabel(action.split(":")[1] ?? action, conditional),
+          label: escalationLabel(actionLabel, conditional),
         });
       }
     }

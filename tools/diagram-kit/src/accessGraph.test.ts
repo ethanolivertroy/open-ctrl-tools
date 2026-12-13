@@ -1830,13 +1830,10 @@ describe("access graph", () => {
 
   it("requires same-account ownership or verified path before confirming direct access to account-qualified ARNs", () => {
     const auditLambda = `arn:aws:lambda:us-east-1:${AUDIT}:function:reports`;
-    const result = graph(
+    const adminOnly = graph(
       [
         account({
-          users: [
-            user("prod-admin", [inline("all", [statement("*", "*")])]),
-            user("prod-invoker", [inline("invoke", [statement("lambda:InvokeFunction", auditLambda)])]),
-          ],
+          users: [user("prod-admin", [inline("all", [statement("*", "*")])])],
         }),
         account({
           users: [
@@ -1853,7 +1850,15 @@ describe("access graph", () => {
       ],
       [auditLambda],
     );
-    expect(kinds(result.findings)).toEqual(["conditional:prod-invoker", "direct:audit-admin"]);
+    expect(kinds(adminOnly.findings)).toEqual(["direct:audit-admin"]);
+
+    const explicitInvoker = graph(
+      account({
+        users: [user("prod-invoker", [inline("invoke", [statement("lambda:InvokeFunction", auditLambda)])])],
+      }),
+      [auditLambda],
+    );
+    expect(kinds(explicitInvoker.findings)).toEqual(["conditional:prod-invoker"]);
   });
 
   it("only flags boundary removal when a removable boundary restricts target-reaching permissions", () => {
@@ -1966,6 +1971,33 @@ describe("access graph", () => {
       [LEDGER],
     );
     expect(denied.findings).toEqual([]);
+
+    const wildcardBoundaryArn = `arn:aws:iam::${PROD}:policy/PutOnlyBoundary`;
+    const wildcardBounded = graph(
+      account({
+        users: [
+          user("editor", [inline("put", [statement("iam:PutUserPolicy", "*")])], {
+            PermissionsBoundary: { PermissionsBoundaryArn: wildcardBoundaryArn },
+          }),
+        ],
+        policies: [
+          {
+            PolicyName: "PutOnlyBoundary",
+            Arn: wildcardBoundaryArn,
+            DefaultVersionId: "v1",
+            PolicyVersionList: [
+              {
+                VersionId: "v1",
+                IsDefaultVersion: true,
+                Document: { Version: "2012-10-17", Statement: [statement("iam:PutUserPolicy", "*")] },
+              },
+            ],
+          },
+        ],
+      }),
+      [LEDGER],
+    );
+    expect(wildcardBounded.findings).toEqual([]);
   });
 
   it("only flags SetDefaultPolicyVersion when an attached policy has an inactive target-reaching version", () => {
