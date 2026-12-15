@@ -728,20 +728,93 @@ function fitLine(text: string, width: number, weight = 400): string {
   return `${kept}...`;
 }
 
-const LEGEND_COLUMNS: { key: string; title: string; width: number; weight?: number }[] = [
-  { key: "number", title: "#", width: 32, weight: FONT_BOLD },
-  { key: "id", title: "ID", width: 72 },
-  { key: "title", title: "Risk", width: 290 },
-  { key: "owner", title: "Owner", width: 168 },
-  { key: "treatment", title: "Treatment", width: 84 },
-  { key: "controls", title: "Controls", width: 150 },
-  { key: "inherent", title: "Inherent", width: 78 },
-  { key: "residual", title: "Residual", width: 78 },
-  { key: "movement", title: "Movement", width: 118 },
+interface LegendColumn {
+  key: string;
+  title: string;
+  width: number;
+  minWidth: number;
+  maxWidth: number;
+  weight?: number;
+}
+
+const LEGEND_COL_GAP = 10;
+const LEGEND_COL_PAD = 12;
+const LEGEND_BASE_BUDGET = 1150;
+
+const LEGEND_COLUMNS: readonly LegendColumn[] = [
+  { key: "number", title: "#", width: 32, minWidth: 26, maxWidth: 44, weight: FONT_BOLD },
+  { key: "id", title: "ID", width: 72, minWidth: 56, maxWidth: 180 },
+  { key: "title", title: "Risk", width: 290, minWidth: 160, maxWidth: 380 },
+  { key: "owner", title: "Owner", width: 168, minWidth: 96, maxWidth: 220 },
+  { key: "treatment", title: "Treatment", width: 84, minWidth: 68, maxWidth: 110 },
+  { key: "controls", title: "Controls", width: 150, minWidth: 64, maxWidth: 200 },
+  { key: "inherent", title: "Inherent", width: 78, minWidth: 58, maxWidth: 96 },
+  { key: "residual", title: "Residual", width: 78, minWidth: 58, maxWidth: 96 },
+  { key: "movement", title: "Movement", width: 118, minWidth: 72, maxWidth: 140 },
 ];
 
-function legendWidth(): number {
-  return LEGEND_COLUMNS.reduce((sum, column) => sum + column.width, 0) + (LEGEND_COLUMNS.length - 1) * 10;
+function legendWidth(columns: readonly { width: number }[]): number {
+  return columns.reduce((sum, column) => sum + column.width, 0) + (columns.length - 1) * LEGEND_COL_GAP;
+}
+
+function sizeLegendColumns(rows: readonly Record<string, string>[], gridWidth: number): LegendColumn[] {
+  const budget = Math.max(gridWidth, LEGEND_BASE_BUDGET);
+  const gaps = (LEGEND_COLUMNS.length - 1) * LEGEND_COL_GAP;
+  const needed = LEGEND_COLUMNS.map((column) => {
+    const header = measureText(column.title, FONT, FONT_BOLD);
+    const weight = column.weight ?? 400;
+    let widest = header;
+    for (const row of rows) widest = Math.max(widest, measureText(row[column.key] ?? "", FONT, weight));
+    const min = Math.max(column.minWidth, Math.ceil(header) + LEGEND_COL_PAD);
+    return { column, min, want: Math.max(min, Math.ceil(widest) + LEGEND_COL_PAD) };
+  });
+
+  const sized = needed.map(({ column, min, want }) => ({
+    ...column,
+    minWidth: min,
+    width: Math.min(column.maxWidth, want),
+  }));
+
+  // If the grid is wider than the initial capped table, let overflowing columns expand into the spare width.
+  const spare = budget - legendWidth(sized);
+  if (spare > 0) {
+    let left = spare;
+    // Give shorter identifier/metadata columns full room before prose descriptions.
+    const order = ["id", "treatment", "inherent", "residual", "movement", "owner", "controls", "title", "number"];
+    for (const key of order) {
+      if (left <= 0) break;
+      const idx = sized.findIndex((column) => column.key === key);
+      if (idx < 0) continue;
+      const deficit = needed[idx]!.want - sized[idx]!.width;
+      if (deficit <= 0) continue;
+      const grant = Math.min(deficit, left);
+      sized[idx]!.width += grant;
+      left -= grant;
+    }
+  }
+
+  // If still wider than budget, shrink columns proportionally down toward their header-safe minimums.
+  let excess = legendWidth(sized) - budget;
+  if (excess > 0) {
+    const reducible = sized.reduce((sum, column) => sum + Math.max(0, column.width - column.minWidth), 0);
+    if (reducible > 0) {
+      const targetContent = budget - gaps;
+      for (const column of sized) {
+        const slack = Math.max(0, column.width - column.minWidth);
+        const cut = Math.min(slack, Math.ceil((slack / reducible) * excess));
+        column.width -= cut;
+      }
+      excess = sized.reduce((sum, column) => sum + column.width, 0) - targetContent;
+      for (const column of [...sized].sort((a, b) => (b.width - b.minWidth) - (a.width - a.minWidth))) {
+        if (excess <= 0) break;
+        const cut = Math.min(excess, Math.max(0, column.width - column.minWidth));
+        column.width -= cut;
+        excess -= cut;
+      }
+    }
+  }
+
+  return sized;
 }
 
 function legendRow(risk: HeatmapRisk): Record<string, string> {
@@ -758,10 +831,15 @@ function legendRow(risk: HeatmapRisk): Record<string, string> {
   };
 }
 
-function rowHeight(values: Record<string, string>, weightFor: (key: string) => number): number {
+function rowHeight(
+  columns: readonly LegendColumn[],
+  values: Record<string, string>,
+  weightFor: (column: LegendColumn) => number,
+): number {
   let lines = 1;
-  for (const column of LEGEND_COLUMNS) {
-    const fitted = wrapText(fitLine(values[column.key] ?? "", column.width, weightFor(column.key)), FONT, weightFor(column.key), column.width);
+  for (const column of columns) {
+    const weight = weightFor(column);
+    const fitted = wrapText(fitLine(values[column.key] ?? "", column.width, weight), FONT, weight, column.width);
     lines = Math.max(lines, fitted.length);
   }
   return lines * lineHeight(FONT) + 6;
@@ -791,7 +869,9 @@ export function riskHeatmapDiagram(register: RiskRegister): Diagram {
   const unscored = register.risks.filter((risk) => risk.number === null);
   const slugs = slugsFor(register.risks);
   const gridProbe = buildGrid(register, 0, 0, slugs);
-  const tableWidth = legendWidth();
+  const rows = numbered.map((risk) => legendRow(risk));
+  const legendColumns = sizeLegendColumns(rows, gridProbe.width);
+  const tableWidth = legendWidth(legendColumns);
   const width = Math.max(gridProbe.width, tableWidth, 720) + PAD * 2;
   const note = readingNote(register);
   const noteLines = wrapText(note, FONT, 400, width - PAD * 2);
@@ -951,11 +1031,11 @@ export function riskHeatmapDiagram(register: RiskRegister): Diagram {
   y = grid.originY + grid.height + BLOCK_GAP;
   elements.push(textbox("legend-title", PAD, y, "Legend", { fontSize: 14, fontWeight: FONT_BOLD }));
   y += lineHeight(14) + 8;
-  const headerValues = Object.fromEntries(LEGEND_COLUMNS.map((column) => [column.key, column.title]));
+  const headerValues = Object.fromEntries(legendColumns.map((column) => [column.key, column.title]));
   const paintRow = (id: string, values: Record<string, string>, weight: number, color: string): number => {
-    const height = rowHeight(values, () => weight);
+    const height = rowHeight(legendColumns, values, (column) => column.weight ?? weight);
     let x = PAD;
-    for (const column of LEGEND_COLUMNS) {
+    for (const column of legendColumns) {
       const text = fitLine(values[column.key] ?? "", column.width, column.weight ?? weight);
       elements.push(
         textbox(`${id}-${column.key}`, x, y, text, {
@@ -965,13 +1045,13 @@ export function riskHeatmapDiagram(register: RiskRegister): Diagram {
           color,
         }),
       );
-      x += column.width + 10;
+      x += column.width + LEGEND_COL_GAP;
     }
     return height;
   };
   y += paintRow("legend-head", headerValues, FONT_BOLD, MUTED);
-  for (const risk of numbered) {
-    y += paintRow(`legend-${risk.number}`, legendRow(risk), 400, INK);
+  for (let i = 0; i < numbered.length; i++) {
+    y += paintRow(`legend-${numbered[i]!.number}`, rows[i]!, 400, INK);
   }
   if (unscored.length > 0) {
     y += 8;

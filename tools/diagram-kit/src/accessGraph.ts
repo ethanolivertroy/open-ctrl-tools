@@ -1167,11 +1167,15 @@ function linkEscalation(
       } else if (matched.length > 4) {
         for (const resource of escalationTargets(identity, targets, false)) {
           const reaching = reachingIds(edges, resource.id, assumeWalk);
+          const solidReaching = unconditionalReachingIds(edges, resource.id, assumeWalk);
           const hits = matched.filter((entry) => reaching.has(entry.role.node.id));
           if (!hits.length) continue;
           const solidHit = hits.find(
             (entry) =>
-              entry.launch.solid && entry.trustSolid && !passConditional(passRole, entry.role.node.arn!),
+              solidReaching.has(entry.role.node.id) &&
+              entry.launch.solid &&
+              entry.trustSolid &&
+              !passConditional(passRole, entry.role.node.arn!),
           );
           const chosen = solidHit ?? hits[0]!;
           const passLabel = `PassRole + ${chosen.launch.name.split(":")[1] ?? chosen.launch.name}`;
@@ -1225,9 +1229,12 @@ function linkEscalation(
       const identityWalk = carriesReach;
       for (const resource of escalationTargets(identity, targets, false)) {
         const reachingIdsForTarget = reachingIds(edges, resource.id, identityWalk);
+        const solidReachingForTarget = unconditionalReachingIds(edges, resource.id, identityWalk);
         const hits = pivotMatches.filter((match) => reachingIdsForTarget.has(match.item.node.id));
         if (!hits.length) continue;
-        const solidHit = hits.find((match) => !match.conditional);
+        const solidHit = hits.find(
+          (match) => !match.conditional && solidReachingForTarget.has(match.item.node.id),
+        );
         const chosen = solidHit ?? hits[0]!;
         const label = escalationActionLabel(identity.effective, [chosen.action]);
         const conditional = !solidHit;
@@ -1655,6 +1662,24 @@ function reachingIds(edges: GEdge[], targetId: string, walk: (edge: GEdge) => bo
     grew = false;
     for (const edge of edges) {
       if (!walk(edge) || !reaching.has(edge.to) || reaching.has(edge.from)) continue;
+      reaching.add(edge.from);
+      grew = true;
+    }
+  }
+  return reaching;
+}
+
+/** Identities with an unconditional path (`direct` at target, non-conditional hops along `walk`) to one target. */
+function unconditionalReachingIds(edges: GEdge[], targetId: string, walk: (edge: GEdge) => boolean): Set<string> {
+  const reaching = new Set<string>();
+  for (const edge of edges) {
+    if (edge.to === targetId && edge.kind === "direct") reaching.add(edge.from);
+  }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const edge of edges) {
+      if (!walk(edge) || edge.kind === "conditional" || !reaching.has(edge.to) || reaching.has(edge.from)) continue;
       reaching.add(edge.from);
       grew = true;
     }

@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-import * as fontkit from "fontkit";
+import type * as fontkit from "fontkit";
+
+const require = createRequire(import.meta.url);
+let fontkitModule: typeof fontkit | undefined;
+function loadFontkit(): typeof fontkit {
+  return (fontkitModule ??= require("fontkit") as typeof fontkit);
+}
 
 export const FONT_FAMILY = "Inter";
 
@@ -36,7 +43,7 @@ function fontFor(weight: number): fontkit.Font {
   if (!font) {
     const path = `${FONT_DIR}${WEIGHT_FILES[resolved]}`;
     if (!existsSync(path)) throw new Error(`missing bundled font ${path}`);
-    const opened = fontkit.openSync(path);
+    const opened = loadFontkit().openSync(path);
     if (!("layout" in opened))
       throw new Error(`${path} is a font collection, expected a single face`);
     font = opened;

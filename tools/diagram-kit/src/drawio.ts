@@ -9,7 +9,9 @@ import {
   type Diagram,
   type DiagramElement,
   type GroupElement,
+  ROLES,
   type RelationshipElement,
+  type Role,
   SHAPES,
   type ShapeElement,
   type TextSpec,
@@ -249,11 +251,60 @@ interface TextDefaults {
   fontWeight?: number;
 }
 
-/** Splits draw.io rich labels into text blocks, one per `<font>` run, keeping color and size. */
-function htmlToSpecs(value: string, fallback: TextDefaults): TextSpec[] {
+function htmlBlockToText(inner: string): string {
+  return decodeEntities(
+    inner
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  )
+    .replace(/\u00a0/g, " ")
+    .trim();
+}
+
+/** Splits draw.io rich labels into text blocks, one per `<font>` run (or explicit `<div>` block for diagram-kit exports). */
+function htmlToSpecs(
+  value: string,
+  fallback: TextDefaults,
+  options: { preservePlainBreaks?: boolean; explicitBlocks?: boolean } = {},
+): TextSpec[] {
   if (!value.trim()) return [];
+  if (options.explicitBlocks) {
+    const blocks = [...value.matchAll(/<div\b[^>]*>([\s\S]*?)<\/div>/gi)];
+    if (blocks.length > 0) {
+      const specs: TextSpec[] = [];
+      blocks.forEach((match, index) => {
+        const inner = match[1] ?? "";
+        const text = htmlBlockToText(inner);
+        if (!text) return;
+        const fontMatch = /<font\b([^>]*)>/i.exec(inner);
+        const attrs = fontMatch ? attributes(fontMatch[1] ?? "") : {};
+        const size = /font-size:\s*([\d.]+)px/.exec(attrs.style ?? "")?.[1];
+        const bold = /<(?:b|strong)\b/i.test(inner);
+        specs.push({
+          text,
+          ...withDefaults(
+            index === 0
+              ? {
+                  color: colorOf(attrs.color) ?? fallback.color,
+                  fontSize: size ? Number(size) : fallback.fontSize,
+                  fontWeight: bold ? 700 : fallback.fontWeight,
+                }
+              : {
+                  color: colorOf(attrs.color),
+                  fontSize: size ? Number(size) : undefined,
+                  fontWeight: bold ? 700 : undefined,
+                },
+          ),
+        });
+      });
+      if (specs.length > 0) return specs;
+    }
+  }
   if (!/<font\b/i.test(value)) {
-    const text = htmlToText(value);
+    const text =
+      options.preservePlainBreaks && !/<[a-z!/][^>]*>/i.test(value)
+        ? value.replace(/\u00a0/g, " ").trim()
+        : htmlToText(value);
     return text ? [{ text, ...withDefaults(fallback) }] : [];
   }
   const specs: TextSpec[] = [];
@@ -314,6 +365,10 @@ function outlinePatternOf(value: string | undefined): ShapeElement["outlinePatte
     default:
       return undefined;
   }
+}
+
+function roleOf(value: string | undefined): Role | undefined {
+  return value && (ROLES as readonly string[]).includes(value) ? (value as Role) : undefined;
 }
 
 function colorOf(value: string | undefined): string | undefined {
@@ -563,6 +618,12 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
       : [];
   // Eraser exports its stadium-shaped "oval" as a draw.io ellipse.
   const fromEraser = /<diagram\b[^>]*\bid="eraser-export"/.test(document);
+  // Files written by exportDrawio already use Inter sizing, so they do not need draw.io's 0.9 scale;
+  // when the source diagram carried its own fontScale (for example an imported draw.io or Eraser file), keep it.
+  const fromDiagramKit = /<mxfile\b[^>]*\b(?:host|type)="diagram-kit"/.test(document);
+  const exportedFontScale = fromDiagramKit
+    ? positive(/<mxfile\b[^>]*\bdiagramKitFontScale="([^"]+)"/.exec(document)?.[1])
+    : undefined;
   const byId = new Map(cells.map((cell) => [cell.id, cell]));
   const layers = new Set(cells.filter((cell) => !cell.vertex && !cell.edge).map((cell) => cell.id));
   const childCount = new Map<string, number>();
@@ -639,7 +700,12 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const stroke = colorOf(style.strokeColor);
     const fill = colorOf(style.fillColor);
     const borderWidth = positive(style.strokeWidth);
-    const common = { id, ...(containerId ? { containerId } : {}) };
+    const role = roleOf(style.diagramKitRole);
+    const common = {
+      id,
+      ...(containerId ? { containerId } : {}),
+      ...(role ? { role } : {}),
+    };
 
     if (width < 1 || height < 1) {
       // Zero-area cells are anchors that free-standing lines attach to; keep them invisible.
@@ -677,6 +743,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         bgColor: (lane ? colorOf(style.swimlaneFillColor) : fill) ?? "transparent",
         ...(stroke && dashStyle(style) ? { borderStyle: dashStyle(style) } : {}),
         ...(stroke && borderWidth ? { borderWidth } : {}),
+        ...(style.diagramKitIcon ? { icon: style.diagramKitIcon } : {}),
       };
       const titleStyle = style.diagramKitTitleStyle;
       if (titleStyle === "plain" || titleStyle === "tab" || titleStyle === "lane")
@@ -712,14 +779,20 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         ...(style.whiteSpace === "wrap" ? { wrap: true } : {}),
         ...(fontSize ? { fontSize } : {}),
         ...(fontColor ? { color: fontColor } : {}),
+        ...(fill ? { bgColor: fill } : {}),
         ...(fontWeight ? { fontWeight } : {}),
         hAlign: style.align === "center" ? "center" : style.align === "right" ? "right" : "left",
       });
       continue;
     }
 
+    const specOptions = {
+      preservePlainBreaks: fromDiagramKit,
+      explicitBlocks: fromDiagramKit && style.diagramKitBlocks === "1",
+    };
+
     if (style.diagramKitIcon && !style.diagramKitShape) {
-      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight });
+      const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, specOptions);
       const size = positive(style.diagramKitIconSize) ?? Math.min(width, height);
       elements.push({
         tag: "Icon",
@@ -735,7 +808,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     }
 
     const image = style.image ? iconFromImage(style.image) : null;
-    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight });
+    const specs = htmlToSpecs(cell.value, { color: fontColor, fontSize, fontWeight }, specOptions);
     const iconAbove =
       cell.base === "image" ||
       (cell.base === "label" &&
@@ -817,6 +890,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const style = cell.style;
     const color = colorOf(style.strokeColor);
     const lineWidth = positive(style.strokeWidth);
+    const edgeRole = roleOf(style.diagramKitRole);
     const labels = [htmlToText(cell.value), ...(edgeLabels.get(cell.id) ?? [])].filter(Boolean);
     const offset =
       cell.parent && byId.get(cell.parent)?.vertex
@@ -919,6 +993,7 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
     const relationship: RelationshipElement = {
       tag: "Relationship",
       id: ids.get(cell.id) ?? numberedId("edge", edgeIndex),
+      ...(edgeRole ? { role: edgeRole } : {}),
       from,
       to,
       ...(points ? { points: points.map((p): [number, number] => [round(p.x), round(p.y)]) } : {}),
@@ -943,7 +1018,11 @@ export function importDrawio(document: string, options: DrawioImportOptions = {}
         : {}),
     layout: { mode: "fixed" },
     routing: { mode: "preserve" },
-    theme: { fontScale: options.fontScale ?? (fromEraser ? ERASER_FONT_SCALE : 0.9) },
+    theme: {
+      fontScale:
+        options.fontScale ??
+        (fromEraser ? ERASER_FONT_SCALE : (exportedFontScale ?? (fromDiagramKit ? 1 : 0.9))),
+    },
     source: {
       tool: fromEraser ? "eraser (draw.io export)" : "drawio",
       ...(notes.length ? { notes } : {}),

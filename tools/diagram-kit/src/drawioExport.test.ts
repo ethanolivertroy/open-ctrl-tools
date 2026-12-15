@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { checkLayout } from "./check.js";
 import { importDrawio } from "./drawio.js";
 import { exportDrawio, placeForDrawio } from "./drawioExport.js";
 import { layoutDiagram } from "./layout.js";
 import { parseDiagram } from "./schema.js";
+import { STARTER_DIAGRAM } from "./starter.js";
 
 describe("exportDrawio", () => {
   it("round-trips shapes, labels, and arrowheads through draw.io XML", async () => {
@@ -137,5 +139,112 @@ describe("exportDrawio", () => {
         elements: [{ tag: "Shape", id: "a", x: 0, y: 0, width: 80, height: 40, color: "red;fillColor=#000" }],
       }),
     ).toThrow(/color/);
+  });
+
+  it("round-trips the starter diagram cleanly: keeps fontScale 1, group icon, roles, banner fill, and icon subtitles", async () => {
+    const layout = await layoutDiagram(STARTER_DIAGRAM);
+    const xml = exportDrawio(placeForDrawio(STARTER_DIAGRAM, layout), { title: STARTER_DIAGRAM.title });
+    const again = importDrawio(xml);
+    expect(again.theme?.fontScale).toBe(1);
+
+    const byId = new Map(again.elements.map((element) => [element.id, element]));
+    expect(byId.get("classification")).toMatchObject({
+      tag: "Textbox",
+      text: "INTERNAL · DRAFT",
+      bgColor: "#FFF2CC",
+      color: "#5C4400",
+    });
+    expect(byId.get("boundary")).toMatchObject({
+      tag: "Group",
+      role: "trust-boundary",
+      borderStyle: "dashed",
+    });
+    expect(byId.get("vpc")).toMatchObject({
+      tag: "Group",
+      icon: "aws:group-virtual-private-cloud-vpc",
+    });
+    expect(byId.get("monitoring")).toMatchObject({
+      tag: "Icon",
+      role: "external",
+      texts: [{ text: "Datadog" }, { text: "third party" }],
+    });
+    expect(byId.get("customers")).toMatchObject({
+      tag: "Icon",
+      texts: [{ text: "Customers" }, { text: "browser" }],
+    });
+
+    const roundTripLayout = await layoutDiagram(again);
+    expect(checkLayout(again, roundTripLayout)).toEqual([]);
+  });
+
+  it("preserves embedded line breaks and blank lines inside text blocks while keeping multi-block boundaries", async () => {
+    const diagram = parseDiagram({
+      title: "Multiline blocks",
+      elements: [
+        {
+          tag: "Shape",
+          id: "single",
+          x: 0,
+          y: 0,
+          width: 160,
+          height: 80,
+          texts: [{ text: "Resource\nowner", fontSize: 18, fontWeight: 700 }],
+        },
+        {
+          tag: "Icon",
+          id: "blank",
+          icon: "lucide:user",
+          x: 220,
+          y: 0,
+          texts: [{ text: "Line 1\n\nLine 3", fontSize: 18 }],
+        },
+        {
+          tag: "Shape",
+          id: "multi",
+          x: 420,
+          y: 0,
+          width: 180,
+          height: 90,
+          texts: [
+            { text: "Resource\nowner", fontSize: 16, fontWeight: 700, color: "#112233" },
+            { text: "a < b & c\n\n</div>safe", fontSize: 11, color: "#556677" },
+          ],
+        },
+      ],
+    });
+    const xml = exportDrawio(diagram);
+    const again = importDrawio(xml);
+    const byId = new Map(again.elements.map((element) => [element.id, element]));
+
+    expect(byId.get("single")).toMatchObject({
+      tag: "Shape",
+      texts: [{ text: "Resource\nowner", fontSize: 18, fontWeight: 700 }],
+    });
+    expect(byId.get("blank")).toMatchObject({
+      tag: "Icon",
+      texts: [{ text: "Line 1\n\nLine 3", fontSize: 18 }],
+    });
+    expect(byId.get("multi")).toMatchObject({
+      tag: "Shape",
+      texts: [
+        { text: "Resource\nowner", fontSize: 16, fontWeight: 700, color: "#112233" },
+        { text: "a < b & c\n\n</div>safe", fontSize: 11, color: "#556677" },
+      ],
+    });
+  });
+
+  it("preserves a non-1 source fontScale when re-exporting an imported draw.io or Eraser diagram", () => {
+    const externalXml =
+      `<mxfile><diagram id="p1" name="External"><mxGraphModel><root>` +
+      `<mxCell id="0"/><mxCell id="1" parent="0"/>` +
+      `<mxCell id="box" value="External box" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">` +
+      `<mxGeometry x="0" y="0" width="120" height="50" as="geometry"/></mxCell>` +
+      `</root></mxGraphModel></diagram></mxfile>`;
+    const first = importDrawio(externalXml);
+    expect(first.theme?.fontScale).toBe(0.9);
+    const reexported = exportDrawio(first);
+    expect(reexported).toContain('diagramKitFontScale="0.9"');
+    const second = importDrawio(reexported);
+    expect(second.theme?.fontScale).toBe(0.9);
   });
 });

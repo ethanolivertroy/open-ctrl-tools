@@ -124,7 +124,7 @@ export function placeHostedTags(
   const base = placed.filter((element) => !hostedIds.has(element.id));
   const sourceById = new Map(source.map((element) => [element.id, element]));
   const placedById = new Map(base.map((element) => [element.id, element]));
-  const cornerIndex = new Map<string, number>();
+  const cornerOffset = new Map<string, number>();
 
   const tags: Hostable[] = hosted.map((tag) => {
     const hostPlaced = placedById.get(tag.hostId);
@@ -153,10 +153,10 @@ export function placeHostedTags(
       dx = tag.x - sourceBox.x;
       dy = tag.y - sourceBox.y;
     } else {
-      const index = cornerIndex.get(tag.hostId) ?? 0;
-      cornerIndex.set(tag.hostId, index + 1);
-      dx = hostBox.width - size.width + TAG_OVERHANG - index * (size.width + TAG_GAP);
+      const offset = cornerOffset.get(tag.hostId) ?? 0;
+      dx = hostBox.width - size.width + TAG_OVERHANG - offset;
       dy = -TAG_OVERHANG;
+      cornerOffset.set(tag.hostId, offset + size.width + TAG_GAP);
     }
     const containerId = tag.containerId ?? hostPlaced.containerId;
     return {
@@ -170,7 +170,7 @@ export function placeHostedTags(
   for (const tag of tags) {
     if (tag.x === undefined || tag.y === undefined || !tag.containerId) continue;
     const size = tagSize(tag);
-    const box = { x: tag.x, y: tag.y, width: size.width, height: size.height };
+    let box = { x: tag.x, y: tag.y, width: size.width, height: size.height };
     const seen = new Set<string>();
     for (let current: string | undefined = tag.containerId; current && !seen.has(current); ) {
       seen.add(current);
@@ -178,6 +178,15 @@ export function placeHostedTags(
       if (!group || group.tag !== "Group") break;
       const expanded = expandGroup(group, box);
       placedById.set(group.id, expanded);
+      if (
+        expanded !== group &&
+        expanded.x !== undefined &&
+        expanded.y !== undefined &&
+        expanded.width !== undefined &&
+        expanded.height !== undefined
+      ) {
+        box = { x: expanded.x, y: expanded.y, width: expanded.width, height: expanded.height };
+      }
       current = expanded.containerId;
     }
   }

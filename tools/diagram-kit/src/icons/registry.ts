@@ -3,8 +3,6 @@ import { createRequire } from "node:module";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import * as simpleIcons from "simple-icons";
-
 import { extractSvg } from "./svg.js";
 import type { CloudIconSet, CloudProvider, IconProvider, ResolvedIcon } from "./types.js";
 
@@ -163,8 +161,9 @@ function cloud(provider: CloudProvider): CloudIconSet {
 let brandIndex: Map<string, SimpleIcon> | undefined;
 function brands(): Map<string, SimpleIcon> {
   if (!brandIndex) {
+    const simpleIcons = require("simple-icons") as Record<string, unknown>;
     brandIndex = new Map();
-    for (const value of Object.values(simpleIcons) as unknown[]) {
+    for (const value of Object.values(simpleIcons)) {
       if (value && typeof value === "object" && "slug" in value && "path" in value) {
         const icon = value as SimpleIcon;
         brandIndex.set(icon.slug, icon);

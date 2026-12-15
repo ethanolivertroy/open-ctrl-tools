@@ -121,8 +121,12 @@ export function exportDrawio(input: Diagram, options: DrawioExportOptions = {}):
   for (const element of lines) cells.push(lineCell(element, cellIds, byId));
 
   const name = options.title ?? diagram.title ?? "Page-1";
+  const fontScaleAttr =
+    diagram.theme?.fontScale !== undefined
+      ? ` diagramKitFontScale="${num(diagram.theme.fontScale)}"`
+      : "";
   const xml =
-    `<mxfile host="diagram-kit" type="diagram-kit">\n` +
+    `<mxfile host="diagram-kit" type="diagram-kit"${fontScaleAttr}>\n` +
     `  <diagram id="page-1" name="${xmlAttr(name)}">\n` +
     `    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">\n` +
     `      <root>\n${cells.map((cell) => `        ${cell}`).join("\n")}\n      </root>\n` +
@@ -227,8 +231,11 @@ function iconStyle(element: IconElement): string {
     "html=1",
     `diagramKitIcon=${token(element.icon, "icon")}`,
     `diagramKitIconSize=${num(element.size ?? 48)}`,
+    (element.texts?.length ?? 0) > 1 ? "diagramKitBlocks=1" : "",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "strokeColor=none",
     "fillColor=none",
+    textFont(element),
   ]);
 }
 
@@ -238,10 +245,11 @@ function textStyle(element: TextboxElement): string {
     "text",
     "html=1",
     "strokeColor=none",
-    "fillColor=none",
+    element.bgColor ? `fillColor=${colorToken(element.bgColor)}` : "fillColor=none",
     `align=${align}`,
     "verticalAlign=top",
     element.width ? "whiteSpace=wrap" : "whiteSpace=nowrap",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.fontSize ? `fontSize=${num(element.fontSize)}` : "",
     element.fontWeight && element.fontWeight >= 600 ? "fontStyle=1" : "",
     element.color ? `fontColor=${colorToken(element.color)}` : "",
@@ -260,6 +268,8 @@ function groupStyle(element: GroupElement): string {
     lane ? "horizontal=0" : "verticalAlign=top",
     lane ? "startSize=40" : "",
     element.titleStyle ? `diagramKitTitleStyle=${element.titleStyle}` : "",
+    element.icon ? `diagramKitIcon=${token(element.icon, "icon")}` : "",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     lane
       ? `fillColor=${colorToken(element.titleBgColor ?? element.bgColor ?? "#EEEEEE")}`
       : element.color
@@ -287,6 +297,8 @@ function shapeStyle(element: ShapeElement): string {
     `diagramKitShape=${shape}`,
     element.outlinePattern ? `diagramKitOutline=${token(element.outlinePattern, "outline")}` : "",
     element.icon ? `diagramKitIcon=${token(element.icon, "icon")}` : "",
+    (element.texts?.length ?? 0) > 1 ? "diagramKitBlocks=1" : "",
+    element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "strokeColor=none",
     `fillColor=${colorToken(element.bgColor ?? "none")}`,
     ...strokeExtras(element),
@@ -329,6 +341,7 @@ function lineStyle(
     nativeArrow("end", end),
     `diagramKitStartArrow=${arrowToken(start)}`,
     `diagramKitEndArrow=${arrowToken(end)}`,
+    element.tag === "Relationship" && element.role ? `diagramKitRole=${token(element.role, "role")}` : "",
     element.color ? `strokeColor=${colorToken(element.color)}` : "",
     element.lineWidth ? `strokeWidth=${num(element.lineWidth)}` : "",
     dash(element.lineStyle),
@@ -379,7 +392,7 @@ function outlineDash(pattern: ShapeElement["outlinePattern"]): string {
   }
 }
 
-function textFont(element: ShapeElement): string {
+function textFont(element: IconElement | ShapeElement): string {
   const spec = element.texts?.[0];
   return joinStyle([
     spec?.fontSize ? `fontSize=${num(spec.fontSize)}` : "",
@@ -389,14 +402,43 @@ function textFont(element: ShapeElement): string {
   ]);
 }
 
+function htmlEscape(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function formatTextBlock(
+  spec: NonNullable<ShapeElement["texts"]>[number],
+  index: number,
+): string {
+  let inner = htmlEscape(spec.text).replace(/\n/g, "<br>");
+  if (index > 0) {
+    if (spec.fontWeight && spec.fontWeight >= 600) inner = `<b>${inner}</b>`;
+    if (spec.color || spec.fontSize) {
+      const attrs = [
+        spec.color ? `color="${colorToken(spec.color)}"` : "",
+        spec.fontSize ? `style="font-size: ${num(spec.fontSize)}px"` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      inner = `<font ${attrs}>${inner}</font>`;
+    }
+  }
+  return `<div>${inner}</div>`;
+}
+
 function nodeLabel(element: Exclude<DiagramElement, RelationshipElement | DividerElement>): string {
   if (element.tag === "Textbox") return limitText(element.text, element.id);
   if (element.tag === "Group") {
     if (!element.title) return "";
     return limitText(typeof element.title === "string" ? element.title : element.title.text, element.id);
   }
-  if (element.tag === "Icon" || element.tag === "Shape")
-    return limitText((element.texts ?? []).map((spec) => spec.text).join("\n"), element.id);
+  if (element.tag === "Icon" || element.tag === "Shape") {
+    const specs = element.texts ?? [];
+    if (specs.length === 0) return "";
+    if (specs.length === 1) return limitText(specs[0]!.text, element.id);
+    limitText(specs.map((spec) => spec.text).join("\n"), element.id);
+    return specs.map((spec, index) => formatTextBlock(spec, index)).join("");
+  }
   return "";
 }
 
