@@ -3,6 +3,8 @@
 from typing import Dict, List, Any
 import re
 
+from .api_client import conf_true
+
 
 class EncryptionChecker:
     """Handles encryption and data protection compliance checks"""
@@ -72,8 +74,7 @@ class EncryptionChecker:
         settings = config.get('settings', {})
         
         # Check if SSL is enabled
-        ssl_enabled = server_ssl.get('enableSplunkdSSL', 'false').lower()
-        if ssl_enabled != 'true':
+        if not conf_true(server_ssl.get('enableSplunkdSSL')):
             issues.append('SSL/TLS is disabled for Splunk management port')
         
         # Check SSL versions
@@ -122,8 +123,7 @@ class EncryptionChecker:
         issues = []
         
         # Check if SSL is enabled
-        web_ssl_enabled = web_ssl.get('enableSplunkWebSSL', 'false').lower()
-        if web_ssl_enabled != 'true':
+        if not conf_true(web_ssl.get('enableSplunkWebSSL')):
             issues.append('HTTPS is disabled for web interface')
         
         # Check if HTTP is disabled
@@ -132,13 +132,11 @@ class EncryptionChecker:
             issues.append(f'Insecure HTTP is enabled on port {http_port}')
         
         # Check HSTS
-        hsts = web_ssl.get('sendStrictTransportSecurityHeader', 'false').lower()
-        if hsts != 'true':
+        if not conf_true(web_ssl.get('sendStrictTransportSecurityHeader')):
             issues.append('HSTS header not enabled')
         
         # Check secure cookies
-        secure_cookies = web_ssl.get('tools.sessions.secure', 'false').lower()
-        if secure_cookies != 'true':
+        if not conf_true(web_ssl.get('tools.sessions.secure')):
             issues.append('Secure cookie flag not set')
         
         if issues:
@@ -228,7 +226,7 @@ class EncryptionChecker:
                     if volume_config.get('path', '').startswith('$SPLUNK_DB'):
                         # Check server.conf for encryption settings
                         encrypt_config = self.api_client.get_config('server.conf', 'encryption')
-                        if encrypt_config.get('encrypt', 'false').lower() == 'true':
+                        if conf_true(encrypt_config.get('encrypt')):
                             encrypted_indexes.append(index['name'])
                         else:
                             unencrypted_indexes.append(index['name'])
@@ -247,7 +245,7 @@ class EncryptionChecker:
         # Check KV store encryption
         kvstore_config = self.api_client.get_config('server.conf', 'kvstore')
         if kvstore_config:
-            if kvstore_config.get('sslEnable', 'false').lower() != 'true':
+            if not conf_true(kvstore_config.get('sslEnable')):
                 issues.append('KV store encryption not enabled')
         
         # Check secret storage

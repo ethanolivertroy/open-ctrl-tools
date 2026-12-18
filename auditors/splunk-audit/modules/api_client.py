@@ -9,6 +9,11 @@ import os
 import xml.etree.ElementTree as ET
 
 
+def conf_true(value: Any) -> bool:
+    """Read a boolean .conf setting. The REST API returns booleans as "1"/"0"."""
+    return str(value).strip().lower() in ('1', 'true', 'yes')
+
+
 class SplunkAPIClient:
     """Handles all Splunk REST API interactions"""
     
@@ -130,6 +135,11 @@ class SplunkAPIClient:
     
     def get_config(self, conf_file: str, stanza: Optional[str] = None) -> Dict[str, Any]:
         """Get configuration from a .conf file"""
+        # The REST API names configuration files without the extension
+        # (properties/web, not properties/web.conf), so confs['web.conf'] is
+        # always a KeyError.
+        if conf_file.endswith('.conf'):
+            conf_file = conf_file[:-len('.conf')]
         try:
             conf = self.service.confs[conf_file]
             
