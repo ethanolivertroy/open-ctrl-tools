@@ -4,6 +4,8 @@ from typing import Dict, List, Any
 import os
 import re
 
+from .api_client import conf_true
+
 
 class AuditChecker:
     """Handles audit and logging compliance checks"""
@@ -224,7 +226,7 @@ class AuditChecker:
         if outputs_config:
             for stanza, settings in outputs_config.items():
                 if stanza.startswith('tcpout:'):
-                    if not settings.get('useSSL', '').lower() == 'true':
+                    if not conf_true(settings.get('useSSL')):
                         issues.append(f'Log forwarding {stanza} not using SSL/TLS')
         
         # Check audit index replication

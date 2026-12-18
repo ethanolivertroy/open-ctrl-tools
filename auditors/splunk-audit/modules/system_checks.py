@@ -5,6 +5,8 @@ import re
 from datetime import datetime, timedelta
 from packaging import version
 
+from .api_client import conf_true
+
 
 class SystemChecker:
     """Handles system integrity and configuration management compliance checks"""
@@ -179,7 +181,7 @@ class SystemChecker:
         risky_commands = ['script', 'run', 'runshellscript']
         for command in risky_commands:
             command_config = limits_config.get(command, {})
-            if not command_config.get('disabled', 'false').lower() == 'true':
+            if not conf_true(command_config.get('disabled')):
                 issues.append(f'Risky search command enabled: {command}')
         
         # Check for unnecessary inputs
@@ -187,7 +189,7 @@ class SystemChecker:
         
         for stanza, settings in inputs_config.items():
             if stanza.startswith('script://'):
-                if not settings.get('disabled', 'false').lower() == 'true':
+                if not conf_true(settings.get('disabled')):
                     issues.append(f'Scripted input enabled: {stanza}')
         
         if issues:
@@ -318,7 +320,7 @@ class SystemChecker:
         
         for stanza in inputs_config:
             if stanza.startswith('script://'):
-                if not inputs_config[stanza].get('disabled', 'false').lower() == 'true':
+                if not conf_true(inputs_config[stanza].get('disabled')):
                     return False
         return True
     
@@ -329,7 +331,7 @@ class SystemChecker:
         # Check for splunktcp inputs without SSL
         for stanza in inputs_config:
             if stanza.startswith('splunktcp://'):
-                if not inputs_config[stanza].get('encrypted', 'false').lower() == 'true':
+                if not conf_true(inputs_config[stanza].get('encrypted')):
                     return False
         return True
     
@@ -337,8 +339,7 @@ class SystemChecker:
         """Check if development mode is disabled"""
         web_config = self.api_client.get_config('web.conf', 'settings')
         
-        dev_mode = web_config.get('js_debug', 'false').lower()
-        return dev_mode != 'true'
+        return not conf_true(web_config.get('js_debug'))
     
     def _check_debug_logging(self) -> bool:
         """Check if debug logging is disabled"""
@@ -356,7 +357,7 @@ class SystemChecker:
         
         # Check for anonymous user role
         anon_role = auth_config.get('role_anonymous', {})
-        if anon_role and not anon_role.get('disabled', 'false').lower() == 'true':
+        if anon_role and not conf_true(anon_role.get('disabled')):
             return False
         
         return True
