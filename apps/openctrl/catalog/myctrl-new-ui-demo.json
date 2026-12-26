@@ -67,5 +67,8 @@
       "url": "https://myctrl.tools"
     }
   ],
-  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The first step copies fonts and sprites from apps/myctrl, so with a sparse checkout run `git sparse-checkout add apps/myctrl` first. The capture step loads live pages from https://myctrl.tools, and the audio steps need your own soundtrack file."
+  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The first step copies fonts and sprites from apps/myctrl, which the checkout above includes. The capture step loads live pages from https://myctrl.tools, and the audio steps need your own soundtrack file.",
+  "checkoutWith": [
+    "apps/myctrl"
+  ]
 }

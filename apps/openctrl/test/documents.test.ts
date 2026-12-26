@@ -41,6 +41,23 @@ describe('agent documents', () => {
     expect(llmsFullTxt()).toContain('# Package pages');
   });
 
+  it('checkout instructions include what a package reads outside its own directory', () => {
+    // The site builds from every package's README, so a sparse checkout of apps/openctrl alone cannot build.
+    const site = packageMarkdown(getPackage('openctrl')!);
+    expect(site).toContain('git clone --depth 1 https://github.com/ethanolivertroy/open-ctrl-tools.git\ncd open-ctrl-tools/apps/openctrl');
+    expect(site).not.toContain('sparse-checkout');
+
+    // The video demos copy fonts from apps/myctrl.
+    for (const slug of ['cmvp-mirror-demo', 'myctrl-new-ui-demo']) {
+      const pkg = getPackage(slug)!;
+      expect(packageMarkdown(pkg), slug).toContain(`git sparse-checkout set ${pkg.path} apps/myctrl\ncd ${pkg.path}`);
+    }
+
+    // Everything else stays a single-directory sparse checkout.
+    const plain = getPackage('oscal-cli')!;
+    expect(packageMarkdown(plain)).toContain(`git sparse-checkout set ${plain.path}\ncd ${plain.path}`);
+  });
+
   it('package pages carry the quickstart, the caveats, and the README', () => {
     const pkg = getPackage('go-go-okta-inspector')!;
     const page = packageMarkdown(pkg);

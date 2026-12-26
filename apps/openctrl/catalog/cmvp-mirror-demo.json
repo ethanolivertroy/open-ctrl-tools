@@ -71,5 +71,8 @@
       "url": "https://github.com/ethanolivertroy/open-ctrl-tools/blob/main/demos/cmvp-mirror-demo/cmvp-mirror-demo.mp4"
     }
   ],
-  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The soundtrack is not committed: put your own copy at assets/track.mp3, or leave out `--music` to have make_audio.py synthesize a score. The first step copies fonts from apps/myctrl, so with a sparse checkout run `git sparse-checkout add apps/myctrl` first. The second step needs a real nist-cmvp-api run directory."
+  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The soundtrack is not committed: put your own copy at assets/track.mp3, or leave out `--music` to have make_audio.py synthesize a score. The first step copies fonts from apps/myctrl, which the checkout above includes. The second step needs a real nist-cmvp-api run directory.",
+  "checkoutWith": [
+    "apps/myctrl"
+  ]
 }

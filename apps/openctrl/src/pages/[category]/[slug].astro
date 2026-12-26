@@ -4,6 +4,7 @@ import Icon from '../../components/Icon.astro';
 import Base from '../../layouts/Base.astro';
 import {
   checkoutCommands,
+  checkoutNote,
   getPackage,
   jsonPath,
   markdownPath,
@@ -129,7 +130,7 @@ const jsonLd = {
         <ol class="steps">
           <li>
             <div>
-              <p style="margin-bottom:.5rem"><b>Get the code.</b> A sparse checkout fetches only this package from the monorepo.</p>
+              <p style="margin-bottom:.5rem"><b>Get the code.</b> {checkoutNote(pkg)}</p>
               <Code code={checkoutCommands(pkg)} lang="bash" />
             </div>
           </li>

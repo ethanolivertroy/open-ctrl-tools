@@ -47,14 +47,32 @@ export { skillInstallCommand };
 
 // --- Things an agent needs spelled out ---------------------------------------------------------------
 
-/** Sparse checkout of a single package, so nobody clones the whole monorepo to run one script. */
-export function checkoutCommands(pkg: Pick<CatalogPackage, 'path'>): string {
+/** True when the package reads the rest of the repository, so a sparse checkout would break it. */
+export const needsFullCheckout = (pkg: Pick<CatalogPackage, 'checkoutWith'>): boolean => pkg.checkoutWith.includes('*');
+
+/**
+ * Sparse checkout of a single package, so nobody clones the whole monorepo to run one script. Packages
+ * that read sibling directories get those too, and one that reads the whole repository gets a full clone.
+ */
+export function checkoutCommands(pkg: Pick<CatalogPackage, 'path' | 'checkoutWith'>): string {
+  if (needsFullCheckout(pkg)) {
+    return [`git clone --depth 1 ${REPO.url}.git`, `cd ${REPO.name}/${pkg.path}`].join('\n');
+  }
   return [
     `git clone --depth 1 --filter=blob:none --sparse ${REPO.url}.git`,
     `cd ${REPO.name}`,
-    `git sparse-checkout set ${pkg.path}`,
+    `git sparse-checkout set ${[pkg.path, ...pkg.checkoutWith].join(' ')}`,
     `cd ${pkg.path}`,
   ].join('\n');
+}
+
+/** One sentence saying what the checkout fetches, for the line above the commands. */
+export function checkoutNote(pkg: Pick<CatalogPackage, 'checkoutWith'>): string {
+  if (needsFullCheckout(pkg)) return 'This package reads the rest of the repository, so it needs a full clone:';
+  if (pkg.checkoutWith.length) {
+    return `The repository is a monorepo. A sparse checkout fetches only this package and what it needs from ${pkg.checkoutWith.join(', ')}:`;
+  }
+  return 'The repository is a monorepo. A sparse checkout fetches only this package:';
 }
 
 export function packagePrompt(pkg: Pick<CatalogPackage, 'path' | 'slug'>): string {

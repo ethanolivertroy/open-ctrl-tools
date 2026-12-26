@@ -90,6 +90,32 @@ describe('static files', () => {
     expect(preflight.headers.get('Access-Control-Allow-Origin')).toBe('*');
   });
 
+  it('answers the preflight a browser sends before a POST or QUERY search', async () => {
+    for (const path of ['/.well-known/search', '/api/v1/search']) {
+      const preflight = await get(
+        path,
+        { Origin: 'https://example.com', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+        'OPTIONS',
+      );
+      expect(preflight.status, path).toBe(204);
+      expect(preflight.headers.get('Access-Control-Allow-Origin'), path).toBe('*');
+      const allowed = preflight.headers.get('Access-Control-Allow-Methods') ?? '';
+      for (const method of ['GET', 'POST', 'QUERY']) expect(allowed, path).toContain(method);
+      expect(preflight.headers.get('Access-Control-Allow-Headers'), path).toBe('*');
+
+      const posted = await worker.fetch(
+        new Request(`https://openctrl.tools${path}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: 'https://example.com' },
+          body: JSON.stringify({ query: 'okta' }),
+        }),
+        env,
+      );
+      expect(posted.status, path).toBe(200);
+      expect(posted.headers.get('Access-Control-Allow-Origin'), path).toBe('*');
+    }
+  });
+
   it('gives agents a 404 they can read', async () => {
     const markdown = await get('/tools/nope.md');
     expect(markdown.status).toBe(404);

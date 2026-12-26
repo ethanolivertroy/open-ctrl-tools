@@ -89,9 +89,24 @@ async function readQuery(request: Request, url: URL): Promise<string> {
 
 const SEARCH_METHODS = new Set(['GET', 'HEAD', 'POST', 'QUERY']);
 
+const SEARCH_ALLOW = 'GET, HEAD, POST, QUERY, OPTIONS';
+
 async function handleSearch(request: Request, url: URL, format: 'markdown' | 'json'): Promise<Response> {
+  // POST with a JSON body and QUERY are not "simple" requests, so a browser on another origin asks first.
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...CORS,
+        Allow: SEARCH_ALLOW,
+        'Access-Control-Allow-Methods': SEARCH_ALLOW,
+        'Access-Control-Allow-Headers': '*',
+        'Access-Control-Max-Age': '86400',
+      },
+    });
+  }
   if (!SEARCH_METHODS.has(request.method)) {
-    return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD, POST, QUERY', ...CORS } });
+    return new Response('Method not allowed', { status: 405, headers: { Allow: SEARCH_ALLOW, ...CORS } });
   }
   const query = await readQuery(request, url);
   const filters = {

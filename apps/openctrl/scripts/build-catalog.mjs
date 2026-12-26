@@ -85,6 +85,7 @@ const OVERLAY_DEFAULTS = {
   notes: null,
   supersededBy: null,
   companionOf: null,
+  checkoutWith: [],
 };
 
 function readOverlay(slug, category) {
@@ -272,6 +273,7 @@ for (const row of rootRows) {
     notes: overlay.notes,
     supersededBy: overlay.supersededBy,
     companionOf: overlay.companionOf,
+    checkoutWith: overlay.checkoutWith,
     skills: packageSkills,
     readme: readFileSync(readmePath, 'utf8').replace(/\r\n/g, '\n').trim(),
   });
@@ -283,6 +285,11 @@ for (const pkg of packages) {
   slugs.add(pkg.slug);
 }
 for (const pkg of packages) {
+  for (const dir of pkg.checkoutWith) {
+    if (dir !== '*' && (dir === pkg.path || !existsSync(join(REPO_DIR, dir)))) {
+      fail(`catalog/${pkg.slug}.json: checkoutWith "${dir}" is not another directory in the repository.`);
+    }
+  }
   for (const field of ['supersededBy', 'companionOf']) {
     if (pkg[field] && (!slugs.has(pkg[field]) || pkg[field] === pkg.slug)) {
       fail(`catalog/${pkg.slug}.json: ${field} "${pkg[field]}" is not another package.`);

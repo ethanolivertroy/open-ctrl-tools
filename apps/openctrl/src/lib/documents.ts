@@ -3,6 +3,7 @@
 
 import {
   checkoutCommands,
+  checkoutNote,
   getPackage,
   markdownPath,
   packagePrompt,
@@ -179,7 +180,7 @@ export function packageBrief(pkg: CatalogPackage): string {
   out.push(
     '## Get the code',
     '',
-    'The repository is a monorepo. A sparse checkout fetches only this package:',
+    checkoutNote(pkg),
     '',
     fence('bash', checkoutCommands(pkg)),
     '',
@@ -329,6 +330,8 @@ Use this guide to help a person choose the right package, get it onto their mach
 5. **Get only that package.** The repository is public (no GitHub login needed) and a monorepo; with git installed, use a sparse checkout:
 
 ${checkout}
+
+   Use the commands under "Get the code" on the package page when they differ: a few packages read a sibling directory or the whole repository, and their page's checkout includes it.
 
 6. **Run the quickstart** from the package directory, reading each step before you run it. Setup steps are meant in order; steps after the first run are often variants of it (one framework, another output format), not additions. Install lines may be written for a different OS, and tools already on the machine need no reinstall. A step labelled as a test or self-test is usually how to prove an install works before any credentials exist.
 7. **Help them read the result.** Point to the output files, summarize what passed, failed, or could not be determined, and say what a finding means for the framework they care about.

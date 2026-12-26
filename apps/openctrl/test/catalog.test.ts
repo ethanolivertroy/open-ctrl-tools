@@ -51,6 +51,24 @@ describe('catalog', () => {
       expect(step.code.trim().length).toBeGreaterThan(0);
     }
     expect([true, false, null]).toContain(pkg.readOnly);
+    for (const dir of pkg.checkoutWith) {
+      if (dir !== '*') expect(existsSync(join(REPO, dir)), `checkoutWith ${dir}`).toBe(true);
+    }
+  });
+
+  it('gives every package that reaches outside its directory a checkout that includes it', () => {
+    const missing = packages
+      .filter((pkg) => !pkg.checkoutWith.includes('*'))
+      .flatMap((pkg) =>
+        pkg.quickstart
+          .flatMap((step) => [...step.code.matchAll(/(?:^|\s)((?:\.\.\/)+)([\w.-]+\/[\w.-]+)/g)])
+          // Only paths that climb to the repository root name another package directory.
+          .filter((match) => match[1] === '../../')
+          .map((match) => match[2])
+          .filter((dir) => !pkg.checkoutWith.includes(dir))
+          .map((dir) => `${pkg.slug} needs ${dir}`),
+      );
+    expect([...new Set(missing)]).toEqual([]);
   });
 });
 

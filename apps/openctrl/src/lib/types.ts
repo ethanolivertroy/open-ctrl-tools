@@ -42,6 +42,8 @@ export interface CatalogPackage {
   supersededBy: string | null;
   /** Slug of the package this one is an add-on for (a client, plugin, or demo of it). */
   companionOf: string | null;
+  /** Other repository directories this package needs checked out beside it; `*` means the whole repository. */
+  checkoutWith: string[];
   skills: PackageSkillRef[];
   readme: string;
 }

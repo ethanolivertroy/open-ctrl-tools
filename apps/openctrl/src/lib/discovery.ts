@@ -220,6 +220,7 @@ export function openApi() {
       notes: { type: ['string', 'null'], description: 'Caveats to read before running the package.' },
       supersededBy: { type: ['string', 'null'], description: 'Slug of the package that replaces this one, if any.' },
       companionOf: { type: ['string', 'null'], description: 'Slug of the package this one is an add-on for, if any.' },
+      checkoutWith: { type: 'array', items: { type: 'string' }, description: 'Other repository directories the package needs checked out beside it; "*" means the whole repository. Already reflected in `checkout`.' },
       skills: {
         type: 'array',
         items: {
