@@ -1,0 +1,13 @@
+{
+  "name": "Open Control Tools",
+  "shortName": "openctrl",
+  "url": "https://openctrl.tools",
+  "description": "Open-source GRC engineering tools — auditors, CLIs, agent skills, and reference demos — documented so any AI agent can find, install, and run them.",
+  "repo": {
+    "owner": "ethanolivertroy",
+    "name": "open-ctrl-tools",
+    "url": "https://github.com/ethanolivertroy/open-ctrl-tools",
+    "branch": "main"
+  },
+  "license": "MIT"
+}

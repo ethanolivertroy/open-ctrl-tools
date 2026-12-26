@@ -1,0 +1,54 @@
+{
+  "slug": "nist-cybersecurity-skills",
+  "category": "skills",
+  "title": "nist-cybersecurity-skills",
+  "tagline": "Agent skill and Python lookup utility for NIST publications and control families",
+  "useWhen": "Use when an agent needs reference content or lookups for NIST cybersecurity publications such as SP 800-53 Rev 5 control families, SP 800-171 Rev 3, CSF 2.0, SP 800-37 (RMF), SP 800-207, SP 800-63, SP 800-161, or FIPS 140-3.",
+  "frameworks": [
+    "NIST 800-53",
+    "NIST 800-171",
+    "NIST 800-53A",
+    "NIST CSF",
+    "eMASS / RMF",
+    "NIST 800-207",
+    "NIST 800-30",
+    "NIST 800-61",
+    "NIST 800-63",
+    "NIST 800-161",
+    "CMVP / FIPS 140",
+    "FIPS 199",
+    "FIPS 200",
+    "FIPS 201"
+  ],
+  "targets": [],
+  "interfaces": [
+    "agent-skill",
+    "cli"
+  ],
+  "requires": [
+    "Python 3 (for scripts/lookup.py)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [],
+  "outputs": null,
+  "mcp": null,
+  "links": [
+    {
+      "label": "Training dataset",
+      "url": "https://huggingface.co/datasets/ethanolivertroy/nist-cybersecurity-training"
+    },
+    {
+      "label": "Source PDFs dataset",
+      "url": "https://huggingface.co/datasets/ethanolivertroy/nist-publications-raw"
+    }
+  ],
+  "notes": "The README has no install commands: from the package directory, open skills/nist-cybersecurity-skills/SKILL.md, or run `python3 scripts/lookup.py --help` to see the lookup commands. Content under references/ is derived from public-domain NIST publications.",
+  "skillFiles": {
+    "nist-cybersecurity-skills": [
+      "references",
+      "scripts",
+      "assets"
+    ]
+  }
+}

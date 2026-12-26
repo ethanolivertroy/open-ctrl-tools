@@ -8,6 +8,7 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 | --- | --- | --- |
 | [`goog-sec`](./apps/goog-sec) | Astro / Starlight | Community-maintained security guidance for Google Workspace, Google Cloud, and Chrome. |
 | [`myctrl`](./apps/myctrl) | Astro / React / Cloudflare Workers | Open-source security & compliance control reference (`myctrl.tools`), crosswalk visualizer, gap analysis demo, and bring-your-own local standards overlay. |
+| [`openctrl`](./apps/openctrl) | Astro / Cloudflare Workers | Agent-ready catalog site for this repository (`openctrl.tools`) with Markdown twins of every page, a JSON API, a remote MCP server, an Agent Skills index, and WebMCP tools. |
 | [`selfgap`](./apps/selfgap) | Astro / React / Cloudflare Workers | The gap-assessment app behind myctrl's demo: a private-by-default workspace (FedRAMP Rev 5, FedRAMP 20x KSI, CMMC 2.0, DoD SRG) you download and run yourself, with system details, owners, notes, evidence, reports, portable assessments, workspace backup, and a configuration-driven public trust center. |
 | [`trust-center-desktop`](./apps/trust-center-desktop) | Rust / Rune | Native GPU-rendered desktop admin client for `trust-me-bro-center`, connecting over `/api/admin/*` and `/mcp` with headless snapshot testing. |
 | [`trust-me-bro-center`](./apps/trust-me-bro-center) | TypeScript / Cloudflare Workers / Docker / Kubernetes | Self-hosted trust center with admin UI and MCP server; deploys 1-click on Cloudflare Workers (D1/R2) or self-hosted via Docker Compose, Kubernetes Helm (SQLite or HA Postgres/S3), AWS ECS, and GCP Cloud Run. |
@@ -69,10 +70,11 @@ A monorepo of GRC engineering tools, cloud and identity auditors, agent skills, 
 
 ## Cloudflare Workers
 
-This repository intentionally omits a root `package.json` or workspace file so Cloudflare Workers projects (`apps/myctrl`, `apps/selfgap`, `apps/trust-me-bro-center`, and `demos/flue-grc-engineer-demo`) stay self-contained with their own lockfiles and `wrangler.jsonc` configs:
+This repository intentionally omits a root `package.json` or workspace file so Cloudflare Workers projects (`apps/myctrl`, `apps/openctrl`, `apps/selfgap`, `apps/trust-me-bro-center`, and `demos/flue-grc-engineer-demo`) stay self-contained with their own lockfiles and `wrangler.jsonc` configs:
 
 - **Deploy Button:** Point to a standalone Worker tree URL, such as `https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Ftrust-me-bro-center` (use `apps%2Fselfgap` for selfgap).
 - **Cloudflare Workers Builds:** Set **Root directory** to `apps/myctrl`, `apps/selfgap`, or `apps/trust-me-bro-center` (or `demos/flue-grc-engineer-demo`) and **Build watch paths** to that directory (e.g. `apps/myctrl/*`) so changes in other packages do not trigger Worker rebuilds. For `apps/myctrl` and `apps/selfgap`, set **Build command** to `npm run build` and **Deploy command** to `npx wrangler deploy`.
+- **`apps/openctrl` is the exception to per-package watch paths:** its catalog is generated from the root README tables and every package's `README.md` and `SKILL.md`, so set **Root directory** to `apps/openctrl`, **Build command** to `npm run build`, **Deploy command** to `npx wrangler deploy`, and leave **Build watch paths** at `*`.
 
 `apps/myctrl` is built with Astro, React 19, `@ui-sdk/react` (including `@ui-sdk/react/agent` WebMCP tools), Tailwind CSS, Edge SSR control routes, a dependency-free WebGL2 particle sky on `/`, and GRCLanker Chat + Speech-to-Speech Voice (`/api/voice/session`).
 

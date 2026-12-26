@@ -1,0 +1,46 @@
+{
+  "slug": "cmvp-tui",
+  "category": "tools",
+  "title": "cmvp-tui",
+  "tagline": "Terminal UI for searching NIST CMVP validated cryptographic modules",
+  "useWhen": "Use when you want to interactively search NIST CMVP validated cryptographic modules and view a module's details and algorithms from a terminal.",
+  "frameworks": [
+    "CMVP / FIPS 140"
+  ],
+  "targets": [],
+  "interfaces": [
+    "tui"
+  ],
+  "requires": [
+    "Go toolchain to build from source (README badge: Go 1.25.11)",
+    "Network access to the hosted CMVP mirror",
+    "Interactive terminal"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Build",
+      "lang": "bash",
+      "code": "go build -o cmvp ."
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "cmvp"
+    }
+  ],
+  "outputs": "Interactive terminal list of CMVP modules with filter/search and a per-module detail view that can toggle algorithm details.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Releases",
+      "url": "https://github.com/ethanolivertroy/cmvp-tui/releases"
+    },
+    {
+      "label": "CMVP data mirror",
+      "url": "https://ethanolivertroy.github.io/nist-cmvp-api/api"
+    }
+  ],
+  "notes": "Not affiliated with NIST. Interactive TUI, so it needs a terminal. `go build -o cmvp .` leaves the binary in the package directory; the README's bare `cmvp` works only once it is on PATH (else ./cmvp). Data comes from a hosted mirror of CMVP data."
+}

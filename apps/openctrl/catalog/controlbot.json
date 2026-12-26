@@ -1,0 +1,73 @@
+{
+  "slug": "controlbot",
+  "category": "tools",
+  "title": "ControlBot",
+  "tagline": "Terraform PR compliance reviewer mapping Checkov findings to NIST 800-53",
+  "useWhen": "Use when you need to review Terraform pull requests for compliance: run Checkov, map findings to NIST SP 800-53 controls, post inline GitHub PR comments, gate merges on severity, and generate POA&M seeds.",
+  "frameworks": [
+    "NIST 800-53"
+  ],
+  "targets": [
+    "Terraform",
+    "GitHub"
+  ],
+  "interfaces": [
+    "cli",
+    "github-action"
+  ],
+  "requires": [
+    "Node.js with npm (package.json engines: >=20)",
+    "Python with pip",
+    "Checkov",
+    "Cursor API key (optional, for the full agent report and custom checklist checks)"
+  ],
+  "env": [
+    {
+      "name": "CURSOR_API_KEY",
+      "purpose": "Cursor SDK key for the optional agent report and checklist evaluation"
+    },
+    {
+      "name": "CONTROLBOT_ORG_CHECKLIST",
+      "purpose": "Override path to the org checklist YAML"
+    }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm install\npip install checkov"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "npm run scan\nnpm run evidence\nnpm run review -- --scan-only\nnpm run controlbot\nnpm run poam"
+    },
+    {
+      "label": "Agent report",
+      "lang": "bash",
+      "code": "export CURSOR_API_KEY=\"cursor_...\"\nnpm run review"
+    }
+  ],
+  "outputs": "Writes findings.json, evidence-facts.json, report.md, custom-compliance-results.json, review-payload.json, poam-seeds.json and poam-seeds.md; in CI it posts inline PR comments, one sticky summary comment and labels.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Demo repo",
+      "url": "https://github.com/ethanolivertroy/controlbot"
+    },
+    {
+      "label": "Sample PR",
+      "url": "https://github.com/ethanolivertroy/controlbot/pull/1"
+    },
+    {
+      "label": "Checkov",
+      "url": "https://www.checkov.io/"
+    },
+    {
+      "label": "Cursor SDK",
+      "url": "https://cursor.com/docs/sdk"
+    }
+  ],
+  "notes": "Exit 2 = blocking findings, 1 = tooling error. Under --scan-only, checklist rules are marked UNKNOWN and do not block. `npm run post-review` and the Actions workflow write PR comments and labels. fixtures/terraform/main.tf is intentionally weak, for demos."
+}

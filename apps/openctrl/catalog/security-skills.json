@@ -1,0 +1,52 @@
+{
+  "slug": "security-skills",
+  "category": "skills",
+  "title": "hackIDLE Skills",
+  "tagline": "Agent skills for service mesh and IaC security scans with NIST 800-53 mappings",
+  "useWhen": "Use when an agent needs to analyze Istio, Consul, or Linkerd mesh configs, or scan Terraform, Kubernetes, CloudFormation, ARM, or Dockerfiles, for security misconfigurations mapped to NIST 800-53, including FedRAMP reports.",
+  "frameworks": ["NIST 800-53", "FedRAMP"],
+  "targets": [
+    "Service mesh",
+    "Terraform",
+    "Kubernetes",
+    "CloudFormation",
+    "ARM templates",
+    "Docker",
+    "AWS",
+    "Azure",
+    "Google Cloud",
+    "GitHub"
+  ],
+  "interfaces": ["agent-skill", "scripts"],
+  "requires": [
+    "Node.js with npm/npx (add-skill installer, mesh-security dependencies and scripts)",
+    "Agent Skills-compatible agent (Claude Code, Cursor, Codex, OpenCode, Gemini CLI, VS Code, GitHub Copilot)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install skills",
+      "lang": "bash",
+      "code": "# Global (available in all projects)\nnpx add-skill -g hackIDLE/skills"
+    },
+    {
+      "label": "Install dependencies",
+      "lang": "bash",
+      "code": "# Install dependencies (mesh-security only; iac-security-scanner has none)\ncd ~/.claude/skills/mesh-security && npm install"
+    },
+    {
+      "label": "Analyze mesh config",
+      "lang": "bash",
+      "code": "# Analyze a mesh config\nnode ~/.claude/skills/mesh-security/lib/analyzer-wrapper.js ./istio-config.yaml"
+    }
+  ],
+  "outputs": "Findings with severity levels, remediation guidance, and NIST 800-53 / FedRAMP compliance reports.",
+  "mcp": null,
+  "links": [
+    { "label": "hackIDLE", "url": "https://hackidle.com" },
+    { "label": "Agent Skills specification", "url": "https://agentskills.io/specification" },
+    { "label": "mesh-config-analyzer", "url": "https://github.com/ethanolivertroy/mesh-config-analyzer" }
+  ],
+  "notes": "Install commands fetch hackIDLE/skills via add-skill, and the paths shown assume Claude Code's ~/.claude/skills. Only mesh-security needs npm install. The mesh-remediation sub-skill generates and applies fixes. IaC checks are 790 policies derived from Terrascan."
+}

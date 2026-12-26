@@ -1,0 +1,90 @@
+{
+  "slug": "drata-cli",
+  "category": "tools",
+  "title": "Drata CLI",
+  "tagline": "Unofficial CLI for Drata's public API, generated from its OpenAPI specs",
+  "useWhen": "Use when you need to query or change a Drata tenant from a terminal or agent: triage failing controls and monitors, personnel issues, connections and evidence, or call any documented Drata v1/v2 API operation.",
+  "frameworks": [],
+  "targets": [
+    "Drata"
+  ],
+  "interfaces": [
+    "cli",
+    "agent-skill"
+  ],
+  "requires": [
+    "Node.js 20+",
+    "A Drata API key"
+  ],
+  "env": [
+    {
+      "name": "DRATA_API_KEY",
+      "purpose": "Drata API key"
+    },
+    {
+      "name": "DRATA_REGION",
+      "purpose": "API region: us, eu, or apac"
+    },
+    {
+      "name": "DRATA_BASE_URL",
+      "purpose": "Override the region-to-URL mapping completely"
+    },
+    {
+      "name": "DRATA_DEFAULT_VERSION",
+      "purpose": "API version for versionless calls (v2 by default)"
+    },
+    {
+      "name": "DRATA_ENV_FILE",
+      "purpose": "Env file to load before .env.local and .env"
+    },
+    {
+      "name": "DRATA_API_KEY_CMD",
+      "purpose": "Shell command that prints the API key (secret manager)"
+    },
+    {
+      "name": "DRATA_READ_ONLY",
+      "purpose": "Set to 1 to block mutating API requests"
+    }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm link"
+    },
+    {
+      "label": "Configure",
+      "lang": "bash",
+      "code": "export DRATA_API_KEY=drata_xxx\nexport DRATA_REGION=us"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "DRATA_READ_ONLY=1 drata get-company\ndrata summary --json --compact"
+    },
+    {
+      "label": "Discover operations",
+      "lang": "bash",
+      "code": "drata ops v2 --search evidence\ndrata describe v2 get-company --json"
+    },
+    {
+      "label": "Dry run",
+      "lang": "bash",
+      "code": "drata v2 get-control-by-id --workspace-id 12 --control-id 34 --dry-run --json"
+    }
+  ],
+  "outputs": "API responses on stdout, wrapped in a JSON envelope with --json; --output writes the raw response to a file.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Drata API v2 reference",
+      "url": "https://developers.drata.com/openapi/reference/v2/overview/"
+    },
+    {
+      "label": "Drata API v1 reference",
+      "url": "https://developers.drata.com/openapi/reference/v1/overview/"
+    }
+  ],
+  "notes": "Unofficial, not affiliated with Drata. 0.2.x: aliases, flags and the JSON envelope may change before 1.0. Can send mutating requests: use DRATA_READ_ONLY=1 or --read-only for reporting and --dry-run before writes. Keychain auth (`drata auth login`) is macOS-only."
+}

@@ -1,0 +1,67 @@
+{
+  "slug": "wilma",
+  "category": "auditors",
+  "title": "Wilma - AWS Bedrock Security Posture Assessment",
+  "tagline": "Security posture assessment for AWS Bedrock deployments",
+  "useWhen": "Use when you need to assess how securely an AWS account uses AWS Bedrock (agents, guardrails, knowledge bases, fine-tuning, IAM, logging, network) and get a 0-100 posture score with findings mapped to OWASP LLM Top 10, NIST AI RMF, and NIST 800-53.",
+  "frameworks": [
+    "OWASP LLM Top 10",
+    "NIST AI RMF",
+    "NIST 800-53",
+    "AIUC-1",
+    "OWASP Agentic Applications"
+  ],
+  "targets": [
+    "AWS"
+  ],
+  "interfaces": [
+    "cli",
+    "library"
+  ],
+  "requires": [
+    "Python 3.10+",
+    "AWS credentials with read-oriented access to Bedrock and related services (IAM, Lambda, CloudTrail, CloudWatch Logs, EC2, S3, STS)"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "pip install -e \".[dev]\""
+    },
+    {
+      "label": "Explain model",
+      "lang": "bash",
+      "code": "# Explain the scoring, indicators, and framework model\nwilma --explain"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "# Run the default Bedrock posture assessment\nwilma"
+    },
+    {
+      "label": "JSON output",
+      "lang": "bash",
+      "code": "# Save output to a file\nwilma --output json --output-file wilma-assessment.json"
+    },
+    {
+      "label": "Test",
+      "lang": "bash",
+      "code": "pytest tests/"
+    }
+  ],
+  "outputs": "A terminal report with a 0-100 Bedrock Security Posture Score, Assessment Confidence, indicator scorecard, prioritized findings, and a manual evidence checklist, or versioned-schema JSON via --output json; exit codes 0-3 reflect finding severity.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "PyPI package",
+      "url": "https://pypi.org/project/wilma-sec/"
+    },
+    {
+      "label": "OWASP Top 10 for LLM Applications",
+      "url": "https://owasp.org/www-project-top-10-for-large-language-model-applications/"
+    }
+  ],
+  "notes": "Does not certify compliance. Until 2.0.0 is on PyPI, install from source or pin wilma-sec==0.2.2; historical 1.x packages are unrelated legacy code. scripts/demo_setup.py provisions real, deliberately insecure, billable AWS resources; never run it against production."
+}

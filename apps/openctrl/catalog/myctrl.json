@@ -1,0 +1,76 @@
+{
+  "slug": "myctrl",
+  "category": "apps",
+  "title": "myctrl",
+  "tagline": "Local-first compliance framework reference and crosswalk explorer with a gap analysis demo",
+  "useWhen": "Use when you need to browse or search security and compliance framework controls and crosswalks (NIST 800-53, CSF 2.0, 800-171, FedRAMP, CMMC and more), on myctrl.tools or locally, or to load your own licensed framework JSON into the local overlay. For real gap assessments, use selfgap.",
+  "frameworks": [
+    "NIST 800-53",
+    "NIST CSF",
+    "NIST 800-171",
+    "FedRAMP",
+    "FedRAMP 20x",
+    "CMMC",
+    "DoD SRG",
+    "EU AI Act",
+    "GDPR",
+    "NIS2",
+    "OWASP Top 10",
+    "ITSG-33",
+    "UK Cyber Essentials",
+    "BSI C5",
+    "Australia ISM",
+    "Essential Eight",
+    "OCSF",
+    "MITRE ATT&CK",
+    "PCI DSS",
+    "ISO 27001",
+    "SOC 2"
+  ],
+  "targets": [],
+  "interfaces": [
+    "web-app",
+    "mcp-server",
+    "http-api",
+    "agent-skill"
+  ],
+  "requires": [
+    "Node.js >=22.23.4",
+    "npm",
+    "Python 3 for scripts/validate_mappings.py and the parser scripts (optional)",
+    "Cloudflare account and Wrangler for deployment (optional)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm install"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "npm run dev"
+    },
+    {
+      "label": "Add local standards",
+      "lang": "bash",
+      "code": "# 1. Place licensed framework or crosswalk JSONs in gitignored src/data/local/\ncp /path/to/your/iso-27001-2022.json src/data/local/iso-27001-2022.json\n# 2. Validate overlay schema and unique URL slugs\nnpm run validate:local"
+    },
+    {
+      "label": "Verify",
+      "lang": "bash",
+      "code": "npm run typecheck                   # Astro sync + TypeScript check\nnpm test                            # Run Vitest unit & data integrity suite\nnpm run build                       # Build static site, search indexes, and Worker bundle"
+    }
+  ],
+  "outputs": "A local Astro dev site for browsing frameworks, controls, and crosswalks; `npm run build` produces the static site, search indexes, and Worker bundle in dist/.",
+  "mcp": "The hosted site serves a public remote MCP server at https://myctrl.tools/mcp that needs no API key; it can list frameworks, search controls, retrieve a control, and look up its crosswalks.",
+  "links": [
+    {
+      "label": "Live site",
+      "url": "https://myctrl.tools"
+    }
+  ],
+  "notes": "`/assess` is a demo that saves nothing beyond the browser tab; real assessments belong in selfgap. Control text for the 27 external publisher frameworks (PCI DSS, ISO/IEC 27001, SOC 2, CIS Controls v8, HITRUST CSF, etc.) is not redistributed; pages link to the publisher until you add your own licensed JSON to gitignored src/data/local/. The 'Add local standards' step is optional."
+}

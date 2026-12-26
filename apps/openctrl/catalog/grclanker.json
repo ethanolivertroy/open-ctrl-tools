@@ -1,0 +1,164 @@
+{
+  "slug": "grclanker",
+  "category": "tools",
+  "title": "grclanker",
+  "tagline": "GRC engineering assistant with native evidence, assessment and risk tools",
+  "useWhen": "Use when you want an agent-driven GRC workflow (investigate, audit, assess, validate) that gathers evidence from cloud and SaaS platforms and looks up CISA KEV/EPSS, CMVP, FedRAMP, OSCAL, and SCF reference data.",
+  "frameworks": [
+    "FedRAMP",
+    "OSCAL",
+    "CMVP / FIPS 140",
+    "CISA KEV",
+    "EPSS",
+    "SCF"
+  ],
+  "targets": [
+    "AWS",
+    "Azure",
+    "Google Cloud",
+    "Google Workspace",
+    "Okta",
+    "Duo",
+    "GitHub",
+    "Slack",
+    "Splunk",
+    "Cloudflare",
+    "Ansible Automation Platform",
+    "Box",
+    "CrowdStrike Falcon",
+    "Datadog",
+    "Elastic",
+    "KnowBe4",
+    "LaunchDarkly",
+    "MuleSoft Anypoint Platform",
+    "New Relic",
+    "Oracle Cloud Infrastructure",
+    "PagerDuty",
+    "Palo Alto Networks",
+    "Qualys",
+    "Salesforce",
+    "ServiceNow",
+    "Snowflake",
+    "Sumo Logic",
+    "Tenable",
+    "Vanta",
+    "Veracode",
+    "Webex",
+    "Zendesk",
+    "Zoom",
+    "Zscaler"
+  ],
+  "interfaces": [
+    "cli",
+    "mcp-server",
+    "agent-skill"
+  ],
+  "requires": [
+    "Source checkout: git, npm, and Node.js 22.19 or newer",
+    "Release bundles: macOS or Linux (glibc); Windows best effort; no bundle for musl/Alpine",
+    "Ollama with a pulled local model, or a hosted model API key (OpenAI, Anthropic, or Gemini)"
+  ],
+  "env": [
+    {
+      "name": "OPENAI_API_KEY",
+      "purpose": "Hosted OpenAI model key"
+    },
+    {
+      "name": "ANTHROPIC_API_KEY",
+      "purpose": "Hosted Anthropic model key"
+    },
+    {
+      "name": "GEMINI_API_KEY",
+      "purpose": "Hosted Gemini model key"
+    },
+    {
+      "name": "OLLAMA_CONTEXT_LENGTH",
+      "purpose": "Ollama context window; README starts Ollama with 128000"
+    },
+    {
+      "name": "GRCLANKER_HOME",
+      "purpose": "Move the grclanker config and state directory off ~/.grclanker"
+    },
+    {
+      "name": "GRCLANKER_FLUE_MODEL",
+      "purpose": "provider/model specifier for `grclanker flue run`"
+    },
+    {
+      "name": "GRCLANKER_FLUE_SANDBOX",
+      "purpose": "Set to none to turn off Flue's local file and shell sandbox"
+    },
+    {
+      "name": "GRCLANKER_VERSION",
+      "purpose": "Installer override: release version"
+    },
+    {
+      "name": "GRCLANKER_INSTALL_DIR",
+      "purpose": "Installer override: install directory"
+    },
+    {
+      "name": "GRCLANKER_BIN_DIR",
+      "purpose": "Installer override: bin directory"
+    },
+    {
+      "name": "GRCLANKER_RELEASE_BASE_URL",
+      "purpose": "Installer override: release base URL (checksum verified)"
+    },
+    {
+      "name": "GRCLANKER_ASSET_URL",
+      "purpose": "Installer override: custom asset URL (installs without verifying)"
+    },
+    {
+      "name": "GRCLANKER_NODE_VERSION",
+      "purpose": "Node.js version packaged by build:bundle"
+    }
+  ],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Build and link",
+      "lang": "bash",
+      "code": "npm --prefix cli ci\nnpm --prefix cli run build\ncd cli\nnpm link\ncd .."
+    },
+    {
+      "label": "List tools",
+      "lang": "bash",
+      "code": "grclanker tools"
+    },
+    {
+      "label": "Start Ollama",
+      "lang": "bash",
+      "code": "OLLAMA_CONTEXT_LENGTH=128000 ollama serve"
+    },
+    {
+      "label": "Configure model",
+      "lang": "bash",
+      "code": "ollama pull gemma4\ngrclanker setup"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "grclanker \"Is CVE-2021-44228 in the CISA KEV catalog, and what is its EPSS score?\""
+    }
+  ],
+  "outputs": "A terminal agent session that answers prompts and runs the investigate, audit, assess and validate workflows; `grclanker tools` prints the bundled tool list; runtime state is kept under ~/.grclanker/agent.",
+  "mcp": "Includes a local MCP server for Claude Code (cli/adapters/claude-code/) exposing GRC tools plus role and workflow prompts; install and check it with `npm --prefix cli run claude-code:install` and `claude-code:check`, then register it with `claude mcp add` as its guide shows.",
+  "links": [
+    {
+      "label": "Installation guide",
+      "url": "https://grclanker.com/docs/getting-started/installation/"
+    },
+    {
+      "label": "Choose a deployment",
+      "url": "https://grclanker.com/docs/getting-started/deployment/"
+    },
+    {
+      "label": "Tool catalog",
+      "url": "https://grclanker.com/docs/tools/catalog/"
+    },
+    {
+      "label": "Claude Code (MCP) guide",
+      "url": "https://grclanker.com/docs/getting-started/claude-code/"
+    }
+  ],
+  "notes": "Experimental; minor versions can break before 1.0. `@grclanker/cli` is not on npm. Sends about 100k tokens of tool definitions per request, so Ollama needs a large context window. `ollama serve` keeps running; use a second terminal. `grclanker setup` and bare `grclanker` are interactive."
+}

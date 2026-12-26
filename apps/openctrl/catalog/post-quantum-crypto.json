@@ -1,0 +1,71 @@
+{
+  "slug": "post-quantum-crypto",
+  "category": "skills",
+  "title": "Post-Quantum & Applied Cryptography Skill",
+  "tagline": "Agent skill and Node.js scanners for post-quantum crypto audits, CBOMs, and migration",
+  "useWhen": "Use when an agent needs to inventory quantum-vulnerable and weak classical cryptography across code, certificates, SSH keys, IaC, and dependencies, export a CycloneDX CBOM, map findings to NIST 800-53, CSF 2.0, FIPS 140-3, and CNSA 2.0, or carry out post-quantum migrations through pull requests.",
+  "frameworks": [
+    "NIST 800-53",
+    "NIST CSF",
+    "FedRAMP",
+    "CMVP / FIPS 140",
+    "CNSA 2.0"
+  ],
+  "targets": [],
+  "interfaces": [
+    "agent-skill",
+    "scripts"
+  ],
+  "requires": [
+    "Node.js 18+ (no external npm dependencies)",
+    "Agent Skills-compatible agent (to use it as a skill)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Static scan",
+      "lang": "bash",
+      "code": "# 1. Static scan (code, IaC, runtime version pins, dependencies)\nnode skills/post-quantum-crypto/scripts/scan-crypto.cjs examples/sample-target --format markdown"
+    },
+    {
+      "label": "Inspect certificates and SSH keys",
+      "lang": "bash",
+      "code": "# 2. Inspect checked-in X.509 certificates and SSH public keys (private keys safely skipped)\nnode skills/post-quantum-crypto/scripts/check-certs.cjs examples/sample-target --format markdown"
+    },
+    {
+      "label": "Inspect the local runtime",
+      "lang": "bash",
+      "code": "# 3. Inspect local runtime PQC capabilities (Node, OpenSSL 3.5+, OpenSSH, Go, Python, Java, .NET)\nnode skills/post-quantum-crypto/scripts/inspect-crypto-runtime.cjs --format markdown"
+    },
+    {
+      "label": "Validate the example audit artifacts",
+      "lang": "bash",
+      "code": "# 4. Validate the example audit artifacts\nnode skills/post-quantum-crypto/scripts/validate-coverage-ledger.cjs examples/sample-output/coverage-ledger.json\nnode skills/post-quantum-crypto/scripts/validate-findings.cjs examples/sample-output/findings.json \\\n  --ledger examples/sample-output/coverage-ledger.json"
+    },
+    {
+      "label": "Export a CBOM",
+      "lang": "bash",
+      "code": "# 5. Export a deterministic CycloneDX 1.6 or 1.7 CBOM\nnode skills/post-quantum-crypto/scripts/export-cbom.cjs examples/sample-output/findings.json \\\n  --target-name ledger-api-sample --spec-version 1.6"
+    },
+    {
+      "label": "Render reports",
+      "lang": "bash",
+      "code": "# 6. Render deterministic Markdown reports from validated findings\nnode skills/post-quantum-crypto/scripts/render-report.cjs examples/sample-output/findings.json \\\n  --ledger examples/sample-output/coverage-ledger.json \\\n  --metadata examples/sample-output/run-metadata.json"
+    },
+    {
+      "label": "Run the package tests",
+      "lang": "bash",
+      "code": "npm test"
+    }
+  ],
+  "outputs": "Markdown scan reports, validated findings.json and coverage-ledger.json, a deterministic CycloneDX 1.6 or 1.7 CBOM, and rendered Markdown audit reports and migration plans.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Agent Skills",
+      "url": "https://agentskills.io"
+    }
+  ],
+  "notes": "The quickstart runs against the bundled synthetic examples/sample-target and examples/sample-output; point the scanners at your own repository for a real audit. Static regex scanning is a first pass and cannot see algorithms chosen by library defaults, and passing the validators confirms consistency, not cryptographic certification. The audit phase is read-only; remediation goes through pull requests you select, and merges, production key rotations, and live infrastructure changes stay with humans."
+}

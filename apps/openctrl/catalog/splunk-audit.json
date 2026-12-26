@@ -1,0 +1,45 @@
+{
+  "slug": "splunk-audit",
+  "category": "auditors",
+  "title": "Splunk Security Compliance Checker",
+  "tagline": "Splunk configuration audit against FedRAMP and NIST 800-53 baselines",
+  "useWhen": "Use when you need to check a Splunk instance's authentication, audit logging, encryption, and system configuration against FedRAMP Low/Moderate/High or NIST SP 800-53 baselines and get a console, JSON, HTML, or CSV report.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53"
+  ],
+  "targets": [
+    "Splunk"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Python 3.11",
+    "Network access to the Splunk management port (default 8089)",
+    "Splunk user with admin or equivalent capabilities"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "python3.11 -m venv .venv\nsource .venv/bin/activate\npython -m pip install -r requirements.txt"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "# Basic scan (console summary)\npython splunk_compliance.py --host splunk.example.com --port 8089 --username admin"
+    },
+    {
+      "label": "HTML report",
+      "lang": "bash",
+      "code": "# Write HTML report\npython splunk_compliance.py --host splunk.example.com --username admin \\\n    --report-format html --output compliance_report.html"
+    }
+  ],
+  "outputs": "A console summary by default, or a JSON, HTML, or CSV report of findings by Critical/High/Medium/Low severity with remediation instructions; exits 1 on critical findings or a below-threshold score.",
+  "mcp": null,
+  "links": [],
+  "notes": "Requires Python 3.11 for the pinned Splunk SDK dependencies. README examples pass only --username; splunk_compliance.py prompts for the password unless --password is given (not shown in the README). Use --skip-ssl-verify only for local/test certificates."
+}

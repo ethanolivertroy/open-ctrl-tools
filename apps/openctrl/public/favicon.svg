@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .cap { fill: #16170f; } .mark { stroke: #f3f0e8; }
+    @media (prefers-color-scheme: dark) { .cap { fill: #edece1; } .mark { stroke: #0d0f0b; } }
+  </style>
+  <rect class="cap" x="2" y="2" width="28" height="28" rx="7"/>
+  <path class="mark" d="M9 18.5 16 11.5 23 18.5" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,40 @@
+{
+  "slug": "flue-grc-engineer-demo",
+  "category": "demos",
+  "title": "Flue GRC Engineer Demo",
+  "tagline": "Flue demo agent for GRC engineering tasks on Cloudflare Workers",
+  "useWhen": "Use when you want a reference example of a Flue agent (TypeScript handler, Cloudflare container sandbox, Workers AI model) that answers GRC engineering requests over an authenticated HTTP endpoint on Cloudflare Workers.",
+  "frameworks": [],
+  "targets": ["Cloudflare"],
+  "interfaces": ["http-api"],
+  "requires": [
+    "Node.js with npm",
+    "Cloudflare account (Workers, Containers, Workers AI)",
+    "Cloudflare Access application and policy (only for cloudflare-access auth mode)"
+  ],
+  "env": [
+    { "name": "CLOUDFLARE_ACCOUNT_ID", "purpose": "Cloudflare account ID, set in .env" },
+    { "name": "CLOUDFLARE_API_KEY", "purpose": "Cloudflare API credential, set in .env" },
+    { "name": "GRC_AUTH_MODE", "purpose": "Auth mode for /agents routes: token, cloudflare-access, or none" },
+    { "name": "GRC_AGENT_TOKEN", "purpose": "Bearer token callers send in token auth mode" },
+    { "name": "GRC_ACCESS_TEAM_NAME", "purpose": "Cloudflare Access team name" },
+    { "name": "GRC_ACCESS_AUD", "purpose": "Cloudflare Access application AUD tag" },
+    { "name": "GRC_ACCESS_ALLOWED_EMAILS", "purpose": "Optional comma-separated email allowlist" }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    { "label": "Install", "lang": "bash", "code": "npm install\ntouch .env  # Add your own provider settings and an agent authentication token.\n# edit .env and set CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_KEY, and auth settings" },
+    { "label": "Generate token", "lang": "bash", "code": "openssl rand -hex 32" },
+    { "label": "Configure", "lang": "env", "code": "GRC_AUTH_MODE=\"token\"\nGRC_AGENT_TOKEN=\"some-long-random-token\"" },
+    { "label": "Run locally", "lang": "bash", "code": "npm run dev" },
+    { "label": "Call agent", "lang": "bash", "code": "source .env\n\ncurl http://localhost:3583/agents/grc-engineer/test-1 \\\n  -H \"Authorization: Bearer $GRC_AGENT_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"framework\": \"SOC 2\",\n    \"system\": \"a SaaS application running on Cloudflare Workers\",\n    \"request\": \"draft control considerations for access reviews and audit evidence\"\n  }'" }
+  ],
+  "outputs": "A Worker endpoint, POST /agents/grc-engineer/:id, that takes a JSON payload (framework, system, request) and returns the agent's answer as JSON.",
+  "mcp": null,
+  "links": [
+    { "label": "Flue", "url": "https://github.com/withastro/flue" },
+    { "label": "Flue Cloudflare container agents", "url": "https://github.com/withastro/flue/blob/main/docs/deploy-cloudflare.md#container-agents" },
+    { "label": "Cloudflare Containers", "url": "https://developers.cloudflare.com/containers/" }
+  ],
+  "notes": "Flue is experimental. `npm run deploy` publishes the Worker and its container sandbox to your Cloudflare account. Start with `npm run dev` or `npm run deploy` so the auth patch for /agents routes is applied. Use GRC_AUTH_MODE=\"none\" only for local/private experiments; do not commit .env."
+}

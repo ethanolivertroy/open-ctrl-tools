@@ -1,0 +1,53 @@
+{
+  "slug": "duo-audit",
+  "category": "auditors",
+  "title": "Duo Audit",
+  "tagline": "Duo Security audit against FedRAMP 20x KSI-IAM indicators and NIST 800-63B",
+  "useWhen": "Use when you need to assess a Duo Security tenant's Admin API settings against the FedRAMP 20x KSI-IAM indicators, NIST SP 800-63B, and CISA phishing-resistant MFA checks and produce JSON evidence and reports.",
+  "frameworks": [
+    "FedRAMP 20x",
+    "NIST 800-63B",
+    "CISA phishing-resistant MFA"
+  ],
+  "targets": [
+    "Duo"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Python 3.8+ (3.10+ recommended)",
+    "Duo Admin API hostname, integration key, and secret key"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "pip install -r requirements.txt"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "./duo-audit.py --host api-xxxxx.duosecurity.com --ikey YOUR_INTEGRATION_KEY --skey YOUR_SECRET_KEY"
+    }
+  ],
+  "outputs": "Writes fedramp_compliance_report.txt, fedramp_20x_ksi_evidence.json, executive_summary.txt, compliance_checklist.txt, and per-KSI Security Decision Record stubs under security_decision_records/.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "FedRAMP 2026 rules (markdown)",
+      "url": "https://github.com/FedRAMP/2026-markdown"
+    },
+    {
+      "label": "KSI-IAM indicators",
+      "url": "https://github.com/FedRAMP/2026-markdown/blob/main/providers/20x/key-security-indicators/identity-and-access-management.md"
+    },
+    {
+      "label": "Duo Federal Guide",
+      "url": "https://duo.com/docs/duo-federal-guide"
+    }
+  ],
+  "notes": "KSI-IAM-JIT and KSI-IAM-SUS stay unknown when Duo API data alone cannot verify them, and KSI-IAM-SUS never auto-passes. FIPS/Federal status must be verified manually. Reports contain sensitive Duo configuration; restrict access and redact secrets before sharing."
+}

@@ -1,0 +1,38 @@
+{
+  "slug": "nist-cybersecurity-mlx-pipeline",
+  "category": "demos",
+  "title": "NIST Cybersecurity Fine-Tuning Pipeline",
+  "tagline": "Fine-tune Qwen on NIST publications with MLX LoRA and export to Ollama",
+  "useWhen": "Use when you want a reference pipeline that downloads public NIST CSRC publications, builds training JSONL, fine-tunes a Qwen model with MLX LoRA on Apple Silicon, and exports a GGUF model to Ollama.",
+  "frameworks": ["NIST CSRC publications", "CMMC", "HIPAA"],
+  "targets": [],
+  "interfaces": ["scripts"],
+  "requires": [
+    "Apple Silicon Mac (for MLX training)",
+    "Python 3",
+    "make",
+    "ollama and llama.cpp (for local export)",
+    "Disk space for PDFs and datasets",
+    "Network access on first Docling run"
+  ],
+  "env": [
+    { "name": "LLAMA_CPP_DIR", "purpose": "Path to llama.cpp tools when they are outside PATH" },
+    { "name": "BASE_MODEL", "purpose": "Overrides the default base model" },
+    { "name": "MODELFILE_TEMPLATE", "purpose": "Ollama Modelfile template to update when switching model families" }
+  ],
+  "readOnly": null,
+  "quickstart": [
+    { "label": "Sample run", "lang": "bash", "code": "make setup\nmake sample-download SAMPLE_DOCS=2\nmake extract\nmake prepare" },
+    { "label": "Full pipeline", "lang": "bash", "code": "make download\nmake extract\nmake prepare\nmake train\nmake deploy" },
+    { "label": "Evaluate", "lang": "bash", "code": "make eval" }
+  ],
+  "outputs": "Local data/raw PDFs, data/extracted text, and data/training JSONL splits, then a LoRA-tuned model exported as GGUF and loaded into Ollama as hackidle-nist-coder.",
+  "mcp": null,
+  "links": [
+    { "label": "Training dataset (Hugging Face)", "url": "https://huggingface.co/datasets/ethanolivertroy/nist-cybersecurity-training" },
+    { "label": "Ollama model", "url": "https://ollama.com/etgohome/hackidle-nist-coder" },
+    { "label": "v1.1 GGUF model (Hugging Face)", "url": "https://huggingface.co/ethanolivertroy/HackIDLE-NIST-Coder-v1.1-GGUF" },
+    { "label": "Archived source repo", "url": "https://github.com/hackIDLE/nist-cybersecurity-mlx-pipeline" }
+  ],
+  "notes": "MLX training needs an Apple Silicon Mac. Heavy artifacts (PDFs, datasets, embeddings, weights) are not in the repo and are generated locally. Local export needs ollama and llama.cpp. The upstream working tree held 596 NIST PDFs, so the full download is large. QUICKSTART.md has step-by-step detail."
+}

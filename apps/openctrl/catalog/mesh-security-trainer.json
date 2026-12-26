@@ -1,0 +1,51 @@
+{
+  "slug": "mesh-security-trainer",
+  "category": "tools",
+  "title": "Mesh Security Trainer",
+  "tagline": "Browser trainer for spotting Istio, Consul, and Linkerd misconfigurations",
+  "useWhen": "Use when you want to practice finding security misconfigurations in Istio, Consul, or Linkerd configs in a browser, or paste or upload a mesh config to see analyzer findings with NIST references.",
+  "frameworks": [
+    "NIST 800-53",
+    "FedRAMP",
+    "NIST 800-204",
+    "NIST 800-233",
+    "NIST 800-207",
+    "NIST 800-52",
+    "NIST 800-57"
+  ],
+  "targets": [
+    "Service mesh",
+    "Istio",
+    "Consul",
+    "Linkerd"
+  ],
+  "interfaces": [
+    "web-app"
+  ],
+  "requires": [
+    "Node.js 18+"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm ci"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "npm start\n# Analyze mode:   http://localhost:3000\n# Practice mode:  http://localhost:3000/practice.html"
+    },
+    {
+      "label": "Test",
+      "lang": "bash",
+      "code": "npm test          # run test suite"
+    }
+  ],
+  "outputs": "Local web UI at http://localhost:3000 (Analyze mode) and /practice.html (Practice mode) showing findings with explanations, exploit notes, before/after diffs and NIST control references.",
+  "mcp": null,
+  "links": [],
+  "notes": "Educational tool only; passing all checks here does not substitute for a full security assessment of a production service mesh. `npm start` runs a server that keeps running until stopped."
+}

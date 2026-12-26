@@ -1,0 +1,27 @@
+{
+  "slug": "pcidss-mcp-training",
+  "category": "demos",
+  "title": "PCI-DSS MCP Training",
+  "tagline": "Hands-on notebook for building MCP servers over compliance requirements",
+  "useWhen": "Use when you want a hands-on tutorial notebook on building an MCP server for compliance documentation, using the PCI DSS Prioritized Approach Tool workbook as the worked example.",
+  "frameworks": ["PCI DSS"],
+  "targets": [],
+  "interfaces": ["notebook"],
+  "requires": [
+    "Google Colab, or local Jupyter with openpyxl",
+    "An authorized copy of the PCI-DSS Prioritized Approach Tool workbook"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    { "label": "Install", "lang": "bash", "code": "pip install jupyter openpyxl" },
+    { "label": "Run", "lang": "bash", "code": "jupyter notebook build-mcp-server.ipynb" }
+  ],
+  "outputs": "Notebook output; per the notebook (not the README) it saves parsed requirements to requirements.json and writes a FastMCP compliance_server.py.",
+  "mcp": "Ships compliance_server.py, a Python FastMCP server (get_requirement, search_requirements, list_requirements) produced by the notebook; it needs the notebook's requirements.json, and the README gives no start or client-connection command.",
+  "links": [
+    { "label": "PCI-DSS Prioritized Approach Tool", "url": "https://docs-prv.pcisecuritystandards.org/PCI%20DSS/Supporting%20Document/Prioritized-Approach-Tool-For-PCI-DSS-v4_0_1.xlsx" },
+    { "label": "Google Colab extension for VS Code", "url": "https://marketplace.visualstudio.com/items?itemName=Google.colab" }
+  ],
+  "notes": "Training notebook, not a production tool. No PCI DSS data is bundled; supply an authorized copy of the Prioritized Approach Tool workbook when prompted. Colab is the recommended runtime. The README mentions TypeScript and Zod, but the notebook and shipped server use Python FastMCP."
+}

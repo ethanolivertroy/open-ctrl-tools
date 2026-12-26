@@ -1,0 +1,72 @@
+{
+  "slug": "go-go-okta-inspector",
+  "category": "auditors",
+  "title": "Go Go Okta Inspector",
+  "tagline": "Okta configuration and compliance auditor in a single Go binary with TUI and MCP",
+  "useWhen": "Use when you need to audit an Okta tenant's configuration against FedRAMP (NIST 800-53), DISA STIG, IRAP, ISMAP, SOC 2, or PCI DSS from a single Go binary, an interactive TUI, or an MCP server.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53",
+    "DISA STIG",
+    "IRAP",
+    "ISMAP",
+    "SOC 2",
+    "PCI DSS",
+    "Essential Eight"
+  ],
+  "targets": [
+    "Okta"
+  ],
+  "interfaces": [
+    "cli",
+    "tui",
+    "mcp-server"
+  ],
+  "requires": [
+    "Go 1.24.2 or later",
+    "make",
+    "Okta read-only API token, or a Read-Only Administrator, Compliance Administrator, or Report Administrator role"
+  ],
+  "env": [
+    {
+      "name": "OKTA_API_TOKEN",
+      "purpose": "Okta API token"
+    }
+  ],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Build",
+      "lang": "sh",
+      "code": "make build"
+    },
+    {
+      "label": "Run audit",
+      "lang": "bash",
+      "code": "# Run an audit\ngo-go-okta-inspector audit -d your-org.okta.com -t YOUR_API_TOKEN"
+    },
+    {
+      "label": "Launch TUI",
+      "lang": "bash",
+      "code": "# Launch interactive TUI\ngo-go-okta-inspector interactive -d your-org.okta.com -t YOUR_API_TOKEN"
+    },
+    {
+      "label": "Run MCP server",
+      "lang": "bash",
+      "code": "# Start MCP server\ngo-go-okta-inspector serve-mcp"
+    }
+  ],
+  "outputs": "An audit_results/ directory with raw API responses (core_data/), processed findings (analysis/), framework-specific compliance reports including executive_summary.md and unified_compliance_matrix.md, and QUICK_REFERENCE.md.",
+  "mcp": "The serve-mcp command starts a Model Context Protocol server over stdio (go-go-okta-inspector serve-mcp); the README does not list the tools it exposes.",
+  "links": [
+    {
+      "label": "okta-inspector (Python/Bash original)",
+      "url": "https://github.com/ethanolivertroy/okta-inspector"
+    },
+    {
+      "label": "Okta Developer API",
+      "url": "https://developer.okta.com/"
+    }
+  ],
+  "notes": "make build leaves the binary in the package directory, but README commands assume go-go-okta-inspector is on PATH (run ./go-go-okta-inspector or use the README's go install line). README's `report -s snapshot.json -f markdown` does not match the code: report takes -i."
+}

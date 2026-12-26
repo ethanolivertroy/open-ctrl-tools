@@ -1,0 +1,108 @@
+{
+  "slug": "github-security-audit",
+  "category": "auditors",
+  "title": "GitHub Multi-Framework Compliance Audit",
+  "tagline": "GitHub org and repo security settings audit across seven compliance frameworks",
+  "useWhen": "Use when you need to audit a GitHub organization's org, repository, CI/CD, and supply-chain security settings against FedRAMP, NIST 800-53/800-161, SOC 2, HIPAA, ISO 27001, or PCI DSS and collect API evidence with a risk score.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53",
+    "NIST 800-161",
+    "SOC 2",
+    "HIPAA",
+    "ISO 27001",
+    "PCI DSS"
+  ],
+  "targets": [
+    "GitHub"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "bash",
+    "jq and curl",
+    "GNU parallel (optional)",
+    "gh CLI session (gh auth login) or a GITHUB_TOKEN with repo, read:org, admin:org_hook, security_events scopes",
+    "Admin (or equivalent) access to the GitHub organization"
+  ],
+  "env": [
+    {
+      "name": "GITHUB_TOKEN",
+      "purpose": "Token to authenticate with (defaults to gh auth token)"
+    },
+    {
+      "name": "GITHUB_API_URL",
+      "purpose": "API base URL; point at GitHub Enterprise Server"
+    },
+    {
+      "name": "MAX_PARALLEL_JOBS",
+      "purpose": "Concurrent repository scans (default 10)"
+    },
+    {
+      "name": "MAX_WORKFLOWS_PER_REPO",
+      "purpose": "Cap on workflow file downloads per repository (default 25)"
+    },
+    {
+      "name": "INCLUDE_ARCHIVED",
+      "purpose": "Set true to score archived repositories too"
+    },
+    {
+      "name": "OUTPUT_DIR",
+      "purpose": "Where to write evidence (default timestamped directory)"
+    },
+    {
+      "name": "AUDIT_RUNNER",
+      "purpose": "Force parallel or xargs as the job runner"
+    },
+    {
+      "name": "AUDIT_NOW_EPOCH",
+      "purpose": "Pin the clock so a run can be re-scored identically later"
+    }
+  ],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install dependencies (macOS line shown)",
+      "lang": "bash",
+      "code": "# Dependencies: jq and curl are required, GNU parallel is optional\nbrew install gh jq parallel   # macOS\n# sudo apt install gh jq parallel   # Debian/Ubuntu"
+    },
+    {
+      "label": "Self-test without credentials",
+      "lang": "bash",
+      "code": "bash tests/run_tests.sh"
+    },
+    {
+      "label": "Authenticate",
+      "lang": "bash",
+      "code": "gh auth login"
+    },
+    {
+      "label": "Run all frameworks",
+      "lang": "bash",
+      "code": "chmod +x github_compliance_audit.sh\n# All frameworks (default)\n./github_compliance_audit.sh your-org-name"
+    },
+    {
+      "label": "Or run one framework",
+      "lang": "bash",
+      "code": "# One framework\n./github_compliance_audit.sh your-org-name soc2"
+    }
+  ],
+  "outputs": "A timestamped github_compliance_audit_<framework>_<timestamp>/ directory containing summary.json, a Markdown compliance report, evidence_manifest.txt with SHA-256 hashes, and raw per-repository API evidence.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Standalone script",
+      "url": "https://raw.githubusercontent.com/ethanolivertroy/open-ctrl-tools/main/auditors/github-security-audit/github_compliance_audit.sh"
+    },
+    {
+      "label": "GitHub org security settings docs",
+      "url": "https://docs.github.com/en/organizations/keeping-your-organization-secure/managing-security-settings-for-your-organization"
+    },
+    {
+      "label": "NIST SP 800-161r1-upd1",
+      "url": "https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-161r1-upd1.pdf"
+    }
+  ],
+  "notes": "Controls the token cannot see are reported as '?', not pass or fail; a non-admin token cannot read repository security_and_analysis, and the org audit log needs GitHub Enterprise Cloud. Exit code 2 means a Low compliance level. Not affiliated with GitHub; not a formal compliance determination."
+}

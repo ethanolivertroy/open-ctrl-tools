@@ -1,0 +1,62 @@
+{
+  "slug": "openctrl",
+  "category": "apps",
+  "title": "openctrl.tools",
+  "tagline": "Agent-ready catalog site for Open Control Tools",
+  "useWhen": "Use when you want to browse or query the Open Control Tools catalog itself — from a browser, an agent that reads URLs, an MCP client, or plain HTTP — or when you are changing how the catalog site is built and deployed.",
+  "frameworks": [],
+  "targets": [
+    "Cloudflare"
+  ],
+  "interfaces": [
+    "web-app",
+    "http-api",
+    "mcp-server",
+    "agent-skill"
+  ],
+  "requires": [
+    "Node.js 22.23.4 or newer",
+    "A full checkout of the monorepo (the catalog is built from the sibling packages)",
+    "A Cloudflare account to deploy"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm install"
+    },
+    {
+      "label": "Test",
+      "lang": "bash",
+      "code": "npm test"
+    },
+    {
+      "label": "Build",
+      "lang": "bash",
+      "code": "npm run build"
+    },
+    {
+      "label": "Preview",
+      "lang": "bash",
+      "code": "npm run preview"
+    }
+  ],
+  "outputs": "A static site in dist/ (HTML pages plus Markdown, JSON, and llms.txt twins) served by a Cloudflare Worker that adds Markdown content negotiation, search, and the MCP endpoint.",
+  "mcp": "The deployed Worker serves a stateless, read-only remote MCP server over Streamable HTTP at https://openctrl.tools/mcp with search_catalog, list_catalog, get_package, and get_started tools; no authentication.",
+  "links": [
+    {
+      "label": "Live site",
+      "url": "https://openctrl.tools"
+    },
+    {
+      "label": "Agent guide",
+      "url": "https://openctrl.tools/start.md"
+    }
+  ],
+  "notes": "Everything the site says about other packages is generated from their READMEs and catalog/<slug>.json at build time; edit those, not the generated output.",
+  "checkoutWith": [
+    "*"
+  ]
+}
