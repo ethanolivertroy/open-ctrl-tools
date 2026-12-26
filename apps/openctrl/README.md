@@ -75,8 +75,9 @@ npm run preview
 npm run deploy
 ```
 
-The first deploy publishes to a `workers.dev` URL. To serve `openctrl.tools`, add the domain to the Cloudflare account,
-then uncomment `routes` in [`wrangler.jsonc`](./wrangler.jsonc) and deploy again.
+The Worker serves `openctrl.tools` and `www.openctrl.tools` as custom domains, set under `routes` in
+[`wrangler.jsonc`](./wrangler.jsonc). `www` redirects to the apex. The zone has to be on the Cloudflare account that
+deploys. The Worker also stays on its `workers.dev` URL, which behaves as a preview host.
 
 On any host other than `openctrl.tools` — `npm run preview`, the `workers.dev` URL, a branch deploy — the Worker rewrites
 the site's own links to the host being served and adds `X-Robots-Tag: noindex`, so a preview can be tested end to end
