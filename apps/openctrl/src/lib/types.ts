@@ -14,6 +14,8 @@ export interface PackageSkillRef {
   type: 'skill-md' | 'archive';
   /** Site-relative URL of the published artifact. */
   url: string;
+  /** Package-root directories the published archive carries besides the skill's own folder. */
+  bundles: string[];
 }
 
 export interface CatalogPackage {

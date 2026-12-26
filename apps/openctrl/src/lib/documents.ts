@@ -148,6 +148,12 @@ function factsList(pkg: CatalogPackage): string {
  * Everything about a package short of its README: the part written for an agent deciding whether
  * and how to run it.
  */
+/** Why the archive beats the installer for a skill whose supporting files sit at the package root. */
+export function bundleNote(skill: Pick<CatalogPackage['skills'][number], 'bundles'>): string {
+  const dirs = list(skill.bundles.map((dir) => `\`${dir}/\``));
+  return `That command copies only the skill's own folder, and this skill also reads ${dirs} from the package root. The archive below includes them, so use it instead.`;
+}
+
 export function packageBrief(pkg: CatalogPackage): string {
   const out: string[] = [`# ${pkg.title}`, '', `> ${pkg.tagline}`, ''];
   if (pkg.useWhen) out.push(pkg.useWhen, '');
@@ -214,6 +220,7 @@ export function packageBrief(pkg: CatalogPackage): string {
         '',
         fence('bash', skillInstallCommand(skill)),
         '',
+        ...(skill.bundles.length ? [bundleNote(skill), ''] : []),
         `Or fetch it directly: ${SITE_URL}${skill.url}${full ? ` (${full.type === 'archive' ? 'tar.gz archive' : 'SKILL.md'}, ${full.digest})` : ''}`,
         '',
       );

@@ -86,6 +86,7 @@ const OVERLAY_DEFAULTS = {
   supersededBy: null,
   companionOf: null,
   checkoutWith: [],
+  skillFiles: {},
 };
 
 function readOverlay(slug, category) {
@@ -166,15 +167,15 @@ function findSkillDirs(dir, depth = 0) {
 }
 
 /** Minimal deterministic ustar writer: regular files only, fixed mtime/owner, no wrapper directory. */
-function tarGz(dir, files) {
+function tarGz(entries) {
   const blocks = [];
-  for (const name of files) {
-    const content = readFileSync(join(dir, name));
+  for (const { name, source } of entries) {
+    const content = readFileSync(source);
     const header = Buffer.alloc(512);
     const nameBytes = Buffer.from(name, 'utf8');
     if (nameBytes.length > 100) fail(`skill file path too long for tar header: ${name}`);
     nameBytes.copy(header, 0);
-    const executable = (statSync(join(dir, name)).mode & 0o111) !== 0;
+    const executable = (statSync(source).mode & 0o111) !== 0;
     header.write(executable ? '0000755\0' : '0000644\0', 100, 'ascii');
     header.write('0000000\0', 108, 'ascii'); // uid
     header.write('0000000\0', 116, 'ascii'); // gid
@@ -201,7 +202,11 @@ mkdirSync(SKILLS_OUT_DIR, { recursive: true });
 const skills = [];
 const skillNames = new Set();
 
-function addSkill(skillDir, packageSlug) {
+/**
+ * `extraDirs` are package-root directories the skill reads but does not contain (references, scripts).
+ * They go into the archive beside SKILL.md, at the same relative paths the skill uses for them.
+ */
+function addSkill(skillDir, packageSlug, packageDir, extraDirs = []) {
   const skillFile = join(skillDir, 'SKILL.md');
   const frontmatter = parseFrontmatter(readFileSync(skillFile, 'utf8'));
   const name = frontmatter.name;
@@ -210,7 +215,20 @@ function addSkill(skillDir, packageSlug) {
   if (skillNames.has(name)) return null; // e.g. a skill mirrored into an agent-specific folder
   skillNames.add(name);
 
-  const files = listFiles(skillDir);
+  const entries = listFiles(skillDir).map((file) => ({ name: file, source: join(skillDir, file) }));
+  for (const extra of extraDirs) {
+    const base = join(packageDir, extra);
+    if (!/^[\w.-]+$/.test(extra) || !existsSync(base) || !statSync(base).isDirectory()) {
+      fail(`catalog/${packageSlug}.json: skillFiles for "${name}" lists "${extra}", which is not a directory at the package root.`);
+    }
+    for (const file of listFiles(base)) {
+      const entryName = `${extra}/${file}`;
+      if (entries.some((entry) => entry.name === entryName)) fail(`${skillFile}: "${entryName}" exists in both the skill and the package root.`);
+      entries.push({ name: entryName, source: join(base, file) });
+    }
+  }
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const files = entries.map((entry) => entry.name);
   const single = files.length === 1;
   let artifact;
   let artifactPath;
@@ -219,7 +237,7 @@ function addSkill(skillDir, packageSlug) {
     artifactPath = `${name}/SKILL.md`;
     mkdirSync(join(SKILLS_OUT_DIR, name), { recursive: true });
   } else {
-    artifact = tarGz(skillDir, files);
+    artifact = tarGz(entries);
     artifactPath = `${name}.tar.gz`;
   }
   writeFileSync(join(SKILLS_OUT_DIR, artifactPath), artifact);
@@ -233,6 +251,7 @@ function addSkill(skillDir, packageSlug) {
     url: `/.well-known/agent-skills/${artifactPath}`,
     digest: sha256(artifact),
     files,
+    bundles: [...extraDirs],
   };
   skills.push(skill);
   return skill;
@@ -247,9 +266,17 @@ for (const row of rootRows) {
   if (!existsSync(readmePath)) fail(`root README lists ${row.category}/${row.slug} but it has no README.md.`);
   const overlay = readOverlay(row.slug, row.category);
   const packageSkills = findSkillDirs(dir)
-    .map((skillDir) => addSkill(skillDir, row.slug))
+    .map((skillDir) => {
+      const skillName = parseFrontmatter(readFileSync(join(skillDir, 'SKILL.md'), 'utf8')).name;
+      return addSkill(skillDir, row.slug, dir, overlay.skillFiles[skillName] ?? []);
+    })
     .filter(Boolean)
-    .map(({ name, description, path, type, url }) => ({ name, description, path, type, url }));
+    .map(({ name, description, path, type, url, bundles }) => ({ name, description, path, type, url, bundles }));
+  for (const skillName of Object.keys(overlay.skillFiles)) {
+    if (!packageSkills.some((skill) => skill.name === skillName)) {
+      fail(`catalog/${row.slug}.json: skillFiles names "${skillName}", which is not a skill in ${row.category}/${row.slug}.`);
+    }
+  }
 
   packages.push({
     slug: row.slug,

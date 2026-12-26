@@ -21,8 +21,13 @@
     "FIPS 201"
   ],
   "targets": [],
-  "interfaces": ["agent-skill", "cli"],
-  "requires": ["Python 3 (for scripts/lookup.py)"],
+  "interfaces": [
+    "agent-skill",
+    "cli"
+  ],
+  "requires": [
+    "Python 3 (for scripts/lookup.py)"
+  ],
   "env": [],
   "readOnly": null,
   "quickstart": [],
@@ -38,5 +43,12 @@
       "url": "https://huggingface.co/datasets/ethanolivertroy/nist-publications-raw"
     }
   ],
-  "notes": "The README has no install commands: from the package directory, open skills/nist-cybersecurity-skills/SKILL.md, or run `python3 scripts/lookup.py --help` to see the lookup commands. Content under references/ is derived from public-domain NIST publications."
+  "notes": "The README has no install commands: from the package directory, open skills/nist-cybersecurity-skills/SKILL.md, or run `python3 scripts/lookup.py --help` to see the lookup commands. Content under references/ is derived from public-domain NIST publications.",
+  "skillFiles": {
+    "nist-cybersecurity-skills": [
+      "references",
+      "scripts",
+      "assets"
+    ]
+  }
 }

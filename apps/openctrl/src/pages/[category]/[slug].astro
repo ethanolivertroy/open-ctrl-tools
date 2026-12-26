@@ -183,6 +183,13 @@ const jsonLd = {
                 <div>
                   <p style="margin-bottom:.5rem"><b class="mono">{skill.name}</b> — {skill.description}</p>
                   <Code code={skillInstallCommand(skill)} lang="bash" />
+                  {skill.bundles.length > 0 && (
+                    <p style="margin-top:.5rem">
+                      That command copies only the skill's own folder. This skill also reads{' '}
+                      <span class="mono">{skill.bundles.map((dir) => `${dir}/`).join(', ')}</span> from the package root, so use{' '}
+                      <a href={skill.url}>the published archive</a>, which includes them.
+                    </p>
+                  )}
                 </div>
               ))}
             </div>

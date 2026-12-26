@@ -171,10 +171,18 @@ async function localize(response: Response, origin: string, pathname: string): P
   return new Response((await response.text()).replaceAll(SITE_URL, origin), { status: response.status, statusText: response.statusText, headers });
 }
 
+const isMcpPath = (pathname: string): boolean => pathname === '/mcp' || pathname === '/mcp/';
+
+/** The inverse of `localize`, for a request body that quotes links this host handed out. */
+async function canonicalize(request: Request, origin: string): Promise<Request> {
+  const body = (await request.text()).replaceAll(origin, SITE_URL);
+  return new Request(request.url, { method: request.method, headers: request.headers, body });
+}
+
 async function route(request: Request, env: Env, url: URL): Promise<Response> {
   const { pathname } = url;
 
-  if (pathname === '/mcp' || pathname === '/mcp/') return handleMcp(request);
+  if (isMcpPath(pathname)) return handleMcp(request);
   if (pathname === '/.well-known/search') return handleSearch(request, url, 'markdown');
   if (pathname === '/api/v1/search') return handleSearch(request, url, 'json');
 
@@ -235,7 +243,10 @@ export default {
       url.host = CANONICAL_HOST;
       return Response.redirect(url.toString(), 301);
     }
-    const response = await route(request, env, url);
-    return url.host === CANONICAL_HOST ? response : localize(response, url.origin, url.pathname);
+    if (url.host === CANONICAL_HOST) return route(request, env, url);
+    // A preview host shows its own origin in every link, including the URIs of MCP resources. A client
+    // sends those URIs back, so turn them into the canonical ones the server registered.
+    const inbound = isMcpPath(url.pathname) && request.method === 'POST' ? await canonicalize(request, url.origin) : request;
+    return localize(await route(inbound, env, url), url.origin, url.pathname);
   },
 };

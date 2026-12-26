@@ -11,6 +11,33 @@ const env: Env = { ASSETS: { fetch: async () => new Response('not found', { stat
 const workerFetch: typeof fetch = (input, init) => worker.fetch(new Request(input as RequestInfo, init), env);
 
 const textOf = (result: unknown) => ((result as { content: { type: string; text: string }[] }).content[0]?.text ?? '');
+const resourceText = (result: unknown) => String((result as { contents: { text?: string }[] }).contents[0]?.text ?? '');
+
+describe('MCP server on a preview host', () => {
+  const origin = 'https://openctrl-tools.example.workers.dev';
+  const client = new Client({ name: 'openctrl-tests', version: '0.0.0' });
+
+  beforeAll(async () => {
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${origin}/mcp`), { fetch: workerFetch }));
+  });
+  afterAll(() => client.close());
+
+  it('reads back the resource URIs it advertises', async () => {
+    const { resources } = await client.listResources();
+    expect(resources.length).toBe(packages.length + 1);
+    for (const resource of resources) expect(resource.uri.startsWith(`${origin}/`), resource.uri).toBe(true);
+
+    const guide = await client.readResource({ uri: `${origin}/start.md` });
+    expect(guide.contents[0].uri).toBe(`${origin}/start.md`);
+    expect(resourceText(guide)).toContain('# Open Control Tools');
+    expect(resourceText(guide)).not.toContain('https://openctrl.tools');
+
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates[0].uriTemplate.startsWith(`${origin}/`)).toBe(true);
+    const page = await client.readResource({ uri: `${origin}/auditors/duo-audit.md` });
+    expect(resourceText(page)).toContain('duo-audit');
+  });
+});
 
 describe('MCP server at /mcp', () => {
   const client = new Client({ name: 'openctrl-tests', version: '0.0.0' });

@@ -75,6 +75,31 @@ describe('catalog', () => {
 describe('skills', () => {
   const outDir = join(APP, 'public', '.well-known', 'agent-skills');
 
+  /** Skills that work inside a checkout of their package and are not meant to stand alone. */
+  const CHECKOUT_BOUND = new Set(['myctrl-local-standards']);
+
+  it('publishes the files a skill reads from its package root', () => {
+    const nist = skills.find((skill) => skill.name === 'nist-cybersecurity-skills')!;
+    expect(nist.type).toBe('archive');
+    for (const file of ['SKILL.md', 'references/800-53/ac.md', 'scripts/lookup.py', 'assets/control-families.json']) {
+      expect(nist.files, file).toContain(file);
+    }
+
+    // A skill that names a directory which exists at its package root but is missing from its artifact
+    // cannot do what its instructions say once it is installed on its own.
+    const incomplete = skills
+      .filter((skill) => !CHECKOUT_BOUND.has(skill.name))
+      .flatMap((skill) => {
+        const pkg = packages.find((entry) => entry.slug === skill.package)!;
+        const text = readFileSync(join(REPO, skill.path, 'SKILL.md'), 'utf8');
+        const dirs = new Set([...text.matchAll(/(?<![\w/.-])(references|scripts|assets)\//g)].map((match) => match[1]));
+        return [...dirs]
+          .filter((dir) => existsSync(join(REPO, pkg.path, dir)) && !skill.files.some((file) => file.startsWith(`${dir}/`)))
+          .map((dir) => `${skill.name} reads ${dir}/ from ${pkg.path}`);
+      });
+    expect(incomplete, 'list these under skillFiles in the package catalog entry').toEqual([]);
+  });
+
   it('have unique, valid names', () => {
     const names = skills.map((skill) => skill.name);
     expect(new Set(names).size).toBe(names.length);
