@@ -1,0 +1,65 @@
+{
+  "slug": "selfgap",
+  "category": "apps",
+  "title": "selfgap",
+  "tagline": "Self-hosted, private-by-default compliance gap-assessment workspace and trust center",
+  "useWhen": "Use when you need to run real gap assessments against FedRAMP Rev. 5, FedRAMP 20x KSI, CMMC 2.0, or DoD SRG in an app you host yourself, keeping system details, owners, notes, and evidence references in your own browser, with reports, portable assessments, backups, and an optional public trust center.",
+  "frameworks": [
+    "FedRAMP",
+    "FedRAMP 20x",
+    "CMMC",
+    "DoD SRG",
+    "AIUC-1"
+  ],
+  "targets": [],
+  "interfaces": [
+    "web-app"
+  ],
+  "requires": [
+    "Node.js >=22.23.4",
+    "npm",
+    "Cloudflare account and Wrangler for deployment (optional)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm ci"
+    },
+    {
+      "label": "Test",
+      "lang": "bash",
+      "code": "npm test"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "npm run dev"
+    },
+    {
+      "label": "Add a licensed standard",
+      "lang": "bash",
+      "code": "cp /path/to/your/aiuc-1.json src/data/local/aiuc-1.json\nnpm run validate:local"
+    },
+    {
+      "label": "Verify a build",
+      "lang": "bash",
+      "code": "npm run build\nnode scripts/qa_internal_links.mjs\nnpx wrangler deploy --dry-run"
+    }
+  ],
+  "outputs": "A local site at http://localhost:4321 with /assess, /preferences, and /trust-center. Assessments live in the browser's IndexedDB and export as portable selfgap-assessment bundles, report JSON, and workspace backups.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Deploy to Cloudflare",
+      "url": "https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fethanolivertroy%2Fopen-ctrl-tools%2Ftree%2Fmain%2Fapps%2Fselfgap"
+    },
+    {
+      "label": "FedRAMP Marketplace: Cloudflare for Government",
+      "url": "https://www.fedramp.gov/marketplace/products/FR2000863987A/"
+    }
+  ],
+  "notes": "Status: draft. This is early, in-progress code; features, the storage format, and packaging are expected to change. Assessment records stay in the browser and are never written to Workers KV. The 'Add a licensed standard' step is optional. `npm run deploy` publishes to your own Cloudflare account, and deploying there does not make selfgap FedRAMP authorized."
+}

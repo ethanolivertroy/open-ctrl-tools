@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import { agentsMarkdown } from '../lib/documents';
+import { renderMarkdown } from '../lib/render';
+import { SITE, SITE_URL } from '../lib/site';
+
+// One source for both views: the HTML below is rendered from the same Markdown an agent gets at /agents.md.
+const body = agentsMarkdown()
+  .replace(/^---\n[\s\S]*?\n---\n/, '')
+  .replace(/^# .*\n+/, '');
+const firstSection = body.indexOf('\n## ');
+const intro = body.slice(0, firstSection).trim();
+const html = renderMarkdown(body.slice(firstSection));
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'TechArticle',
+  headline: `For agents — ${SITE.name}`,
+  url: `${SITE_URL}/agents/`,
+  about: 'Model Context Protocol, Agent Skills, llms.txt, WebMCP',
+};
+---
+
+<Base title="For agents" description="Every way an AI agent can reach the Open Control Tools catalog: start.md, Markdown twins, MCP, skills, JSON API, WebMCP." path="/agents/" markdown="/agents.md" page="agents" jsonLd={jsonLd}>
+  <div class="page-head">
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/">openctrl.tools</a><span aria-hidden="true">/</span><span aria-current="page">agents</span></nav>
+      <h1>For agents</h1>
+      <p class="tagline">{intro}</p>
+    </div>
+  </div>
+  <div class="wrap" style="max-width:54rem;padding-block:clamp(1.5rem,4vw,2.5rem) clamp(3rem,6vw,5rem)">
+    <div class="prose" set:html={html} />
+  </div>
+</Base>

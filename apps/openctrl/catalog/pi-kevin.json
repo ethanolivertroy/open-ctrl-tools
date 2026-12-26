@@ -1,0 +1,37 @@
+{
+  "slug": "pi-kevin",
+  "category": "tools",
+  "title": "pi-kevin",
+  "tagline": "Pi extension and skill for browsing and analyzing the CISA KEV catalog",
+  "useWhen": "Use when you work in the Pi coding agent and need to search the CISA KEV catalog, prioritize CVEs with EPSS, check patch status and overdue or ransomware-linked CVEs, or map a CVE to controls.",
+  "frameworks": [
+    "CISA KEV",
+    "EPSS"
+  ],
+  "targets": [],
+  "interfaces": [
+    "agent-skill",
+    "tui"
+  ],
+  "requires": [
+    "Pi coding agent (`pi` CLI)"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "pi install /path/to/open-ctrl-tools/tools/pi-kevin"
+    },
+    {
+      "label": "Run inside Pi",
+      "lang": "bash",
+      "code": "/kev\n/cve CVE-2024-3400\n/skill:kev-analyst"
+    }
+  ],
+  "outputs": "A KEV browser overlay inside Pi, a pinned-CVE session context, and agent tools for KEV search, CVE details, patch status, control mapping, vendor risk profiles and trend analysis.",
+  "mcp": null,
+  "links": [],
+  "notes": "Runs only inside Pi; it is not a standalone binary and replaces the earlier `kevs-tui` Go binary. `/kev`, `/cve` and `/skill:kev-analyst` are Pi slash commands typed in a Pi session, not shell commands. Replace /path/to/open-ctrl-tools with your checkout path."
+}

@@ -1,0 +1,98 @@
+{
+  "slug": "trust-me-bro-center",
+  "category": "apps",
+  "title": "Trust Me Bro Center",
+  "tagline": "Self-hosted trust center with admin UI and MCP, on Cloudflare Workers or Docker",
+  "useWhen": "Use when you need to self-host a public trust center, on Cloudflare Workers (D1 and R2) or as a container on Docker Compose, Kubernetes, AWS ECS, or GCP Cloud Run, to publish controls, FAQs, subprocessors, updates, and request-gated documents, and manage it through an admin UI or an MCP server.",
+  "frameworks": [],
+  "targets": [
+    "Cloudflare"
+  ],
+  "interfaces": [
+    "web-app",
+    "mcp-server",
+    "http-api"
+  ],
+  "requires": [
+    "Node.js 22",
+    "npm",
+    "Cloudflare account with Workers, D1, and R2 (for the Cloudflare deployment)",
+    "Wrangler via npx (for the Cloudflare deployment)",
+    "Docker (for the container deployment)"
+  ],
+  "env": [
+    {
+      "name": "ADMIN_TOKEN",
+      "purpose": "Shared admin and /mcp Bearer token (Worker secret; .dev.vars locally)"
+    },
+    {
+      "name": "ACCESS_TEAM_DOMAIN",
+      "purpose": "Cloudflare Access team domain for admin JWT validation (optional)"
+    },
+    {
+      "name": "ACCESS_AUD",
+      "purpose": "Cloudflare Access application audience for admin JWT validation (optional)"
+    },
+    {
+      "name": "EMAIL_FROM",
+      "purpose": "Verified sender address for outbound email (optional)"
+    },
+    {
+      "name": "EMAIL_LOG_ONLY",
+      "purpose": "Log email content to the console in dev instead of sending"
+    },
+    {
+      "name": "PUBLIC_BASE_URL",
+      "purpose": "Origin used for links in emails (defaults to request origin)"
+    },
+    {
+      "name": "TURNSTILE_SITE_KEY",
+      "purpose": "Turnstile widget key for public forms (optional, set with secret key)"
+    },
+    {
+      "name": "TURNSTILE_SECRET_KEY",
+      "purpose": "Turnstile server verification key (optional, set with site key)"
+    },
+    {
+      "name": "ACCESS_REQUEST_NOTIFY_EMAIL",
+      "purpose": "Address for access-request alerts (defaults to site contact)"
+    }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm install"
+    },
+    {
+      "label": "Configure",
+      "lang": "bash",
+      "code": "cp .dev.vars.example .dev.vars\n# Put a long random ADMIN_TOKEN in .dev.vars; do not commit it."
+    },
+    {
+      "label": "Migrate local DB",
+      "lang": "bash",
+      "code": "npm run db:local"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "npm run dev"
+    },
+    {
+      "label": "Or run with Docker Compose",
+      "lang": "bash",
+      "code": "cp .env.example .env\n# Generate and set ADMIN_TOKEN in .env (e.g. openssl rand -hex 32)\ndocker compose up --build"
+    }
+  ],
+  "outputs": "A local Worker at http://127.0.0.1:8787/ serving the public trust site, the /admin/ UI, the viewer access page, and the /mcp endpoint, with D1/R2 data kept under .wrangler/.",
+  "mcp": "The Worker exposes an MCP server at /mcp (http://127.0.0.1:8787/mcp locally) authenticated with `Authorization: Bearer <ADMIN_TOKEN>`, offering tools such as get_public_snapshot, get_admin_state, set_lifecycle, manage_control, decide_access_request, and reset_demo_content; for Cursor, copy mcp.json.example and set the url and header.",
+  "links": [
+    {
+      "label": "Deploy to Cloudflare",
+      "url": "https://deploy.workers.cloudflare.com/?url=https://github.com/ethanolivertroy/open-ctrl-tools/tree/main/apps/trust-me-bro-center"
+    }
+  ],
+  "notes": "Only hosts the trust page and request workflow; it does not collect evidence, monitor controls, run audits, or score vendors. Ships fictional Northstar Labs demo content; replace it before exposing a site. Never commit ADMIN_TOKEN, and do not put Cloudflare Access in front of /mcp. The same application also ships as a Node.js 22 container for Docker Compose, Kubernetes (Helm), AWS ECS, and GCP Cloud Run, and trust-center-desktop is an optional native admin client."
+}

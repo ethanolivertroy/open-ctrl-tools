@@ -1,0 +1,55 @@
+{
+  "slug": "google-cloud-shell-audit",
+  "category": "auditors",
+  "title": "Google Cloud Shell Audit Tool for FedRAMP Compliance",
+  "tagline": "Bash audit of GCP for NIST 800-53 Rev 5 and FedRAMP with resource inventory",
+  "useWhen": "Use when you need to check a Google Cloud project or organization against NIST SP 800-53 Rev 5 controls at a FedRAMP Low, Moderate, or High level, or export a GCP resource inventory, from Cloud Shell or a local shell.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53",
+    "NIST 800-190"
+  ],
+  "targets": [
+    "Google Cloud"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Google Cloud Shell, or a local shell with bash, gcloud CLI, jq, and GNU parallel",
+    "roles/iam.securityReviewer on the project or organization (roles/viewer is enough for basic single-project scans)"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Set up",
+      "lang": "bash",
+      "code": "chmod +x gcp_audit.sh\ngcloud auth login"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "./gcp_audit.sh --project my-project-id"
+    },
+    {
+      "label": "HTML report",
+      "lang": "bash",
+      "code": "# Audit a specific project with HTML output and High baseline\n./gcp_audit.sh --project my-project-id --format html --verbose --level high"
+    },
+    {
+      "label": "Inventory only",
+      "lang": "bash",
+      "code": "./gcp_audit.sh --project my-project-id --inventory-only"
+    }
+  ],
+  "outputs": "A timestamped results directory and ZIP archive (gcp_audit_results_*.zip) of resource JSON exports and NIST 800-53 Rev 5 findings, in json (default), csv, html, scc, or ssp format.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Google Cloud Shell",
+      "url": "https://shell.cloud.google.com/"
+    }
+  ],
+  "notes": "Cloud Shell already includes gcloud, jq, and GNU parallel; the README shows gcloud auth login only for local shells. Org-wide inventory and SCC checks also need roles/resourcemanager.organizationViewer, roles/cloudasset.viewer, and roles/securitycenter.adminViewer."
+}

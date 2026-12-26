@@ -1,0 +1,123 @@
+{
+  "slug": "nist-cmvp-api",
+  "category": "tools",
+  "title": "NIST CMVP API",
+  "tagline": "Self-hosted scraper pipeline for a static JSON API mirror of NIST CMVP",
+  "useWhen": "Use when you need to build, validate, or refresh your own static JSON API mirror of NIST CMVP (FIPS 140-2/140-3) validated, historical, and in-process modules, locally, on Modal, or with GitHub Actions and Pages.",
+  "frameworks": [
+    "CMVP / FIPS 140"
+  ],
+  "targets": [],
+  "interfaces": [
+    "scripts",
+    "agent-skill",
+    "github-action",
+    "http-api"
+  ],
+  "requires": [
+    "CPython 3.12 on Linux x86_64 (target of the checked-in hash locks)",
+    "Network access to csrc.nist.gov for live scrapes",
+    "Firecrawl Local running in a separate terminal (preferred backend; the scraper falls back to Crawl4AI or PyMuPDF without it)",
+    "Modal account and CLI (optional, for remote sharded runs)",
+    "uv (optional, to regenerate the locks)"
+  ],
+  "env": [
+    {
+      "name": "CMVP_PUBLIC_BASE_URL",
+      "purpose": "Base URL embedded in OpenAPI, schemas, docs, and examples"
+    },
+    {
+      "name": "CMVP_REPO_URL",
+      "purpose": "Repository URL linked in OpenAPI and index.html"
+    },
+    {
+      "name": "NIST_SEARCH_PATH",
+      "purpose": "Override the CMVP search path for modules (default /all)"
+    },
+    {
+      "name": "SKIP_ALGORITHMS",
+      "purpose": "Set to 1 to skip algorithm/detail extraction"
+    },
+    {
+      "name": "ALGORITHM_SOURCE",
+      "purpose": "Extraction source (default auto: Firecrawl Local, then Crawl4AI and PyMuPDF); override with firecrawl_local, crawl4ai, security_policy_pdf, database, or none"
+    },
+    {
+      "name": "FIRECRAWL_LOCAL_URL",
+      "purpose": "Origin of the Firecrawl Local server used for detection and scraping (default http://127.0.0.1:3002)"
+    },
+    {
+      "name": "CMVP_DB_PATH",
+      "purpose": "Path to cmvp.db for algorithm import"
+    },
+    {
+      "name": "CERT_FETCH_CONCURRENCY",
+      "purpose": "Concurrent certificate detail page fetches (default 8)"
+    },
+    {
+      "name": "PDF_FETCH_CONCURRENCY",
+      "purpose": "Concurrent Security Policy PDF fetches/parses (default 32)"
+    },
+    {
+      "name": "CERT_PROCESS_TIMEOUT",
+      "purpose": "Per-certificate processing timeout in seconds (default 900)"
+    },
+    {
+      "name": "FULL_REFRESH",
+      "purpose": "Set to 1 to bypass reuse of previously generated outputs"
+    },
+    {
+      "name": "CMVP_API_BASE_URL",
+      "purpose": "grclanker setting for pointing it at your self-hosted mirror"
+    }
+  ],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install dev deps",
+      "lang": "bash",
+      "code": "python3.12 -m venv .venv\n. .venv/bin/activate\npython -m pip install --require-hashes -r requirements-dev.lock"
+    },
+    {
+      "label": "Check",
+      "lang": "bash",
+      "code": "python -m ruff check .\npython -m pytest test_scraper.py -q"
+    },
+    {
+      "label": "Install runtime",
+      "lang": "bash",
+      "code": "python3.12 -m venv .venv-run\n. .venv-run/bin/activate\npython -m pip install --require-hashes -r requirements.lock"
+    },
+    {
+      "label": "Scrape",
+      "lang": "bash",
+      "code": "export CMVP_PUBLIC_BASE_URL=\"https://<your-org>.github.io/<your-cmvp-repo>\"\nexport CMVP_REPO_URL=\"https://github.com/<your-org>/<your-cmvp-repo>\"\npython -u scraper.py"
+    },
+    {
+      "label": "Validate",
+      "lang": "bash",
+      "code": "python validate_api.py --root . --require-current-schema --require-supported-algorithm-source"
+    }
+  ],
+  "outputs": "A static JSON API tree in the output root: api/*.json datasets, per-certificate detail files, indexes and JSON Schemas, plus openapi.json, llms.txt, llms-full.txt, api/docs.md and data-quality and changes reports.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "NIST CMVP",
+      "url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program"
+    },
+    {
+      "label": "Archived snapshot",
+      "url": "https://ethanolivertroy.github.io/nist-cmvp-api/"
+    },
+    {
+      "label": "Modal",
+      "url": "https://modal.com/"
+    },
+    {
+      "label": "NIST-CMVP-ReportGen",
+      "url": "https://github.com/ethanolivertroy/NIST-CMVP-ReportGen"
+    }
+  ],
+  "notes": "Code-only: no dataset is committed, so you run the pipeline to get data. Replace the <your-org>/<your-cmvp-repo> placeholders. `SKIP_ALGORITHMS=1 python -u scraper.py` is the fast catalog-only smoke scrape. Modal runs and the Pages workflow write to your own Modal volume and repository. Before publishing, validate the cached refresh again with `--require-data-quality-pass`."
+}

@@ -1,0 +1,53 @@
+{
+  "slug": "azure-cloud-shell-audit",
+  "category": "auditors",
+  "title": "Azure Cloud Shell Security Audit Tool",
+  "tagline": "PowerShell audit of Azure subscriptions against FedRAMP High and NIST 800-53",
+  "useWhen": "Use when you need to audit an Azure subscription from Azure Cloud Shell against FedRAMP High and NIST SP 800-53 Rev 5 control families and get an HTML, JSON, CSV, or Markdown findings report.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53",
+    "ISO 27001",
+    "SOC 2",
+    "PCI DSS",
+    "CIS Benchmarks"
+  ],
+  "targets": [
+    "Azure"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Azure Cloud Shell in PowerShell mode (recommended), or PowerShell 7.0+ with the Az module",
+    "Reader access on the target subscription (Security Reader recommended for full checks)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Run",
+      "lang": "powershell",
+      "code": "./audit.ps1 -SubscriptionId \"your-subscription-id\""
+    },
+    {
+      "label": "Filter controls",
+      "lang": "powershell",
+      "code": "# Filter to specific control families\n./audit.ps1 -SubscriptionId \"12345678-1234-1234-1234-123456789012\" -Controls \"AC-*,AU-*\""
+    },
+    {
+      "label": "JSON output",
+      "lang": "powershell",
+      "code": "# Write JSON output\n./audit.ps1 -SubscriptionId \"12345678-1234-1234-1234-123456789012\" -OutputFormat JSON"
+    }
+  ],
+  "outputs": "A report in HTML (default), JSON, CSV, or Markdown with an executive summary, CIA impact ratings, per-control findings with Azure resource IDs, and remediation steps.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Azure Cloud Shell",
+      "url": "https://shell.azure.com"
+    }
+  ],
+  "notes": "README calls the script read-only, but -EnableContinuousCompliance with -NotificationEmail assigns Azure Policy initiatives and creates an action group and alert (modules/core/policy.ps1); omit it for a read-only audit. Outside Cloud Shell, run Connect-AzAccount and Set-AzContext first."
+}

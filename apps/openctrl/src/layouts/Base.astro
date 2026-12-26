@@ -1,0 +1,176 @@
+---
+import '../styles/global.css';
+import Icon from '../components/Icon.astro';
+import { packages, repo } from '../lib/catalog';
+import { CATEGORIES, MCP_URL, REPO, SEARCH_ENDPOINT_TEMPLATE, SEARCH_INSTRUCTIONS, SITE, SITE_URL } from '../lib/site';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Site path of this page, e.g. `/auditors/duo-audit/`. */
+  path: string;
+  /** Site path of the Markdown twin, e.g. `/auditors/duo-audit.md`. */
+  markdown: string;
+  /** What kind of page this is; in-page agent tools report it. */
+  page: 'home' | 'category' | 'package' | 'agents' | 'not-found';
+  slug?: string;
+  jsonLd?: Record<string, unknown>;
+  noindex?: boolean;
+}
+
+const { title, description = SITE.description, path, markdown, page, slug, jsonLd, noindex = false } = Astro.props;
+const canonical = `${SITE_URL}${path}`;
+const fullTitle = page === 'home' ? `${SITE.name} — GRC tools your agent can pick up and run` : `${title} · ${SITE.name}`;
+const nav = [
+  { href: '/#catalog', label: 'Catalog', current: page === 'category' || page === 'package' },
+  { href: '/agents/', label: 'For agents', current: page === 'agents' },
+];
+---
+
+<!doctype html>
+<html lang="en" data-page={page} data-slug={slug} data-markdown={markdown}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+
+    {/* For agents: the same page as Markdown, the guide, and the search endpoint. */}
+    <link rel="alternate" type="text/markdown" href={markdown} title="This page as Markdown" />
+    <link rel="help" type="text/markdown" href="/start.md" title="Agent guide" />
+    <link rel="ai-catalog" href="/.well-known/ai-catalog.json" />
+    <link rel="api-catalog" href="/.well-known/api-catalog" />
+    <link rel="service-desc" type="application/json" href="/openapi.json" />
+    <meta name="agent:instructions" content={SEARCH_INSTRUCTIONS} />
+    <meta name="agent:endpoint" content={SEARCH_ENDPOINT_TEMPLATE} />
+    <meta name="agent:method" content="GET" />
+    <meta name="agent:documentation" content={`${SITE_URL}/agents/`} />
+    <meta name="mcp:server" content={MCP_URL} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={`${SITE_URL}/og.png`} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0d0f0b" media="(prefers-color-scheme: dark)" />
+
+    <script is:inline>
+      (() => {
+        let stored = null;
+        try {
+          stored = localStorage.getItem('openctrl-theme');
+        } catch {}
+        const theme = stored === 'light' || stored === 'dark' ? stored : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.themeChoice = stored === 'light' || stored === 'dark' ? stored : 'system';
+      })();
+    </script>
+    {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
+  </head>
+  <body>
+    <a class="skip" href="#human-view">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label={`${SITE.name} home`}>
+          <span class="keymark"><Icon name="ctrl" /></span>
+          <span>open<b>ctrl</b><span class="tld">.tools</span></span>
+        </a>
+        <nav class="site-nav" aria-label="Primary">
+          {nav.map((item) => <a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a>)}
+          <a class="optional" href={REPO.url} rel="noopener">GitHub</a>
+        </nav>
+        <div class="header-tools">
+          <div class="segmented" role="group" aria-label="View this page as">
+            <button type="button" data-view-button="human" aria-pressed="true">Human</button>
+            <button type="button" data-view-button="agent" aria-pressed="false">Agent</button>
+          </div>
+          <button type="button" class="icon-button" data-theme-toggle aria-label="Switch color theme">
+            <Icon name="sun" /><Icon name="moon" />
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="human-view">
+      <slot />
+    </main>
+
+    <section id="agent-view" class="wrap" aria-label="This page as an agent receives it" aria-live="polite">
+      <div class="agent-bar">
+        <span>
+          What an agent gets from <code class="mono">GET {markdown}</code> — or from this URL with <code class="mono">Accept: text/markdown</code>.
+        </span>
+        <span class="spacer"></span>
+        <span class="status-pill" id="agent-tokens"></span>
+        <button type="button" class="copy" data-copy-target="#agent-source"><Icon name="copy" /><span>Copy</span></button>
+        <a class="copy" href={markdown}>Open raw</a>
+      </div>
+      <pre id="agent-source" tabindex="0">Loading…</pre>
+    </section>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div class="footer-about">
+            <a class="brand" href="/">
+              <span class="keymark"><Icon name="ctrl" /></span>
+              <span>open<b>ctrl</b><span class="tld">.tools</span></span>
+            </a>
+            <p>
+              {packages.length} open-source GRC engineering packages in one {SITE.license}-licensed repository. Community tools: their output
+              is evidence for an assessment, not a compliance determination.
+            </p>
+          </div>
+          <div>
+            <h2>Catalog</h2>
+            <ul>
+              {CATEGORIES.map((category) => <li><a href={`/${category.id}/`}>{category.title}</a></li>)}
+            </ul>
+          </div>
+          <div>
+            <h2>For agents</h2>
+            <ul>
+              <li><a href="/start.md">start.md</a></li>
+              <li><a href="/llms.txt">llms.txt</a></li>
+              <li><a href="/api/v1/catalog.json">catalog.json</a></li>
+              <li><a href="/openapi.json">openapi.json</a></li>
+              <li><a href="/agents/#mcp-server">MCP server</a></li>
+              <li><a href="/.well-known/agent-skills/index.json">Skills index</a></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Project</h2>
+            <ul>
+              <li><a href={REPO.url} rel="noopener">GitHub</a></li>
+              <li><a href={`${REPO.url}/blob/${REPO.branch}/CONTRIBUTING.md`} rel="noopener">Contributing</a></li>
+              <li><a href={`${REPO.url}/blob/${REPO.branch}/SECURITY.md`} rel="noopener">Security</a></li>
+              <li><a href="https://myctrl.tools" rel="noopener">myctrl.tools</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="fine">
+          <span>{SITE.license} licensed{repo.updated ? ` · catalog built from the repository as of ${repo.updated}` : ''}</span>
+          <span>No tracking. No cookies. Nothing to sign up for.</span>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast" role="status" aria-live="polite" data-toast></div>
+
+    <script>
+      import '../scripts/site';
+    </script>
+  </body>
+</html>

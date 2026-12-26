@@ -1,0 +1,36 @@
+{
+  "slug": "gcp-assured-workload-demo",
+  "category": "demos",
+  "title": "GCP Assured Workloads Demo",
+  "tagline": "Terraform demo for workloads in a Google Cloud Assured Workloads environment",
+  "useWhen": "Use when you want a reference example of Terraform plus validation scripts for deploying workloads into a Google Cloud Assured Workloads folder and checking the deployed posture against FedRAMP High expectations.",
+  "frameworks": ["FedRAMP"],
+  "targets": ["Google Cloud"],
+  "interfaces": ["terraform", "scripts"],
+  "requires": [
+    "GCP project inside an Assured Workloads folder",
+    "gcloud CLI >= 403.0.0",
+    "Terraform >= 1.0",
+    "Enhanced or Premium Cloud Customer Care (for adjudicated support)"
+  ],
+  "env": [
+    { "name": "GCP_PROJECT_ID", "purpose": "GCP project the bootstrap script configures" },
+    { "name": "GCP_REGION", "purpose": "GCP region, e.g. us-central1" },
+    { "name": "TERRAFORM_STATE_BUCKET", "purpose": "GCS bucket for Terraform remote state" },
+    { "name": "DB_PASSWORD", "purpose": "Database password the bootstrap script stores as a secret" }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    { "label": "Bootstrap", "lang": "bash", "code": "export GCP_PROJECT_ID=\"your-project-id\"\nexport GCP_REGION=\"us-central1\"\nexport TERRAFORM_STATE_BUCKET=\"your-tfstate-bucket\"\nexport DB_PASSWORD=\"your-db-password\"\n./setup-infrastructure.sh" },
+    { "label": "Deploy", "lang": "bash", "code": "terraform init\nterraform apply" },
+    { "label": "Validate posture", "lang": "bash", "code": "./validate-state.sh\n./validate-state.sh --report compliance-report.json" },
+    { "label": "Tear down", "lang": "bash", "code": "terraform destroy" }
+  ],
+  "outputs": "Deployed GCP infrastructure and a pass/fail compliance check from validate-state.sh, written to compliance-report.json when --report is used.",
+  "mcp": null,
+  "links": [
+    { "label": "Assured Workloads", "url": "https://cloud.google.com/assured-workloads" },
+    { "label": "Blog walkthrough", "url": "https://ethantroy.dev/posts/google-assured-workloads-are-not-a-magic-bullet-for-fedramp-or-ilx/" }
+  ],
+  "notes": "Deploys real GCP resources; main.tf's header says it intentionally violates FedRAMP High/IL5 controls as a non-compliant baseline. Not in the README: set the bucket in backend.tf, supply project_id and db_password Terraform variables, and export PROJECT_ID for validate-state.sh."
+}

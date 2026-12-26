@@ -1,0 +1,21 @@
+{
+  "slug": "bsidesorl-2025-grcengcloud",
+  "category": "demos",
+  "title": "GRC Engineering in the Cloud: BSides Orlando 2025",
+  "tagline": "BSides Orlando 2025 talk artifacts with a read-only GCP FedRAMP 20x collector",
+  "useWhen": "Use when you want a reference example, from a BSides Orlando 2025 talk, of pulling GCP configuration read-only and checking it against a pilot-era FedRAMP 20x KSI snapshot; it is not current FedRAMP 20x guidance.",
+  "frameworks": ["FedRAMP 20x"],
+  "targets": ["Google Cloud"],
+  "interfaces": ["cli", "scripts"],
+  "requires": ["Python 3", "A GCP project the collector can read"],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [],
+  "outputs": "A report that maps the GCP project's configuration to the pilot-era FedRAMP 20x KSI snapshot.",
+  "mcp": null,
+  "links": [
+    { "label": "FedRAMP docs repo", "url": "https://github.com/FedRAMP/docs" },
+    { "label": "DoW Cybersecurity Risk Management Construct", "url": "https://dodcio.defense.gov/In-the-News/Article/4367432/department-of-war-announces-new-cybersecurity-risk-management-construct/" }
+  ],
+  "notes": "Talk artifact written around September 26, 2025 during the FedRAMP 20x pilot; do not treat its KSI mappings, scoring, or findings as current without checking current FedRAMP material. Run commands are in gcp-fedramp-collector/README.md, not this README."
+}

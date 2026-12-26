@@ -1,0 +1,28 @@
+{
+  "slug": "databricks-grc-demo",
+  "category": "demos",
+  "title": "GRC Compliance Lakehouse on Databricks",
+  "tagline": "Reference Databricks medallion pipeline for control compliance and risk scoring",
+  "useWhen": "Use when you want a reference example of a Databricks Unity Catalog medallion pipeline that loads a NIST 800-53 Rev 5 control catalog, runs compliance rules over synthetic evidence, and trains a Random Forest risk model.",
+  "frameworks": ["NIST 800-53"],
+  "targets": ["Databricks"],
+  "interfaces": ["notebook", "scripts"],
+  "requires": [
+    "Databricks workspace with Unity Catalog",
+    "Compute cluster or SQL Warehouse",
+    "Databricks ML runtime, or mlflow, scikit-learn, and shap pre-installed (for risk_prediction.py)",
+    "Workspace URL and API token for the Files API upload",
+    "Rights-cleared control catalog CSV and generated synthetic operational data"
+  ],
+  "env": [],
+  "readOnly": false,
+  "quickstart": [
+    { "label": "Run setup notebook", "lang": "text", "code": "code/00_Setup/setup_grc_lakehouse.py" },
+    { "label": "Upload controls", "lang": "bash", "code": "curl -X PUT \"https://<workspace>/api/2.0/fs/files/Volumes/grc_compliance_dev/00_landing/frameworks/nist_800_53_rev5_controls.csv\" \\\n  -H \"Authorization: Bearer <token>\" \\\n  --data-binary @data/frameworks/nist_800_53_rev5_controls.csv" },
+    { "label": "Run pipeline notebooks", "lang": "text", "code": "code/01_Bronze_Layer/load_bronze_tables.py\ncode/02_Silver_Layer/transform_silver_tables.py\ncode/03_Gold_Layer/create_gold_tables.py\ncode/05_Machine_Learning/compliance_rules.py\ncode/05_Machine_Learning/risk_prediction.py" }
+  ],
+  "outputs": "A grc_compliance_dev Unity Catalog with Bronze, Silver, and Gold Delta tables (scorecards, compliance_alerts, control_risk_predictions) plus an importable Databricks SQL dashboard.",
+  "mcp": null,
+  "links": [],
+  "notes": "Reference example on synthetic data; risk scores are illustrative. The .py paths are Databricks notebooks run in the workspace (Repos > Add Repo), not local commands. Supply your own control catalog CSV; notebooks still reference removed SOC 2 CSVs, so add your own or comment those blocks out."
+}

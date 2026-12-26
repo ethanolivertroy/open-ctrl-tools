@@ -1,0 +1,47 @@
+{
+  "slug": "emass-skills",
+  "category": "skills",
+  "title": "emass-skills",
+  "tagline": "Agent skills for working with eMASS through the eMASSer CLI",
+  "useWhen": "Use when an agent needs to query or change eMASS systems, controls, POA&Ms, artifacts, or scan results through MITRE's eMASSer CLI, including installing and configuring the CLI and verifying changes with follow-up GET commands.",
+  "frameworks": ["eMASS / RMF"],
+  "targets": ["eMASS"],
+  "interfaces": ["agent-skill"],
+  "requires": [
+    "Ruby 3.2 or newer",
+    "eMASSer CLI (gem install emasser)",
+    "Authorized eMASS credentials (API key, client certificate and key) and a target system",
+    "Agent Skills-compatible client (Claude, OpenAI Codex, OpenCode)"
+  ],
+  "env": [
+    { "name": "EMASSER_API_KEY", "purpose": "eMASS API key" },
+    { "name": "EMASSER_HOST_URL", "purpose": "eMASS FQDN" },
+    { "name": "EMASSER_KEY_FILE_PATH", "purpose": "Path to the client key PEM file" },
+    { "name": "EMASSER_CERT_FILE_PATH", "purpose": "Path to the client certificate PEM file" },
+    { "name": "EMASSER_KEY_FILE_PASSWORD", "purpose": "Password for the client key file" }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    {
+      "label": "Install skills",
+      "lang": "bash",
+      "code": "mkdir -p ~/.claude/skills\ncp -R skills/. ~/.claude/skills/"
+    },
+    { "label": "Install eMASSer", "lang": "bash", "code": "gem install emasser" },
+    {
+      "label": "Configure .env",
+      "lang": "bash",
+      "code": "export EMASSER_API_KEY='<api-key>'\nexport EMASSER_HOST_URL='<eMASS FQDN>'\nexport EMASSER_KEY_FILE_PATH='<path/to/key.pem>'\nexport EMASSER_CERT_FILE_PATH='<path/to/client.pem>'\nexport EMASSER_KEY_FILE_PASSWORD='<key-password>'"
+    },
+    { "label": "Test connection", "lang": "bash", "code": "emasser get test connection" }
+  ],
+  "outputs": "Six emasser-* skills (setup, get, post, artifacts, put, delete) installed in the agent's skills folder, which guide the agent through emasser CLI commands against eMASS.",
+  "mcp": null,
+  "links": [
+    { "label": "eMASSer GitHub", "url": "https://github.com/mitre/emasser" },
+    { "label": "eMASS API documentation", "url": "https://mitre.github.io/emass_client/docs/redoc/" },
+    { "label": "Swagger UI renderer", "url": "https://mitre.github.io/emass_client/docs/renderer/" },
+    { "label": "Agent Skills standard", "url": "https://agentskills.io/" }
+  ],
+  "notes": "The post, put, and delete skills modify eMASS records; removals require explicit approval and follow-up verification. The export lines belong in a .env file in the directory where you run emasser. The CLI cannot target the hosted Prism mock URL; use curl for mock validation."
+}

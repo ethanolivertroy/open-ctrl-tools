@@ -1,0 +1,71 @@
+{
+  "slug": "okta-inspector-py",
+  "category": "auditors",
+  "title": "Okta Multi-Framework Compliance Audit Tool",
+  "tagline": "Python and Bash scripts auditing Okta settings across six compliance frameworks",
+  "useWhen": "Use when you need to inspect an Okta org's settings through the Admin API and map findings to FedRAMP (NIST 800-53), DISA STIG, IRAP, ISMAP, SOC 2, or PCI DSS using only Python with requests or Bash with jq and curl.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53",
+    "DISA STIG",
+    "IRAP",
+    "ISMAP",
+    "SOC 2",
+    "PCI DSS",
+    "CMVP / FIPS 140",
+    "Essential Eight"
+  ],
+  "targets": [
+    "Okta"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Python 3.6+ with requests (okta-audit.py)",
+    "or Bash 4+ with jq, zip, and curl (okta-audit.sh)",
+    "Okta read-only API token, or a Read-Only Administrator, Compliance Administrator, or Report Administrator role"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "chmod +x okta-audit.py okta-audit.sh\npip install requests"
+    },
+    {
+      "label": "Test token",
+      "lang": "bash",
+      "code": "curl -X GET \"https://your-org.okta.com/api/v1/users?limit=1\" \\\n  -H \"Authorization: SSWS YOUR_API_TOKEN\" \\\n  -H \"Accept: application/json\""
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "./okta-audit.py -d your-org.okta.com -t YOUR_API_TOKEN"
+    },
+    {
+      "label": "Bash alternative",
+      "lang": "bash",
+      "code": "# Requires: bash 4+, jq, zip, curl\n./okta-audit.sh -d your-org.okta.com -t YOUR_API_TOKEN"
+    }
+  ],
+  "outputs": "A timestamped okta_audit_results_TIMESTAMP/ directory with raw API JSON (core_data/), analysis JSON, and compliance reports including an executive summary, unified compliance matrix, DISA STIG checklist, and QUICK_REFERENCE.md.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Okta Developer API docs",
+      "url": "https://developer.okta.com/"
+    },
+    {
+      "label": "GitLab project",
+      "url": "https://gitlab.com/hackIDLE/fedramp/fedramp-testing-public/identity-and-access-management/okta-audit"
+    },
+    {
+      "label": "GitHub mirror",
+      "url": "https://github.com/ethanolivertroy/okta-audit"
+    }
+  ],
+  "notes": "A single-binary Go rewrite with TUI and MCP server lives in auditors/go-go-okta-inspector. Pass the bare hostname (company.okta.com), not an https:// URL. Some DISA STIG items are partial or manual-only. Use -n to run the Bash version without prompts.",
+  "supersededBy": "go-go-okta-inspector"
+}

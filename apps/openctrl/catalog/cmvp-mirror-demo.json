@@ -1,0 +1,75 @@
+{
+  "slug": "cmvp-mirror-demo",
+  "category": "demos",
+  "title": "NIST CMVP Mirror Social Demo",
+  "tagline": "53-second video and renderer showing how to build a local NIST CMVP mirror",
+  "useWhen": "Use when you want to watch or re-render the short video that shows building a local NIST CMVP mirror with nist-cmvp-api and Firecrawl Local, or to reuse its beat-synced HTML, Playwright, and FFmpeg rendering pipeline.",
+  "frameworks": [
+    "CMVP / FIPS 140"
+  ],
+  "targets": [],
+  "interfaces": [
+    "scripts"
+  ],
+  "requires": [
+    "Node.js >=22",
+    "Playwright with Chromium",
+    "Python 3 with Pillow and NumPy",
+    "jq",
+    "ffmpeg",
+    "A copy of the soundtrack at assets/track.mp3 (not committed)",
+    "Instrument Serif font files (OFL, from Google Fonts)"
+  ],
+  "env": [
+    {
+      "name": "PLAYWRIGHT_PATH",
+      "purpose": "Path to Playwright when it is installed outside the default resolution paths"
+    },
+    {
+      "name": "CHROME_PATH",
+      "purpose": "Path to Chrome when it is installed outside the default resolution paths"
+    }
+  ],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Stage fonts",
+      "lang": "bash",
+      "code": "mkdir -p assets\n# 1. Stage fonts: Geist and Geist Mono from apps/myctrl, Instrument Serif (OFL) from Google Fonts\ncp ../../apps/myctrl/public/fonts/Geist{,Mono}Variable.woff2 assets/\ncp /path/to/InstrumentSerif-{Regular,Italic}.ttf assets/"
+    },
+    {
+      "label": "Build the on-screen data from a scraper run",
+      "lang": "bash",
+      "code": "# 2. Run the scraper in a copy of tools/nist-cmvp-api, following its guide, and capture three files there:\n#      serve.log    output of `FIRECRAWL_CLOUD=off firecrawl-local serve`\n#      health.json  curl -fsS http://127.0.0.1:3002/health\n#      scrape.tsv   scraper output as \"<elapsed seconds>\\t<line>\"\npython3 build_data.py /path/to/run"
+    },
+    {
+      "label": "Fit the film to the track",
+      "lang": "bash",
+      "code": "# 3. Put the film on the track's beat (writes track.json)\npython3 make_audio.py --fit assets/track.mp3 --start 1.9696"
+    },
+    {
+      "label": "Check keyframes and render",
+      "lang": "bash",
+      "code": "# 4. Check keyframes, then render all frames\nnode render.mjs qa\nnode render.mjs full"
+    },
+    {
+      "label": "Build the soundtrack",
+      "lang": "bash",
+      "code": "# 5. Build the soundtrack from the film's cue list\nnode render.mjs events\npython3 make_audio.py --music assets/track.mp3"
+    },
+    {
+      "label": "Encode",
+      "lang": "bash",
+      "code": "# 6. Encode\nffmpeg -y -framerate 60 -i frames_out/%05d.jpg -i assets/soundtrack.wav \\\n  -c:v libx264 -preset slow -crf 17 -pix_fmt yuv420p -r 60 \\\n  -c:a aac -b:a 192k -shortest -movflags +faststart \\\n  cmvp-mirror-demo.mp4"
+    }
+  ],
+  "outputs": "cmvp-mirror-demo.mp4 (1920×1080, 60fps, H.264 with AAC). The finished video is already committed in the package directory.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Watch the video",
+      "url": "https://github.com/ethanolivertroy/open-ctrl-tools/blob/main/demos/cmvp-mirror-demo/cmvp-mirror-demo.mp4"
+    }
+  ],
+  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The soundtrack is not committed: put your own copy at assets/track.mp3, or leave out `--music` to have make_audio.py synthesize a score. The first step copies fonts from apps/myctrl, so with a sparse checkout run `git sparse-checkout add apps/myctrl` first. The second step needs a real nist-cmvp-api run directory."
+}

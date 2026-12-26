@@ -37,6 +37,7 @@ jobs:
     outputs:
       trust_me_bro_center: ${{ steps.filter.outputs.trust_me_bro_center }}
       myctrl: ${{ steps.filter.outputs.myctrl }}
+      openctrl: ${{ steps.filter.outputs.openctrl }}
       selfgap: ${{ steps.filter.outputs.selfgap }}
       goog_sec: ${{ steps.filter.outputs.goog_sec }}
       github_security_audit: ${{ steps.filter.outputs.github_security_audit }}
@@ -88,6 +89,8 @@ jobs:
 
           echo "trust_me_bro_center=$(has_match '^apps/trust-me-bro-center/')" >> "$GITHUB_OUTPUT"
           echo "myctrl=$(has_match '^apps/myctrl/')" >> "$GITHUB_OUTPUT"
+          # The catalog site is generated from the root README tables and every package's README and SKILL.md.
+          echo "openctrl=$(has_match '^(apps/openctrl/|README\.md$|[^/]+/[^/]+/README\.md$|.*/SKILL\.md$)')" >> "$GITHUB_OUTPUT"
           echo "selfgap=$(has_match '^apps/selfgap/')" >> "$GITHUB_OUTPUT"
           echo "goog_sec=$(has_match '^apps/goog-sec/')" >> "$GITHUB_OUTPUT"
           echo "github_security_audit=$(has_match '^auditors/github-security-audit/')" >> "$GITHUB_OUTPUT"
@@ -176,6 +179,28 @@ jobs:
       - run: python3 scripts/validate_mappings.py
       - run: npm run build
       - run: node scripts/qa_static_routes.mjs && node scripts/qa_internal_links.mjs
+      - run: npx wrangler deploy --dry-run
+
+  openctrl:
+    name: apps/openctrl
+    needs: changes
+    if: needs.changes.outputs.openctrl == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/openctrl
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/openctrl/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
       - run: npx wrangler deploy --dry-run
 
   selfgap:

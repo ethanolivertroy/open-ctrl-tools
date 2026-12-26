@@ -1,0 +1,13 @@
+---
+import { codeBlockHtml } from '../lib/render';
+
+interface Props {
+  code: string;
+  lang?: string;
+  label?: string;
+}
+
+const { code, lang = '', label } = Astro.props;
+---
+
+<Fragment set:html={codeBlockHtml(code, lang, label)} />

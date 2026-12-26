@@ -1,0 +1,55 @@
+{
+  "slug": "oscal-cli",
+  "category": "tools",
+  "title": "OSCAL CLI",
+  "tagline": "Go CLI for validating and converting OSCAL documents (XML, JSON, YAML)",
+  "useWhen": "Use when you need to validate OSCAL catalogs, profiles, SSPs, component definitions, assessment plans/results, or POA&Ms against the OSCAL 1.1.3 JSON Schemas, or convert them between XML, JSON, and YAML.",
+  "frameworks": [
+    "OSCAL"
+  ],
+  "targets": [],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Go 1.21 or later (per README; go.mod declares go 1.25.5)",
+    "Make (optional, for convenience commands)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "make install"
+    },
+    {
+      "label": "Check version",
+      "lang": "bash",
+      "code": "oscal version"
+    },
+    {
+      "label": "Validate",
+      "lang": "bash",
+      "code": "oscal validate catalog.json"
+    },
+    {
+      "label": "Convert",
+      "lang": "bash",
+      "code": "oscal convert catalog.json --to xml"
+    }
+  ],
+  "outputs": "Validation results on stdout (errors only with --quiet); converted documents go to stdout or to the --output file.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "NIST OSCAL",
+      "url": "https://pages.nist.gov/OSCAL/"
+    },
+    {
+      "label": "NIST oscal-cli (Java original)",
+      "url": "https://github.com/usnistgov/oscal-cli"
+    }
+  ],
+  "notes": "Go rewrite of NIST's Java oscal-cli, not the NIST tool. `make install` puts `oscal` in GOPATH/bin; `make build` writes ./oscal instead. catalog.json is your own document. Profile resolution, HTML rendering and constraint validation beyond schema are roadmap items, not implemented."
+}

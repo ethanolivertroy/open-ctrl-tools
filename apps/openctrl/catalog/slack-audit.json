@@ -1,0 +1,47 @@
+{
+  "slug": "slack-audit",
+  "category": "auditors",
+  "title": "Slack Security Audit Tool",
+  "tagline": "Slack workspace security audit against NIST 800-53, FedRAMP, CIS, and ISO 27001",
+  "useWhen": "Use when you need to audit a Slack workspace's settings against NIST 800-53 Rev 5, FedRAMP Low/Moderate/High, the CIS Slack Benchmark, or ISO 27001 and get risk-scored findings in JSON, HTML, Markdown, and CSV.",
+  "frameworks": [
+    "NIST 800-53",
+    "FedRAMP",
+    "CIS Benchmarks",
+    "ISO 27001"
+  ],
+  "targets": [
+    "Slack"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Python and pip (version not stated)",
+    "Slack app token with read scopes: admin, admin.teams:read, admin.users:read, admin.conversations:read, admin.apps:read, channels:read, groups:read, users:read, team:read, files:read",
+    "audit:read scope on an Enterprise Grid workspace for audit logs"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "pip install -r requirements.txt\nchmod +x slack_security_audit_cli.py"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "# Run with default settings\n./slack_security_audit_cli.py --token xoxb-your-slack-token"
+    },
+    {
+      "label": "Filter frameworks",
+      "lang": "bash",
+      "code": "# Filter frameworks\n./slack_security_audit_cli.py --token xoxb-your-slack-token --frameworks nist_800_53 cis"
+    }
+  ],
+  "outputs": "An audit_results/audit_<timestamp>/ directory with JSON, HTML, and Markdown audit reports, per-framework result JSON files, and findings and controls CSVs.",
+  "mcp": null,
+  "links": [],
+  "notes": "Enterprise Grid audit-log collection needs audit:read on an Enterprise Grid workspace. Message content scanning is off by default (scan_messages: false). Keep the token in an environment variable and restrict access to exported reports."
+}

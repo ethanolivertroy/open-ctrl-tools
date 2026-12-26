@@ -1,0 +1,234 @@
+---
+import Code from '../../components/Code.astro';
+import Icon from '../../components/Icon.astro';
+import Base from '../../layouts/Base.astro';
+import {
+  checkoutCommands,
+  getPackage,
+  jsonPath,
+  markdownPath,
+  packagePrompt,
+  packages,
+  pagePath,
+  remoteChangeLabel,
+  skillInstallCommand,
+  sourceUrl,
+} from '../../lib/catalog';
+import { portableReadme } from '../../lib/documents';
+import { renderMarkdown } from '../../lib/render';
+import { REPO, SITE, SITE_URL, categoryMeta, interfaceLabel } from '../../lib/site';
+
+export function getStaticPaths() {
+  return packages.map((pkg) => ({ params: { category: pkg.category, slug: pkg.slug } }));
+}
+
+const pkg = getPackage(Astro.params.slug!)!;
+const category = categoryMeta(pkg.category);
+const prompt = packagePrompt(pkg);
+const remote = remoteChangeLabel(pkg.readOnly);
+const successor = pkg.supersededBy ? getPackage(pkg.supersededBy) : undefined;
+const host = pkg.companionOf ? getPackage(pkg.companionOf) : undefined;
+const readmeHtml = renderMarkdown(portableReadme(pkg, 'html'), { headingOffset: 1 });
+const [promptBefore, promptAfter] = prompt.split(`${SITE_URL}${markdownPath(pkg)}`);
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: pkg.title,
+  description: pkg.summary,
+  url: `${SITE_URL}${pagePath(pkg)}`,
+  codeRepository: sourceUrl(pkg),
+  programmingLanguage: pkg.stack,
+  license: `https://spdx.org/licenses/${SITE.license}.html`,
+  keywords: [...pkg.frameworks, ...pkg.targets].join(', '),
+  isPartOf: { '@type': 'WebSite', name: SITE.name, url: SITE_URL },
+};
+---
+
+<Base title={pkg.title} description={pkg.useWhen ?? pkg.summary} path={pagePath(pkg)} markdown={markdownPath(pkg)} page="package" slug={pkg.slug} jsonLd={jsonLd}>
+  <div class="page-head" data-category={pkg.category}>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="/#catalog">catalog</a><span aria-hidden="true">/</span>
+        <a href={`/${pkg.category}/`}>{pkg.category}</a><span aria-hidden="true">/</span>
+        <span aria-current="page">{pkg.slug}</span>
+      </nav>
+      <h1>{pkg.title}</h1>
+      <p class="tagline">{pkg.tagline}.</p>
+      <div class="chips">
+        <span class="chip"><span class="dot"></span>{category.singular}</span>
+        {pkg.interfaces.map((id) => <span class="chip">{interfaceLabel(id)}</span>)}
+        {pkg.readOnly === true && <span class="chip safe">Read-only</span>}
+        {pkg.readOnly === false && <span class="chip caution">Can change remote state</span>}
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap layout">
+    <div class="stack">
+      <section class="block">
+        <div class="prompt-card" style="margin-top:0;max-width:none">
+          <div class="prompt-card-head">
+            <span class="eyebrow">Hand this to your agent</span>
+            <span class="eyebrow">any agent that reads URLs</span>
+          </div>
+          <p class="prompt-text">{promptBefore}<span class="url">{SITE_URL}{markdownPath(pkg)}</span>{promptAfter}</p>
+          <div class="prompt-card-foot">
+            <button type="button" class="keycap" data-copy={prompt} data-copied-label="Prompt copied — paste it into your agent">
+              <Icon name="copy" /><span data-copy-label>Copy prompt</span>
+            </button>
+            <span class="agents-line">
+              The page your agent reads: <a href={markdownPath(pkg)}>{markdownPath(pkg)}</a> · <a href={jsonPath(pkg)}>JSON</a>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {
+        pkg.useWhen && (
+          <section class="block">
+            <h2>When to use it</h2>
+            <p class="use-when">{pkg.useWhen}</p>
+          </section>
+        )
+      }
+
+      {
+        successor && (
+          <aside class="callout">
+            <strong>Superseded</strong>
+            <span>
+              <a href={pagePath(successor)}>{successor.slug}</a> replaces this package. Use it unless you specifically need this one.
+            </span>
+          </aside>
+        )
+      }
+
+      {
+        host && (
+          <aside class="callout">
+            <strong>Add-on</strong>
+            <span>
+              This works alongside <a href={pagePath(host)}>{host.slug}</a>. Start there if you do not have it yet.
+            </span>
+          </aside>
+        )
+      }
+
+      {
+        pkg.notes && (
+          <aside class="callout">
+            <strong>Know this first</strong>
+            <span>{pkg.notes}</span>
+          </aside>
+        )
+      }
+
+      <section class="block" id="quickstart">
+        <h2>Quickstart</h2>
+        <ol class="steps">
+          <li>
+            <div>
+              <p style="margin-bottom:.5rem"><b>Get the code.</b> A sparse checkout fetches only this package from the monorepo.</p>
+              <Code code={checkoutCommands(pkg)} lang="bash" />
+            </div>
+          </li>
+          {
+            pkg.quickstart.map((step) => (
+              <li>
+                <div>
+                  <p style="margin-bottom:.5rem"><b>{step.label}</b></p>
+                  <Code code={step.code} lang={step.lang} />
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+        {
+          pkg.quickstart.length > 0 ? (
+            <p style="margin-top:.9rem;font-size:.88rem;color:var(--ink-3)">
+              Commands are copied from the package README and run from <code>{pkg.path}</code>. Placeholders are the README’s: replace them with your own values. Steps after the first run are often variants of it, not additions.
+            </p>
+          ) : (
+            <p style="margin-top:.9rem">The README has no command sequence to copy. Follow its instructions below.</p>
+          )
+        }
+      </section>
+
+      {
+        pkg.outputs && (
+          <section class="block">
+            <h2>What you get</h2>
+            <p>{pkg.outputs}</p>
+          </section>
+        )
+      }
+
+      {
+        pkg.mcp && (
+          <section class="block">
+            <h2>MCP</h2>
+            <p>{pkg.mcp}</p>
+          </section>
+        )
+      }
+
+      {
+        pkg.skills.length > 0 && (
+          <section class="block" id="skills">
+            <h2>Agent skills in this package</h2>
+            <div class="stack" style="gap:1.25rem">
+              {pkg.skills.map((skill) => (
+                <div>
+                  <p style="margin-bottom:.5rem"><b class="mono">{skill.name}</b> — {skill.description}</p>
+                  <Code code={skillInstallCommand(skill)} lang="bash" />
+                </div>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <section class="block" id="readme">
+        <div class="readme-bar">
+          <h2 style="margin:0">README</h2>
+          <a class="copy" href={sourceUrl(pkg)} rel="noopener">{pkg.path} on GitHub <Icon name="arrow" /></a>
+        </div>
+        <div class="readme prose" set:html={readmeHtml} />
+      </section>
+    </div>
+
+    <aside class="aside" aria-label="Package details">
+      <div class="panel">
+        <h2>Details</h2>
+        <dl class="facts">
+          <div><dt>Package</dt><dd class="mono">{pkg.path}</dd></div>
+          <div><dt>Stack</dt><dd>{pkg.stack.join(', ')}</dd></div>
+          {pkg.targets.length > 0 && <div><dt>Works on</dt><dd><div class="chips">{pkg.targets.map((value) => <span class="chip">{value}</span>)}</div></dd></div>}
+          {pkg.frameworks.length > 0 && <div><dt>Frameworks</dt><dd><div class="chips">{pkg.frameworks.map((value) => <span class="chip">{value}</span>)}</div></dd></div>}
+          {remote && <div><dt>Remote changes</dt><dd>{remote}</dd></div>}
+          {pkg.requires.length > 0 && <div><dt>Requires</dt><dd><ul>{pkg.requires.map((value) => <li>{value}</li>)}</ul></dd></div>}
+          {
+            pkg.env.length > 0 && (
+              <div>
+                <dt>Environment</dt>
+                <dd><ul>{pkg.env.map((item) => <li><code>{item.name}</code> — {item.purpose}</li>)}</ul></dd>
+              </div>
+            )
+          }
+          <div><dt>License</dt><dd>{SITE.license}</dd></div>
+        </dl>
+      </div>
+      <div class="panel">
+        <h2>Links</h2>
+        <div class="panel-body">
+          <ul class="link-list">
+            <li><a href={sourceUrl(pkg)} rel="noopener">Source on GitHub</a></li>
+            {pkg.links.map((link) => <li><a href={link.url} rel="noopener">{link.label}</a></li>)}
+            <li><a href={`${REPO.url}/issues`} rel="noopener">Report an issue</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+</Base>

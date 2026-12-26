@@ -1,0 +1,98 @@
+{
+  "slug": "gws-inspector-py",
+  "category": "auditors",
+  "title": "Google Workspaces FedRAMP Compliance Audit",
+  "tagline": "Google Workspace audit of 12 FedRAMP controls in Python, JavaScript, and Go",
+  "useWhen": "Use when you need to audit a Google Workspace tenant's Admin SDK settings (2-step verification, password policy, audit logging, DLP, data regions, admin roles) against 12 FedRAMP controls and get a JSON report.",
+  "frameworks": [
+    "FedRAMP"
+  ],
+  "targets": [
+    "Google Workspace"
+  ],
+  "interfaces": [
+    "cli"
+  ],
+  "requires": [
+    "Python, Node.js, or Go for the chosen implementation (versions not stated)",
+    "Google Workspace Enterprise or Business account with admin privileges",
+    "Google Cloud project with Admin SDK APIs enabled",
+    "OAuth 2.0 client or Service Account credentials"
+  ],
+  "env": [
+    {
+      "name": "GOOGLE_APPLICATION_CREDENTIALS",
+      "purpose": "Path to OAuth or Service Account credentials JSON"
+    },
+    {
+      "name": "GOOGLE_WORKSPACE_TOKEN_PATH",
+      "purpose": "Path to stored OAuth token file"
+    },
+    {
+      "name": "FEDRAMP_REPORT_PATH",
+      "purpose": "Output path for the JSON report"
+    },
+    {
+      "name": "GOOGLE_SERVICE_ACCOUNT_JSON",
+      "purpose": "Inline service account JSON content"
+    },
+    {
+      "name": "GOOGLE_ADMIN_EMAIL",
+      "purpose": "Admin email for service account impersonation"
+    },
+    {
+      "name": "FEDRAMP_AUTH_METHOD",
+      "purpose": "Auth backend (oauth, service_account, gcp_secret, etc.)"
+    },
+    {
+      "name": "GCP_PROJECT_ID",
+      "purpose": "GCP project ID for Secret Manager"
+    },
+    {
+      "name": "GCP_SECRET_CREDENTIALS",
+      "purpose": "Secret name in GCP Secret Manager"
+    },
+    {
+      "name": "AWS_SECRET_NAME",
+      "purpose": "Secret name in AWS Secrets Manager"
+    },
+    {
+      "name": "AWS_REGION",
+      "purpose": "AWS region for Secrets Manager"
+    },
+    {
+      "name": "VAULT_ADDR",
+      "purpose": "HashiCorp Vault address"
+    },
+    {
+      "name": "VAULT_TOKEN",
+      "purpose": "HashiCorp Vault token"
+    },
+    {
+      "name": "VAULT_SECRET_PATH",
+      "purpose": "Secret path in HashiCorp Vault"
+    }
+  ],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "python -m pip install -r requirements.txt"
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "python fedramp_check.py"
+    },
+    {
+      "label": "Service account",
+      "lang": "bash",
+      "code": "python fedramp_check.py --service-account /path/to/service-account.json --admin-email admin@domain.com"
+    }
+  ],
+  "outputs": "A JSON report with overall status, per-control findings, summary counts, and remediation notes (path set with --report-path or FEDRAMP_REPORT_PATH).",
+  "mcp": null,
+  "links": [],
+  "notes": "Default auth is OAuth 2.0 via credentials.json; service-account auth needs domain-wide delegation. Equivalent JavaScript (npm ci, node fedramp-compliance-check.js) and Go (go run fedramp_check.go) versions are included. Several checks apply only to Enterprise Plus / Assured Controls."
+}

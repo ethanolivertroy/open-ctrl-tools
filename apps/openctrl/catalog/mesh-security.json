@@ -1,0 +1,59 @@
+{
+  "slug": "mesh-security",
+  "category": "tools",
+  "title": "Mesh Security Analyzer",
+  "tagline": "Checks Istio, Consul, and Linkerd configs against NIST 800-53 and FedRAMP",
+  "useWhen": "Use when you need to analyze Istio, Consul, or Linkerd service mesh configuration files (YAML/JSON) for security issues mapped to NIST SP 800-53 Rev 5 and FedRAMP controls, from code, VS Code, or an MCP client.",
+  "frameworks": [
+    "NIST 800-53",
+    "FedRAMP"
+  ],
+  "targets": [
+    "Service mesh",
+    "Istio",
+    "Consul",
+    "Linkerd"
+  ],
+  "interfaces": [
+    "library",
+    "vscode-extension",
+    "mcp-server"
+  ],
+  "requires": [
+    "Node.js 18+",
+    "pnpm 8+"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "pnpm install"
+    },
+    {
+      "label": "Build",
+      "lang": "bash",
+      "code": "pnpm build"
+    },
+    {
+      "label": "Test",
+      "lang": "bash",
+      "code": "pnpm test"
+    },
+    {
+      "label": "Connect MCP server",
+      "lang": "json",
+      "code": "{\n  \"mcpServers\": {\n    \"mesh-security\": {\n      \"command\": \"node\",\n      \"args\": [\"/path/to/mesh-security/packages/mcp/dist/index.js\"]\n    }\n  }\n}"
+    },
+    {
+      "label": "Use library",
+      "lang": "typescript",
+      "code": "import { analyzeYaml, analyzeJson, analyzeContent } from '@mesh-security/core';\nconst result = analyzeContent(content);"
+    }
+  ],
+  "outputs": "Findings with severity, NIST/FedRAMP control mappings and remediation snippets; the MCP `generate_report` tool produces a compliance report in markdown, JSON or HTML, and the VS Code extension shows inline diagnostics.",
+  "mcp": "`@mesh-security/mcp` exposes six tools (analyze_config, analyze_directory, get_findings, suggest_fix, generate_report, compare_configs); after building, add an `mcpServers` entry to your Claude configuration that runs `node` on packages/mcp/dist/index.js.",
+  "links": [],
+  "notes": "Analyzes configuration files (.yaml, .json). Build first: the MCP entry point is packages/mcp/dist/index.js; replace /path/to/mesh-security with the absolute path of your checkout. The VS Code extension is run by building it and pressing F5 (debug mode)."
+}

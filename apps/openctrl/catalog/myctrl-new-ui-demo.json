@@ -1,0 +1,71 @@
+{
+  "slug": "myctrl-new-ui-demo",
+  "category": "demos",
+  "title": "myctrl.tools New UI Launch Demo",
+  "tagline": "45-second launch video and deterministic renderer for the new myctrl.tools UI",
+  "useWhen": "Use when you want to watch or re-render the launch video for the new myctrl.tools UI (command search, GRC Explorer, live Grok Voice, four themes), or to reuse its HTML, Playwright, and FFmpeg rendering pipeline.",
+  "frameworks": [],
+  "targets": [],
+  "interfaces": [
+    "scripts"
+  ],
+  "requires": [
+    "Node.js >=22",
+    "Playwright",
+    "Chrome or Chromium",
+    "Python 3 with numpy and pillow",
+    "ffmpeg",
+    "Your own soundtrack file"
+  ],
+  "env": [
+    {
+      "name": "PLAYWRIGHT_PATH",
+      "purpose": "Path to Playwright when it is installed outside the default resolution paths"
+    },
+    {
+      "name": "CHROME_PATH",
+      "purpose": "Path to Chrome when it is installed outside the default resolution paths"
+    }
+  ],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Stage fonts and sky sprites",
+      "lang": "bash",
+      "code": "mkdir -p assets/motion\n# 1. Stage Geist fonts and dithered sky sprite sheets from apps/myctrl\ncp ../../apps/myctrl/public/fonts/GeistVariable.woff2 assets/\ncp ../../apps/myctrl/public/fonts/GeistMonoVariable.woff2 assets/\ncp ../../apps/myctrl/public/img/motion/{nebula-veil,whirlpool,orbital-horizon}.webp assets/motion/"
+    },
+    {
+      "label": "Extract audio reactivity from your track",
+      "lang": "bash",
+      "code": "# 2. Extract 60 Hz bass & energy reactivity from your soundtrack (dropped at 3.00s from -ss 9.77)\npython3 prep_audio.py /path/to/track.m4a"
+    },
+    {
+      "label": "Capture clips and theme stills",
+      "lang": "bash",
+      "code": "# 3. Capture fresh high-DPI clips and theme stills from https://myctrl.tools\nnode capture.mjs all"
+    },
+    {
+      "label": "Check, then render",
+      "lang": "bash",
+      "code": "# 4. Run visual QA sheets, then render all 2,738 frames @ 60fps\nnode render.mjs qa\nnode render.mjs full"
+    },
+    {
+      "label": "Encode",
+      "lang": "bash",
+      "code": "# 5. Encode and mux 1080p60 MP4\nffmpeg -y -framerate 60 -i frames_out/%05d.jpg \\\n  -ss 9.77 -t 45.6318 -i /path/to/track.m4a \\\n  -map 0:v -map 1:a -c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -r 60 \\\n  -af \"afade=t=in:st=0:d=0.25,afade=t=out:st=43.932:d=1.7\" \\\n  -c:a aac -b:a 256k -shortest -movflags +faststart \\\n  myctrl-new-ui-demo.mp4"
+    }
+  ],
+  "outputs": "myctrl-new-ui-demo.mp4 (1920×1080, 60fps, 45.63s, H.264 with AAC). The finished video is already committed in the package directory.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Watch the video",
+      "url": "https://github.com/ethanolivertroy/open-ctrl-tools/blob/main/demos/myctrl-new-ui-demo/myctrl-new-ui-demo.mp4"
+    },
+    {
+      "label": "myctrl.tools",
+      "url": "https://myctrl.tools"
+    }
+  ],
+  "notes": "The finished video is committed, so the steps are only needed to re-render it. They are one pipeline, run in order. The first step copies fonts and sprites from apps/myctrl, so with a sparse checkout run `git sparse-checkout add apps/myctrl` first. The capture step loads live pages from https://myctrl.tools, and the audio steps need your own soundtrack file."
+}

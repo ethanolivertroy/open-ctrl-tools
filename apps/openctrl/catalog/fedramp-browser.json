@@ -1,0 +1,47 @@
+{
+  "slug": "fedramp-browser",
+  "category": "tools",
+  "title": "FedRAMP Browser",
+  "tagline": "Terminal UI for browsing FedRAMP documents, requirements, definitions and KSIs",
+  "useWhen": "Use when you want to interactively browse FedRAMP's consolidated rules in a terminal: documents, MUST/SHOULD requirements by affected party, definitions, and Key Security Indicators with NIST SP 800-53 mappings.",
+  "frameworks": [
+    "FedRAMP",
+    "NIST 800-53"
+  ],
+  "targets": [],
+  "interfaces": [
+    "tui"
+  ],
+  "requires": [
+    "Go toolchain to build from source",
+    "Network access to GitHub for the first run or --refresh",
+    "Interactive terminal"
+  ],
+  "env": [],
+  "readOnly": true,
+  "quickstart": [
+    {
+      "label": "Build",
+      "lang": "bash",
+      "code": "go build -o fedramp-browser ."
+    },
+    {
+      "label": "Run",
+      "lang": "bash",
+      "code": "fedramp-browser"
+    }
+  ],
+  "outputs": "Interactive terminal views of documents, requirements, definitions and KSIs; fetched data is cached at ~/.cache/fedramp-browser/ with a 24-hour TTL.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "FedRAMP/rules data source",
+      "url": "https://github.com/FedRAMP/rules"
+    },
+    {
+      "label": "Releases",
+      "url": "https://github.com/hackIDLE/fedramp-browser/releases"
+    }
+  ],
+  "notes": "Unofficial, not affiliated with GSA or the FedRAMP PMO. Interactive TUI, so it needs a terminal. `go build -o fedramp-browser .` leaves the binary in the package directory; the bare `fedramp-browser` works only once it is on PATH. `--refresh` forces a fresh fetch."
+}

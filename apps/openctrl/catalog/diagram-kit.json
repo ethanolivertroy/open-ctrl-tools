@@ -1,0 +1,55 @@
+{
+  "slug": "diagram-kit",
+  "category": "tools",
+  "title": "diagram-kit",
+  "tagline": "Offline diagram-as-code CLI with layout checks and GRC audit metadata",
+  "useWhen": "Use when you need to render or check architecture, data-flow, or GRC diagrams from JSON, Mermaid, Graphviz DOT, D2, DBML, PlantUML, or Vega-Lite on your own machine with no SaaS account, or to import and export Eraser, Structurizr, and draw.io diagrams.",
+  "frameworks": [
+    "MITRE ATT&CK"
+  ],
+  "targets": [],
+  "interfaces": [
+    "cli",
+    "library"
+  ],
+  "requires": [
+    "Node.js >=22.13",
+    "npm",
+    "java on PATH (only for the plantuml engine)",
+    "D2 (optional install, only for the d2 engine)",
+    "poppler (pdftotext, pdfinfo, pdftoppm; only for the PDF tests)"
+  ],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    {
+      "label": "Install",
+      "lang": "bash",
+      "code": "npm ci                                                     # once per checkout"
+    },
+    {
+      "label": "Create a starter diagram",
+      "lang": "bash",
+      "code": "./bin/diagram-kit init /tmp/payments.json                  # fictional starter; replace every element"
+    },
+    {
+      "label": "Render it",
+      "lang": "bash",
+      "code": "./bin/diagram-kit render /tmp/payments.json --strict       # writes /tmp/payments.png next to it"
+    },
+    {
+      "label": "Check it",
+      "lang": "bash",
+      "code": "./bin/diagram-kit check /tmp/payments.json                 # overlaps, bad references, unknown icons"
+    },
+    {
+      "label": "Run the package tests",
+      "lang": "bash",
+      "code": "npm run check   # TypeScript\nnpm test        # vitest, including CLI integration tests (PDF tests use poppler: pdftotext, pdfinfo, pdftoppm)"
+    }
+  ],
+  "outputs": "SVG, PNG, or PDF renders (or .drawio files) written next to the source, plus check results: errors and warnings for overlaps, bad references, unknown icons, text that does not fit, and low contrast.",
+  "mcp": null,
+  "links": [],
+  "notes": "`diagram-kit` is not on your PATH unless you link bin/diagram-kit there; the README writes `diagram-kit` for `./bin/diagram-kit`. Scripts and agents should use `render --strict`, which exits; `watch` runs until Ctrl-C. `init` writes a fictional starter, so replace every element. Everything runs locally with no network call. Leave `audit.status` as draft until a human approver signs off."
+}

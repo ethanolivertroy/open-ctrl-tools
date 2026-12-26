@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "openctrl-tools",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-04-29",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // The Worker sees every request except fingerprinted bundles and fonts, so it can negotiate
+    // Markdown and set headers on pages and agent-facing files alike.
+    "run_worker_first": ["/*", "!/_astro/*", "!/fonts/*"]
+  },
+  // Uncomment once the openctrl.tools zone is on this Cloudflare account, then deploy again.
+  // "routes": [
+  //   { "pattern": "openctrl.tools", "custom_domain": true },
+  //   { "pattern": "www.openctrl.tools", "custom_domain": true }
+  // ],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  }
+}

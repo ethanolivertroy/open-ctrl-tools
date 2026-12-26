@@ -1,0 +1,28 @@
+{
+  "slug": "codex-grc-agent-demo",
+  "category": "demos",
+  "title": "Codex GRC Agent Demo",
+  "tagline": "GRC assessment agent proof of concept on the OpenAI Agents SDK and Codex CLI",
+  "useWhen": "Use when you want a reference example of a bounded GRC assessment agent (OpenAI Agents SDK plus the experimental codex_tool) that checks a local SSP and evidence bundle against a small NIST 800-53 / FedRAMP Moderate dataset.",
+  "frameworks": ["NIST 800-53", "FedRAMP"],
+  "targets": [],
+  "interfaces": ["cli"],
+  "requires": ["Python 3.11+", "npm (to install the Codex CLI)", "OpenAI Codex CLI (@openai/codex)", "OpenAI or Codex API key"],
+  "env": [
+    { "name": "OPENAI_API_KEY", "purpose": "OpenAI API key used by the Codex CLI" },
+    { "name": "CODEX_API_KEY", "purpose": "Alternative key the Codex CLI can authenticate with" }
+  ],
+  "readOnly": null,
+  "quickstart": [
+    { "label": "Install", "lang": "bash", "code": "python -m venv .venv\nsource .venv/bin/activate\npip install -e \".[dev]\"\nnpm i -g @openai/codex" },
+    { "label": "Configure", "lang": "bash", "code": "export OPENAI_API_KEY=sk-..." },
+    { "label": "Run", "lang": "bash", "code": "grc-agent assess \\\n  --framework \"NIST 800-53\" \\\n  --baseline \"FedRAMP Moderate\" \\\n  examples/sample-ssp.md" },
+    { "label": "Test", "lang": "bash", "code": "python -m pytest" }
+  ],
+  "outputs": "Prints a JSON assessment (typed findings, a compliance rollup, and POA&M-ready remediation entries) and writes it to a file when --output is given.",
+  "mcp": null,
+  "links": [
+    { "label": "OpenAI Agents SDK", "url": "https://openai.github.io/openai-agents-python/" }
+  ],
+  "notes": "Proof of concept; do not rely on outputs for formal security or compliance review. Bundled framework data is intentionally tiny. The examples/ directory the run command points at (sample-ssp.md, evidence/) is not in the package, so pass your own SSP and evidence paths."
+}

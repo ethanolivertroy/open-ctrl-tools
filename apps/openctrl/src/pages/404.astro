@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import { CATEGORIES } from '../lib/site';
+---
+
+<Base title="Not found" path="/404/" markdown="/start.md" page="not-found" noindex>
+  <div class="wrap notfound">
+    <p class="eyebrow">404</p>
+    <h1>Nothing at this address.</h1>
+    <p class="lede">
+      Package pages live at <code>/&lt;category&gt;/&lt;slug&gt;/</code>, where the category is one of
+      {CATEGORIES.map((category, index) => <><a href={`/${category.id}/`}>{category.id}</a>{index < CATEGORIES.length - 1 ? ', ' : '.'}</>)}
+    </p>
+    <p style="display:flex;flex-wrap:wrap;gap:.75rem">
+      <a class="keycap" href="/#catalog">Browse the catalog</a>
+      <a class="keycap quiet" href="/start.md">Agent guide</a>
+    </p>
+  </div>
+</Base>

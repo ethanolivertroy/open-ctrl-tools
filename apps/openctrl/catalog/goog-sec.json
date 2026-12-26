@@ -1,0 +1,25 @@
+{
+  "slug": "goog-sec",
+  "category": "apps",
+  "title": "Goog-Sec",
+  "tagline": "Security guidance docs for Google Workspace, Google Cloud, and Chrome",
+  "useWhen": "Use when you need community security guidance, threat-informed checks, or NIST/FedRAMP-oriented control-testing references for Google Workspace, Google Cloud, or Chrome, or want to build and edit that documentation site locally.",
+  "frameworks": ["FedRAMP"],
+  "targets": ["Google Workspace", "Google Cloud", "Chrome"],
+  "interfaces": ["web-app"],
+  "requires": ["Node.js 22.23.4 or newer", "npm 9.6.5 or newer"],
+  "env": [],
+  "readOnly": null,
+  "quickstart": [
+    { "label": "Install", "lang": "bash", "code": "npm install" },
+    { "label": "Run dev server", "lang": "bash", "code": "npm run dev" },
+    { "label": "Test", "lang": "bash", "code": "npm test" }
+  ],
+  "outputs": "A locally served Astro Starlight documentation site; `npm test` checks content compatibility, TypeScript, the production build, required routes, internal links, and the /Goog-Sec/ GitHub Pages base path.",
+  "mcp": null,
+  "links": [
+    { "label": "Documentation", "url": "https://hackidle.github.io/Goog-Sec/" },
+    { "label": "Documentation guidelines", "url": "https://hackidle.github.io/Goog-Sec/contributing/documentation-guidelines/" }
+  ],
+  "notes": "Documentation site, not a scanner. Content is a community preview and must be validated against current Google documentation and organizational change-control requirements. Use synthetic identifiers in examples; do not publish credentials or customer data."
+}

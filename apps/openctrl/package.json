@@ -1,0 +1,36 @@
+{
+  "name": "openctrl.tools",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agent-ready catalog site for Open Control Tools (openctrl.tools).",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "catalog": "node scripts/build-catalog.mjs",
+    "predev": "npm run catalog",
+    "dev": "astro dev",
+    "prebuild": "npm run catalog",
+    "build": "astro build",
+    "preview": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "pretest": "npm run catalog",
+    "test": "vitest run",
+    "pretypecheck": "npm run catalog",
+    "typecheck": "astro sync && tsc --noEmit -p tsconfig.json",
+    "cf:types": "wrangler types"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "astro": "^7.4.13",
+    "marked": "^18.3.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.165.0"
+  }
+}

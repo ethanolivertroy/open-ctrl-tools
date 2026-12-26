@@ -1,0 +1,59 @@
+{
+  "slug": "trust-center-desktop",
+  "category": "apps",
+  "title": "Trust Center Desktop",
+  "tagline": "Native Rust desktop admin client for Trust Me Bro Center deployments",
+  "useWhen": "Use when you need a desktop admin workbench for a Trust Me Bro Center deployment to review access requests, advance documents through their lifecycle, retry failed emails, and inspect the audit log, or to run its headless UI tests and PNG snapshots in CI.",
+  "frameworks": [],
+  "targets": [],
+  "interfaces": [
+    "desktop-app"
+  ],
+  "requires": [
+    "Rust toolchain from rust-toolchain.toml (managed automatically by rustup)",
+    "A Trust Me Bro Center deployment and its admin token (optional; without them the app opens with offline demo data)"
+  ],
+  "env": [
+    {
+      "name": "TRUST_CENTER_URL",
+      "purpose": "Pre-fills the URL of the Trust Me Bro Center deployment to connect to"
+    },
+    {
+      "name": "ADMIN_TOKEN",
+      "purpose": "Pre-fills the admin bearer token for that deployment"
+    }
+  ],
+  "readOnly": false,
+  "quickstart": [
+    {
+      "label": "Run with offline demo data",
+      "lang": "bash",
+      "code": "cargo run"
+    },
+    {
+      "label": "Or connect to a deployment",
+      "lang": "bash",
+      "code": "# Optional: pre-fill connection fields from the environment\nexport TRUST_CENTER_URL=http://127.0.0.1:8787\nexport ADMIN_TOKEN=your-admin-token\ncargo run"
+    },
+    {
+      "label": "Run the headless tests",
+      "lang": "bash",
+      "code": "# Run headless Rune UI + client tests\ncargo test"
+    },
+    {
+      "label": "Render headless screenshots",
+      "lang": "bash",
+      "code": "# Render headless PNG screenshots of built-in scenes\ncargo run -- --snap overview.png --scene overview\ncargo run -- --snap requests.png --scene requests\ncargo run -- --snap content.png --scene content"
+    }
+  ],
+  "outputs": "A desktop window with Overview, Access Requests, Documents, Email Outbox, and Audit Log views. `--snap` writes PNG screenshots of the built-in scenes without a display.",
+  "mcp": null,
+  "links": [
+    {
+      "label": "Anomaly Rune",
+      "url": "https://github.com/anomalyco/rune"
+    }
+  ],
+  "notes": "Without TRUST_CENTER_URL and ADMIN_TOKEN the app opens with offline Northstar Labs demo data. Once connected, approving or denying requests, advancing documents, and retrying emails change the live deployment. Never commit ADMIN_TOKEN.",
+  "companionOf": "trust-me-bro-center"
+}
