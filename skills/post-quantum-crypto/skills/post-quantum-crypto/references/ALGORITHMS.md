@@ -2,7 +2,7 @@
 
 Use this reference to classify cryptographic assets, assign severity bands, evaluate blast radius, identify applied classical flaws, and select valid post-quantum migration targets. For deep engineering mechanics (exact byte sizes, CSOR OIDs, AEAD nonce reuse, KDFs, seed vs. expanded keys, LMS/XMSS state hazards, MTU fragmentation), consult [ENCRYPTION-DEEP-DIVE.md](ENCRYPTION-DEEP-DIVE.md). When installed runtime documentation or newer official standards supersede a detail here, follow the primary source and cite it in `evidence`.
 
-## 1. Scope of Quantum-Vulnerable Cryptography & Current Standards Landscape
+## 1. Scope of Quantum-Vulnerable Cryptography & Current Standards
 
 Shor's algorithm breaks public-key cryptography rooted in integer factorization (RSA) and discrete logarithms over finite fields (DH, DSA, ElGamal) or elliptic curves (ECDH, ECDSA, EdDSA, X25519, X448). Larger classical key sizes (e.g., RSA-4096 or P-521) do **not** provide post-quantum protection and remain `vulnerable`.
 

@@ -86,7 +86,7 @@ A glossary of frequently used terms across NIST cybersecurity publications, orga
 
 **Federal Information Processing Standards (FIPS)** — Standards issued by NIST after approval by the Secretary of Commerce pursuant to the Federal Information Security Modernization Act (FISMA). FIPS are compulsory and binding for federal agencies. *(FISMA)*
 
-**Federal Risk and Authorization Management Program (FedRAMP)** — A government-wide program that provides a standardized approach to security authorization for cloud products and services. FedRAMP leverages SP 800-53 baselines with cloud-specific additions. *(FedRAMP)*
+**Federal Risk and Authorization Management Program (FedRAMP)** — A government-wide program that provides a standardized approach to security authorization for cloud products and services. FedRAMP uses SP 800-53 baselines with cloud-specific additions. *(FedRAMP)*
 
 **Federation** — A process that allows the conveyance of identity and authentication information across a set of networked systems. In federation, an Identity Provider (IdP) asserts identity attributes to a Relying Party (RP). *(SP 800-63C)*
 
@@ -174,7 +174,7 @@ A glossary of frequently used terms across NIST cybersecurity publications, orga
 
 **Privileged Account** — A system account with elevated access rights or permissions beyond those of a standard user. Includes administrator, root, and service accounts with broad system access. *(SP 800-53)*
 
-**Provisional Authorization to Operate (P-ATO)** — An initial approval of a cloud service provider's security package by the FedRAMP Joint Authorization Board (JAB). A P-ATO is not a full authorization; individual agencies leverage the P-ATO and issue their own ATOs. *(FedRAMP)*
+**Provisional Authorization to Operate (P-ATO)** — An initial approval of a cloud service provider's security package by the FedRAMP Joint Authorization Board (JAB). A P-ATO is not a full authorization; individual agencies use the P-ATO to issue their own ATOs. *(FedRAMP)*
 
 ## R
 

@@ -4,7 +4,7 @@
 
 NIST Special Publication 800-207 defines **Zero Trust Architecture (ZTA)** and provides a roadmap for organizations transitioning from traditional perimeter-based security to a zero trust approach. Published in August 2020, it provides an abstract definition of ZTA, its logical components, deployment models, and use cases. The publication does not prescribe specific technologies but instead describes the principles and architectural components that any ZTA implementation should incorporate.
 
-Zero Trust is a response to the evolving threat landscape in which traditional network perimeters are dissolving due to cloud adoption, remote work, mobile devices, and increasingly sophisticated adversaries who operate inside the network.
+Zero Trust addresses environments where traditional network perimeters no longer hold because of cloud adoption, remote work, mobile devices, and adversaries operating inside the network.
 
 ## Core Principles of Zero Trust
 
@@ -104,15 +104,15 @@ SP 800-207 describes three primary approaches to ZTA deployment:
 
 - Uses **network micro-segmentation** to place resources on individual (or small group) network segments protected by gateway devices
 - The PEP acts as a gateway/firewall controlling access to each segment
-- Infrastructure-centric approach — places protection at the network level
+- Infrastructure-centric approach that places protection at the network level
 - Best suited for environments with diverse infrastructure (on-premise, cloud, legacy)
 - Example technologies: Software-defined networking (SDN), next-generation firewalls, micro-segmentation platforms
 
 ### 3. Software Defined Perimeters (SDP)
 
-- Uses **network infrastructure** to implement zero trust — the network is overlaid with software-based controls
+- Uses **network infrastructure** to overlay software-based controls on the network
 - The PA acts as a network controller, setting up and tearing down communication paths
-- Resources are hidden from unauthorized users — not even visible on the network unless access is approved (concept of a "dark cloud")
+- Resources are hidden from unauthorized users and stay invisible on the network unless access is approved (a "dark cloud")
 - Example technologies: SDP solutions (based on Cloud Security Alliance SDP specification), overlay networks
 
 Most real-world ZTA deployments **combine elements** of all three approaches.
@@ -138,7 +138,7 @@ SP 800-207 recommends a **phased approach** to ZTA migration:
 
 ### Phase 4: Deploy in Monitoring Mode
 - Deploy ZTA components alongside existing perimeter-based security (not replacing it)
-- Monitor policy decisions but do not enforce — collect data to refine policies
+- Monitor policy decisions without enforcing them, collecting data to refine policies
 - Identify false positives and false negatives
 
 ### Phase 5: Expand ZTA Coverage
@@ -146,7 +146,7 @@ SP 800-207 recommends a **phased approach** to ZTA migration:
 - Start with low-risk resources and expand to higher-risk resources
 - Decommission legacy perimeter components as confidence grows
 
-The migration is **iterative** — organizations continuously refine policies, expand coverage, and improve trust algorithms. ZTA is not a single product deployment but an ongoing architectural shift.
+Migration is iterative: organizations refine policies, expand coverage, and update trust algorithms over time rather than deploying a single product.
 
 ## Threats to ZTA
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-NIST Special Publication 800-63 Revision 4 provides technical requirements and guidelines for federal agencies implementing digital identity services. It covers the full identity lifecycle: identity proofing, authentication, and federation. Rev 4 (published 2024) introduces significant updates including the addition of a fourth volume on threats and security considerations, updated requirements for phishing-resistant authenticators, expanded equity and usability guidance, and alignment with evolving threats.
+NIST Special Publication 800-63 Revision 4 provides technical requirements and guidelines for federal agencies implementing digital identity services. It covers the full identity lifecycle: identity proofing, authentication, and federation. Rev 4 (published 2024) adds a fourth volume on threats and security considerations, updates requirements for phishing-resistant authenticators, expands equity and usability guidance, and addresses newer identity threats.
 
 The publication applies to digital transactions between individuals and federal systems, but is widely adopted by the private sector as a de facto standard for digital identity.
 
@@ -20,7 +20,7 @@ SP 800-63 Rev 4 consists of a parent document and four volumes:
 
 ## Identity Assurance Levels (IAL)
 
-IAL specifies the degree of confidence in the identity proofing process — that the person claiming an identity is in fact that person.
+IAL specifies the degree of confidence in the identity proofing process: that the person claiming an identity is in fact that person.
 
 ### IAL1 — No Identity Proofing Required
 
@@ -55,7 +55,7 @@ IAL specifies the degree of confidence in the identity proofing process — that
 
 ## Authenticator Assurance Levels (AAL)
 
-AAL specifies the confidence in the authentication process — that the person accessing the system is the same person who enrolled.
+AAL specifies the confidence in the authentication process: that the person accessing the system is the same person who enrolled.
 
 ### AAL1 — Single-Factor Authentication
 
@@ -100,7 +100,7 @@ AAL specifies the confidence in the authentication process — that the person a
 
 ### Phishing-Resistant Authenticators
 
-Rev 4 places significant emphasis on **phishing-resistant authenticators** — those that cryptographically bind the authentication to the specific relying party and are resistant to verifier impersonation attacks:
+Rev 4 emphasizes **phishing-resistant authenticators**, which cryptographically bind authentication to the relying party and resist verifier impersonation attacks:
 
 - **FIDO2/WebAuthn:** Public key cryptography bound to the relying party origin. The authenticator signs a challenge that includes the relying party's domain, preventing phishing.
 - **PKI/PIV Smart Cards:** Certificate-based authentication using mutual TLS or challenge-response. The server's identity is validated by the client.
@@ -109,11 +109,11 @@ OMB Memorandum M-22-09 requires federal agencies to use phishing-resistant MFA f
 
 ## Federation Assurance Levels (FAL)
 
-FAL specifies the confidence in federated identity assertions — the security of the token or assertion passed between an Identity Provider (IdP) and a Relying Party (RP).
+FAL specifies the confidence in federated identity assertions, meaning the security of the token or assertion passed between an Identity Provider (IdP) and a Relying Party (RP).
 
 ### FAL1 — Bearer Assertion
 
-- The assertion (e.g., SAML assertion, OIDC ID token) is a **bearer token** — whoever possesses it can use it
+- The assertion (e.g., SAML assertion, OIDC ID token) is a **bearer token**: whoever possesses it can use it
 - The assertion is signed by the IdP and verified by the RP
 - Channel protections (TLS) are required to prevent interception
 - No holder-of-key proof required
@@ -123,7 +123,7 @@ FAL specifies the confidence in federated identity assertions — the security o
 
 - The assertion includes a reference to a **cryptographic key held by the subscriber**
 - The RP verifies that the presenter of the assertion also controls the referenced key (proof of possession)
-- Protects against assertion theft — even if the assertion is intercepted, it cannot be used without the key
+- Protects against assertion theft; even if the assertion is intercepted, it cannot be used without the key
 - Example: OIDC with DPoP (Demonstration of Proof-of-Possession), SAML with holder-of-key profile
 
 ### FAL3 — Holder-of-Key Assertion with Direct Presentation
@@ -143,7 +143,7 @@ SP 800-63C addresses several federation protocols:
 
 ## Volume D: Threats and Security Considerations (New in Rev 4)
 
-SP 800-63D is a new addition in Rev 4 that provides a comprehensive threat analysis for each stage of the digital identity lifecycle:
+SP 800-63D is new in Rev 4 and covers threats at each stage of the digital identity lifecycle:
 
 ### Identity Proofing Threats
 - **Fraudulent identity evidence:** Forged or counterfeit documents

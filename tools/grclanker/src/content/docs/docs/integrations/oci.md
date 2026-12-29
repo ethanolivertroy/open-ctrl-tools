@@ -3,8 +3,6 @@ title: "Oracle Cloud Infrastructure"
 description: "Read-only OCI security inspector covering IAM, Cloud Guard, audit retention, networking, vault keys, Object Storage, and IMDSv2, mapped to eight frameworks."
 ---
 
-# Oracle Cloud Infrastructure (OCI)
-
 The OCI tool family inspects a tenancy read-only through the official OCI CLI and produces framework-mapped findings.
 
 It implements the control set in the [OCI Security Inspector spec](/specs/oci-sec-inspector/). Of its 25 controls, 23 are automated or explicitly manual, across 21 findings (see the coverage table).

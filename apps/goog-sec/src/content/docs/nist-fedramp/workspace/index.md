@@ -1,11 +1,11 @@
 ---
 title: "Google Workspace NIST/FedRAMP Controls Testing Guide"
-description: "Practical security guidance for Google Workspace NIST/FedRAMP Controls Testing Guide."
+description: "NIST SP 800-53 and FedRAMP control testing guidance for Google Workspace environments."
 ---
 
 ## Overview
 
-This section provides comprehensive testing guidance for NIST and FedRAMP security controls specifically tailored for Google Workspace environments. These guides help assessors, security teams, and administrators validate compliance and security implementations across Google Workspace services.
+This section covers NIST and FedRAMP control testing for Google Workspace environments, helping assessors, security teams, and administrators validate controls across Google Workspace services.
 
 ## Google Workspace Services Covered
 
@@ -21,7 +21,7 @@ This section provides comprehensive testing guidance for NIST and FedRAMP securi
 
 ### Access Control (AC) - Coming Soon
 
-Comprehensive testing procedures for:
+Testing procedures for:
 - User access provisioning and deprovisioning
 - Role-based access control (RBAC) implementation
 - Organizational unit (OU) based policies
@@ -123,7 +123,7 @@ results = service.users().list(
 - [ ] Obtain Super Admin access or appropriate delegated admin roles
 - [ ] Review organizational structure and OU hierarchy
 - [ ] Document current security policies and exceptions
-- [ ] Enable comprehensive audit logging before testing
+- [ ] Enable audit logging before testing
 - [ ] Create test accounts for validation procedures
 :::
 :::caution[Testing Considerations]

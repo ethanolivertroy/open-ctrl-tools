@@ -435,11 +435,11 @@ Before running audits:
 
 ### Best Practices
 
-1. **Start Small:** Begin with single control families
-2. **Test First:** Use QuickScan mode for initial testing
-3. **Monitor Resources:** Watch for rate limiting in large environments
-4. **Regular Updates:** Keep the tool updated
-5. **Backup Configs:** Save working configurations
+1. Begin with a single control family.
+2. Use `QuickScan` mode for initial testing.
+3. Watch for rate limiting in large environments.
+4. Keep the tool updated.
+5. Back up working configurations.
 
 ### Monitoring
 
@@ -449,9 +449,7 @@ Set up monitoring for production use:
 - Alert on unexpected errors
 - Review audit coverage regularly
 
----
-
-If you continue to experience issues not covered in this guide, please create a detailed issue report including:
+If you experience issues not covered in this guide, open an issue report with:
 - Error messages (sanitized)
 - Environment details
 - Steps to reproduce

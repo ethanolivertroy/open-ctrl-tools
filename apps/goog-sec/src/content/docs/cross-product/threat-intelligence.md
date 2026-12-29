@@ -1,11 +1,11 @@
 ---
 title: "Threat Intelligence"
-description: "Leveraging shared threat data across Google products and services"
+description: "Using shared threat data across Google products and services"
 ---
 
 ## Overview
 
-This section will provide detailed guidance on leveraging threat intelligence across Google products including:
+This section will provide detailed guidance on using threat intelligence across Google products including:
 
 - Google's threat intelligence sources
 - Integrating threat feeds
@@ -15,7 +15,7 @@ This section will provide detailed guidance on leveraging threat intelligence ac
 
 ## Coming Soon
 
-- Leveraging Google's built-in threat intelligence
+- Using Google's built-in threat intelligence
 - Integrating third-party threat feeds
 - Implementing IOC matching
 - Threat hunting techniques

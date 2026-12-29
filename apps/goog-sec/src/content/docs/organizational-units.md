@@ -1,9 +1,9 @@
 ---
 title: "Google Workspace Organizational Unit Security Design"
-description: "Practical security guidance for Google Workspace Organizational Unit Security Design."
+description: "Organizational unit hierarchy patterns, policy inheritance, and governance for Google Workspace."
 ---
 
-This guide provides security professionals and MSPs with comprehensive strategies for designing and implementing secure organizational unit (OU) structures in Google Workspace environments. Proper OU design is fundamental to effective security implementation and management.
+This guide covers organizational unit (OU) hierarchy patterns, policy inheritance, administrative boundaries, and monitoring in Google Workspace.
 
 ## Organizational Unit Fundamentals
 
@@ -206,9 +206,9 @@ For each layer in your OU hierarchy, implement appropriate security controls:
 | Security Control | Implementation | Rationale |
 |------------------|----------------|-----------|
 | **Security Keys Only** | Enforce FIDO security keys | Maximum authentication security |
-| **Advanced Protection** | Enroll in Advanced Protection Program | Comprehensive protection for critical accounts |
+| **Advanced Protection** | Enroll in Advanced Protection Program | Stronger protection for critical accounts |
 | **IP Restriction** | Limit access to specific networks | Network-level access control |
-| **Enhanced Auditing** | Implement comprehensive logging | Detailed visibility for sensitive activities |
+| **Enhanced Auditing** | Enable detailed audit logging | Granular visibility for sensitive activities |
 | **External Access** | Severely restrict external sharing | Strict data boundary enforcement |
 
 ### Contractor/External OU Controls
@@ -233,7 +233,7 @@ When implementing or restructuring OUs:
    - Define security objectives for new structure
 
 2. **Design Phase**
-   - Create comprehensive OU diagram with security boundaries
+   - Diagram the OU structure and its security boundaries
    - Define inheritance model and override points
    - Document policy application by OU level
 
@@ -494,7 +494,3 @@ ORDER BY timestamp DESC
 - [Google Workspace Admin SDK: Directory API](https://developers.google.com/admin-sdk/directory)
 - [Google Cloud Platform Resource Hierarchy](https://cloud.google.com/resource-manager/docs/cloud-platform-resource-hierarchy)
 - [NIST SP 800-53: Access Control](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf)
-
----
-
-**Note**: This guide should be adapted to your organization's specific needs, size, and security requirements.

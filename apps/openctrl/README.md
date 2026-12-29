@@ -1,7 +1,7 @@
 # openctrl.tools
 
 The catalog site for [Open Control Tools](../../README.md), built so that any AI agent can find a
-package, read how to use it, and run it — without a human translating the docs first.
+package, read how to use it, and run it without a human translating the docs first.
 
 One catalog, generated at build time from this repository, is published in every form an agent might ask for:
 
@@ -79,7 +79,7 @@ The Worker serves `openctrl.tools` and `www.openctrl.tools` as custom domains, s
 [`wrangler.jsonc`](./wrangler.jsonc). `www` redirects to the apex. The zone has to be on the Cloudflare account that
 deploys. The Worker also stays on its `workers.dev` URL, which behaves as a preview host.
 
-On any host other than `openctrl.tools` — `npm run preview`, the `workers.dev` URL, a branch deploy — the Worker rewrites
+On any host other than `openctrl.tools` (`npm run preview`, the `workers.dev` URL, or a branch deploy), the Worker rewrites
 the site's own links to the host being served and adds `X-Robots-Tag: noindex`, so a preview can be tested end to end
 with a real agent (`Read https://<preview-host>/start.md, then …`) before the domain is live.
 

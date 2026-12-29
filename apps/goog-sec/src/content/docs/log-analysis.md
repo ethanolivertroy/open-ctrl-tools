@@ -1,15 +1,15 @@
 ---
 title: "Google Workspace Log Analysis and Threat Hunting Guide"
-description: "Practical security guidance for Google Workspace Log Analysis and Threat Hunting Guide."
+description: "Log sources, collection patterns, and threat hunting queries for Google Workspace."
 ---
 
-This comprehensive guide provides security professionals with actionable strategies for performing effective log analysis and threat hunting within Google Workspace environments, with a focus on techniques applicable for MSPs managing multiple client environments.
+This guide covers Google Workspace log sources, collection strategies, and threat hunting queries, including multi-tenant considerations for MSPs.
 
 ## Understanding Google Workspace Logs
 
 ### Key Log Sources
 
-Google Workspace provides several critical log types that security teams should leverage:
+Google Workspace generates several audit log types for security monitoring:
 
 | Log Type | Description | Key Use Cases |
 |----------|-------------|--------------|
@@ -57,7 +57,7 @@ Depending on your environment and requirements, consider these collection approa
 
 Apply the Observe-Orient-Decide-Act framework to Google Workspace logs:
 
-1. **Observe**: Collect comprehensive logs from all relevant sources
+1. **Observe**: Collect logs from all relevant sources
 2. **Orient**: Contextualize log data with threat intelligence and environment understanding
 3. **Decide**: Determine if observed patterns indicate normal behavior or security incidents
 4. **Act**: Implement appropriate response actions based on analysis
@@ -374,7 +374,7 @@ Enhance log analysis with threat intelligence:
 ## Implementation Roadmap
 
 ### Phase 1: Foundation
-- Implement comprehensive log collection from all critical sources
+- Collect logs from all relevant sources
 - Establish baseline visibility and basic alerting
 - Develop initial detection use cases for high-risk scenarios
 - Create basic reporting capabilities
@@ -398,7 +398,3 @@ Enhance log analysis with threat intelligence:
 - [Chronicle Security Operations](https://chronicle.security)
 - [MITRE ATT&CK Cloud Matrix](https://attack.mitre.org/matrices/enterprise/cloud/)
 - [Google Workspace Security Best Practices](https://support.google.com/a/answer/7587183)
-
----
-
-**Note**: This guide should be adapted to your organization's specific environment, requirements, and security maturity level.

@@ -3,7 +3,7 @@
   "category": "apps",
   "title": "openctrl.tools",
   "tagline": "Agent-ready catalog site for Open Control Tools",
-  "useWhen": "Use when you want to browse or query the Open Control Tools catalog itself — from a browser, an agent that reads URLs, an MCP client, or plain HTTP — or when you are changing how the catalog site is built and deployed.",
+  "useWhen": "Use when you want to browse or query the Open Control Tools catalog itself (from a browser, an agent that reads URLs, an MCP client, or plain HTTP), or when you are changing how the catalog site is built and deployed.",
   "frameworks": [],
   "targets": [
     "Cloudflare"

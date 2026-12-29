@@ -77,7 +77,7 @@ Keep the risk assessment current over time.
 
 Key activities:
 - Monitor risk factors identified in the assessment on an ongoing basis
-- Update the risk assessment when changes occur to systems, threat landscape, or organizational mission
+- Update the risk assessment when changes occur to systems, the threat environment, or organizational mission
 - Incorporate results from continuous monitoring activities
 - Update risk assessment based on new threat intelligence or vulnerability information
 - Provide updated risk assessment results to support ongoing authorization decisions
@@ -225,7 +225,7 @@ Organizations may use **quantitative** (numerical/financial), **qualitative** (d
 ## Relationship to Other NIST Publications
 
 - **SP 800-37 (RMF):** Risk assessments support multiple RMF steps, particularly Prepare (Step 1), Categorize (Step 2), and Monitor (Step 7)
-- **SP 800-39:** Provides the overarching risk management process at organizational, mission, and system levels — SP 800-30 implements the "risk assessment" component
+- **SP 800-39:** Provides the overarching risk management process at organizational, mission, and system levels; SP 800-30 implements the "risk assessment" component
 - **SP 800-53:** Controls selected based on risk assessment results; risk assessment informs tailoring decisions
 - **FIPS 199:** Security categorization provides initial impact assessment that feeds into detailed risk assessment
 

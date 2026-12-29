@@ -1,9 +1,9 @@
 ---
 title: "Identity and Access Management in GCP"
-description: "Practical security guidance for Identity and Access Management in GCP."
+description: "IAM architecture, least-privilege controls, and hardening guidance for Google Cloud Platform."
 ---
 
-Identity and Access Management (IAM) is the foundation of security in Google Cloud Platform. This guide covers best practices, implementation strategies, and security considerations for IAM in GCP environments.
+This guide covers Identity and Access Management (IAM) architecture, least-privilege practices, and hardening steps for Google Cloud Platform environments.
 
 ## Core IAM Concepts
 
@@ -60,7 +60,7 @@ Enhance security with context-aware access controls:
 
 ## Monitoring and Auditing
 
-### Enable Comprehensive Logging
+### Enable Audit Logging
 
 - Ensure Cloud Audit Logs are enabled for all projects
 - Configure Data Access logs for sensitive resources
@@ -146,7 +146,3 @@ gcloud iam roles create customRoleName \
 - [Google Cloud IAM Documentation](https://cloud.google.com/iam/docs)
 - [CIS Google Cloud Foundation Benchmark](https://www.cisecurity.org/benchmark/google_cloud_computing_platform)
 - [Google Cloud Security Best Practices Center](https://cloud.google.com/security/best-practices)
-
----
-
-*This guide is continually updated as Google Cloud IAM capabilities evolve.*

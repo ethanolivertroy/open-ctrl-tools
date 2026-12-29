@@ -1,9 +1,9 @@
 ---
 title: "Threat Hunting Playbooks for Google Workspace"
-description: "Practical security guidance for Threat Hunting Playbooks for Google Workspace."
+description: "Hypothesis-driven threat hunting playbooks and example queries for Google Workspace."
 ---
 
-This guide provides detailed, actionable threat hunting playbooks for Google Workspace environments, enabling security teams to proactively identify potential compromises and adversary activity.
+This guide provides hypothesis-driven threat hunting playbooks and example queries for detecting compromises and attacker activity in Google Workspace.
 
 ## Understanding Threat Hunting in Google Workspace
 
@@ -32,7 +32,7 @@ Effective Google Workspace threat hunting requires access to:
 
 ### Hunting Tools
 
-Leverage these tools for Google Workspace threat hunting:
+Common tools for Google Workspace threat hunting:
 
 - **Google Security Center**: Built-in security analytics and alerts
 - **Log export to SIEM**: Integration with security information event management systems
@@ -465,7 +465,7 @@ Leverage these tools for Google Workspace threat hunting:
 - Limited integration with incident response
 
 **Level 3: Defined Hunting Program**
-- Comprehensive playbooks covering major threat categories
+- Documented playbooks covering major threat categories
 - Integration with threat intelligence
 - Structured hypothesis development and testing
 - Formal documentation of hunting methodologies
@@ -507,12 +507,12 @@ Leverage these tools for Google Workspace threat hunting:
 **Recommended Hunting Schedule:**
 - Daily: Quick hunts for high-priority threat patterns
 - Weekly: Deeper analysis of specific threat categories
-- Monthly: Comprehensive hunting across multiple threat vectors
+- Monthly: Multi-vector hunting across services and log sources
 - Quarterly: Advanced hunts incorporating new techniques and intelligence
 
 **Prioritization Framework:**
 - Business impact of potential threats
-- Current threat landscape and intelligence
+- Current threats and intelligence
 - Recent security incidents or near-misses
 - Security control changes and gap identification
 - Compliance and regulatory requirements

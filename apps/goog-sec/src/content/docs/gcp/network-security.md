@@ -1,9 +1,9 @@
 ---
 title: "Network Security in Google Cloud Platform"
-description: "Practical security guidance for Network Security in Google Cloud Platform."
+description: "VPC design, firewall rules, VPC Service Controls, and network hardening for Google Cloud Platform."
 ---
 
-Securing network infrastructure is a critical component of cloud security. This guide covers network security architecture, controls, and best practices for Google Cloud Platform environments.
+This guide covers network architecture, firewall controls, and traffic inspection practices for Google Cloud Platform environments.
 
 ## Core Network Security Concepts
 
@@ -163,7 +163,3 @@ gcloud compute networks subnets update secure-subnet \
 - [Google Cloud Shared VPC Documentation](https://cloud.google.com/vpc/docs/shared-vpc)
 - [VPC Service Controls Documentation](https://cloud.google.com/vpc-service-controls)
 - [Network Intelligence Center](https://cloud.google.com/network-intelligence-center)
-
----
-
-*This guide is continually updated as Google Cloud network security capabilities evolve.*

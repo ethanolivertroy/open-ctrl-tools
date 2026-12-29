@@ -2,7 +2,7 @@
 
 ## Purpose
 
-NIST Special Publication 800-61 Revision 3, published in 2024, provides recommendations for organizations on planning, executing, and improving their incident response (IR) capabilities. Rev 3 represents a significant shift from prior revisions by reframing incident response as an integral part of cybersecurity risk management rather than a standalone operational activity.
+NIST Special Publication 800-61 Revision 3, published in 2024, provides recommendations for organizations on planning, executing, and improving their incident response (IR) capabilities. Rev 3 reframes incident response as part of cybersecurity risk management rather than a standalone operational activity.
 
 Rev 3 moves away from the prescriptive, step-by-step playbook approach of Rev 2 and instead emphasizes:
 
@@ -53,7 +53,7 @@ Once an incident is confirmed, the organization works to limit damage, remove th
 - Identify and eliminate the root cause of the incident
 - Remove malware, close exploited vulnerabilities, disable compromised accounts
 - Rebuild affected systems from known-good media if necessary
-- Verify that eradication was complete — threat actors often maintain multiple persistence mechanisms
+- Verify that eradication was complete; threat actors often maintain multiple persistence mechanisms
 
 **Recovery:**
 - Restore systems to normal operation
