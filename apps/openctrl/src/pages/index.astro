@@ -85,7 +85,7 @@ const jsonLd = {
           </button>
           <a class="browse" href="#catalog">Browse the {packages.length} packages</a>
         </div>
-        <p class="note">Works in Claude Code, Codex, Cursor, Gemini CLI, Copilot, or anything that can read a URL. Nothing to install.</p>
+        <p class="note">Works in Grok Build, Grok Bot, T3 Code, Codex, Antigravity CLI, Copilot, or anything that can read a URL. Nothing to install.</p>
       </div>
 
       <div class="cast" aria-hidden="true">
@@ -146,7 +146,9 @@ const jsonLd = {
               MCP_CLIENTS.map((client, index) => (
                 <div class="tab-panel" role="tabpanel" id={`mcp-panel-${client.id}`} aria-labelledby={`mcp-tab-${client.id}`} hidden={index !== 0}>
                   <Code code={client.code} lang={client.lang} />
-                  <p class="way-note">{client.hint}</p>
+                  <p class="way-note">{client.hint}{client.link && <> <a href={client.link.url} rel="noopener">{client.link.label}</a></>}</p>
+                  {client.also && <Code code={client.also.code} lang={client.also.lang} />}
+                  {client.also && <p class="way-note">{client.also.hint}</p>}
                 </div>
               ))
             }

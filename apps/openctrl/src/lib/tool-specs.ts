@@ -1,6 +1,7 @@
 // Names and descriptions of the tools the site exposes, kept in one place so the MCP server, the
 // in-page WebMCP tools, the server card, and the docs can never drift apart.
 
+import { MCP_CLIENTS } from './clients';
 import { CATEGORY_IDS } from './site';
 
 export interface ToolSpec {
@@ -141,7 +142,7 @@ export const GET_AGENT_SETUP: ToolSpec = {
     properties: {
       client: {
         type: 'string',
-        enum: ['claude-code', 'codex', 'cursor', 'gemini-cli', 'vscode', 'other'],
+        enum: MCP_CLIENTS.map((client) => client.id),
         description: 'Which agent to return MCP setup for. Omit to get all of them.',
       },
     },

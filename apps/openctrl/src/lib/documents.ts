@@ -296,7 +296,12 @@ function endpointsTable(): string {
 }
 
 function mcpSetup(): string {
-  return MCP_CLIENTS.map((client) => [`**${client.name}:** ${client.hint}`, '', fence(client.lang, client.code)].join('\n')).join('\n\n');
+  return MCP_CLIENTS.map((client) => {
+    const link = client.link ? ` [${client.link.label}](${client.link.url}).` : '';
+    const lines = [`**${client.name}:** ${client.hint}${link}`, '', fence(client.lang, client.code)];
+    if (client.also) lines.push('', client.also.hint, '', fence(client.also.lang, client.also.code));
+    return lines.join('\n');
+  }).join('\n\n');
 }
 
 // --- start.md: the agent guide -------------------------------------------------------------------
@@ -455,7 +460,7 @@ Every way an AI agent can reach the ${SITE.name} catalog. Everything here is pub
 
 ## Any agent that can read a URL
 
-Paste this into Claude Code, Codex, Cursor, Gemini CLI, Copilot, or anything else that can fetch a page:
+Paste this into Grok Build, Grok Bot, T3 Code, Codex, Antigravity CLI, Copilot, or anything else that can fetch a page:
 
 ${fence('text', START_PROMPT)}
 

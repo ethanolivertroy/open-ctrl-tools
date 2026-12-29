@@ -445,7 +445,10 @@ function agentSetup(clientId: string): string {
     START_PROMPT,
     '',
     `Remote MCP server (Streamable HTTP, no authentication): ${MCP_URL}`,
-    ...(clients.length ? clients : MCP_CLIENTS).map((client) => `\n${client.name}: ${client.hint}\n${client.code}`),
+    ...(clients.length ? clients : MCP_CLIENTS).map(
+      ({ name, hint, code, link, also }) =>
+        `\n${name}: ${hint}\n${code}${link ? `\n${link.label}: ${link.url}` : ''}${also ? `\n${also.hint}\n${also.code}` : ''}`,
+    ),
     '',
     'Install the openctrl agent skill:',
     skillInstallCommand(OPENCTRL_SKILL),
