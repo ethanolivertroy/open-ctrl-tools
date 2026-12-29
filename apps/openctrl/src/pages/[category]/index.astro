@@ -1,5 +1,6 @@
 ---
-import PackageCard from '../../components/PackageCard.astro';
+import Art from '../../components/Art.astro';
+import PackageRow from '../../components/PackageRow.astro';
 import Base from '../../layouts/Base.astro';
 import { packagesIn } from '../../lib/catalog';
 import { CATEGORIES, SITE, SITE_URL, categoryMeta } from '../../lib/site';
@@ -27,28 +28,25 @@ const jsonLd = {
 ---
 
 <Base title={category.title} description={category.description} path={`/${id}/`} markdown={`/${id}.md`} page="category" slug={id} jsonLd={jsonLd}>
-  <div class="page-head" data-category={id}>
-    <div class="wrap">
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <a href="/#catalog">catalog</a><span aria-hidden="true">/</span>
-        <span aria-current="page">{id}</span>
-      </nav>
-      <h1>{category.title}</h1>
-      <p class="tagline">{category.description}</p>
-      <div class="chips">
-        {
-          CATEGORIES.map((other) => (
-            <a class="chip" href={`/${other.id}/`} data-category={other.id} aria-current={other.id === id ? 'page' : undefined} style={other.id === id ? 'border-color:var(--ink);color:var(--ink)' : 'text-decoration:none'}>
-              <span class="dot" />{other.title} · {packagesIn(other.id).length}
-            </a>
-          ))
-        }
+  <div class="page-head">
+    <div class="wrap with-art">
+      <div>
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <a href="/#catalog">catalog</a><span aria-hidden="true">/</span>
+          <span aria-current="page">{id}</span>
+        </nav>
+        <h1>{category.title}</h1>
+        <p class="tagline">{category.description}</p>
+        <nav class="subnav" aria-label="Categories">
+          {CATEGORIES.map((other) => <a href={`/${other.id}/`} aria-current={other.id === id ? 'page' : undefined}>{other.title}</a>)}
+        </nav>
       </div>
+      <Art name={id} />
     </div>
   </div>
-  <div class="wrap" style="padding-block:clamp(1.5rem,4vw,2.5rem) clamp(3rem,6vw,5rem)">
-    <div class="grid" style="margin-top:0">
-      {entries.map((pkg) => <PackageCard pkg={pkg} level={2} />)}
+  <div class="wrap page-body">
+    <div class="index">
+      {entries.map((pkg) => <PackageRow pkg={pkg} level={2} />)}
     </div>
   </div>
 </Base>

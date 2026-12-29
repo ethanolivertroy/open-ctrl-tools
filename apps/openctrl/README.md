@@ -28,6 +28,12 @@ One catalog, generated at build time from this repository, is published in every
   endpoint and search, answers `Accept: text/markdown` with the Markdown twin, and sets `Link`, CORS, and content-type headers.
 - [`src/lib/`](./src/lib) holds the code shared by the pages, the Worker, and the browser: catalog access, search,
   Markdown rendering, and the agent-facing documents.
+- [`src/art/`](./src/art) holds the illustrations. They were generated with an image model (Higgsfield) as black ink
+  and one green on white, then split by [`scripts/art/masks.py`](./scripts/art/masks.py) into three masks that the
+  page paints in the theme's colours, so one set of files serves light and dark. The hero also has a short silent
+  loop, made from the same drawing with a video model and recoloured per theme by
+  [`scripts/art/loop.py`](./scripts/art/loop.py). It takes the still's place while it plays, and does not play at
+  all with reduced motion or data saving on.
 
 ## Adding or changing a package
 
@@ -89,4 +95,4 @@ package's README, so a change anywhere in the repository can change the site.
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE). Geist and Geist Mono (`public/fonts/`) are licensed under the SIL Open Font License 1.1.
+MIT. See [`LICENSE`](./LICENSE). Geist, Geist Mono, and Instrument Serif (`public/fonts/`) are licensed under the SIL Open Font License 1.1.
