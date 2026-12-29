@@ -171,4 +171,4 @@ You can query your local `myctrl` server over HTTP (`/api/v1/` routes documented
 - `GET /api/v1/search?q=<query>&framework=<slug>` — full-text search across built-in and local controls
 - `GET /api/v1/crosswalks?framework=<slug>&control=<id>` — crosswalk lookups
 
-Or ask any AI coding agent (Pi, Claude Code, Cursor, Codex, Grok) with this skill loaded to parse your licensed PDF/XLSX into `src/data/local/<id>.json`, run `npm run validate:local`, and start `npm run dev` or `npm run build` for local GRC workflows.
+Or ask any AI coding agent (Grok Build, T3 Code, Codex, Antigravity CLI, Pi) with this skill loaded to parse your licensed PDF/XLSX into `src/data/local/<id>.json`, run `npm run validate:local`, and start `npm run dev` or `npm run build` for local GRC workflows.

@@ -1,4 +1,16 @@
-import { GROK_BOT_SETUP_MESSAGE, GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from './site-links';
+import {
+  ANTIGRAVITY_SETUP,
+  CODEX_SETUP,
+  GROK_BOT_SETUP_MESSAGE,
+  GROK_BOT_SETUP_URL,
+  GROK_BUILD_DESKTOP_CONFIG,
+  GROK_BUILD_SETUP,
+  MYCTRL_MCP_TITLE,
+  MYCTRL_MCP_URL,
+  T3_CODE_SETUP_MESSAGE,
+  T3_CODE_SETUP_URL,
+  VSCODE_SETUP,
+} from './site-links';
 
 /**
  * Canonical documentation for the myctrl.tools Static Agent API.
@@ -79,6 +91,18 @@ Every page exposes a sibling \`.md\` URL (\`Content-Type: text/markdown; charset
 
 Built-in endpoints serve public-domain and open-license catalogs. Commercial standards (SOC 2, ISO 27001, PCI DSS v4.0.1) return publisher references unless overlaid locally.
 
+### Grok Build
+
+\`\`\`bash
+${GROK_BUILD_SETUP}
+\`\`\`
+
+In the desktop app (formerly Cursor), add this to \`~/.cursor/mcp.json\` instead. The CLI reads that file too.
+
+\`\`\`json
+${GROK_BUILD_DESKTOP_CONFIG}
+\`\`\`
+
 ### Grok Bot
 
 [Open the setup message in your primary Grok Bot](${GROK_BOT_SETUP_URL}) and send it, or paste this message into any Bot chat.
@@ -91,27 +115,32 @@ For manual setup in the desktop app, open **Connect apps → Add a custom connec
 
 In your next message, type \`@\` to select ${MYCTRL_MCP_TITLE} and ask “What does NIST SP 800-53 Rev. 5 AC-2 require? Link to the control.”
 
-### Claude Code
+### T3 Code
 
-\`\`\`bash
-claude mcp add --transport http myctrl https://myctrl.tools/mcp
-mkdir -p ~/.claude/skills/myctrl && \\
-  curl -fsSL https://myctrl.tools/SKILL.md -o ~/.claude/skills/myctrl/SKILL.md
+[Open the setup message in T3 Code](${T3_CODE_SETUP_URL}) and send it, or paste this message to any agent there.
+
+\`\`\`text
+${T3_CODE_SETUP_MESSAGE}
 \`\`\`
+
+For manual setup, open **Settings → Tools** and add a server named **myctrl** with the URL \`${MYCTRL_MCP_URL}\`. Every agent you run in T3 Code gets it when its next session starts.
 
 ### OpenAI Codex
 
 \`\`\`bash
-codex mcp add myctrl --url https://myctrl.tools/mcp
-mkdir -p ~/.codex/skills/myctrl && \\
-  curl -fsSL https://myctrl.tools/SKILL.md -o ~/.codex/skills/myctrl/SKILL.md
+${CODEX_SETUP}
 \`\`\`
 
-### Cursor
+### Antigravity CLI
 
 \`\`\`bash
-mkdir -p .cursor/rules && \\
-  curl -fsSL https://myctrl.tools/SKILL.md -o .cursor/rules/myctrl.mdc
+${ANTIGRAVITY_SETUP}
+\`\`\`
+
+### VS Code
+
+\`\`\`text
+${VSCODE_SETUP}
 \`\`\`
 `;
 
