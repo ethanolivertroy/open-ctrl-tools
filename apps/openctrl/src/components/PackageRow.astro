@@ -1,0 +1,27 @@
+---
+import { packagePrompt, pagePath } from '../lib/catalog';
+import { categoryMeta } from '../lib/site';
+import type { CatalogPackage } from '../lib/types';
+import Icon from './Icon.astro';
+
+interface Props {
+  pkg: CatalogPackage;
+  /** Heading level for the package name: h4 under the home page's category headings, h2 on a category page. */
+  level?: 2 | 4;
+}
+
+const { pkg, level = 4 } = Astro.props;
+const Heading = `h${level}` as 'h2' | 'h4';
+const tags = [...pkg.targets.slice(0, 2), ...pkg.frameworks.slice(0, 2)];
+const hiddenTags = pkg.targets.length + pkg.frameworks.length - tags.length;
+const meta = tags.join(', ') + (hiddenTags > 0 ? ` +${hiddenTags}` : '');
+---
+
+<article class="row" data-card data-slug={pkg.slug} data-category={pkg.category}>
+  <Heading class="row-name"><a href={pagePath(pkg)}>{pkg.slug}</a></Heading>
+  <p class="row-tagline">{pkg.tagline}</p>
+  <p class="row-meta"><span class="row-cat">{categoryMeta(pkg.category).singular}{meta && ' · '}</span>{meta}</p>
+  <button type="button" class="copy" data-copy={packagePrompt(pkg)} data-copied-label="Prompt copied" aria-label={`Copy an agent prompt for ${pkg.slug}`}>
+    <Icon name="copy" /><span>Prompt</span>
+  </button>
+</article>

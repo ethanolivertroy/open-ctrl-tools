@@ -1,4 +1,4 @@
-// Everything interactive on the site, in one small module: copy buttons, theme, the Human/Agent view
+// Everything interactive on the site, in one small module: copy buttons, theme, the hero loop, the Human/Agent view
 // switch, tabs, the catalog filter, and the WebMCP tools browser agents call.
 //
 // Deliberately imports nothing from ../lib/catalog — that module carries every README. The page
@@ -88,6 +88,51 @@ $('[data-theme-toggle]')?.addEventListener('click', () => applyTheme(root.datase
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
   if (root.dataset.themeChoice === 'system') applyTheme('system');
 });
+
+// --- Hero animation --------------------------------------------------------------------------------
+// The hero drawing is a still. Where motion is welcome, a short silent loop of the same drawing
+// takes its place, in the clip that matches the theme. With reduced motion or data saving on,
+// nothing loads; without autoplay or support for either format, the still simply stays.
+
+const heroVideo = $<HTMLVideoElement>('[data-hero-video]');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const savingData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+let heroInView = true;
+
+function playHero() {
+  if (!heroVideo || savingData) return;
+  const frame = heroVideo.parentElement;
+  if (calm.matches || !heroInView) {
+    heroVideo.pause();
+    if (calm.matches) frame?.removeAttribute('data-playing');
+    return;
+  }
+  const theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
+  if (heroVideo.dataset.theme !== theme) {
+    heroVideo.dataset.theme = theme;
+    frame?.removeAttribute('data-playing');
+    heroVideo.replaceChildren(
+      ...(['webm', 'mp4'] as const).map((format) => {
+        const source = document.createElement('source');
+        source.src = heroVideo.dataset[`${theme}${format === 'webm' ? 'Webm' : 'Mp4'}`] ?? '';
+        source.type = `video/${format}`;
+        return source;
+      }),
+    );
+    heroVideo.load();
+  }
+  void heroVideo.play().catch(() => {});
+}
+
+if (heroVideo) {
+  heroVideo.addEventListener('playing', () => heroVideo.parentElement?.setAttribute('data-playing', ''));
+  new MutationObserver(playHero).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  calm.addEventListener('change', playHero);
+  new IntersectionObserver(([entry]) => {
+    heroInView = entry?.isIntersecting ?? true;
+    playHero();
+  }).observe(heroVideo);
+}
 
 // --- Human / Agent view ------------------------------------------------------------------------------
 
@@ -203,12 +248,19 @@ async function renderCatalog(): Promise<IndexEntry[]> {
   const results = rank(index, state.query, state);
   if (!filtersForm || !grid) return results;
 
+  // Without a query the list keeps its page order, grouped under category headings. A query ranks
+  // across categories, so the headings go and each line names its own category instead.
+  const ranked = Boolean(state.query.trim());
   const order = new Map(results.map((entry, position) => [entry.slug, position]));
+  const shown = new Set<string>();
   for (const card of $$('[data-card]', grid)) {
     const position = order.get(card.dataset.slug ?? '');
     card.hidden = position === undefined;
-    card.style.order = position === undefined ? '' : String(position);
+    card.style.order = ranked && position !== undefined ? String(position) : '';
+    if (position !== undefined) shown.add(card.dataset.category ?? '');
   }
+  grid.toggleAttribute('data-ranked', ranked);
+  for (const head of $$('[data-group-head]', grid)) head.hidden = ranked || !shown.has(head.dataset.groupHead ?? '');
 
   const queryInput = $<HTMLInputElement>('[data-catalog-query]', filtersForm);
   if (queryInput && queryInput.value !== state.query) queryInput.value = state.query;

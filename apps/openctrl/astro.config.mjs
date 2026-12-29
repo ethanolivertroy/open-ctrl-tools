@@ -10,5 +10,7 @@ export default defineConfig({
     format: 'directory',
     inlineStylesheets: 'auto',
   },
+  // Keep the illustration masks as cached files instead of base64 in the stylesheet every page loads.
+  vite: { build: { assetsInlineLimit: 0 } },
   devToolbar: { enabled: false },
 });

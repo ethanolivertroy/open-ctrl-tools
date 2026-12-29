@@ -47,7 +47,7 @@ const jsonLd = {
 ---
 
 <Base title={pkg.title} description={pkg.useWhen ?? pkg.summary} path={pagePath(pkg)} markdown={markdownPath(pkg)} page="package" slug={pkg.slug} jsonLd={jsonLd}>
-  <div class="page-head" data-category={pkg.category}>
+  <div class="page-head">
     <div class="wrap">
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="/#catalog">catalog</a><span aria-hidden="true">/</span>
@@ -56,30 +56,27 @@ const jsonLd = {
       </nav>
       <h1>{pkg.title}</h1>
       <p class="tagline">{pkg.tagline}.</p>
-      <div class="chips">
-        <span class="chip"><span class="dot"></span>{category.singular}</span>
-        {pkg.interfaces.map((id) => <span class="chip">{interfaceLabel(id)}</span>)}
-        {pkg.readOnly === true && <span class="chip safe">Read-only</span>}
-        {pkg.readOnly === false && <span class="chip caution">Can change remote state</span>}
-      </div>
+      <p class="traits">
+        <span>{category.singular}</span>
+        {pkg.interfaces.map((id) => <span>{interfaceLabel(id)}</span>)}
+        {pkg.readOnly === true && <span class="safe">Read-only</span>}
+        {pkg.readOnly === false && <span class="caution">Can change remote state</span>}
+      </p>
     </div>
   </div>
 
   <div class="wrap layout">
     <div class="stack">
       <section class="block">
-        <div class="prompt-card" style="margin-top:0;max-width:none">
-          <div class="prompt-card-head">
-            <span class="eyebrow">Hand this to your agent</span>
-            <span class="eyebrow">any agent that reads URLs</span>
-          </div>
+        <div class="prompt wide">
+          <p class="label">Paste this into your agent</p>
           <p class="prompt-text">{promptBefore}<span class="url">{SITE_URL}{markdownPath(pkg)}</span>{promptAfter}</p>
-          <div class="prompt-card-foot">
-            <button type="button" class="keycap" data-copy={prompt} data-copied-label="Prompt copied — paste it into your agent">
+          <div class="prompt-foot">
+            <button type="button" class="button" data-copy={prompt} data-copied-label="Prompt copied — paste it into your agent">
               <Icon name="copy" /><span data-copy-label>Copy prompt</span>
             </button>
-            <span class="agents-line">
-              The page your agent reads: <a href={markdownPath(pkg)}>{markdownPath(pkg)}</a> · <a href={jsonPath(pkg)}>JSON</a>
+            <span class="note">
+              Your agent reads <a href={markdownPath(pkg)}>{markdownPath(pkg)}</a> or the <a href={jsonPath(pkg)}>JSON</a>.
             </span>
           </div>
         </div>
@@ -130,7 +127,7 @@ const jsonLd = {
         <ol class="steps">
           <li>
             <div>
-              <p style="margin-bottom:.5rem"><b>Get the code.</b> {checkoutNote(pkg)}</p>
+              <p><b>Get the code.</b> {checkoutNote(pkg)}</p>
               <Code code={checkoutCommands(pkg)} lang="bash" />
             </div>
           </li>
@@ -138,7 +135,7 @@ const jsonLd = {
             pkg.quickstart.map((step) => (
               <li>
                 <div>
-                  <p style="margin-bottom:.5rem"><b>{step.label}</b></p>
+                  <p><b>{step.label}</b></p>
                   <Code code={step.code} lang={step.lang} />
                 </div>
               </li>
@@ -147,11 +144,11 @@ const jsonLd = {
         </ol>
         {
           pkg.quickstart.length > 0 ? (
-            <p style="margin-top:.9rem;font-size:.88rem;color:var(--ink-3)">
+            <p class="afternote">
               Commands are copied from the package README and run from <code>{pkg.path}</code>. Placeholders are the README’s: replace them with your own values. Steps after the first run are often variants of it, not additions.
             </p>
           ) : (
-            <p style="margin-top:.9rem">The README has no command sequence to copy. Follow its instructions below.</p>
+            <p class="afternote">The README has no command sequence to copy. Follow its instructions below.</p>
           )
         }
       </section>
@@ -178,13 +175,13 @@ const jsonLd = {
         pkg.skills.length > 0 && (
           <section class="block" id="skills">
             <h2>Agent skills in this package</h2>
-            <div class="stack" style="gap:1.25rem">
+            <div class="stack tight">
               {pkg.skills.map((skill) => (
-                <div>
-                  <p style="margin-bottom:.5rem"><b class="mono">{skill.name}</b> — {skill.description}</p>
+                <div class="skill">
+                  <p><b class="mono">{skill.name}</b> — {skill.description}</p>
                   <Code code={skillInstallCommand(skill)} lang="bash" />
                   {skill.bundles.length > 0 && (
-                    <p style="margin-top:.5rem">
+                    <p>
                       That command copies only the skill's own folder. This skill also reads{' '}
                       <span class="mono">{skill.bundles.map((dir) => `${dir}/`).join(', ')}</span> from the package root, so use{' '}
                       <a href={skill.url}>the published archive</a>, which includes them.
@@ -199,10 +196,10 @@ const jsonLd = {
 
       <section class="block" id="readme">
         <div class="readme-bar">
-          <h2 style="margin:0">README</h2>
+          <h2>README</h2>
           <a class="copy" href={sourceUrl(pkg)} rel="noopener">{pkg.path} on GitHub <Icon name="arrow" /></a>
         </div>
-        <div class="readme prose" set:html={readmeHtml} />
+        <div class="prose" set:html={readmeHtml} />
       </section>
     </div>
 
@@ -212,8 +209,8 @@ const jsonLd = {
         <dl class="facts">
           <div><dt>Package</dt><dd class="mono">{pkg.path}</dd></div>
           <div><dt>Stack</dt><dd>{pkg.stack.join(', ')}</dd></div>
-          {pkg.targets.length > 0 && <div><dt>Works on</dt><dd><div class="chips">{pkg.targets.map((value) => <span class="chip">{value}</span>)}</div></dd></div>}
-          {pkg.frameworks.length > 0 && <div><dt>Frameworks</dt><dd><div class="chips">{pkg.frameworks.map((value) => <span class="chip">{value}</span>)}</div></dd></div>}
+          {pkg.targets.length > 0 && <div><dt>Works on</dt><dd>{pkg.targets.join(', ')}</dd></div>}
+          {pkg.frameworks.length > 0 && <div><dt>Frameworks</dt><dd>{pkg.frameworks.join(', ')}</dd></div>}
           {remote && <div><dt>Remote changes</dt><dd>{remote}</dd></div>}
           {pkg.requires.length > 0 && <div><dt>Requires</dt><dd><ul>{pkg.requires.map((value) => <li>{value}</li>)}</ul></dd></div>}
           {
@@ -229,13 +226,11 @@ const jsonLd = {
       </div>
       <div class="panel">
         <h2>Links</h2>
-        <div class="panel-body">
-          <ul class="link-list">
-            <li><a href={sourceUrl(pkg)} rel="noopener">Source on GitHub</a></li>
-            {pkg.links.map((link) => <li><a href={link.url} rel="noopener">{link.label}</a></li>)}
-            <li><a href={`${REPO.url}/issues`} rel="noopener">Report an issue</a></li>
-          </ul>
-        </div>
+        <ul class="link-list">
+          <li><a href={sourceUrl(pkg)} rel="noopener">Source on GitHub</a></li>
+          {pkg.links.map((link) => <li><a href={link.url} rel="noopener">{link.label}</a></li>)}
+          <li><a href={`${REPO.url}/issues`} rel="noopener">Report an issue</a></li>
+        </ul>
       </div>
     </aside>
   </div>
