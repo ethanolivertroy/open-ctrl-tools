@@ -48,7 +48,7 @@ const AI_USER_AGENTS = [
 
 export function robotsTxt(): string {
   const signal = 'Content-Signal: search=yes, ai-input=yes, ai-train=yes';
-  return `# ${SITE.name} — ${SITE_URL}
+  return `# ${SITE.name} (${SITE_URL})
 # Everything here is open source (${SITE.license}) and meant to be read by agents.
 # Agents: start at ${SITE_URL}/start.md
 

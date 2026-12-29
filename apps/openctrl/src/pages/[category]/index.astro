@@ -17,7 +17,7 @@ const entries = packagesIn(id);
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'CollectionPage',
-  name: `${category.title} — ${SITE.name}`,
+  name: `${category.title} · ${SITE.name}`,
   description: category.description,
   url: `${SITE_URL}/${id}/`,
   mainEntity: {

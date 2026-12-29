@@ -423,7 +423,7 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 const localize = (value: string) => (location.origin === SITE_URL ? value : value.replaceAll(SITE_URL, location.origin));
 
 function describe(entry: IndexEntry): string {
-  const lines = [`- ${entry.slug} (${entry.category}) — ${entry.tagline}. ${SITE_URL}/${entry.category}/${entry.slug}.md`];
+  const lines = [`- ${entry.slug} (${entry.category}): ${entry.tagline}. ${SITE_URL}/${entry.category}/${entry.slug}.md`];
   if (entry.useWhen) lines.push(`  ${entry.useWhen}`);
   return lines.join('\n');
 }
@@ -445,7 +445,7 @@ function agentSetup(clientId: string): string {
     START_PROMPT,
     '',
     `Remote MCP server (Streamable HTTP, no authentication): ${MCP_URL}`,
-    ...(clients.length ? clients : MCP_CLIENTS).map((client) => `\n${client.name} — ${client.hint}\n${client.code}`),
+    ...(clients.length ? clients : MCP_CLIENTS).map((client) => `\n${client.name}: ${client.hint}\n${client.code}`),
     '',
     'Install the openctrl agent skill:',
     skillInstallCommand(OPENCTRL_SKILL),

@@ -113,7 +113,7 @@ describe('MCP server at /mcp', () => {
 
   it('get_started returns the agent guide', async () => {
     const guide = textOf(await client.callTool({ name: 'get_started', arguments: {} }));
-    expect(guide.startsWith('# Open Control Tools — agent guide')).toBe(true);
+    expect(guide.startsWith('# Open Control Tools agent guide')).toBe(true);
     expect(guide).toContain('## Rules');
   });
 

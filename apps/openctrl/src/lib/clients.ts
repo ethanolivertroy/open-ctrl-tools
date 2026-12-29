@@ -58,7 +58,7 @@ export const MCP_CLIENTS: McpClient[] = [
   {
     id: 'other',
     name: 'Anything else',
-    hint: 'Any client that speaks MCP over Streamable HTTP: add a remote server with this URL. No API key, no OAuth.',
+    hint: 'Any client that speaks MCP over Streamable HTTP: add a remote server with this URL. It needs no API key or OAuth.',
     lang: 'text',
     code: MCP_URL,
   },

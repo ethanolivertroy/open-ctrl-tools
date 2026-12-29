@@ -254,7 +254,7 @@ export function packageMarkdown(pkg: CatalogPackage, options: { readme?: boolean
 
 /** One catalog entry as a self-contained list item: enough to choose, plus where to read more. */
 export function packageListItem(pkg: CatalogPackage): string {
-  const lines = [`- **[${pkg.slug}](${SITE_URL}${markdownPath(pkg)})** — ${pkg.tagline}.`];
+  const lines = [`- **[${pkg.slug}](${SITE_URL}${markdownPath(pkg)})**: ${pkg.tagline}.`];
   if (pkg.useWhen) lines.push(`  ${pkg.useWhen}`);
   const tags: string[] = [];
   if (pkg.targets.length) tags.push(`Works on: ${list(pkg.targets.slice(0, 8))}${pkg.targets.length > 8 ? `, +${pkg.targets.length - 8} more` : ''}`);
@@ -318,12 +318,12 @@ cd <category>/<slug>`,
   ).replace(/^/gm, '   ');
 
   return `${frontmatter({
-    title: 'Open Control Tools — agent guide',
+    title: 'Open Control Tools agent guide',
     description: 'How an AI agent finds, installs, and runs Open Control Tools packages for a user.',
     canonical: `${SITE_URL}/start.md`,
-  })}# Open Control Tools — agent guide
+  })}# Open Control Tools agent guide
 
-You are reading the agent guide for Open Control Tools (${SITE_URL}): an ${SITE.license}-licensed monorepo of ${packages.length} open-source GRC engineering packages — ${auditors} auditors for identity providers, cloud accounts, and SaaS workspaces, plus compliance CLIs and terminal UIs, agent skills, deployable apps, and reference demos. Source: ${REPO.url}
+Open Control Tools (${SITE_URL}) is an ${SITE.license}-licensed monorepo of ${packages.length} open-source GRC engineering packages: ${auditors} auditors for identity providers, cloud accounts, and SaaS workspaces, plus compliance CLIs and terminal UIs, agent skills, deployable apps, and reference demos. Source: ${REPO.url}
 
 Use this guide to help a person choose the right package, get it onto their machine, and run it. It is generated from the repository on every deploy${builtFrom()}, so trust it over what you remember; if a README in your checkout disagrees with a page here, the checkout is newer and wins.
 
@@ -372,7 +372,7 @@ ${mcpSetup()}
 
 ### Skills
 
-The \`openctrl\` skill teaches an agent this workflow permanently:
+Install the \`openctrl\` skill to give an agent this workflow in every session:
 
 ${fence('bash', skillInstallCommand(OPENCTRL_SKILL))}
 
@@ -410,7 +410,7 @@ ${CATEGORIES.map((category) => {
   return [
     `### [${category.title}](${SITE_URL}/${category.id}.md) (${entries.length})`,
     '',
-    ...entries.map((pkg) => `- [${pkg.slug}](${SITE_URL}${markdownPath(pkg)}) — ${pkg.tagline}`),
+    ...entries.map((pkg) => `- [${pkg.slug}](${SITE_URL}${markdownPath(pkg)}): ${pkg.tagline}`),
   ].join('\n');
 }).join('\n\n')}
 
@@ -424,7 +424,7 @@ export function categoryMarkdown(id: CategoryId): string {
   const category = categoryMeta(id);
   const entries = packagesIn(id);
   return `${frontmatter({
-    title: `${category.title} — ${SITE.name}`,
+    title: `${category.title} · ${SITE.name}`,
     description: category.description,
     canonical: `${SITE_URL}/${id}/`,
   })}# ${category.title}
@@ -446,12 +446,12 @@ Agent guide and full catalog: ${SITE_URL}/start.md
 
 export function agentsMarkdown(): string {
   return `${frontmatter({
-    title: `For agents — ${SITE.name}`,
+    title: `For agents · ${SITE.name}`,
     description: 'Every way an AI agent can reach the Open Control Tools catalog.',
     canonical: `${SITE_URL}/agents/`,
   })}# For agents
 
-Every way an AI agent can reach the ${SITE.name} catalog. All of it is public, read-only, and free of authentication; all of it is generated from the same catalog on every deploy.
+Every way an AI agent can reach the ${SITE.name} catalog. Everything here is public and read-only, needs no authentication, and is generated from the same catalog on every deploy.
 
 ## Any agent that can read a URL
 
@@ -495,7 +495,7 @@ ${skills.map((skill) => `- \`${skill.name}\`, from [${skill.package}](${SITE_URL
 
 ## JSON API
 
-No key, CORS open, described by ${SITE_URL}/openapi.json.
+No API key is needed and CORS is open. ${SITE_URL}/openapi.json describes the endpoints.
 
 ${fence(
   'bash',
@@ -579,7 +579,7 @@ export function searchMarkdown(query: string, hits: SearchHit<CatalogPackage>[])
     return `${head}\n\nNo query given. Add \`?q=\` with keywords, for example ${SITE_URL}/.well-known/search?q=okta+fedramp\n\nThe full catalog is at ${SITE_URL}/start.md\n`;
   }
   if (hits.length === 0) {
-    return `${head}\n\nNo package in the catalog matches. That usually means Open Control Tools has nothing for this yet — tell the user so rather than substituting an unrelated package.\n\nBrowse all ${packages.length} packages: ${SITE_URL}/start.md\n`;
+    return `${head}\n\nNo package in the catalog matches. That usually means Open Control Tools has nothing for this yet. Tell the user so rather than substituting an unrelated package.\n\nBrowse all ${packages.length} packages: ${SITE_URL}/start.md\n`;
   }
   return `${head}\n\n${plural(hits.length, 'package')} from the ${SITE.name} catalog, best match first. Read a package's page before running anything from it.\n\n${hits
     .map((hit) => packageListItem(hit.item))
