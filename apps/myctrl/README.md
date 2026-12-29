@@ -21,7 +21,7 @@ Send **“Add https://myctrl.tools/mcp as a custom remote MCP connector named My
 
 The connector can list frameworks, search controls, retrieve a control, and look up its crosswalks. [Grok Bot setup on myctrl.tools](https://myctrl.tools/agent-api#grok-bot)
 
-## Agent Skill for AI Coding Agents (Pi, Claude Code, Cursor, Codex, Grok)
+## Agent Skill for AI Coding Agents (Grok Build, T3 Code, Codex, Antigravity CLI, Pi)
 
 See [`skills/myctrl-local-standards/SKILL.md`](./skills/myctrl-local-standards/SKILL.md) for an agent-agnostic skill explaining:
 - Exact JSON schemas (`FrameworkData` and every local crosswalk file key)

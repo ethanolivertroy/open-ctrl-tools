@@ -11,7 +11,17 @@ import {
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTransientFeedback } from '@/hooks/useTransientFeedback';
-import { GROK_BOT_SETUP_URL, MYCTRL_MCP_TITLE, MYCTRL_MCP_URL } from '@/lib/site-links';
+import {
+  ANTIGRAVITY_SETUP,
+  CODEX_SETUP,
+  GROK_BOT_SETUP_URL,
+  GROK_BUILD_DESKTOP_CONFIG,
+  GROK_BUILD_SETUP,
+  MYCTRL_MCP_TITLE,
+  MYCTRL_MCP_URL,
+  T3_CODE_SETUP_URL,
+  VSCODE_SETUP,
+} from '@/lib/site-links';
 
 const SITE_ORIGIN = 'https://myctrl.tools';
 
@@ -65,31 +75,16 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
 
   const agentTabs = [
     {
-      id: 'claude',
-      label: 'Claude Code',
-      description: 'Connect the read-only MCP server and install the portable skill file:',
-      command: [
-        'claude mcp add --transport http myctrl https://myctrl.tools/mcp',
-        'mkdir -p ~/.claude/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.claude/skills/myctrl/SKILL.md',
-      ].join('\n'),
-    },
-    {
-      id: 'codex',
-      label: 'Codex',
-      description: 'Register the MCP server or install the skill in ~/.codex/skills:',
-      command: [
-        'codex mcp add myctrl --url https://myctrl.tools/mcp',
-        'mkdir -p ~/.codex/skills/myctrl && curl -fsSL https://myctrl.tools/SKILL.md -o ~/.codex/skills/myctrl/SKILL.md',
-      ].join('\n'),
-    },
-    {
-      id: 'cursor',
-      label: 'Cursor',
-      description: 'Add the MCP server to .cursor/mcp.json or install the project rule:',
-      command: [
-        '# .cursor/mcp.json -> { "mcpServers": { "myctrl": { "url": "https://myctrl.tools/mcp" } } }',
-        'mkdir -p .cursor/rules && curl -fsSL https://myctrl.tools/SKILL.md -o .cursor/rules/myctrl.mdc',
-      ].join('\n'),
+      id: 'grok-build',
+      label: 'Grok Build',
+      description: 'Connect the read-only MCP server and install the skill in ~/.grok/skills:',
+      command: GROK_BUILD_SETUP,
+      example: (
+        <>
+          In the desktop app (formerly Cursor), add this to ~/.cursor/mcp.json instead:{' '}
+          <code className="font-mono text-[11px] text-foreground [overflow-wrap:anywhere]">{GROK_BUILD_DESKTOP_CONFIG}</code>
+        </>
+      ),
     },
     {
       id: 'grok-bot',
@@ -106,6 +101,40 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
       codeLabel: 'Server URL',
       command: MYCTRL_MCP_URL,
       example: `Once connected, ask “Use ${MYCTRL_MCP_TITLE} to look up NIST SP 800-53 AC-2 and link to the control.”`,
+    },
+    {
+      id: 't3-code',
+      label: 'T3 Code',
+      description: (
+        <>
+          <a href={T3_CODE_SETUP_URL} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+            Open the setup message in T3 Code
+          </a>{' '}
+          and send it. For manual setup, open Settings → Tools and add a server named myctrl with this URL.
+        </>
+      ),
+      codeLabel: 'Server URL',
+      command: MYCTRL_MCP_URL,
+      example: 'Every agent you run in T3 Code gets the server when its next session starts.',
+    },
+    {
+      id: 'codex',
+      label: 'Codex',
+      description: 'Connect the read-only MCP server and install the skill in ~/.codex/skills:',
+      command: CODEX_SETUP,
+    },
+    {
+      id: 'antigravity-cli',
+      label: 'Antigravity CLI',
+      description: 'Connect the read-only MCP server and install the skill in ~/.gemini/config/skills:',
+      command: ANTIGRAVITY_SETUP,
+    },
+    {
+      id: 'vscode',
+      label: 'VS Code',
+      description: 'GitHub Copilot in VS Code adds servers through a guided flow:',
+      codeLabel: 'steps',
+      command: VSCODE_SETUP,
     },
     {
       id: 'mcp',
@@ -147,8 +176,8 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
         </DialogHeader>
 
         <div className="space-y-4 text-xs min-w-0">
-          <Tabs defaultValue="claude" className="w-full min-w-0">
-            <TabsList className="grid h-auto w-full grid-cols-3 gap-y-1 sm:grid-cols-5">
+          <Tabs defaultValue="grok-build" className="w-full min-w-0">
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-y-1 sm:grid-cols-4">
               {agentTabs.map((tab) => (
                 <TabsTrigger key={tab.id} value={tab.id} className="text-xs px-2 py-1">
                   {tab.label}
@@ -190,7 +219,7 @@ export function PageActionBarAgentDialog({ open, onOpenChange, markdownUrl }: Ag
           <div className="space-y-2 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold uppercase tracking-wider text-[11px] text-muted-foreground">
-                CLAUDE.md / AGENTS.md snippet
+                AGENTS.md snippet
               </span>
               <button
                 type="button"

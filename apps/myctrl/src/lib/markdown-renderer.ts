@@ -228,7 +228,7 @@ export function renderLlmsTxt(): string {
   // Agent API & Static Endpoints section
   lines.push('## Agent API & MCP Discovery');
   lines.push('');
-  lines.push(`- [Agent Skill (${SITE_URL}/SKILL.md)](${SITE_URL}/SKILL.md): Portable SKILL.md specification for Claude Code, Codex, Cursor, and CLI agents`);
+  lines.push(`- [Agent Skill (${SITE_URL}/SKILL.md)](${SITE_URL}/SKILL.md): Portable SKILL.md specification for Grok Build, Codex, Antigravity CLI, and other agents`);
   lines.push(`- [Agent Skills Index (${SITE_URL}/.well-known/agent-skills/index.json)](${SITE_URL}/.well-known/agent-skills/index.json): Machine-readable skills manifest with SHA-256 digest`);
   lines.push(`- [Read-Only MCP Server (${SITE_URL}/mcp)](${SITE_URL}/mcp): Streamable HTTP MCP server exposing \`list_frameworks\`, \`get_control\`, \`get_crosswalk\`, and \`search_controls\``);
   lines.push(`- [Static API Reference (${SITE_URL}/agent-api.md)](${SITE_URL}/agent-api.md): Full endpoint documentation and curl workflows ([HTML](${SITE_URL}/agent-api))`);
