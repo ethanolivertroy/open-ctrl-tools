@@ -77,8 +77,8 @@ const nav = [
         document.documentElement.dataset.themeChoice = stored === 'light' || stored === 'dark' ? stored : 'system';
       })();
     </script>
-    {/* Without JavaScript the tabs cannot switch, so show every panel. */}
-    <noscript><style is:inline>[role='tabpanel'][hidden] { display: grid !important; visibility: visible !important; } [role='tablist'] { display: none !important; }</style></noscript>
+    {/* Without JavaScript the tabs cannot switch, so show every panel, one under the other. */}
+    <noscript><style is:inline>[role='tabpanel'][hidden] { display: grid !important; visibility: visible !important; } [role='tablist'] { display: none !important; } .menu { display: block !important; } .menu-body { gap: 2.5rem; } .way { grid-area: auto !important; }</style></noscript>
     {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body>
