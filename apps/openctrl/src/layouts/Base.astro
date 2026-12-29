@@ -20,7 +20,7 @@ interface Props {
 
 const { title, description = SITE.description, path, markdown, page, slug, jsonLd, noindex = false } = Astro.props;
 const canonical = `${SITE_URL}${path}`;
-const fullTitle = page === 'home' ? `${SITE.name} — GRC tools your agent can pick up and run` : `${title} · ${SITE.name}`;
+const fullTitle = page === 'home' ? `${SITE.name}: GRC tools your agent can pick up and run` : `${title} · ${SITE.name}`;
 const nav = [
   { href: '/#catalog', label: 'Catalog', current: page === 'category' || page === 'package' },
   { href: '/agents/', label: 'For agents', current: page === 'agents' },
@@ -170,7 +170,7 @@ const nav = [
         </div>
         <div class="fine">
           <span>{SITE.license} licensed{repo.updated && <> · catalog built from the repository as of <span class="nb">{repo.updated}</span></>}</span>
-          <span>No tracking. No cookies. Nothing to sign up for.</span>
+          <span>No cookies, tracking, or sign-up</span>
         </div>
       </div></div>
     </footer>

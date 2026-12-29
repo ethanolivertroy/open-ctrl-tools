@@ -69,7 +69,7 @@ const jsonLd = {
       <h1>GRC tools your agent can pick up and run.</h1>
       <p class="lede">
         Open Control Tools is an open-source catalog of auditors, CLIs, skills, and demos for FedRAMP, NIST <span class="nb">800-53</span>,
-        SOC 2, and more. Every page is also Markdown, JSON, and an MCP tool, so any agent can find the right one and run it with you.
+        SOC 2, and more. Any agent can read it as Markdown, as JSON, or over MCP, then help you find the right one and run it.
       </p>
 
       <div class="prompt box say">
@@ -103,7 +103,7 @@ const jsonLd = {
   <section class="earth ways" id="ways">
     <div class="wrap">
       <div class="section-head">
-        <h2>One catalog, in whatever shape your agent asks for.</h2>
+        <h2>Ways to connect your agent</h2>
         <p>
           The prompt above is enough for any agent that can fetch a page. If yours speaks MCP, loads skills, calls APIs, or shares your
           browser, it can use those instead.
@@ -132,7 +132,7 @@ const jsonLd = {
           </div>
 
           <div class="way" role="tabpanel" id="mcp" aria-labelledby="way-mcp" hidden>
-            <p>Remote and read-only at <code>{MCP_URL}</code>. Streamable HTTP, no API key, no OAuth, nothing to install.</p>
+            <p>A remote, read-only server at <code>{MCP_URL}</code>. It speaks Streamable HTTP and needs no API key.</p>
             <div class="tabs" role="tablist" aria-label="MCP client">
               {
                 MCP_CLIENTS.map((client, index) => (
@@ -171,7 +171,7 @@ const jsonLd = {
           </div>
 
           <div class="way" role="tabpanel" id="json" aria-labelledby="way-json" hidden>
-            <p>Static catalog files plus search at the edge. CORS is open and OpenAPI describes it.</p>
+            <p>The catalog as JSON files, plus a search endpoint. CORS is open, and there is an OpenAPI description.</p>
             <Code code={`curl "${SITE_URL}/api/v1/search?q=okta+fedramp"`} lang="bash" />
             <p class="way-note">
               Start from <a href="/api/v1/catalog.json">catalog.json</a> or <a href="/openapi.json">openapi.json</a>. The same search also
@@ -189,7 +189,7 @@ const jsonLd = {
           </div>
         </div>
       </div>
-      <p class="more"><a href="/agents/">Every endpoint, on one page</a></p>
+      <p class="more"><a href="/agents/">See every endpoint</a></p>
     </div>
   </section>
 
