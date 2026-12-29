@@ -1,6 +1,6 @@
 # Applied Encryption & Post-Quantum Engineering Deep Dive
 
-Use this reference during **Guidance**, **Audit**, and **Remediation** modes to evaluate not only *which* cryptographic algorithms are present, but *how* encryption, key derivation, authentication, and post-quantum primitives fail in real production systems. Migrating RSA to ML-KEM while leaving AES-GCM nonce reuse, ECB mode, broken KDFs, or unvalidated key deserialization in place still results in total compromise.
+Use this reference during **Guidance**, **Audit**, and **Remediation** modes to evaluate which cryptographic algorithms are present and how encryption, key derivation, authentication, and post-quantum primitives fail in production systems. Migrating RSA to ML-KEM while leaving AES-GCM nonce reuse, ECB mode, broken KDFs, or unvalidated key deserialization in place still results in total compromise.
 
 ---
 
@@ -75,7 +75,7 @@ Key and signature byte lengths are identical for `SHA2` and `SHAKE` variants (`s
 4. **Database, Header, and Token Truncation:**
    - Audit schemas and HTTP limits before enabling PQC signatures:
      - An `ML-DSA-65` JWT signature is ~4,412 Base64URL characters (vs. 86 chars for `ES256`), easily exceeding **4 KB cookie limits** or **8 KB default nginx/proxy `Authorization` header buffers**.
-     - Audit DB columns like `public_key VARCHAR(512)` or `signature VARCHAR(1024)` — ML-DSA-65 requires ≥2,700+ chars (Base64) for public keys and ≥4,500+ chars for signatures; SLH-DSA signatures reach up to 67 KB Base64.
+     - Audit DB columns like `public_key VARCHAR(512)` or `signature VARCHAR(1024)`: ML-DSA-65 requires ≥2,700+ chars (Base64) for public keys and ≥4,500+ chars for signatures; SLH-DSA signatures reach up to 67 KB Base64.
 
 ---
 
@@ -83,7 +83,7 @@ Key and signature byte lengths are identical for `SHA2` and `SHAKE` variants (`s
 
 ### ML-KEM (FIPS 203 & NIST SP 800-227)
 - **Seed vs. Expanded Key Trap:** An ML-KEM private key is generated from a **64-byte seed `(d, z)`** via a one-way expansion to 1,632–3,168 bytes. You **cannot** recover the seed from an expanded key. Store and back up the **seed** (or seed + expanded key) so keys remain portable across HSMs, PKCS#11 v3.2, and RFC key formats.
-- **Validation & Implicit Rejection (SP 800-227):** Implementations must perform FIPS 203 encapsulation-key modulus checks and decapsulation **implicit rejection** (returning a pseudorandom key derived from `z` on invalid ciphertext) in **constant time** — branching on decapsulation failure creates devastating CCA oracles.
+- **Validation & Implicit Rejection (SP 800-227):** Implementations must perform FIPS 203 encapsulation-key modulus checks and decapsulation **implicit rejection** (returning a pseudorandom key derived from `z` on invalid ciphertext) in **constant time**; branching on decapsulation failure creates CCA oracles.
 - **Hybrid KEM Combiner Pitfall:** Never combine classical + PQC shared secrets via raw XOR or bare `SHA-256(ss_classical || ss_pq)` without binding public keys and ciphertexts. Use standardized combiners:
   - In TLS 1.3: **RFC 10024** (`X25519MLKEM768` binds via TLS 1.3 transcript hash).
   - Outside TLS (general-purpose encryption / KMS / HPKE): **X-Wing** (`draft-connolly-cfrg-xwing-kem`) or **NIST SP 800-56C** KDF incorporating ciphertext and public-key context.
@@ -129,8 +129,8 @@ A system with hybrid TLS 1.3 is still critically broken if its application-layer
 
 ### Envelope Encryption & Key Hierarchy
 - **Architecture:** Generate a fresh random 256-bit **DEK** per object/record (or bounded shard), encrypt payload with AEAD + AAD, and wrap the DEK under a KMS/HSM **KEK**. Store `{ version, alg, key_id, encrypted_dek, nonce, ciphertext, tag }` together.
-- **Single-Party Rule:** If one organization/service both encrypts and decrypts data via Cloud KMS, use **symmetric AES-256 KMS keys** (`SYMMETRIC_DEFAULT` in AWS KMS, `GOOGLE_SYMMETRIC_ENCRYPTION` in GCP KMS) instead of asymmetric RSA KMS keys — it eliminates Shor's algorithm exposure immediately, is faster, cheaper, and FIPS 140-3 validated.
-- **Cross-Boundary Rule:** Only use asymmetric wrapping when untrusted/external senders must encrypt using a public key without decrypt capability — there, migrate to **hybrid KEM (`X-Wing` or `ML-KEM-768 + X25519`) + HKDF + `AES-256-GCM`**.
+- **Single-Party Rule:** If one organization/service both encrypts and decrypts data via Cloud KMS, use **symmetric AES-256 KMS keys** (`SYMMETRIC_DEFAULT` in AWS KMS, `GOOGLE_SYMMETRIC_ENCRYPTION` in GCP KMS) instead of asymmetric RSA KMS keys. That eliminates Shor's algorithm exposure immediately, runs faster, costs less, and is FIPS 140-3 validated.
+- **Cross-Boundary Rule:** Only use asymmetric wrapping when untrusted/external senders must encrypt using a public key without decrypt capability. In that case, migrate to **hybrid KEM (`X-Wing` or `ML-KEM-768 + X25519`) + HKDF + `AES-256-GCM`**.
 
 ### Key Derivation Functions (KDFs) & Password Hashing
 - **Low-Entropy Passwords / Passphrases (Slow, Memory-Hard):**

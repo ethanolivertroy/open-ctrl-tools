@@ -1,15 +1,13 @@
 ---
 title: "Google Workspace Marketplace Security"
-description: "Practical security guidance for Google Workspace Marketplace Security."
+description: "Inventory, cleanup, allowlisting, and monitoring guidance for Google Workspace Marketplace apps."
 ---
 
-This guide provides security professionals and MSPs with comprehensive strategies for securing Google Workspace Marketplace applications, focusing on the unique challenges of managing third-party application security in multi-tenant environments.
+This guide covers auditing, cleaning up, and restricting Google Workspace Marketplace applications, including multi-tenant workflows for MSPs.
 
-## Understanding the Marketplace Security Landscape
+## Marketplace Application Architecture
 
-### Marketplace Application Architecture
-
-Google Workspace Marketplace applications can integrate with Google services in multiple ways, each with distinct security implications:
+Google Workspace Marketplace applications integrate with Google services in four main ways, each with distinct security implications:
 
 1. **OAuth-Based Integration**
    - Applications request specific OAuth scopes
@@ -55,11 +53,11 @@ When managing Marketplace applications, several critical security factors must b
    - Others allow user-initiated installation
    - Admin-installed apps may have different permission models
 
-## Comprehensive Marketplace Security Strategy
+## Marketplace Security Strategy
 
 ### 1. Application Inventory and Audit
 
-First, establish complete visibility into your current Marketplace application landscape:
+Start by building a complete inventory of currently installed Marketplace applications:
 
 **Inventory Current Installations:**
 ```python
@@ -104,9 +102,9 @@ app_inventory = get_installed_applications(service)
 3. Document application permissions and access scopes
 4. Map user-to-application relationships
 
-### 2. Comprehensive Cleanup Process
+### 2. Cleanup Process
 
-Address existing installations that don't meet current security requirements:
+Remove existing installations that do not meet current security requirements:
 
 **Admin-Level Cleanup:**
 ```
@@ -159,7 +157,7 @@ Admin Console > Security > API Controls > Apps Script
 
 ### 3. Implementing Proper Application Controls
 
-Configure comprehensive controls for Marketplace applications:
+Configure allowlisting and installation restrictions for Marketplace applications:
 
 **OAuth Application Allowlisting:**
 ```
@@ -248,7 +246,7 @@ ORDER BY request_time DESC
 
 ### Application Lifecycle Management
 
-Implement comprehensive governance for application lifecycle:
+Manage applications from request through decommissioning:
 
 **Application Acquisition Process:**
 1. Create standardized request process for new applications
@@ -406,7 +404,7 @@ Establish structured application management during client onboarding:
 - [ ] Monthly audit of token authorizations
 - [ ] Quarterly review of application inventory
 - [ ] Semi-annual security assessment of critical applications
-- [ ] Annual comprehensive application rationalization
+- [ ] Annual full application rationalization
 
 ## Resources and Documentation
 
@@ -456,7 +454,3 @@ Reviewed By: _______________
 Date: _______________
 Expiration/Review Date: _______________
 ```
-
----
-
-**Note**: This guide should be adapted to your organization's specific Google Workspace configuration, security requirements, and operational needs.

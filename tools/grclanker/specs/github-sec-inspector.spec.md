@@ -16,9 +16,9 @@ source_repo: "https://github.com/ethanolivertroy/grclanker"
 
 **GitHub Enterprise Cloud** is the most widely adopted platform for source code hosting, collaboration, and DevOps automation. Organizations use it to manage repositories, CI/CD pipelines (GitHub Actions), package registries, code review workflows, and developer access across thousands of contributors.
 
-Misconfigurations at the organization or enterprise level — unenforced SSO, missing two-factor authentication requirements, overly permissive member base permissions, unprotected default branches, disabled security scanning, unrestricted Actions workflows, or unmonitored OAuth/GitHub App integrations — can expose source code, enable supply chain attacks, leak secrets, and undermine the software development lifecycle. Because GitHub is the central nervous system of modern software delivery, its security posture directly determines an organization's exposure to code tampering, credential theft, and insider threats.
+Organization or enterprise misconfigurations (unenforced SSO, missing two-factor authentication requirements, overly permissive member base permissions, unprotected default branches, disabled security scanning, unrestricted Actions workflows, or unmonitored OAuth/GitHub App integrations) can expose source code, leak secrets, and open supply chain attack paths.
 
-**github-sec-inspector** is an automated compliance inspection tool that connects to a GitHub organization (or enterprise) via the GitHub APIs, collects security-relevant configuration data across organization settings, repositories, rulesets, Actions posture, code security features, and access controls, evaluates the configuration against hardened baselines derived from multiple compliance frameworks, and produces actionable reports with framework-specific control mappings.
+**github-sec-inspector** is an automated compliance inspection tool that connects to a GitHub organization (or enterprise) via the GitHub APIs, collects security-relevant configuration data across organization settings, repositories, rulesets, Actions posture, code security features, and access controls, evaluates the configuration against hardened baselines derived from multiple compliance frameworks, and produces reports with framework-specific control mappings.
 
 The current implementation ships natively inside `grclanker` as a TypeScript tool family: `github_check_access`, `github_assess_org_access`, `github_assess_repo_protection`, `github_assess_actions_security`, `github_assess_code_security`, and `github_export_audit_bundle`.
 
@@ -279,11 +279,11 @@ export GITHUB_ORG="your-organization"
 ```
 
 Classic PATs require the following scopes:
-- `repo` — full repository access (needed for branch protection, security alerts)
-- `admin:org` — organization settings, members, teams, webhooks
-- `read:audit_log` — audit log access
-- `security_events` — code scanning and secret scanning alerts
-- `read:packages` — package registry access
+- `repo`: full repository access (needed for branch protection, security alerts)
+- `admin:org`: organization settings, members, teams, webhooks
+- `read:audit_log`: audit log access
+- `security_events`: code scanning and secret scanning alerts
+- `read:packages`: package registry access
 
 ### 3.3 GitHub App Authentication
 

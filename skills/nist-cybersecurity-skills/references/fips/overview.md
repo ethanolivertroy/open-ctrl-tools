@@ -95,7 +95,7 @@ SC (Financial System) = {(Confidentiality, Moderate), (Integrity, High), (Availa
 
 ### High-Water Mark
 
-The **overall system categorization** is determined by the **high-water mark** — the highest impact level among the three security objectives. In the example above, the system would be categorized as **High** because integrity is rated High.
+The **overall system categorization** is determined by the **high-water mark**, the highest impact level among the three security objectives. In the example above, the system would be categorized as **High** because integrity is rated High.
 
 The high-water mark determines which SP 800-53 baseline is applied:
 - Low impact system -> Low baseline
@@ -172,7 +172,7 @@ The PIV card is a **smart card** that provides:
 | **PIV Issuance System** | Processes for identity proofing, background investigation, card issuance, and lifecycle management. |
 | **PIV Middleware** | Software that enables operating systems and applications to interface with the PIV card. |
 | **Card Management System** | Backend infrastructure for issuing, managing, and revoking PIV cards. |
-| **PKI Infrastructure** | Certificate authorities (CAs) that issue and manage the certificates stored on PIV cards. Federal PKI (FPKI) serves as the trust framework. |
+| **PKI Infrastructure** | Certificate authorities (CAs) that issue and manage the certificates stored on PIV cards. Federal PKI (FPKI) is the trust framework. |
 
 ### Authentication Mechanisms
 
@@ -190,7 +190,7 @@ FIPS 201-3 defines several authentication mechanisms at varying assurance levels
 
 ### Derived PIV Credentials
 
-FIPS 201-3 supports **derived PIV credentials** — credentials issued based on proof of possession of a valid PIV card. These are used on mobile devices and other platforms that cannot accommodate a physical smart card reader. Derived credentials can be:
+FIPS 201-3 supports **derived PIV credentials**, which are issued based on proof of possession of a valid PIV card. These are used on mobile devices and other platforms that cannot accommodate a physical smart card reader. Derived credentials can be:
 - PKI-based certificates stored in device secure elements
 - FIDO2/WebAuthn credentials derived from PIV identity proofing
 

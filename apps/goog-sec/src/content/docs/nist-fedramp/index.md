@@ -1,11 +1,11 @@
 ---
 title: "NIST/FedRAMP Controls Testing Guide"
-description: "Practical security guidance for NIST/FedRAMP Controls Testing Guide."
+description: "Testing procedures and checklists for NIST SP 800-53 and FedRAMP controls in GCP and Google Workspace."
 ---
 
 ## Overview
 
-This comprehensive guide provides practical testing methodologies and checklists for evaluating NIST and FedRAMP security controls in Google Cloud Platform (GCP) and Google Workspace environments. Whether you're preparing for a FedRAMP assessment, conducting internal audits, or implementing NIST controls, these resources will help ensure thorough compliance validation.
+This guide provides testing methodologies and checklists for evaluating NIST SP 800-53 and FedRAMP security controls in Google Cloud Platform (GCP) and Google Workspace environments, supporting FedRAMP assessments, internal audits, and control implementation.
 
 ## Purpose
 
@@ -32,22 +32,22 @@ Workspace-specific control-testing guides are on the [project roadmap](#roadmap)
 
 ## Key Features
 
-### 🎯 Control-Specific Checklists
+### Control-Specific Checklists
 - Step-by-step verification procedures
 - Required evidence documentation
 - Common implementation patterns
 
-### 🛠️ Technical Implementation
+### Technical Implementation
 - gcloud CLI commands for evidence collection
 - API queries for automated testing
 - Security Command Center integration
 
-### 📊 Assessment Tools
+### Assessment Tools
 - Pre-configured compliance reports
 - Evidence collection templates
 - Finding documentation formats
 
-### 🔄 Automation Options
+### Automation Options
 - Policy-as-Code examples
 - Continuous compliance monitoring
 - Integration with GCP native tools

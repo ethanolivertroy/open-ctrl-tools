@@ -179,7 +179,7 @@ Compliance matters because Datadog tenants are the control plane for observabili
 | **dogshell (`dog`)** | CLI tool for interacting with Datadog API (metrics, events, monitors). | Limited to operational commands. No compliance auditing. |
 | **Pulumi Datadog Provider** | IaC alternative to Terraform for Datadog resources. | Remediation path. Not an auditor. |
 
-**Gap:** No existing open-source tool performs a comprehensive security compliance audit of Datadog tenant configuration (RBAC, keys, audit logs, org settings, SAML, IP allowlisting) against multiple compliance frameworks. `datadog-sec-inspector` fills this gap.
+**Gap:** No existing open-source tool audits Datadog tenant configuration (RBAC, keys, audit logs, org settings, SAML, IP allowlisting) against multiple compliance frameworks.
 
 ## 7. Architecture
 
@@ -373,7 +373,7 @@ datadog-sec-inspector audit --debug
 - [ ] Findings detail view with evidence
 - [ ] Framework drill-down view
 - [ ] Custom framework definitions (YAML)
-- [ ] Testdata fixtures and comprehensive unit tests
+- [ ] Testdata fixtures and unit tests
 - [ ] `goreleaser` for cross-platform binary distribution
 
 ## 10. Status

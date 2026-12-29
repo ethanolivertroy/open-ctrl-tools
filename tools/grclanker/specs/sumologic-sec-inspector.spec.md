@@ -14,7 +14,7 @@ source_repo: "https://github.com/ethanolivertroy/grclanker"
 
 ## 1. Overview
 
-**sumologic-sec-inspector** is a security compliance inspection tool for Sumo Logic environments. It audits authentication policies, access controls, data governance, and operational security settings across a Sumo Logic organization via the Management API. The tool produces structured findings mapped to major compliance frameworks, enabling security teams to identify misconfigurations, enforce least-privilege access, and maintain continuous compliance posture.
+**sumologic-sec-inspector** is a security compliance inspection tool for Sumo Logic environments. It audits authentication policies, access controls, data governance, and operational security settings across a Sumo Logic organization via the Management API. The tool produces structured findings mapped to major compliance frameworks.
 
 Written in Go with a hybrid CLI/TUI architecture, it supports both automated pipeline execution (JSON/SARIF output) and interactive exploration of findings.
 
@@ -165,7 +165,7 @@ Alternatively, configure via `~/.sumologic-sec-inspector/config.yaml` or pass `-
 | Cloud Custodian (sumologic plugin) | Policy | Limited Sumo Logic resource coverage |
 | Manual API scripts | Custom | No structured compliance mapping or reporting |
 
-**Gap:** No existing tool provides automated security posture assessment of Sumo Logic organization-level configurations mapped to compliance frameworks. sumologic-sec-inspector fills this gap.
+**Gap:** No existing tool provides automated security posture assessment of Sumo Logic organization-level configurations mapped to compliance frameworks.
 
 ## 7. Architecture
 

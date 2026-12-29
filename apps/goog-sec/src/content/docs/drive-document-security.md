@@ -1,13 +1,13 @@
 ---
 title: "Drive and Document Security in Google Workspace"
-description: "Practical security guidance for Drive and Document Security in Google Workspace."
+description: "Sharing controls, DLP, classification, and external collaboration security for Google Drive."
 ---
 
-This guide provides comprehensive strategies for securing Google Drive and documents in Google Workspace environments, with a focus on data protection, sharing controls, and external collaboration security.
+This guide covers sharing controls, data classification, DLP, and external collaboration security for Google Drive and Docs in Google Workspace.
 
-## Understanding Google Drive Security Architecture
+## Google Drive Security Architecture
 
-Google Drive security encompasses multiple layers of protection:
+Google Drive security spans several control layers:
 
 - **Access controls**: User and group permissions for files and folders
 - **Sharing settings**: Controls for internal and external sharing
@@ -77,7 +77,7 @@ Shared Drives (formerly Team Drives) require specific security controls:
 
 ### Drive Audit Logging and Monitoring
 
-Implement comprehensive audit capabilities:
+Set up audit logging and alerting for Drive activity:
 
 - **Enable detailed Drive audit logs**: `Admin console > Reports > Audit > Drive`
   - Ensure logging for all relevant Drive events
@@ -285,7 +285,7 @@ Implement additional controls for spreadsheets containing sensitive information:
 
 ### Security Monitoring Framework
 
-Implement comprehensive monitoring for Google Drive:
+Monitor Google Drive activity across these areas:
 
 - **Key monitoring metrics**:
   - External sharing volume and patterns
@@ -363,7 +363,7 @@ For MSPs managing multiple Google Workspace tenants:
 - [ ] Implement appropriate link sharing defaults
 - [ ] Set up DLP rules for sensitive document protection
 - [ ] Configure Shared Drive creation and security settings
-- [ ] Enable comprehensive audit logging
+- [ ] Enable audit logging
 - [ ] Implement document classification framework
 - [ ] Create secure external sharing procedures
 - [ ] Set up security monitoring and alerting
@@ -379,7 +379,3 @@ For MSPs managing multiple Google Workspace tenants:
 - [Information Rights Management](https://support.google.com/a/answer/9228244)
 - [Google Workspace Audit Logs](https://support.google.com/a/answer/4579696)
 - [Shared Drive Security](https://support.google.com/a/answer/7662202)
-
----
-
-**Note**: This guide should be adapted to your organization's specific needs and risk profile.

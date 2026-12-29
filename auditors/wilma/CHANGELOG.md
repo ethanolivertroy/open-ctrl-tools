@@ -44,7 +44,7 @@
   - Added `--version` CLI output for the rebooted beta version
   - Fixed central aggregation for rich findings returned by Agents, Guardrails, Knowledge Bases, and Fine-Tuning modules
 
-- **AWS Bedrock Agents Security Module** 🎉 - COMPLETE (10 of 10 checks)
+- **AWS Bedrock Agents Security Module** (10 of 10 checks)
   - Action confirmation validation (OWASP LLM08: Excessive Agency)
   - Guardrail configuration enforcement (OWASP LLM01: Prompt Injection)
   - Service role permission audits (least privilege validation)
@@ -60,7 +60,7 @@
   - 1,838 lines of code, 36 test cases (100% passing)
   - Issues closed: #4, #29-#38
 
-- **AWS Bedrock Guardrails Security Module** 🎉 - COMPLETE (11 of 11 checks)
+- **AWS Bedrock Guardrails Security Module** (11 of 11 checks)
   - Guardrail strength configuration validation (HIGH strength requirement, LOW-strength misses 70% of attacks)
   - Automated reasoning for hallucination prevention (OWASP LLM09: Misinformation)
   - Content filter coverage enforcement (PROMPT_ATTACK filter critical for OWASP LLM01)
@@ -75,10 +75,10 @@
   - Addresses OWASP LLM01 (Prompt Injection), LLM02 (Insecure Output), LLM09 (Misinformation)
   - MITRE ATLAS: AML.T0051 (LLM Prompt Injection), AML.T0048 (Evade ML Model)
   - Compliance: SOC 2, ISO 27001, GDPR Art. 32, HIPAA, PCI-DSS
-  - 1,196 lines of code, comprehensive guardrail policy validation
+  - 1,196 lines of code, covering guardrail policy validation
   - Issues closed: TBD
 
-- **AWS Bedrock Knowledge Bases (RAG) Security Module** 🎉 - COMPLETE (12 of 12 checks)
+- **AWS Bedrock Knowledge Bases (RAG) Security Module** (12 of 12 checks)
   - S3 bucket public access validation (prevents data poisoning attacks)
   - S3 bucket encryption verification (customer-managed KMS keys)
   - Vector store encryption (OpenSearch, Aurora, RDS, Pinecone, Redis)
@@ -95,9 +95,9 @@
   - MITRE ATLAS: AML.T0020 (Poison Training Data), ML Supply Chain Compromise
   - Compliance: HIPAA, PCI-DSS, SOC 2, ISO 27001, GDPR Art. 32
   - 2,237 lines of code, 25 test cases passing
-  - Fully integrated and operational
+  - Integrated into main checker
 
-- **AWS Bedrock Fine-Tuning Security Module** 🎉 - COMPLETE (11 of 11 checks) ✨ **PRIORITY 1 NOW 100% COMPLETE**
+- **AWS Bedrock Fine-Tuning Security Module** (11 of 11 checks)
   - Training data bucket security (public access blocking, encryption, versioning)
   - Training data PII detection (pattern-based scanning for SSN, credit cards, emails, AWS keys)
   - Model data replay risk assessment (memorization and data leakage mitigation)
@@ -113,9 +113,8 @@
   - MITRE ATLAS: AML.T0020 (Poison Training Data), AML.T0024 (Backdoor ML Model)
   - Compliance: HIPAA, PCI-DSS, SOC 2, ISO 27001, GDPR Art. 32
   - 1,169 lines of code
-  - Fully integrated into main checker
-  - **ALL 4 Priority 1 (CRITICAL) modules now complete: Knowledge Bases, Agents, Guardrails, Fine-Tuning**
-  - **Total: 44 security checks, 6,640 lines of security validation code**
+  - Integrated into main checker
+  - Completes all 4 Priority 1 (CRITICAL) modules: Knowledge Bases, Agents, Guardrails, and Fine-Tuning (44 security checks, 6,640 lines of validation code)
 
 ### Breaking Changes
 - **Minimum Python version raised to 3.9+** (was 3.8+)
@@ -160,21 +159,21 @@
 ## [1.2.0] - 2025-12-27
 
 ### Added
-- **Rich Terminal UI** - Beautiful Charmbracelet-quality terminal output
-  - Colorful tables with proper borders and styling
+- **Rich Terminal UI**
+  - Colored tables with borders and styling
   - Risk-based color coding (critical=red+blink, high=red, medium=yellow, low=blue)
   - Summary panels with grid layouts
-  - Enhanced learning mode with styled tables showing OWASP LLM mappings
-  - Professional panel layouts for findings
+  - Learning mode with styled tables showing OWASP LLM mappings
+  - Panel layouts for findings
   - Syntax-highlighted fix commands in cyan on black
-  - Beautiful double-border header panels
+  - Double-border header panels
   - Horizontal rules separating sections
 
-- **Educational Wiki** - Comprehensive security education resource
+- **Educational Wiki**
   - Home page with navigation hub
   - GenAI Security Fundamentals (7 pillars of GenAI security)
   - OWASP LLM Top 10 (2025) with real-world examples
-  - Knowledge Bases (RAG) Security deep dive
+  - Knowledge Bases (RAG) Security guide
   - Installation guide
   - Published at: https://github.com/ethanolivertroy/wilma/wiki
 
@@ -182,7 +181,7 @@
 - **Replaced Dependencies**:
   - Removed `colorama` (replaced by rich)
   - Removed `tabulate` (replaced by rich)
-  - Added `rich>=13.7.0` for beautiful terminal UI
+  - Added `rich>=13.7.0` for terminal UI
 
 - **Report Generation** completely rewritten:
   - `reports.py` now uses Rich Console, Table, Panel, and Rule components
@@ -199,19 +198,19 @@
 ## [1.1.0] - 2025-11-05
 ### Published to PyPI
 
-Wilma is now available on PyPI as **`wilma-sec`** for easy installation worldwide.
+Wilma is now available on PyPI as `wilma-sec`.
 
 ```bash
 pip install wilma-sec
 ```
 
 ### Major Improvements
-- **Published to PyPI** as `wilma-sec` - Install anywhere with pip/uv
-- **Comprehensive Test Suite** - 2,114 lines of tests across 7 modules, 82 test cases with mocking
+- **Published to PyPI** as `wilma-sec` (install with `pip` or `uv`)
+- **Test Suite** - 2,114 lines of tests across 7 modules, 82 test cases with mocking
 - **CI/CD Automation** - GitHub Actions workflows for automated testing and PyPI publishing
   - Tests run automatically on every push/PR across Python 3.8-3.12
   - Automated security scanning (bandit), linting (ruff), and type checking (mypy)
-  - Smart version detection - only publishes when version changes
+  - Publishes only when the version changes
 - **Knowledge Bases Security Module** - 12 security checks implemented (67% complete)
   - S3 bucket security validation
   - Vector store encryption checks
@@ -222,23 +221,20 @@ pip install wilma-sec
   - Prompt injection pattern detection
   - ARN parsing and validation
   - Tag validation utilities
-- **Enhanced Configuration** - YAML-based configuration system with validation
+- **Configuration** - YAML-based configuration system with validation
 
 ### Technical Details
 - 80% test coverage requirement enforced by CI/CD
 - Development dependencies managed via `pyproject.toml` optional dependencies
-- Security-first approach with bandit scanning in CI/CD pipeline
+- Bandit security scanning in the CI/CD pipeline
 - Multi-Python version testing (3.8, 3.9, 3.10, 3.11, 3.12)
 
-See [IMPROVEMENTS.md](IMPROVEMENTS.md) for complete details of all 31 improvements.
-
----
+See [IMPROVEMENTS.md](IMPROVEMENTS.md) for details of all 31 improvements.
 
 ## [1.0.0] - 2025-01-03
 ### Initial Release
 
-Wilma is a comprehensive security auditing tool for AWS Bedrock that combines
-traditional cloud security best practices with cutting-edge GenAI security capabilities.
+Initial release of Wilma, a security auditing tool for AWS Bedrock covering cloud configuration and GenAI security checks.
 
 ### Features
 - **GenAI-Specific Security Checks**
@@ -265,7 +261,7 @@ traditional cloud security best practices with cutting-edge GenAI security capab
   - Risk scoring system (1-10 scale)
 
 ### Architecture
-- Modern modular package structure (src/wilma/)
-- Clean separation of concerns
-- Professional text-based output (no emojis)
+- Modular package structure (`src/wilma/`)
+- Separation of check modules and reporting
+- Plain text output (no emojis)
 - Extensible check module system

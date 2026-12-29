@@ -16,7 +16,7 @@ reference_docs: "https://www.elastic.co/docs/api/doc/elasticsearch/"
 
 ## 1. Overview
 
-**elastic-sec-inspector** is a security compliance inspection tool for Elastic Cloud and self-managed Elasticsearch/Kibana deployments. It audits authentication realms, TLS configurations, role-based access controls, field/document-level security, API key management, audit logging, and cluster security settings via the Elasticsearch Security API and Kibana API. The tool produces structured findings mapped to major compliance frameworks, enabling security teams to identify misconfigurations and maintain continuous compliance posture.
+**elastic-sec-inspector** is a security compliance inspection tool for Elastic Cloud and self-managed Elasticsearch/Kibana deployments. It audits authentication realms, TLS configurations, role-based access controls, field/document-level security, API key management, audit logging, and cluster security settings via the Elasticsearch Security API and Kibana API. The tool produces structured findings mapped to major compliance frameworks.
 
 Written in Go with a hybrid CLI/TUI architecture, it supports both automated pipeline execution (JSON/SARIF output) and interactive exploration of findings.
 
@@ -158,29 +158,29 @@ Alternatively, configure via `~/.elastic-sec-inspector/config.yaml` or CLI flags
 
 ## 4. Security Controls
 
-1. **Authentication Realm Configuration** — Verify at least one secure authentication realm (SAML, OIDC, LDAP, PKI) is configured beyond the native realm.
-2. **TLS/SSL Enforcement (Transport)** — Ensure TLS is enabled and enforced on the transport layer (node-to-node communication).
-3. **TLS/SSL Enforcement (HTTP)** — Verify TLS is enabled on the HTTP layer (client-to-cluster communication).
-4. **Minimum TLS Version** — Confirm minimum TLS protocol version is set to TLSv1.2 or higher.
-5. **Certificate Expiration** — Detect TLS certificates approaching expiration (< 30 days) or already expired.
-6. **Role-Based Access Control** — Audit roles for overly permissive cluster and index privileges; detect `superuser` role overuse.
-7. **Field-Level Security** — Verify sensitive indices have field-level security restrictions on PII/sensitive fields.
-8. **Document-Level Security** — Check that multi-tenant indices enforce document-level security for data isolation.
-9. **API Key Management** — Enumerate API keys; detect keys without expiration, keys older than 90 days, inactive keys.
-10. **API Key Privilege Scope** — Audit API key privileges for least-privilege; detect keys with `superuser` equivalent permissions.
-11. **Audit Logging Enabled** — Confirm audit logging is enabled with appropriate event categories (authentication, access_denied, security_config_change).
-12. **Audit Log Output** — Verify audit logs are configured to write to a persistent, tamper-resistant destination (not just local log file).
-13. **SAML/OIDC SSO Configuration** — Validate external SSO realm configuration for proper attribute mapping and role assignment.
-14. **Anonymous Access Disabled** — Ensure anonymous access is disabled or restricted to non-sensitive operations.
-15. **Kibana Space Isolation** — Verify Kibana spaces enforce proper feature and data isolation between teams.
-16. **Kibana Role Privileges** — Audit Kibana roles for overly broad space and feature privileges.
-17. **Index Lifecycle Policies** — Confirm ILM policies enforce appropriate retention, rollover, and deletion for compliance.
-18. **Snapshot Encryption** — Verify snapshot repositories use encrypted storage and snapshot lifecycle policies exist.
-19. **Cluster Security Settings** — Check cluster-level security settings (password hashing, token service, etc.) are properly configured.
-20. **Watcher/Alerting Security** — Audit Watcher actions for secure webhook destinations and credential handling.
-21. **Fleet Agent Policy Security** — Verify Fleet agent policies enforce TLS, proper output configuration, and enrollment key management.
-22. **Ingest Pipeline Security** — Check ingest pipelines for processors that may expose sensitive data (e.g., script processor, set processor with hardcoded values).
-23. **License Level Verification** — Confirm the license level supports required security features (Platinum/Enterprise for SAML, field-level security, etc.).
+1. **Authentication Realm Configuration**: Verify at least one secure authentication realm (SAML, OIDC, LDAP, PKI) is configured beyond the native realm.
+2. **TLS/SSL Enforcement (Transport)**: Ensure TLS is enabled and enforced on the transport layer (node-to-node communication).
+3. **TLS/SSL Enforcement (HTTP)**: Verify TLS is enabled on the HTTP layer (client-to-cluster communication).
+4. **Minimum TLS Version**: Confirm minimum TLS protocol version is set to TLSv1.2 or higher.
+5. **Certificate Expiration**: Detect TLS certificates approaching expiration (< 30 days) or already expired.
+6. **Role-Based Access Control**: Audit roles for overly permissive cluster and index privileges; detect `superuser` role overuse.
+7. **Field-Level Security**: Verify sensitive indices have field-level security restrictions on PII/sensitive fields.
+8. **Document-Level Security**: Check that multi-tenant indices enforce document-level security for data isolation.
+9. **API Key Management**: Enumerate API keys; detect keys without expiration, keys older than 90 days, inactive keys.
+10. **API Key Privilege Scope**: Audit API key privileges for least-privilege; detect keys with `superuser` equivalent permissions.
+11. **Audit Logging Enabled**: Confirm audit logging is enabled with appropriate event categories (authentication, access_denied, security_config_change).
+12. **Audit Log Output**: Verify audit logs are configured to write to a persistent, tamper-resistant destination (not just local log file).
+13. **SAML/OIDC SSO Configuration**: Validate external SSO realm configuration for proper attribute mapping and role assignment.
+14. **Anonymous Access Disabled**: Ensure anonymous access is disabled or restricted to non-sensitive operations.
+15. **Kibana Space Isolation**: Verify Kibana spaces enforce proper feature and data isolation between teams.
+16. **Kibana Role Privileges**: Audit Kibana roles for overly broad space and feature privileges.
+17. **Index Lifecycle Policies**: Confirm ILM policies enforce appropriate retention, rollover, and deletion for compliance.
+18. **Snapshot Encryption**: Verify snapshot repositories use encrypted storage and snapshot lifecycle policies exist.
+19. **Cluster Security Settings**: Check cluster-level security settings (password hashing, token service, etc.) are properly configured.
+20. **Watcher/Alerting Security**: Audit Watcher actions for secure webhook destinations and credential handling.
+21. **Fleet Agent Policy Security**: Verify Fleet agent policies enforce TLS, proper output configuration, and enrollment key management.
+22. **Ingest Pipeline Security**: Check ingest pipelines for processors that may expose sensitive data (e.g., script processor, set processor with hardcoded values).
+23. **License Level Verification**: Confirm the license level supports required security features (Platinum/Enterprise for SAML, field-level security, etc.).
 
 ## 5. Compliance Framework Mappings
 
@@ -221,7 +221,7 @@ Alternatively, configure via `~/.elastic-sec-inspector/config.yaml` or CLI flags
 | SearchGuard Compliance | Plugin | Third-party; limited to SearchGuard-specific features |
 | CIS Elasticsearch Benchmark | Guide | Manual checklist, no automated scanning |
 
-**Gap:** No existing tool provides automated security posture assessment of Elasticsearch/Kibana configurations — including field/document-level security, realm configuration, and Fleet policies — mapped to compliance frameworks. elastic-sec-inspector fills this gap.
+**Gap:** No existing tool automates security posture assessment of Elasticsearch and Kibana configurations (including field/document-level security, realm configuration, and Fleet policies) with compliance framework mappings.
 
 ## 7. Architecture
 

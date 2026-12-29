@@ -2,7 +2,7 @@
 
 ## Overview
 
-NIST SP 800-53B defines three security control baselines — Low, Moderate, and High — that correspond to the FIPS 199 impact categorization of the information system. FedRAMP (Federal Risk and Authorization Management Program) builds upon these baselines by adding controls and enhancements specific to cloud computing environments. This document covers the NIST baselines, their control composition, and FedRAMP-specific additions.
+NIST SP 800-53B defines three security control baselines (Low, Moderate, and High) that correspond to the FIPS 199 impact categorization of the information system. FedRAMP (Federal Risk and Authorization Management Program) builds upon these baselines by adding controls and enhancements specific to cloud computing environments. This document covers the NIST baselines, their control composition, and FedRAMP-specific additions.
 
 ## FIPS 199 Categorization Drives Baseline Selection
 
@@ -80,7 +80,7 @@ Note: The PM (Program Management) family is included at all baselines with the s
 
 ### How Baselines Build on Each Other
 
-The baselines are **cumulative** — each higher baseline includes all controls from the lower baselines plus additional controls and enhancements:
+The baselines are **cumulative**: each higher baseline includes all controls from the lower baselines plus additional controls and enhancements:
 
 ```
 Low Baseline (~135 controls)
@@ -134,7 +134,7 @@ FedRAMP builds upon the NIST baselines by adding controls, parameters, and requi
 
 ### FedRAMP Additional Controls and Parameters
 
-FedRAMP does not simply adopt the NIST baselines as-is. It customizes them by:
+FedRAMP customizes the NIST baselines by:
 
 1. **Adding controls not in the NIST baseline** — FedRAMP selects additional controls from the SP 800-53 catalog
 2. **Specifying FedRAMP-defined parameter values** — Where SP 800-53 allows organization-defined parameters (ODPs), FedRAMP specifies mandatory values
@@ -198,7 +198,7 @@ Both NIST and FedRAMP allow tailoring of the baseline, though FedRAMP imposes st
 
 ### FedRAMP Tailoring Constraints
 - FedRAMP **rarely permits removal** of baseline controls
-- FedRAMP specifies many parameter values — CSPs cannot choose less restrictive values
+- FedRAMP specifies many parameter values; CSPs cannot choose less restrictive values
 - **Alternative implementations** require documented justification and FedRAMP approval
 - Additional controls can always be added but baseline controls generally cannot be removed or weakened
 

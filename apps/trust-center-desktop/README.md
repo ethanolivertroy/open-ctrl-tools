@@ -2,16 +2,16 @@
 
 Native, GPU-rendered desktop admin workbench for [`trust-me-bro-center`](../trust-me-bro-center), built in pure Rust (`#![forbid(unsafe_code)]`) with [Anomaly Rune](https://github.com/anomalyco/rune).
 
-It connects to **any** Trust Me Bro Center deployment — Cloudflare Workers, Docker Compose, Kubernetes, AWS ECS, or GCP Cloud Run — using the Admin REST API (`/api/admin/*`) and verifies the `/mcp` Streamable HTTP endpoint.
+It connects to any Trust Me Bro Center deployment (Cloudflare Workers, Docker Compose, Kubernetes, AWS ECS, or GCP Cloud Run) using the Admin REST API (`/api/admin/*`) and verifies the `/mcp` Streamable HTTP endpoint.
 
 ## What it does
 
-- **Overview:** Inspects site profile, public/private posture, watermarking and subprocessor notice settings, active subscriber count, pending access requests, failed outbox count, and live `/mcp` tool count.
+- **Overview:** Inspect site profile, public/private posture, watermarking and subprocessor notice settings, active subscriber count, pending access requests, failed outbox count, and live `/mcp` tool count.
 - **Access Requests:** Review buyer requests and approve or deny them directly from the desktop app.
 - **Documents & Lifecycle:** View document visibility and advance records along `draft → review → published` (`archived → draft`).
 - **Email Outbox:** Inspect queued, sent, and failed emails and retry failed deliveries.
 - **Audit Log:** Inspect recent administrative and publishing events.
-- **Headless Agent/CI Verification:** Uses Rune's headless runtime so CI or coding agents can run UI tests (`cargo test`) or capture PNG snapshots without a display.
+- **Headless testing:** Run UI tests (`cargo test`) or capture PNG snapshots without a display using Rune's headless runtime.
 
 ## Run locally
 

@@ -4,7 +4,7 @@
 
 The NIST Cybersecurity Framework (CSF) is a voluntary guidance document published by the National Institute of Standards and Technology (NIST) that helps organizations understand, assess, prioritize, and communicate cybersecurity risks. Version 2.0, released in February 2024, is a major update to the original framework (v1.0, 2014) and its minor revision (v1.1, 2018).
 
-CSF 2.0 is designed for use by **all organizations**, not just critical infrastructure. It applies regardless of sector, size, or cybersecurity maturity level. The framework is technology- and vendor-neutral, outcome-based, and meant to complement — not replace — existing cybersecurity programs and standards.
+CSF 2.0 is designed for use by **all organizations**, not just critical infrastructure. It applies regardless of sector, size, or cybersecurity maturity level. The framework is technology- and vendor-neutral, outcome-based, and meant to complement, not replace, existing cybersecurity programs and standards.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ CSF 2.0 organizes cybersecurity outcomes into **six high-level Functions**. Thes
 
 | Function | ID | Purpose |
 |---|---|---|
-| **Govern** | GV | Establish and monitor the organization's cybersecurity risk management strategy, expectations, and policy. Govern is new in CSF 2.0 and is cross-cutting — it informs how the other five Functions are carried out. |
+| **Govern** | GV | Establish and monitor the organization's cybersecurity risk management strategy, expectations, and policy. Govern is new in CSF 2.0 and cross-cutting; it informs how the other five Functions are carried out. |
 | **Identify** | ID | Understand the organization's current cybersecurity risks by identifying assets, vulnerabilities, threats, and risk context. |
 | **Protect** | PR | Use safeguards to manage cybersecurity risks to assets and operations. |
 | **Detect** | DE | Find and analyze possible cybersecurity attacks and compromises. |
@@ -65,7 +65,7 @@ CSF Tiers describe the **degree of rigor** in an organization's cybersecurity ri
 | **Tier 3** | Repeatable | Risk management practices are formally approved, expressed as policy, and regularly updated based on changes in business requirements and the threat landscape. There is an organization-wide approach to managing cybersecurity risk. |
 | **Tier 4** | Adaptive | The organization actively adapts its cybersecurity practices based on lessons learned and predictive indicators. Cybersecurity risk management is part of the organizational culture and evolves continuously from awareness of previous and current activities, including threat intelligence sharing. |
 
-Tiers are **not maturity levels**. An organization does not need to reach Tier 4 in every area — the appropriate tier depends on the organization's risk appetite, mission, and threat environment.
+Tiers are **not maturity levels**. An organization does not need to reach Tier 4 in every area. The appropriate tier depends on the organization's risk appetite, mission, and threat environment.
 
 ## CSF Profiles
 

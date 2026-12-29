@@ -1,10 +1,10 @@
 # Wilma Test Suite
 
-Comprehensive test suite for the Wilma AWS Bedrock security configuration checker.
+Test suite for the Wilma AWS Bedrock security configuration checker.
 
 ## Overview
 
-This test suite provides comprehensive coverage for all security checks implemented in Wilma, using pytest with mocked AWS services to enable testing without actual AWS credentials.
+Tests run with `pytest` and mocked AWS services, so no AWS credentials are required.
 
 ## Test Structure
 
@@ -186,7 +186,7 @@ Provides a `WilmaConfig` instance with default configuration values.
 
 ## Mocking Strategy
 
-All tests use comprehensive mocking to avoid requiring actual AWS credentials:
+Tests mock AWS clients so they run without AWS credentials:
 
 1. **boto3 Session Mocking**: The `mock_boto3_session` fixture provides a mocked session
 2. **Service Client Mocking**: Each AWS service client (bedrock, iam, s3, etc.) is mocked
@@ -248,12 +248,12 @@ Always test:
 
 ## Best Practices
 
-1. **Use Descriptive Test Names**: Test names should clearly describe what they're testing
-2. **Test One Thing**: Each test should verify a single behavior
-3. **Mock External Dependencies**: Never make real AWS API calls in tests
-4. **Assert Specifically**: Check for specific findings, not just "some finding exists"
-5. **Use Fixtures**: Leverage shared fixtures from `conftest.py` to reduce duplication
-6. **Document Complex Tests**: Add docstrings explaining non-obvious test scenarios
+1. Give test functions names that describe what they test.
+2. Verify one behavior per test.
+3. Mock external dependencies; never make real AWS API calls.
+4. Assert on specific findings rather than checking only that a finding exists.
+5. Reuse shared fixtures from `conftest.py` to reduce duplication.
+6. Add docstrings to explain non-obvious test scenarios.
 
 ## Continuous Integration
 
@@ -272,7 +272,7 @@ These tests are designed to run in CI/CD pipelines without AWS credentials:
 Test dependencies (install via `pip install -r requirements-dev.txt`):
 - `pytest>=7.0.0` - Test framework
 - `pytest-cov>=4.0.0` - Coverage reporting
-- `pytest-mock>=3.10.0` - Enhanced mocking capabilities
+- `pytest-mock>=3.10.0` - Mocking helpers
 
 ## Troubleshooting
 

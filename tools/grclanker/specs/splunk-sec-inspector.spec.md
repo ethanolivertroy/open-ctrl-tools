@@ -16,9 +16,9 @@ source_repo: "https://github.com/ethanolivertroy/grclanker"
 
 **Splunk Cloud** is a cloud-hosted security information and event management (SIEM) and observability platform used by enterprises to collect, index, search, and analyze machine-generated data at scale. Organizations rely on Splunk Cloud for log aggregation, security monitoring, incident response, and compliance reporting.
 
-Misconfigurations in Splunk Cloud — weak authentication, overly permissive roles, unencrypted data transport, disabled audit logging, or insecure HTTP Event Collector (HEC) tokens — can expose sensitive log data, enable unauthorized searches across security-relevant indexes, and undermine the integrity of an organization's security monitoring pipeline. Because Splunk often ingests the most sensitive data in an environment (authentication logs, network flows, endpoint telemetry), a compromised or misconfigured Splunk instance represents an outsized risk.
+Misconfigurations in Splunk Cloud (weak authentication, overly permissive roles, unencrypted data transport, disabled audit logging, or insecure HTTP Event Collector (HEC) tokens) can expose sensitive log data and allow unauthorized searches across security-relevant indexes. Because Splunk ingests authentication logs, network flows, and endpoint telemetry, a compromised or misconfigured instance exposes sensitive operational data.
 
-**splunk-sec-inspector** is an automated compliance inspection tool that connects to a Splunk Cloud instance via its REST API and Admin Config Service (ACS) API, collects security-relevant configuration data, evaluates it against hardened baselines derived from multiple compliance frameworks, and produces actionable reports with framework-specific control mappings.
+**splunk-sec-inspector** is an automated compliance inspection tool that connects to a Splunk Cloud instance via its REST API and Admin Config Service (ACS) API, collects security-relevant configuration data, evaluates it against hardened baselines derived from multiple compliance frameworks, and produces reports with framework-specific control mappings.
 
 ### 1.1 grclanker implementation
 

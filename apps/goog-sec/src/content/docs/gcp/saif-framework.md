@@ -1,22 +1,20 @@
 ---
 title: "Google's Secure AI Framework (SAIF)"
-description: "Practical security guidance for Google's Secure AI Framework (SAIF)."
+description: "Overview of Google's Secure AI Framework (SAIF) areas, risks, controls, and Risk Map."
 ---
 
 ## Overview
 
-An additional framework covering security risks in AI applications is Google's [Secure AI Framework (SAIF)](https://saif.google/). It provides actionable principles for secure development of the entire AI pipeline - from data collection to model deployment. While SAIF provides a list of security risks similar to OWASP, it goes even further and provides a holistic approach to developing secure AI applications. This includes the integration of security and privacy in the entire AI pipeline. OWASP provides a targeted, technical checklist of vulnerabilities, whereas SAIF offers a broader perspective on secure AI development as a whole.
+Google's [Secure AI Framework (SAIF)](https://saif.google/) provides principles for securing the AI pipeline from data collection to model deployment. While OWASP offers a targeted technical checklist of vulnerabilities, SAIF covers security and privacy across the full development lifecycle.
 
 ## SAIF Areas and Components
 
-In SAIF, there are four different areas of secure AI development. Each comprises multiple [components](https://saif.google/secure-ai-framework/components):
+SAIF divides secure AI development into four areas, each containing multiple [components](https://saif.google/secure-ai-framework/components):
 
-- `Data`: This area consists of all components relating to data such as `data sources`, `data filtering and processing`, and `training data`.
-- `Infrastructure`: This area relates to the hardware on which the application is hosted, as well as data storage and development platforms. Infrastructure components are the `Model Frameworks and Code` required to run the AI application, the processes of `Training, Tuning, and Evaluation`, `Data and Model Storage`, and the process of deploying a model (`Model Serving`).
-- `Model`: This is the central area of any AI application. It comprises the `Model`, `Input Handling`, and `Output Handling` components.
-- `Application`: This area relates to the interaction with the AI application, i.e., it consists of the `Applications` interacting with the AI deployment and potential `Agents` or `Plugins` used by the AI deployment.
-
-We will use a similar categorization throughout this module and the remainder of the `AI Red Teamer` path.
+- `Data`: Components relating to data, including `data sources`, `data filtering and processing`, and `training data`.
+- `Infrastructure`: The hardware hosting the application, data storage, and development platforms. Infrastructure components include `Model Frameworks and Code`, `Training, Tuning, and Evaluation`, `Data and Model Storage`, and `Model Serving`.
+- `Model`: The core of an AI application, covering the `Model`, `Input Handling`, and `Output Handling` components.
+- `Application`: Components interacting with the AI deployment, including `Applications` and any `Agents` or `Plugins` it uses.
 
 ## SAIF Risks
 
@@ -52,10 +50,10 @@ SAIF specifies how to mitigate each risk and who is responsible for this mitigat
     - Risk mapping: `Model Evasion, Prompt Injection, Sensitive Data Disclosure, Inferred Sensitive Data, Insecure Model Output`
     - Implemented by: `Model Creators, Model Consumers`
 
-We will not discuss all SAIF controls here, feel free to check out the remaining controls [here](https://saif.google/secure-ai-framework/controls).
+See the full list of [SAIF controls](https://saif.google/secure-ai-framework/controls) for the remaining mitigations.
 
 ## SAIF Risk Map
 
-The [Risk Map](https://saif.google/secure-ai-framework/saif-map) is the central SAIF component encompassing information about components, risks, and controls in a single place. It provides an overview of the different components interacting in an AI application, the risks that arise in each component, and how to mitigate them. Furthermore, the map provides information about where a security risk is introduced (`risk introduction`), where the risk may be exploited (`risk exposure`), and where a risk may be mitigated (`risk mitigation`).
+The [Risk Map](https://saif.google/secure-ai-framework/saif-map) brings SAIF's components, risks, and controls into a single view. It shows how components interact in an AI application, which risks arise in each component, and where each risk is introduced (`risk introduction`), exploited (`risk exposure`), and mitigated (`risk mitigation`).
 
 ![Diagram of model application infrastructure showing data flow from Data Sources to Application, highlighting Input Handling, Model Storage, and Evaluation.](https://academy.hackthebox.com/storage/modules/294/saif_riskmap.png)

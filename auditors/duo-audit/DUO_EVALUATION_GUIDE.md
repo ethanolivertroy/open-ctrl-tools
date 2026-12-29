@@ -1,6 +1,6 @@
 # Duo Security FedRAMP 20x, NIST, and CISA Compliance Evaluation Guide
 
-This guide provides a systematic approach to manually evaluate a Duo Security implementation for **FedRAMP 20x Key Security Indicators (KSI-IAM themes)**, legacy FedRAMP / NIST SP 800-53 Rev 5 control themes, and CISA phishing-resistant MFA expectations—complementing the automated `duo-audit.py` script (v1.2+). Prefer scheduled runs and retention of `fedramp_20x_ksi_evidence.json` for continuous validation programs.
+This guide walks through manually evaluating a Duo Security implementation against **FedRAMP 20x Key Security Indicators (KSI-IAM themes)**, legacy FedRAMP / NIST SP 800-53 Rev 5 control themes, and CISA phishing-resistant MFA expectations, alongside the automated `duo-audit.py` script (v1.2+). For continuous validation programs, schedule regular runs and retain `fedramp_20x_ksi_evidence.json`.
 
 Author: [Ethan Troy](https://ethantroy.dev)
 
@@ -199,40 +199,26 @@ Also: [2026-markdown repo](https://github.com/FedRAMP/2026-markdown), [KSI index
 - [ ] Administrator accounts are properly maintained and reviewed
 
 ## 3. FIPS Compliance
-## Duo FIPS Status: API Endpoint Availability
 
-**Summary:**
-Duo Security does not currently provide an Admin API endpoint to programmatically check your Duo deployment’s FIPS status. Calls to methods like `get_fips_status` will fail with:
+Duo Security does not provide an Admin API endpoint for checking FIPS status (see the [Duo Admin API documentation][1]). Calling `get_fips_status` in the Duo Python client fails with:
+
 ```
 FAILED: 'Admin' object has no attribute 'get_fips_status'
 ```
 
----
+FIPS compliance in Duo depends on running Duo Federal edition, enabling OS-level FIPS mode on components such as proxies and agents, and following the supported configurations in the [Duo Federal Guide][2]. To check FIPS status:
 
-### Details
-- **No FIPS Status Endpoint:** The official [Duo Admin API documentation][1] lists no FIPS status endpoint.
-- **Script Error Explained:** Attempting to call `get_fips_status` triggers a missing attribute error in the Duo Python client.
-- **FIPS Compliance in Duo:** Determined by Duo Federal edition, OS‑level FIPS mode for components, and supported configurations as per the [Duo Federal Guide][2].
+- Verify your subscription edition (Federal vs. Commercial) and OS-level FIPS mode on Duo proxies and agents.
+- Check FIPS settings under your Federal subscription in the Duo Admin Panel.
+- Remove or comment out `get_fips_status` and other unsupported Admin API calls (such as `get_trusted_endpoints_config`) in custom scripts.
 
----
+### Duo API Capabilities vs. FIPS and Trusted Endpoints
 
-### What You Can Do
-- **Manual Verification:** Review your subscription edition (Federal vs. Commercial) and OS FIPS mode for Duo proxies and agents.
-- **Admin Console:** Inspect FIPS settings under your Federal subscription in the Duo Admin Panel.
-- **Script Update:** Remove or comment out `get_fips_status` and related API calls (e.g., `get_trusted_endpoints_config`).
-
----
-
-### Table: Duo API Capabilities vs. FIPS/Trusted Endpoints
 | Feature                    | API Endpoint Available? | How to Check                      |
 |----------------------------|-------------------------|-----------------------------------|
 | FIPS Compliance            | No                      | Manual/documentation review       |
 | Trusted Endpoints Config   | No (via Admin API)      | Admin Console, documentation      |
 | User/Admin/Policy Retrieval | Yes                    | Duo Admin API                     |
-
----
-
-### FIPS Compliance
 
 ### Admin Console Steps
 1. Check if it's a Duo Federal instance
@@ -644,8 +630,6 @@ The following matrix maps key Duo settings to NIST 800-53 controls:
 
 ## Security Best Practices
 
-Below are recommended security best practices to complement the compliance checks above:
-
 ### 1. API Key & Secret Management
 - Use a dedicated, least-privilege integration key (read-only or service account) for audits.
 - Store Duo API credentials in a secure vault or excluded `.env` file; rotate keys regularly and document active keys.
@@ -701,7 +685,7 @@ For each section evaluated, document:
 
 ## Final Compliance Report
 
-Compile your findings into a comprehensive compliance report that includes:
+Compile your findings into a compliance report that includes:
 1. Executive summary
 2. Scope of evaluation
 3. Methodology

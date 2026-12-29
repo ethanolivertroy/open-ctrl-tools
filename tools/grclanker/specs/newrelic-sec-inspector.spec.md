@@ -15,7 +15,7 @@ legacy_repo: "https://github.com/hackIDLE/newrelic-sec-inspector"
 
 ## 1. Overview
 
-**newrelic-sec-inspector** is a security compliance inspection tool for New Relic environments. It audits authentication configurations, user access controls, API key management, data governance settings, and operational security posture across a New Relic organization via the NerdGraph GraphQL API and REST API v2. The tool produces structured findings mapped to major compliance frameworks, enabling security teams to identify misconfigurations and maintain continuous compliance.
+**newrelic-sec-inspector** is a security compliance inspection tool for New Relic environments. It audits authentication configurations, user access controls, API key management, data governance settings, and operational security posture across a New Relic organization via the NerdGraph GraphQL API and REST API v2. The tool produces structured findings mapped to major compliance frameworks.
 
 Written in Go with a hybrid CLI/TUI architecture, it supports both automated pipeline execution (JSON/SARIF output) and interactive exploration of findings.
 
@@ -170,7 +170,7 @@ Alternatively, configure via `~/.newrelic-sec-inspector/config.yaml` or CLI flag
 | NerdGraph API Explorer | Interactive | Manual query tool, no automated assessment |
 | Custom NRQL Dashboards | Dashboard | Can query audit events but no structured compliance mapping |
 
-**Gap:** No existing tool provides automated security posture assessment of New Relic organization-level configurations mapped to compliance frameworks. newrelic-sec-inspector fills this gap.
+**Gap:** No existing tool provides automated security posture assessment of New Relic organization-level configurations mapped to compliance frameworks.
 
 ## 7. Architecture
 
@@ -233,8 +233,8 @@ newrelic-sec-inspector/
 ### Key Design Decisions
 
 - **Dual API strategy**: NerdGraph (GraphQL) for modern endpoints, REST v2 for legacy endpoints not yet migrated
-- **NRQL-based auditing**: Leverages NRQL queries against NrAuditEvent for historical security event analysis
-- **Multi-account support**: Iterates across all accounts in the organization for comprehensive coverage
+- **NRQL-based auditing**: Uses NRQL queries against NrAuditEvent for historical security event analysis
+- **Multi-account support**: Iterates across all accounts in the organization
 - **Region-aware**: Supports both US and EU datacenters with automatic endpoint resolution
 
 ### grclanker implementation

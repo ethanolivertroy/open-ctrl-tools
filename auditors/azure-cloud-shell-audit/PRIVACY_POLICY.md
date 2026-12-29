@@ -5,7 +5,7 @@
 
 ## Overview
 
-This Privacy Policy describes how the Azure Cloud Shell Security Audit Tool ("the Tool") handles data and privacy considerations. As an open-source security assessment tool, we are committed to protecting user privacy and maintaining transparency about data handling practices.
+This Privacy Policy describes how the Azure Cloud Shell Security Audit Tool ("the Tool") handles data and privacy considerations.
 
 ## Information We Collect
 
@@ -221,7 +221,7 @@ To protect privacy when using the Tool:
 - Understand applicable privacy laws in your jurisdiction
 - Implement appropriate data governance procedures
 - Document your data processing activities
-- Regular review privacy and security configurations
+- Regularly review privacy and security configurations
 
 ### Risk Management
 - Assess privacy risks before conducting audits
@@ -229,6 +229,4 @@ To protect privacy when using the Tool:
 - Monitor for unauthorized access to audit data
 - Maintain incident response capabilities
 
----
-
-**This Privacy Policy is designed to help you understand how the Azure Cloud Shell Security Audit Tool handles data. Users are responsible for ensuring their use of the Tool complies with applicable privacy laws and organizational policies.**
+Users are responsible for ensuring their use of the Tool complies with applicable privacy laws and organizational policies.

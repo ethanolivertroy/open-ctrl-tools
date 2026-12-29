@@ -22,27 +22,27 @@ Community spec contributed by [GRCJP](https://github.com/GRCJP) in
 
 **Red Hat Ansible Automation Platform (AAP)** is an enterprise automation platform
 used to enforce configuration baselines, deploy patches, manage access controls,
-and run compliance playbooks across thousands of endpoints. Organizations rely on
-AAP to maintain consistent security posture at scale — making it both a critical
-security tool and a high-value audit target.
+and run compliance playbooks across thousands of endpoints. Because organizations
+rely on AAP to enforce security posture at scale, it is both a security control
+and a high-value audit target.
 
-Misconfigurations in AAP — weak credential handling, unmanaged hosts, chronic
+Misconfigurations in AAP (weak credential handling, unmanaged hosts, chronic
 playbook failures, stale job templates, overprivileged teams, missing audit
-logging, or jobs running outside approved schedules — can undermine the
-configuration management program entirely. A correctly configured AAP instance
-is evidence that controls are being enforced. A poorly configured one is a gap
+logging, or jobs running outside approved schedules) can undermine the
+configuration management program. A correctly configured AAP instance is
+evidence that controls are being enforced. A poorly configured one is a gap
 that no SSP narrative can paper over.
 
 **ansible-sec-inspector** is an automated compliance inspection tool that
 connects to an Ansible Automation Platform instance via its REST API, collects
 security-relevant operational and configuration data, evaluates it against
 hardened baselines derived from multiple compliance frameworks, and produces
-actionable reports with framework-specific control mappings.
+reports with framework-specific control mappings.
 
 The tool answers one question per check: **"Is Ansible actually doing what
-the security program says it should be doing?"** It does not replace SSP
-evidence collection — it audits the effectiveness of the automation program
-that produces that evidence.
+the security program says it should be doing?"** Rather than replacing SSP
+evidence collection, it audits the automation program that produces that
+evidence.
 
 **Key inspection areas:**
 
@@ -250,9 +250,9 @@ Key filter operators: `__gt`, `__lt`, `__gte`, `__lte`, `__isnull`,
 
 ## 3. Authentication
 
-### 3.1 LDAP / External Auth — Session-based (Primary)
+### 3.1 LDAP / External Auth (Session-based, Primary)
 
-LDAP-federated accounts cannot create OAuth2 tokens in AAP — the platform
+LDAP-federated accounts cannot create OAuth2 tokens in AAP because the platform
 blocks token creation for externally-managed users. Session-based auth is
 the only option for these accounts.
 
@@ -265,7 +265,7 @@ the only option for these accounts.
 5. Session expires per AAP's configured `SESSION_COOKIE_AGE` setting
 
 **Note:** AAP returns `{"count":1,"results":[{...}]}` from `/api/v2/me/`
-not a single user object — check `count > 0` and read from `results[0]`.
+rather than a single user object. Check `count > 0` and read from `results[0]`.
 
 **Auth failure pattern:** AAP returns HTTP 401 with
 `{"detail":"Authentication credentials were not provided. To establish a
@@ -277,7 +277,7 @@ export AAP_USERNAME=your.username
 export AAP_PASSWORD=your.password
 ```
 
-### 3.2 Local Accounts — OAuth2 Bearer Token
+### 3.2 Local Accounts (OAuth2 Bearer Token)
 
 For local (non-LDAP) AAP accounts, OAuth2 tokens can be created:
 
@@ -344,8 +344,8 @@ if a specific, tested AAP interoperability issue is documented with SetBasicAuth
 | 6 | **Unmanaged Hosts** | Critical | Identify hosts in inventory that have never had a job run (`last_job__isnull=true`). These hosts are in the system but receiving no automation. |
 | 7 | **Stale Host Coverage** | High | Identify hosts whose most recent job run is older than the audit threshold (default: 30 days). Flag by severity: >30 days = High, >60 days = Critical. |
 | 8 | **Inventory Source Sync Health** | Medium | Check dynamic inventory sources for sync failures or stale last-sync timestamps. Stale inventory means the host list is inaccurate. |
-| 9 | **Host Failure Rate** | Medium | For each host, calculate the ratio of failed to total job runs. Flag hosts with >30% job failure rate — these may have connectivity, credential, or configuration issues. |
-| 10 | **Disabled Hosts** | Low | Inventory hosts marked as disabled (`enabled=false`). Flag if count exceeds 5% of total inventory — may indicate bulk disabling to hide coverage gaps. |
+| 9 | **Host Failure Rate** | Medium | For each host, calculate the ratio of failed to total job runs. Flag hosts with >30% job failure rate, which may indicate connectivity, credential, or configuration issues. |
+| 10 | **Disabled Hosts** | Low | Inventory hosts marked as disabled (`enabled=false`). Flag if count exceeds 5% of total inventory, which may indicate bulk disabling to hide coverage gaps. |
 
 ### Job Template & Schedule Hygiene
 
@@ -362,7 +362,7 @@ if a specific, tested AAP interoperability issue is documented with SetBasicAuth
 | # | Control | Severity | What Is Checked |
 |---|---|---|---|
 | 16 | **Stale Credentials** | High | Identify credentials not modified in more than 90 days (machine credentials, vault passwords). Stale credentials may indicate passwords have not been rotated per policy. |
-| 17 | **Shared Credential Usage** | High | Identify credentials used by more than 5 different job templates. Broadly shared credentials violate least privilege — if one template is compromised, all share the exposure. |
+| 17 | **Shared Credential Usage** | High | Identify credentials used by more than 5 different job templates. Broadly shared credentials violate least privilege: if one template is compromised, all share the exposure. |
 | 18 | **Unvaulted Secrets in Templates** | Critical | Check job template extra_vars, survey specs, inventory variables, and group_vars/host_vars for patterns matching secrets (passwords, tokens, keys) stored in plaintext. Secrets should be in credential objects or Vault, not in variables or configuration files accessible via API. |
 | 19 | **Credential Ownership Gaps** | Medium | Identify credentials with no team owner and no user owner. Orphaned credentials cannot be audited or rotated through normal workflow. |
 | 20 | **OAuth2 Token Hygiene** | Medium | List all OAuth2 tokens; flag tokens with no expiration set, tokens older than 90 days, and tokens associated with disabled users. |
@@ -384,7 +384,7 @@ if a specific, tested AAP interoperability issue is documented with SetBasicAuth
 | 26 | **Activity Stream Retention** | High | Verify that the activity stream is enabled and retaining records. Check `/api/v2/activity_stream/` for recent entries. Flag if no activity in 24 hours (may indicate logging is broken). |
 | 27 | **Notification Coverage** | Medium | Verify that failure notifications are configured for at least critical job templates. Jobs that fail silently are not being monitored. Check `/api/v2/notification_templates/` and template associations. |
 | 28 | **Concurrent Job Limit** | Low | Check `/api/v2/settings/jobs/` and instance group capacity configurations for concurrency limits (e.g., `AD_HOC_COMMANDS_COUNT`, `SCHEDULE_MAX_JOBS`, instance group capacity). Unrestricted concurrent jobs can cause resource exhaustion and execution failures. |
-| 29 | **Project SCM Health** | Medium | Verify all projects have a valid SCM configuration and recent successful sync. Projects using `manual` SCM type store playbooks locally — no version control, no audit trail. |
+| 29 | **Project SCM Health** | Medium | Verify all projects have a valid SCM configuration and recent successful sync. Projects using `manual` SCM type store playbooks locally, with no version control or audit trail. |
 | 30 | **Execution Environment Inventory** | Low | Verify all job templates reference a specific execution environment rather than using defaults. Default EEs may include unnecessary packages or outdated images. |
 
 ## 5. Compliance Framework Mappings
@@ -426,25 +426,25 @@ if a specific, tested AAP interoperability issue is documented with SetBasicAuth
 
 | Tool | Type | Relevance |
 |---|---|---|
-| **AAP Analytics** | Native (Web UI) | Built-in dashboards for job success rates, host coverage, and automation savings. Console-only — no CLI export, no compliance framework mapping, no audit-ready output. |
-| **awxkit** | Official Python SDK | Comprehensive API wrapper for all AAP REST endpoints. Library-level access only — no analysis, no compliance logic, no reporting. |
+| **AAP Analytics** | Native (Web UI) | Built-in dashboards for job success rates, host coverage, and automation savings. Console-only, with no CLI export, compliance framework mapping, or audit-ready output. |
+| **awxkit** | Official Python SDK | API wrapper for all AAP REST endpoints. Library-level access only, with no analysis, compliance logic, or reporting. |
 | **Ansible Lint** | Static Analysis | Lints playbook YAML for best practices and syntax errors. Analyzes playbook code, not platform configuration or operational health. |
 | **ara (ARA Records Ansible)** | Community | Records Ansible playbook execution for reporting and querying. Execution-focused, not platform security configuration focused. |
 | **ansible-navigator** | Official CLI | EE-based playbook execution and inspection. Not a platform configuration auditor. |
 | **tower-cli** (deprecated) | Community Python | Legacy CLI for AWX/Tower; useful as API reference. Deprecated in favor of awxkit. |
 | **Molecule** | Testing Framework | Tests playbook logic against test instances. Development-focused, not production security auditor. |
-| **Prometheus + awx_exporter** | Monitoring | Exports AWX metrics to Prometheus. Operational metrics only — no compliance analysis or framework mapping. |
+| **Prometheus + awx_exporter** | Monitoring | Exports AWX metrics to Prometheus. Operational metrics only, with no compliance analysis or framework mapping. |
 
 ### Differentiation
 
-**ansible-sec-inspector** is the only tool that audits the Ansible Automation
-Platform as a security program — not just individual playbooks or operational
-metrics. It evaluates whether the automation program itself is configured and
-operating in a way that satisfies compliance requirements: host coverage,
-schedule compliance, credential hygiene, RBAC enforcement, and audit logging.
-Existing tools either analyze playbook code (ansible-lint, molecule) or collect
-operational metrics (ara, prometheus) — none produce compliance-mapped findings
-about the platform's security posture.
+**ansible-sec-inspector** audits the Ansible Automation Platform as a security
+program, beyond individual playbooks or operational metrics. It evaluates
+whether the automation program is configured and operating to satisfy
+compliance requirements: host coverage, schedule compliance, credential
+hygiene, RBAC enforcement, and audit logging. Existing tools either analyze
+playbook code (ansible-lint, molecule) or collect operational metrics (ara,
+prometheus); none produce compliance-mapped findings about the platform's
+security posture.
 
 ## 7. Architecture
 
@@ -555,7 +555,7 @@ ansible-sec-inspector/
 
 - **Session auth support:** AAP blocks OAuth2 token creation for LDAP accounts.
   The client must support session-based auth (POST to `/api/login/`, CSRF cookie
-  handling) as the primary auth path — not just Bearer token auth.
+  handling) as the primary auth path alongside Bearer token auth.
 
 - **Standard Basic Auth helper:** Use Go's `req.SetBasicAuth(username, password)`
   for Basic authentication. Only fall back to manual `Authorization` header
@@ -563,7 +563,7 @@ ansible-sec-inspector/
 
 - **Paginated `/api/v2/me/` response:** AAP returns a paginated list from this
   endpoint, not a single user object. Auth validation must check `count > 0` and
-  read from `results[0]` — not `result.username` directly.
+  read from `results[0]` rather than reading `result.username` directly.
 
 - **Date-filtered job queries:** Use `started__gt` filter to scope job history
   to the audit period. Pulling all 3,600+ jobs without filtering causes timeouts

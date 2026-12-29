@@ -2,9 +2,9 @@
 
 ## Purpose
 
-NIST Special Publication 800-161 Revision 1 provides guidance on identifying, assessing, and mitigating cybersecurity risks throughout the supply chain. It addresses the growing threat posed by supply chain compromises — where adversaries target the components, services, and processes that organizations depend on — and provides a structured approach for integrating **Cybersecurity Supply Chain Risk Management (C-SCRM)** into the broader organizational risk management framework.
+NIST Special Publication 800-161 Revision 1 provides guidance on identifying, assessing, and mitigating cybersecurity risks throughout the supply chain. It addresses supply chain compromises, where adversaries target the components, services, and processes organizations depend on, and provides a structured approach for integrating **Cybersecurity Supply Chain Risk Management (C-SCRM)** into the broader organizational risk management framework.
 
-Published in May 2022, Rev 1 represents a significant update that:
+Published in May 2022, Rev 1:
 
 - Aligns with SP 800-53 Rev 5 and the NIST Cybersecurity Framework
 - Integrates C-SCRM with the Risk Management Framework (SP 800-37) and Enterprise Risk Management (ERM) per OMB Circular A-123
@@ -66,7 +66,7 @@ Per OMB Circular A-123, federal agencies must integrate cybersecurity risks (inc
 
 ## C-SCRM Controls (SP 800-53 SR Family)
 
-SP 800-161 Rev 1 leverages controls from SP 800-53 Rev 5, with primary focus on the **Supply Chain Risk Management (SR)** family. It also identifies controls from other families that are relevant to C-SCRM.
+SP 800-161 Rev 1 uses controls from SP 800-53 Rev 5, with primary focus on the **Supply Chain Risk Management (SR)** family. It also identifies controls from other families that are relevant to C-SCRM.
 
 ### SR Family Controls
 
@@ -150,7 +150,7 @@ The system-level activities that implement C-SCRM controls for specific informat
 
 ## Software Supply Chain Security
 
-Rev 1 includes expanded guidance on software supply chain security, reflecting the focus of EO 14028:
+Rev 1 expands guidance on software supply chain security per EO 14028:
 
 - **Software Bill of Materials (SBOM):** Organizations should require SBOMs from software suppliers to understand component composition and track vulnerabilities
 - **Secure Software Development Practices:** Require suppliers to follow NIST Secure Software Development Framework (SSDF, SP 800-218)

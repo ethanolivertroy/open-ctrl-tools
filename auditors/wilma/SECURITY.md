@@ -13,13 +13,13 @@ We release patches for security vulnerabilities for the following versions:
 
 ## Reporting a Vulnerability
 
-We take the security of Wilma seriously. If you believe you have found a security vulnerability, please report it to us as described below.
+If you believe you have found a security vulnerability in Wilma, report it using one of the options below.
 
 ### Where to Report
 
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
-Instead, please report them via email to:
+Instead, report them through one of these channels:
 - **Security Contact**: Create an issue with the title "SECURITY: [Brief Description]" and mark it as confidential, OR
 - **Direct Contact**: Open a private security advisory at https://github.com/ethanolivertroy/open-ctrl-tools/security/advisories/new
 
@@ -72,7 +72,7 @@ When using Wilma to audit your AWS Bedrock infrastructure:
 
 ### Running Wilma
 - Always use the latest version from PyPI: `pip install --upgrade wilma-sec`
-- Review the output carefully - Wilma only performs read-only operations
+- Review the output carefully. Wilma performs read-only operations only.
 - Run in isolated environments when testing
 - Use AWS profiles to separate different accounts: `wilma --profile production`
 
@@ -89,10 +89,8 @@ When using Wilma to audit your AWS Bedrock infrastructure:
 
 ## Security Features in Wilma
 
-Wilma is designed with security in mind:
-
-- **Read-Only Operations**: Wilma only uses AWS read/describe/list APIs - it never modifies your infrastructure
-- **No Data Exfiltration**: All data stays local - no telemetry or external API calls
+- **Read-Only Operations**: Wilma uses only AWS read, describe, and list APIs; it never modifies your infrastructure
+- **No Data Exfiltration**: All data stays local, with no telemetry or external API calls
 - **Offline Capable**: Works without internet connectivity (after installation)
 - **Open Source**: All code is auditable (MIT license)
 - **Minimal Dependencies**: Reduces supply chain attack surface
@@ -131,8 +129,6 @@ We use the following security tools in our CI/CD pipeline:
 For general questions about security in Wilma, please open a GitHub issue with the "security" label.
 
 For reporting vulnerabilities, please follow the reporting process above.
-
----
 
 **Last Updated**: 2026-11-23
 **Version**: 2.0.0
