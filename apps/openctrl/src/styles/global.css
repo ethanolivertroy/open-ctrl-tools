@@ -1779,6 +1779,139 @@ pre {
   }
 }
 
+/* The landscape under the footer. scripts/art/footer.py draws it, pixel by pixel, as one sheet of
+   masks: 720 x 104 drawn pixels a layer, six layers stacked. One drawn pixel is --px wide, so the
+   scene keeps its size and wider windows see more of it. */
+.footer-scene {
+  display: none;
+}
+
+@supports (mask-image: linear-gradient(#000, #000)) {
+  .site-footer {
+    padding-bottom: 0;
+  }
+
+  .footer-scene {
+    --px: 4px;
+    display: block;
+    position: relative;
+    height: calc(104 * var(--px));
+    margin-top: 0.5rem;
+    overflow: hidden;
+  }
+
+  .footer-scene span {
+    position: absolute;
+    inset: 0;
+    background: var(--ink);
+    mask-image: url('../art/footer.webp');
+    mask-repeat: no-repeat;
+    mask-size: calc(720 * var(--px)) calc(624 * var(--px));
+    mask-position: 50% calc(var(--layer) * -104 * var(--px));
+    image-rendering: pixelated;
+  }
+
+  .scene-ink {
+    --layer: 0;
+  }
+
+  .footer-scene .scene-fill {
+    --layer: 1;
+    background: var(--accent);
+  }
+
+  .scene-day {
+    --layer: 2;
+  }
+
+  .scene-night {
+    --layer: 3;
+  }
+
+  .scene-twinkle-a {
+    --layer: 4;
+  }
+
+  .scene-twinkle-b {
+    --layer: 5;
+  }
+
+  /* Sun, clouds and birds by day; moon and stars by night. */
+  :root[data-theme='dark'] .scene-day,
+  :root:not([data-theme='dark']) .scene-night {
+    display: none;
+  }
+
+  /* The mascot blinks: a strip of page colour over the top row of its eyes. */
+  .scene-blink {
+    position: absolute;
+    left: calc(50% - 16 * var(--px));
+    top: calc(67 * var(--px));
+    width: calc(12 * var(--px));
+    height: var(--px);
+    background: linear-gradient(to right, var(--bg) calc(2 * var(--px)), transparent 0 calc(10 * var(--px)), var(--bg) 0);
+    opacity: 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) .scene-day {
+      display: none;
+    }
+
+    :root:not([data-theme]) .scene-night {
+      display: block;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .scene-blink {
+      animation: scene-blink 6s steps(1) infinite;
+    }
+
+    .scene-twinkle-a {
+      animation: scene-twinkle 3.4s steps(1) infinite;
+    }
+
+    .scene-twinkle-b {
+      animation: scene-twinkle 4.6s steps(1) -2s infinite;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .footer-scene {
+      --px: 3px;
+    }
+  }
+
+  @media (min-width: 2800px) {
+    .footer-scene {
+      --px: 6px;
+    }
+  }
+}
+
+@keyframes scene-blink {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  96% {
+    opacity: 1;
+  }
+}
+
+@keyframes scene-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
+}
+
 /* --- Misc ----------------------------------------------------------------------------------- */
 
 .toast {
