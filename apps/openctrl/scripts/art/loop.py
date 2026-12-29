@@ -9,6 +9,8 @@ leave room for movement. The last frames ease into the first so the loop has no 
 Video codecs do not keep a flat colour exact, so the clip's background is not the page colour but
 a touch lighter (light theme) or darker (dark theme). The page blends the clip with darken or
 lighten, which lets the page's own colour win everywhere outside the lines: no box shows.
+The frames hold CSS colours, so the clips are tagged with the sRGB transfer curve; Safari shifts
+the tones of video tagged as BT.709.
 
 Needs Python with Pillow and NumPy, and ffmpeg around it:
 
@@ -17,7 +19,7 @@ Needs Python with Pillow and NumPy, and ffmpeg around it:
   for t in light dark; do
     ffmpeg -framerate 24 -i out/$t/%04d.png -an -g 240 \\
       -vf "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p" \\
-      -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \\
+      -colorspace bt709 -color_primaries bt709 -color_trc iec61966-2-1 -color_range tv \\
       -c:v libvpx-vp9 -crf 38 -b:v 0 src/art/hero-$t.webm      # and again with
   done                                                         # -c:v libx264 -crf 27 -movflags +faststart ... .mp4
 
@@ -37,6 +39,9 @@ still_path, src_dir, out_dir = sys.argv[1], sys.argv[2], sys.argv[3]
 # The clip's canvas, and the box inside it that the still occupies (88% of the width, centred).
 CANVAS = (1200, 900)
 TAIL = 6
+# How far the clip's background sits past the page colour. Decoders drift by a level or two; a
+# browser that does not blend video shows a box this much off, so keep it small.
+MARGIN = 3
 
 
 def rgb(colour):
@@ -45,7 +50,7 @@ def rgb(colour):
 
 def clip_background(colour):
     page = rgb(colour)
-    return np.clip(page + (6 if page.mean() > 128 else -8), 0, 255)
+    return np.clip(page + (MARGIN if page.mean() > 128 else -MARGIN), 0, 255)
 
 
 def placement(names):
