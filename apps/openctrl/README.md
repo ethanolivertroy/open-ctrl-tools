@@ -12,7 +12,7 @@ One catalog, generated at build time from this repository, is published in every
 | `llms.txt` | `/llms.txt`, `/llms-full.txt` | LLM crawlers and context loaders |
 | JSON API | `/api/v1/catalog.json`, `/api/v1/packages/<slug>.json`, `/api/v1/search?q=`, `/openapi.json` | Scripts and tool-calling agents |
 | Search for agents | `/.well-known/search?q=` | One-request Markdown search |
-| Remote MCP server | `/mcp` (Streamable HTTP, stateless, no auth) | Claude Code, Codex, Cursor, VS Code, Gemini CLI, any MCP client |
+| Remote MCP server | `/mcp` (Streamable HTTP, stateless, no auth) | Grok Build, Grok Bot, T3 Code, Codex, Antigravity CLI, VS Code, any MCP client |
 | Agent Skills | `/.well-known/agent-skills/index.json` | Skill-aware agents; every `SKILL.md` in the repository plus the `openctrl` skill in [`skills/openctrl`](./skills/openctrl) |
 | WebMCP | `document.modelContext` tools registered on every page | Browser agents |
 | Discovery | `robots.txt` with Content Signals, `sitemap.xml`, `Link` headers, `/.well-known/api-catalog`, `/.well-known/mcp/server-card.json`, `/.well-known/ai-catalog.json` | Crawlers and registries |
