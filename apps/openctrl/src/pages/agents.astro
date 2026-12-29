@@ -1,7 +1,9 @@
 ---
+import Sprite from '../components/Sprite.astro';
 import Base from '../layouts/Base.astro';
 import { agentsMarkdown } from '../lib/documents';
-import { renderMarkdown } from '../lib/render';
+import { escapeHtml, renderMarkdown } from '../lib/render';
+import { packages, pagePath, skillInstallCommand, skills, markdownPath } from '../lib/catalog';
 import { SITE, SITE_URL } from '../lib/site';
 
 // One source for both views: the HTML below is rendered from the same Markdown an agent gets at /agents.md.
@@ -10,7 +12,18 @@ const body = agentsMarkdown()
   .replace(/^# .*\n+/, '');
 const firstSection = body.indexOf('\n## ');
 const intro = body.slice(0, firstSection).trim();
-const html = renderMarkdown(body.slice(firstSection));
+
+// Two changes for people. Links to a package open its page rather than its Markdown twin, and each skill's install
+// command becomes a button: seventeen long commands in a row are for copying, not for reading.
+let html = renderMarkdown(body.slice(firstSection));
+for (const pkg of packages) html = html.replaceAll(`href="${SITE_URL}${markdownPath(pkg)}"`, `href="${pagePath(pkg)}"`);
+for (const skill of skills) {
+  const command = escapeHtml(skillInstallCommand(skill));
+  html = html.replace(
+    `. <code>${command}</code></li>`,
+    ` <button type="button" class="copy" data-copy="${command}" aria-label="Copy install command for ${skill.name}"><span>Copy install command</span></button></li>`,
+  );
+}
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -27,6 +40,7 @@ const jsonLd = {
       <nav class="crumbs" aria-label="Breadcrumb"><a href="/">openctrl.tools</a><span aria-hidden="true">/</span><span aria-current="page">agents</span></nav>
       <h1>For agents</h1>
       <p class="tagline">{intro}</p>
+      <div class="finder"><Sprite name="robot" /></div>
     </div>
   </div>
   <div class="wrap page-body narrow">

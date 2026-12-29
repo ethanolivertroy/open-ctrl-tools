@@ -1,8 +1,10 @@
 ---
 import { packagePrompt, pagePath } from '../lib/catalog';
+import { inlineHtml } from '../lib/render';
 import { categoryMeta } from '../lib/site';
 import type { CatalogPackage } from '../lib/types';
 import Icon from './Icon.astro';
+import Sprite from './Sprite.astro';
 
 interface Props {
   pkg: CatalogPackage;
@@ -18,10 +20,11 @@ const meta = tags.join(', ') + (hiddenTags > 0 ? ` +${hiddenTags}` : '');
 ---
 
 <article class="row" data-card data-slug={pkg.slug} data-category={pkg.category}>
+  <Sprite name={pkg.category} class="row-item" />
   <Heading class="row-name"><a href={pagePath(pkg)}>{pkg.slug}</a></Heading>
-  <p class="row-tagline">{pkg.tagline}</p>
-  <p class="row-meta"><span class="row-cat">{categoryMeta(pkg.category).singular}{meta && ' · '}</span>{meta}</p>
-  <button type="button" class="copy" data-copy={packagePrompt(pkg)} data-copied-label="Prompt copied" aria-label={`Copy an agent prompt for ${pkg.slug}`}>
-    <Icon name="copy" /><span>Prompt</span>
+  <p class="row-tagline" set:html={inlineHtml(pkg.tagline)} />
+  <p class="row-meta"><span class="row-cat">{categoryMeta(pkg.category).singular}{meta && ' · '}</span><Fragment set:html={inlineHtml(meta)} /></p>
+  <button type="button" class="copy" data-copy={packagePrompt(pkg)} data-copied-label="Prompt copied" aria-label={`Copy prompt for ${pkg.slug}`}>
+    <Icon name="copy" /><span>Copy prompt</span>
   </button>
 </article>

@@ -24,7 +24,7 @@ export const CATEGORIES: CategoryMeta[] = [
     title: 'Auditors',
     singular: 'Auditor',
     description:
-      'Scripts and binaries that inspect a live system — an identity provider, a cloud account, a SaaS workspace — and report how its configuration lines up with a compliance framework.',
+      'Scripts and binaries that inspect a live system (an identity provider, a cloud account, a SaaS workspace) and report how its configuration lines up with a compliance framework.',
   },
   {
     id: 'tools',
@@ -38,7 +38,7 @@ export const CATEGORIES: CategoryMeta[] = [
     title: 'Skills',
     singular: 'Skill pack',
     description:
-      'Agent Skills — folders of instructions an agent loads on demand — that teach a coding agent a specific GRC workflow.',
+      'Agent Skills: folders of instructions an agent loads on demand. Each one teaches a coding agent a specific GRC workflow.',
   },
   {
     id: 'apps',

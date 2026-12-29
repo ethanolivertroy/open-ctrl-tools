@@ -1,6 +1,6 @@
 ---
-import Art from '../../components/Art.astro';
 import PackageRow from '../../components/PackageRow.astro';
+import Sprite from '../../components/Sprite.astro';
 import Base from '../../layouts/Base.astro';
 import { packagesIn } from '../../lib/catalog';
 import { CATEGORIES, SITE, SITE_URL, categoryMeta } from '../../lib/site';
@@ -29,8 +29,7 @@ const jsonLd = {
 
 <Base title={category.title} description={category.description} path={`/${id}/`} markdown={`/${id}.md`} page="category" slug={id} jsonLd={jsonLd}>
   <div class="page-head">
-    <div class="wrap with-art">
-      <div>
+    <div class="wrap">
         <nav class="crumbs" aria-label="Breadcrumb">
           <a href="/#catalog">catalog</a><span aria-hidden="true">/</span>
           <span aria-current="page">{id}</span>
@@ -40,8 +39,7 @@ const jsonLd = {
         <nav class="subnav" aria-label="Categories">
           {CATEGORIES.map((other) => <a href={`/${other.id}/`} aria-current={other.id === id ? 'page' : undefined}>{other.title}</a>)}
         </nav>
-      </div>
-      <Art name={id} />
+      <div class="finder"><Sprite name={id} class="found" /><Sprite name="robot" /></div>
     </div>
   </div>
   <div class="wrap page-body">

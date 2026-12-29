@@ -1,6 +1,7 @@
 ---
 import Code from '../../components/Code.astro';
 import Icon from '../../components/Icon.astro';
+import Sprite from '../../components/Sprite.astro';
 import Base from '../../layouts/Base.astro';
 import {
   checkoutCommands,
@@ -16,7 +17,7 @@ import {
   sourceUrl,
 } from '../../lib/catalog';
 import { portableReadme } from '../../lib/documents';
-import { renderMarkdown } from '../../lib/render';
+import { inlineHtml, renderMarkdown } from '../../lib/render';
 import { REPO, SITE, SITE_URL, categoryMeta, interfaceLabel } from '../../lib/site';
 
 export function getStaticPaths() {
@@ -29,7 +30,8 @@ const prompt = packagePrompt(pkg);
 const remote = remoteChangeLabel(pkg.readOnly);
 const successor = pkg.supersededBy ? getPackage(pkg.supersededBy) : undefined;
 const host = pkg.companionOf ? getPackage(pkg.companionOf) : undefined;
-const readmeHtml = renderMarkdown(portableReadme(pkg, 'html'), { headingOffset: 1 });
+// The page already carries the title, so the README's own opening heading would only repeat it.
+const readmeHtml = renderMarkdown(portableReadme(pkg, 'html').replace(/^\s*# .+\n/, ''), { headingOffset: 1 });
 const [promptBefore, promptAfter] = prompt.split(`${SITE_URL}${markdownPath(pkg)}`);
 
 const jsonLd = {
@@ -55,28 +57,29 @@ const jsonLd = {
         <span aria-current="page">{pkg.slug}</span>
       </nav>
       <h1>{pkg.title}</h1>
-      <p class="tagline">{pkg.tagline}.</p>
+      <p class="tagline" set:html={`${inlineHtml(pkg.tagline)}.`} />
       <p class="traits">
         <span>{category.singular}</span>
         {pkg.interfaces.map((id) => <span>{interfaceLabel(id)}</span>)}
         {pkg.readOnly === true && <span class="safe">Read-only</span>}
         {pkg.readOnly === false && <span class="caution">Can change remote state</span>}
       </p>
+      <div class="finder"><Sprite name={pkg.category} class="found" /><Sprite name="robot" /></div>
     </div>
   </div>
 
   <div class="wrap layout">
     <div class="stack">
       <section class="block">
-        <div class="prompt wide">
+        <div class="prompt box">
           <p class="label">Paste this into your agent</p>
-          <p class="prompt-text">{promptBefore}<span class="url">{SITE_URL}{markdownPath(pkg)}</span>{promptAfter}</p>
+          <p class="prompt-text">{promptBefore}<a class="url" href={markdownPath(pkg)}>{SITE_URL}{markdownPath(pkg)}</a>{promptAfter}</p>
           <div class="prompt-foot">
-            <button type="button" class="button" data-copy={prompt} data-copied-label="Prompt copied — paste it into your agent">
+            <button type="button" class="button" data-copy={prompt} data-copied-label="Prompt copied. Paste it into your agent.">
               <Icon name="copy" /><span data-copy-label>Copy prompt</span>
             </button>
             <span class="note">
-              Your agent reads <a href={markdownPath(pkg)}>{markdownPath(pkg)}</a> or the <a href={jsonPath(pkg)}>JSON</a>.
+              Your agent reads this page as Markdown. There is <a href={jsonPath(pkg)}>JSON</a> too.
             </span>
           </div>
         </div>
@@ -86,7 +89,7 @@ const jsonLd = {
         pkg.useWhen && (
           <section class="block">
             <h2>When to use it</h2>
-            <p class="use-when">{pkg.useWhen}</p>
+            <p class="use-when" set:html={inlineHtml(pkg.useWhen)} />
           </section>
         )
       }
@@ -117,13 +120,35 @@ const jsonLd = {
         pkg.notes && (
           <aside class="callout">
             <strong>Know this first</strong>
-            <span>{pkg.notes}</span>
+            <span set:html={inlineHtml(pkg.notes)} />
           </aside>
+        )
+      }
+
+      {
+        (pkg.requires.length > 0 || pkg.env.length > 0) && (
+          <section class="block" id="before">
+            <h2>Before you run it</h2>
+            {pkg.requires.length > 0 && <ul class="needs">{pkg.requires.map((value) => <li set:html={inlineHtml(value)} />)}</ul>}
+            {
+              pkg.env.length > 0 && (
+                <dl class="env">
+                  {pkg.env.map((item) => (
+                    <div>
+                      <dt><code>{item.name}</code></dt>
+                      <dd set:html={inlineHtml(item.purpose)} />
+                    </div>
+                  ))}
+                </dl>
+              )
+            }
+          </section>
         )
       }
 
       <section class="block" id="quickstart">
         <h2>Quickstart</h2>
+        {pkg.quickstart.length > 1 && <p class="forenote">Steps after the first run are often variants of it, not additions.</p>}
         <ol class="steps">
           <li>
             <div>
@@ -145,7 +170,7 @@ const jsonLd = {
         {
           pkg.quickstart.length > 0 ? (
             <p class="afternote">
-              Commands are copied from the package README and run from <code>{pkg.path}</code>. Placeholders are the README’s: replace them with your own values. Steps after the first run are often variants of it, not additions.
+              Commands are copied from the package README and run from <code>{pkg.path}</code>. Placeholders are the README’s: replace them with your own values.
             </p>
           ) : (
             <p class="afternote">The README has no command sequence to copy. Follow its instructions below.</p>
@@ -157,7 +182,7 @@ const jsonLd = {
         pkg.outputs && (
           <section class="block">
             <h2>What you get</h2>
-            <p>{pkg.outputs}</p>
+            <p set:html={inlineHtml(pkg.outputs)} />
           </section>
         )
       }
@@ -166,7 +191,7 @@ const jsonLd = {
         pkg.mcp && (
           <section class="block">
             <h2>MCP</h2>
-            <p>{pkg.mcp}</p>
+            <p set:html={inlineHtml(pkg.mcp)} />
           </section>
         )
       }
@@ -178,7 +203,7 @@ const jsonLd = {
             <div class="stack tight">
               {pkg.skills.map((skill) => (
                 <div class="skill">
-                  <p><b class="mono">{skill.name}</b> — {skill.description}</p>
+                  <p><b class="mono">{skill.name}</b>: <Fragment set:html={inlineHtml(skill.description)} /></p>
                   <Code code={skillInstallCommand(skill)} lang="bash" />
                   {skill.bundles.length > 0 && (
                     <p>
@@ -203,24 +228,15 @@ const jsonLd = {
       </section>
     </div>
 
-    <aside class="aside" aria-label="Package details">
+    <aside class="aside box" aria-label="Package details">
       <div class="panel">
         <h2>Details</h2>
         <dl class="facts">
           <div><dt>Package</dt><dd class="mono">{pkg.path}</dd></div>
           <div><dt>Stack</dt><dd>{pkg.stack.join(', ')}</dd></div>
           {pkg.targets.length > 0 && <div><dt>Works on</dt><dd>{pkg.targets.join(', ')}</dd></div>}
-          {pkg.frameworks.length > 0 && <div><dt>Frameworks</dt><dd>{pkg.frameworks.join(', ')}</dd></div>}
-          {remote && <div><dt>Remote changes</dt><dd>{remote}</dd></div>}
-          {pkg.requires.length > 0 && <div><dt>Requires</dt><dd><ul>{pkg.requires.map((value) => <li>{value}</li>)}</ul></dd></div>}
-          {
-            pkg.env.length > 0 && (
-              <div>
-                <dt>Environment</dt>
-                <dd><ul>{pkg.env.map((item) => <li><code>{item.name}</code> — {item.purpose}</li>)}</ul></dd>
-              </div>
-            )
-          }
+          {pkg.frameworks.length > 0 && <div><dt>Frameworks</dt><dd set:html={inlineHtml(pkg.frameworks.join(', '))} /></div>}
+          <div><dt>Remote changes</dt><dd>{remote}</dd></div>
           <div><dt>License</dt><dd>{SITE.license}</dd></div>
         </dl>
       </div>

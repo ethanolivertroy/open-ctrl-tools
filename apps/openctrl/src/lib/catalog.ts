@@ -79,10 +79,11 @@ export function packagePrompt(pkg: Pick<CatalogPackage, 'path' | 'slug'>): strin
   return `Read ${SITE_URL}${markdownPath(pkg)}, then help me set up and run ${pkg.slug} step by step.`;
 }
 
-export function remoteChangeLabel(readOnly: boolean | null): string | null {
+/** Always says something: a reader about to run a tool against a live system should not have to notice a gap. */
+export function remoteChangeLabel(readOnly: boolean | null): string {
   if (readOnly === true) return 'Read-only against its target system';
-  if (readOnly === false) return 'Can change remote state — confirm with the user before running';
-  return null;
+  if (readOnly === false) return 'Can change remote state: confirm with the user before running';
+  return 'Not stated: ask before running it against a live system';
 }
 
 // --- Facets --------------------------------------------------------------------------------------

@@ -138,8 +138,7 @@ function factsList(pkg: CatalogPackage): string {
   if (pkg.interfaces.length) rows.push(['Interfaces', list(pkg.interfaces.map(interfaceLabel))]);
   if (pkg.targets.length) rows.push(['Works on', list(pkg.targets)]);
   if (pkg.frameworks.length) rows.push(['Frameworks', list(pkg.frameworks)]);
-  const remote = remoteChangeLabel(pkg.readOnly);
-  if (remote) rows.push(['Remote changes', remote]);
+  rows.push(['Remote changes', remoteChangeLabel(pkg.readOnly)]);
   rows.push(['Source', sourceUrl(pkg)], ['License', SITE.license]);
   return rows.map(([key, value]) => `- **${key}:** ${value}`).join('\n');
 }
@@ -178,7 +177,7 @@ export function packageBrief(pkg: CatalogPackage): string {
     out.push('## Before you run it', '');
     if (pkg.requires.length) out.push('Requires:', '', ...pkg.requires.map((item) => `- ${item}`), '');
     if (pkg.env.length) {
-      out.push('Environment variables and credentials:', '', ...pkg.env.map((item) => `- \`${item.name}\` — ${item.purpose}`), '');
+      out.push('Environment variables and credentials:', '', ...pkg.env.map((item) => `- \`${item.name}\`: ${item.purpose}`), '');
     }
     if (pkg.notes) out.push(`Know this first: ${pkg.notes}`, '');
   }
@@ -297,7 +296,7 @@ function endpointsTable(): string {
 }
 
 function mcpSetup(): string {
-  return MCP_CLIENTS.map((client) => [`**${client.name}** — ${client.hint}`, '', fence(client.lang, client.code)].join('\n')).join('\n\n');
+  return MCP_CLIENTS.map((client) => [`**${client.name}:** ${client.hint}`, '', fence(client.lang, client.code)].join('\n')).join('\n\n');
 }
 
 // --- start.md: the agent guide -------------------------------------------------------------------
@@ -347,7 +346,7 @@ ${checkout}
 
 - Do not invent commands, flags, file names, or environment variables. Quickstart commands on a package page are copied from that package's README. For anything beyond them, read the README section of the page or run the tool's \`--help\`.
 - Ask before running anything that needs credentials. Prefer read-only, least-privilege API tokens; when a package only documents a broader token, tell the person what it grants and let them decide. Pass secrets through environment variables or the tool's own prompt, set them so they stay out of shell history, and never echo them, commit them, or put them in a report.
-- Each package page says whether the tool is read-only against its target. If it says the tool can change remote state — or says nothing — show the exact command and get a yes before running it.
+- Each package page says whether the tool is read-only against its target. If it says the tool can change remote state, or that this is not stated, show the exact command and get a yes before running it.
 - Audit output usually contains sensitive configuration. Keep it on the person's machine and out of version control unless they decide otherwise.
 - These are community tools, not vendor products. Their output is evidence that supports an assessment. It is not a compliance determination, a certification, or an authorization, and you should not present it as one.
 - Packages under \`demos/\` are reference examples and tutorials, not production tooling.
@@ -367,7 +366,7 @@ Once the person has what they came for, offer one of these so the catalog is ava
 
 \`${MCP_URL}\` is a remote, read-only MCP server (Streamable HTTP, no authentication) with these tools:
 
-${MCP_TOOLS.map((tool) => `- \`${tool.name}\` — ${tool.summary}`).join('\n')}
+${MCP_TOOLS.map((tool) => `- \`${tool.name}\`: ${tool.summary}`).join('\n')}
 
 ${mcpSetup()}
 
@@ -474,7 +473,7 @@ ${SITE_URL}/llms.txt indexes the Markdown pages; ${SITE_URL}/llms-full.txt is th
 
 ## MCP server
 
-\`${MCP_URL}\` — remote, stateless, read-only, Streamable HTTP, no authentication.
+\`${MCP_URL}\`: remote, stateless, read-only, Streamable HTTP, no authentication.
 
 | Tool | What it does |
 | --- | --- |
@@ -492,7 +491,7 @@ ${fence('bash', skillInstallCommand(OPENCTRL_SKILL))}
 
 The repository ships ${skills.length} skills in total. ${SITE_URL}/.well-known/agent-skills/index.json lists each one with a download URL and SHA-256 digest (Agent Skills Discovery 0.2.0):
 
-${skills.map((skill) => `- \`${skill.name}\` — from [${skill.package}](${SITE_URL}/${getPackage(skill.package)?.path}.md). \`${skillInstallCommand(skill)}\``).join('\n')}
+${skills.map((skill) => `- \`${skill.name}\`, from [${skill.package}](${SITE_URL}/${getPackage(skill.package)?.path}.md). \`${skillInstallCommand(skill)}\``).join('\n')}
 
 ## JSON API
 
@@ -511,7 +510,7 @@ curl "${SITE_URL}/api/v1/search?q=okta+fedramp&limit=3"`,
 
 Every page registers tools with \`document.modelContext\`, so an agent sharing the browser can use the site without reading the screen:
 
-${WEBMCP_TOOLS.map((tool) => `- \`${tool.name}\` — ${tool.summary}`).join('\n')}
+${WEBMCP_TOOLS.map((tool) => `- \`${tool.name}\`: ${tool.summary}`).join('\n')}
 
 ## Discovery
 
