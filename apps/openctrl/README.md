@@ -33,7 +33,9 @@ One catalog, generated at build time from this repository, is published in every
   page paints in the theme's colours, so one set of files serves light and dark. The hero also has a short silent
   loop, made from the same drawing with a video model and recoloured per theme by
   [`scripts/art/loop.py`](./scripts/art/loop.py). It takes the still's place while it plays, and does not play at
-  all with reduced motion or data saving on.
+  all with reduced motion or data saving on. The landscape under the footer is pixel art that
+  [`scripts/art/footer.py`](./scripts/art/footer.py) draws from a fixed seed into one sheet of masks: a day sky in the
+  light theme, a night sky in the dark one.
 
 ## Adding or changing a package
 
