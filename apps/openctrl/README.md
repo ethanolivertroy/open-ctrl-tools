@@ -28,14 +28,12 @@ One catalog, generated at build time from this repository, is published in every
   endpoint and search, answers `Accept: text/markdown` with the Markdown twin, and sets `Link`, CORS, and content-type headers.
 - [`src/lib/`](./src/lib) holds the code shared by the pages, the Worker, and the browser: catalog access, search,
   Markdown rendering, and the agent-facing documents.
-- [`src/art/`](./src/art) holds the illustrations. They were generated with an image model (Higgsfield) as black ink
-  and one green on white, then split by [`scripts/art/masks.py`](./scripts/art/masks.py) into three masks that the
-  page paints in the theme's colours, so one set of files serves light and dark. The hero also has a short silent
-  loop, made from the same drawing with a video model and recoloured per theme by
-  [`scripts/art/loop.py`](./scripts/art/loop.py). It takes the still's place while it plays, and does not play at
-  all with reduced motion or data saving on. The landscape under the footer is pixel art that
-  [`scripts/art/footer.py`](./scripts/art/footer.py) draws from a fixed seed into one sheet of masks: a day sky in the
-  light theme, a night sky in the dark one.
+- [`src/art/`](./src/art) holds the pictures. [`scripts/art/pixel.py`](./scripts/art/pixel.py) is where they are drawn,
+  pixel by pixel in code: the characters, one item per category, and the landscapes in a day and a night palette. To
+  change one, edit the script and run `python3 scripts/art/pixel.py src/art` (it needs Pillow and NumPy), then move
+  `src/art/logo.svg` to `public/favicon.svg`. The stylesheet scales them up. What moves in the hero is CSS: it stays
+  still with reduced motion on, and the button in the hero pauses it, which the browser remembers.
+- [`public/og.png`](./public/og.png) is a screenshot of the home page's hero at 1200 x 630, with only its title and characters.
 
 ## Adding or changing a package
 
@@ -97,4 +95,4 @@ package's README, so a change anywhere in the repository can change the site.
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE). Geist, Geist Mono, and Instrument Serif (`public/fonts/`) are licensed under the SIL Open Font License 1.1.
+MIT. See [`LICENSE`](./LICENSE). Jersey 10, Public Sans, and Departure Mono are licensed under the SIL Open Font License 1.1; the license texts are next to them in `public/fonts/`.

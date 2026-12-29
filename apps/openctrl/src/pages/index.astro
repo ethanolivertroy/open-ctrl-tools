@@ -1,12 +1,8 @@
 ---
-import heroDarkMp4 from '../art/hero-dark.mp4?url';
-import heroDarkWebm from '../art/hero-dark.webm?url';
-import heroLightMp4 from '../art/hero-light.mp4?url';
-import heroLightWebm from '../art/hero-light.webm?url';
-import Art from '../components/Art.astro';
 import Code from '../components/Code.astro';
 import Icon from '../components/Icon.astro';
 import PackageRow from '../components/PackageRow.astro';
+import Sprite from '../components/Sprite.astro';
 import Base from '../layouts/Base.astro';
 import { frameworkFacets, packages, packagesIn, skillInstallCommand, skills, summaries, targetFacets } from '../lib/catalog';
 import { MCP_CLIENTS } from '../lib/clients';
@@ -40,6 +36,16 @@ const searchIndex = summaries.map((pkg) => ({
 const [promptBefore, promptAfter] = START_PROMPT.split(`${SITE_URL}/start.md`);
 const openctrlSkill = skills.find((skill) => skill.name === 'openctrl')!;
 
+// The menu of ways in. Each id is also the panel's anchor, so /#mcp opens that one.
+const WAYS = [
+  { id: 'guide', name: 'Agent guide' },
+  { id: 'mcp', name: 'MCP server' },
+  { id: 'skills', name: 'Agent skill' },
+  { id: 'markdown', name: 'Markdown' },
+  { id: 'json', name: 'JSON API' },
+  { id: 'webmcp', name: 'Browser agents' },
+];
+
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -57,82 +63,76 @@ const jsonLd = {
 ---
 
 <Base title={SITE.name} path="/" markdown="/index.md" page="home" jsonLd={jsonLd}>
-  <section class="hero">
+  <section class="hero" data-hero>
+    <div class="sky" aria-hidden="true"><i class="orb"></i><i class="cloud one"></i><i class="cloud two"></i><i class="cloud three"></i></div>
     <div class="wrap">
-      <div class="hero-copy">
-        <h1>GRC tools your agent can <em>pick up and run.</em></h1>
-        <p class="lede">
-          Open-source auditors, CLIs, skills, and demos for FedRAMP, NIST 800-53, SOC 2, and more. Every page is also Markdown, JSON, and
-          an MCP tool, so any agent can find the right one and run it with you.
-        </p>
+      <h1>GRC tools your agent can pick up and run.</h1>
+      <p class="lede">
+        Open Control Tools is an open-source catalog of auditors, CLIs, skills, and demos for FedRAMP, NIST <span class="nb">800-53</span>,
+        SOC 2, and more. Every page is also Markdown, JSON, and an MCP tool, so any agent can find the right one and run it with you.
+      </p>
 
-        <div class="prompt">
-          <p class="label">Paste this into your agent</p>
-          <p class="prompt-text" id="start-prompt">{promptBefore}<span class="url">{SITE_URL}/start.md</span>{promptAfter}</p>
-          <div class="prompt-foot">
-            <button type="button" class="button" data-copy={START_PROMPT} data-copied-label="Prompt copied — paste it into your agent">
-              <Icon name="copy" /><span data-copy-label>Copy prompt</span>
-            </button>
-            <span class="note">Works in Claude Code, Codex, Cursor, Gemini CLI, Copilot, or anything that can read a URL. Nothing to install.</span>
-          </div>
+      <div class="prompt box say">
+        <svg class="tail" viewBox="0 0 8 6" shape-rendering="crispEdges" aria-hidden="true">
+          <path class="tail-edge" d="M0 0h4v1h2v1h2v1h-2v1h-2v1h-2v1h-2z" />
+          <path class="tail-fill" d="M0 1h4v1h2v1h-2v1h-2v1h-2z" />
+        </svg>
+        <p class="label">Paste this into your agent</p>
+        <p class="prompt-text" id="start-prompt">{promptBefore}<a class="url" href="/start.md">{SITE_URL}/start.md</a>{promptAfter}</p>
+        <div class="prompt-foot">
+          <button type="button" class="button" data-copy={START_PROMPT} data-copied-label="Prompt copied. Paste it into your agent.">
+            <Icon name="copy" /><span data-copy-label>Copy prompt</span>
+          </button>
+          <a class="browse" href="#catalog">Browse the {packages.length} packages</a>
         </div>
+        <p class="note">Works in Claude Code, Codex, Cursor, Gemini CLI, Copilot, or anything that can read a URL. Nothing to install.</p>
       </div>
 
-      <div class="hero-art">
-        <Art name="hero" />
-        <video
-          data-hero-video
-          data-light-webm={heroLightWebm}
-          data-light-mp4={heroLightMp4}
-          data-dark-webm={heroDarkWebm}
-          data-dark-mp4={heroDarkMp4}
-          muted
-          loop
-          playsinline
-          preload="none"
-          tabindex="-1"
-          aria-hidden="true"
-          disablepictureinpicture
-          disableremoteplayback></video>
+      <div class="cast" aria-hidden="true">
+        <Sprite name="keycap" />
+        <Sprite name="toolbox" />
+        <Sprite name="robot" />
+        <Sprite name="auditors" class="loot" /><Sprite name="skills" class="loot" /><Sprite name="tools" class="loot" />
       </div>
+      <button type="button" class="icon-button motion-toggle" data-motion-toggle aria-label="Pause animation">
+        <Icon name="pause" class="motion-pause" /><Icon name="play" class="motion-play" />
+      </button>
     </div>
   </section>
 
-  <section class="section" id="ways">
+  <section class="earth ways" id="ways">
     <div class="wrap">
       <div class="section-head">
-        <h2>One catalog, in whatever shape your agent <em>asks for.</em></h2>
+        <h2>One catalog, in whatever shape your agent asks for.</h2>
         <p>
           The prompt above is enough for any agent that can fetch a page. If yours speaks MCP, loads skills, calls APIs, or shares your
           browser, it can use those instead.
         </p>
       </div>
 
-      <div class="ways">
-        <article class="way" id="guide">
-          <div class="way-what">
-            <h3>Agent guide</h3>
-            <p>The prompt at the top sends your agent to <code>/start.md</code>: how to pick a package, check out only that one, and run it safely.</p>
-          </div>
-          <div class="way-how">
-            <div class="wire" aria-label="The start of the agent guide your agent reads">
-              <div class="wire-head">
-                <span>GET</span>
-                <span class="path">/start.md</span>
-                <span class="status">200 · text/markdown</span>
-              </div>
-              <pre>{guideLines.map((line) => (/^#{1,3} /.test(line) ? <><span class="h">{line}</span>{'\n'}</> : <>{line}{'\n'}</>))}</pre>
-              <div class="wire-foot">What your agent reads first. <a href="/start.md">Open it</a></div>
-            </div>
-          </div>
-        </article>
+      <div class="menu box">
+        <div class="menu-list" role="tablist" aria-label="Ways to connect">
+          {
+            WAYS.map((way, index) => (
+              <button type="button" role="tab" id={`way-${way.id}`} aria-controls={way.id} aria-selected={index === 0 ? 'true' : 'false'} tabindex={index === 0 ? 0 : -1}>
+                <Icon name="play" />{way.name}
+              </button>
+            ))
+          }
+        </div>
 
-        <article class="way" id="mcp">
-          <div class="way-what">
-            <h3>MCP server</h3>
-            <p>Remote and read-only at <code>{MCP_URL}</code>. Streamable HTTP, no API key, no OAuth, nothing to install.</p>
+        <div class="menu-body">
+          <div class="way" role="tabpanel" id="guide" aria-labelledby="way-guide">
+            <p>The prompt at the top sends your agent to <code>/start.md</code>: how to pick a package, check out only that one, and run it safely.</p>
+            <div class="code wire" aria-label="The start of the agent guide your agent reads">
+              <div class="code-head"><span>GET /start.md</span><span>200 text/markdown</span></div>
+              <pre>{guideLines.map((line) => (/^#{1,3} /.test(line) ? <><span class="h">{line}</span>{'\n'}</> : <>{line}{'\n'}</>))}</pre>
+            </div>
+            <p class="way-note">This is what your agent reads first. <a href="/start.md">Open it</a></p>
           </div>
-          <div class="way-how">
+
+          <div class="way" role="tabpanel" id="mcp" aria-labelledby="way-mcp" hidden>
+            <p>Remote and read-only at <code>{MCP_URL}</code>. Streamable HTTP, no API key, no OAuth, nothing to install.</p>
             <div class="tabs" role="tablist" aria-label="MCP client">
               {
                 MCP_CLIENTS.map((client, index) => (
@@ -146,63 +146,48 @@ const jsonLd = {
               MCP_CLIENTS.map((client, index) => (
                 <div class="tab-panel" role="tabpanel" id={`mcp-panel-${client.id}`} aria-labelledby={`mcp-tab-${client.id}`} hidden={index !== 0}>
                   <Code code={client.code} lang={client.lang} />
-                  <p class="hint">{client.hint}</p>
+                  <p class="way-note">{client.hint}</p>
                 </div>
               ))
             }
-            <ul class="tool-list" aria-label="Tools the server provides">
-              {MCP_TOOLS.map((tool) => <li title={tool.summary}>{tool.name}</li>)}
-            </ul>
+            <p class="way-note">
+              Tools it provides: {MCP_TOOLS.map((tool, index) => <><code class="nb">{tool.name}</code>{index < MCP_TOOLS.length - 1 ? ', ' : '. '}</>)}
+              <a href="/agents/#mcp-server">What each one does</a>
+            </p>
           </div>
-        </article>
 
-        <article class="way" id="skills">
-          <div class="way-what">
-            <h3>Agent skill</h3>
+          <div class="way" role="tabpanel" id="skills" aria-labelledby="way-skills" hidden>
             <p>Install the <code>openctrl</code> skill and your agent knows how to find and run these tools in every session.</p>
-          </div>
-          <div class="way-how">
             <Code code={skillInstallCommand(openctrlSkill)} lang="bash" />
             <p class="way-note">
               {skills.length - 1} task-specific skills are indexed at <a href="/.well-known/agent-skills/index.json">/.well-known/agent-skills</a>.
             </p>
           </div>
-        </article>
 
-        <article class="way">
-          <div class="way-what">
-            <h3>Markdown</h3>
+          <div class="way" role="tabpanel" id="markdown" aria-labelledby="way-markdown" hidden>
             <p>Every page has a Markdown twin. Append <code>.md</code>, or ask for it with an <code>Accept</code> header.</p>
-          </div>
-          <div class="way-how">
             <Code code={`curl -H "Accept: text/markdown" \\\n  ${SITE_URL}/auditors/duo-audit/`} lang="bash" />
             <p class="way-note"><a href="/llms.txt">llms.txt</a> indexes them. <a href="/llms-full.txt">llms-full.txt</a> is the whole catalog in one file.</p>
           </div>
-        </article>
 
-        <article class="way">
-          <div class="way-what">
-            <h3>JSON API</h3>
+          <div class="way" role="tabpanel" id="json" aria-labelledby="way-json" hidden>
             <p>Static catalog files plus search at the edge. CORS is open and OpenAPI describes it.</p>
-          </div>
-          <div class="way-how">
             <Code code={`curl "${SITE_URL}/api/v1/search?q=okta+fedramp"`} lang="bash" />
-            <p class="way-note"><a href="/api/v1/catalog.json">catalog.json</a> · <a href="/openapi.json">openapi.json</a> · <a href="/.well-known/search?q=github+soc+2">Markdown search</a></p>
+            <p class="way-note">
+              Start from <a href="/api/v1/catalog.json">catalog.json</a> or <a href="/openapi.json">openapi.json</a>. The same search also
+              answers in <a href="/.well-known/search?q=github+soc+2">Markdown</a>.
+            </p>
           </div>
-        </article>
 
-        <article class="way" id="webmcp">
-          <div class="way-what">
-            <h3>Browser agents</h3>
+          <div class="way" role="tabpanel" id="webmcp" aria-labelledby="way-webmcp" hidden>
             <p>This page registers WebMCP tools, so an agent sharing your browser can search and open packages without reading the screen.</p>
-          </div>
-          <div class="way-how">
             <ul class="tool-list" aria-label="Tools registered on this page">
-              {WEBMCP_TOOLS.map((tool) => <li title={tool.summary}>{tool.name}</li>)}
+              {WEBMCP_TOOLS.map((tool) => <li>{tool.name}</li>)}
             </ul>
-            <p><span class="status-pill" data-webmcp-status>Checking this browser for document.modelContext…</span></p>
+            <p class="way-note"><a href="/agents/#browser-agents-webmcp">What each tool does</a></p>
+            <p class="way-note" data-webmcp-status hidden></p>
           </div>
-        </article>
+        </div>
       </div>
       <p class="more"><a href="/agents/">Every endpoint, on one page</a></p>
     </div>
@@ -212,7 +197,7 @@ const jsonLd = {
     <div class="wrap">
       <div class="section-head">
         <h2>The catalog</h2>
-        <p>Search by system, framework, or task. Your agent gets the same search. <b>Prompt</b> copies a ready-made instruction for that package.</p>
+        <p>Search by system, framework, or task. Your agent gets the same search. <b>Copy prompt</b> gives you a ready-made instruction for that package.</p>
       </div>
 
       <form class="filters" role="search" action="/" method="get" data-catalog-filters>
@@ -220,20 +205,20 @@ const jsonLd = {
           <label class="search">
             <span class="sr-only">Search the catalog</span>
             <Icon name="search" />
-            <input type="search" name="q" placeholder="okta fedramp, validate oscal, github soc 2…" autocomplete="off" spellcheck="false" data-catalog-query />
+            <input type="search" name="q" placeholder="okta fedramp, validate oscal…" autocomplete="off" spellcheck="false" data-catalog-query />
             <kbd>/</kbd>
           </label>
-          <label>
+          <label class="pick">
             <span class="sr-only">Works on</span>
             <select class="select" name="target" data-catalog-target>
-              <option value="">Works on: anything</option>
+              <option value="">Any system</option>
               {targetFacets.filter((facet) => facet.count > 1).map((facet) => <option value={facet.value}>{facet.value} ({facet.count})</option>)}
             </select>
           </label>
-          <label>
+          <label class="pick">
             <span class="sr-only">Framework</span>
             <select class="select" name="framework" data-catalog-framework>
-              <option value="">Framework: any</option>
+              <option value="">Any framework</option>
               {frameworkFacets.filter((facet) => facet.count > 1).map((facet) => <option value={facet.value}>{facet.value} ({facet.count})</option>)}
             </select>
           </label>
@@ -241,7 +226,11 @@ const jsonLd = {
         <div class="filters-row">
           <div class="cat-tabs" role="group" aria-label="Category">
             <button type="button" data-catalog-category="" aria-pressed="true">All</button>
-            {CATEGORIES.map((category) => <button type="button" data-catalog-category={category.id} aria-pressed="false">{category.title}</button>)}
+            {
+              CATEGORIES.map((category) => (
+                <button type="button" data-catalog-category={category.id} aria-pressed="false"><Sprite name={category.id} />{category.title}</button>
+              ))
+            }
           </div>
           <span class="result-count" data-catalog-count aria-live="polite">{packages.length} packages</span>
         </div>
@@ -251,15 +240,19 @@ const jsonLd = {
         {
           CATEGORIES.map((category) => (
             <>
-              <h3 class="index-head" data-group-head={category.id}><a href={`/${category.id}/`}>{category.title}</a></h3>
+              <h3 class="index-head" data-group-head={category.id}><Sprite name={category.id} /><a href={`/${category.id}/`}>{category.title}</a></h3>
               {packagesIn(category.id).map((pkg) => <PackageRow pkg={pkg} />)}
             </>
           ))
         }
+        <p class="index-note" data-partial-note hidden></p>
       </div>
       <div class="empty" data-catalog-empty hidden>
         <p><b>Nothing in the catalog matches.</b> Open Control Tools may not have a tool for this yet.</p>
-        <p><button type="button" class="button small quiet" data-catalog-reset>Clear search and filters</button></p>
+        <p class="empty-actions">
+          <button type="button" class="button small quiet" data-catalog-reset>Clear search and filters</button>
+          <a href={`${REPO.url}/issues/new`} rel="noopener">Request a tool on GitHub</a>
+        </p>
       </div>
     </div>
   </section>

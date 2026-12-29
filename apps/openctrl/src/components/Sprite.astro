@@ -1,0 +1,11 @@
+---
+// A picture from src/art (scripts/art/pixel.py draws them). Decorative: the text beside it says everything it shows.
+interface Props {
+  name: 'keycap' | 'robot' | 'toolbox' | 'auditors' | 'tools' | 'skills' | 'apps' | 'demos';
+  class?: string;
+}
+
+const { name, class: className } = Astro.props;
+---
+
+<span class:list={['sprite', `sprite-${name}`, className]} aria-hidden="true"></span>

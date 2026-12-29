@@ -3,9 +3,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { getPackage, packages, skillInstallCommand, skills } from '../src/lib/catalog';
-import { agentsMarkdown, categoryMarkdown, homeMarkdown, llmsFullTxt, llmsTxt, packageMarkdown, portableReadme, startMarkdown } from '../src/lib/documents';
+import { agentsMarkdown, categoryMarkdown, homeMarkdown, llmsFullTxt, llmsTxt, packageBrief, packageMarkdown, portableReadme, startMarkdown } from '../src/lib/documents';
 import { aiCatalog, apiCatalog, htmlPaths, markdownTwin, mcpServerCard, openApi, robotsTxt, sitemapXml } from '../src/lib/discovery';
-import { renderMarkdown } from '../src/lib/render';
+import { codeBlockHtml, inlineHtml, renderMarkdown } from '../src/lib/render';
 import { CATEGORIES, SITE_URL } from '../src/lib/site';
 import { MCP_TOOLS } from '../src/lib/tool-specs';
 import type { CatalogPackage } from '../src/lib/types';
@@ -186,5 +186,27 @@ describe('browser bundle', () => {
       const source = readFileSync(resolve(APP, file), 'utf8');
       expect(source, file).not.toMatch(/from ['"][^'"]*(\/catalog|\/documents|\/api|\/discovery|generated\/)[^'"]*['"]/);
     }
+  });
+});
+
+describe('catalog text on package pages', () => {
+  it('turns code marks into code and leaves globs and placeholders alone', () => {
+    expect(inlineHtml('Run `npm test`, then open audit_<timestamp>/*.json')).toBe(
+      'Run <code class="nb">npm test</code>, then open audit_&lt;timestamp&gt;/*.json',
+    );
+  });
+
+  it('keeps a control catalog number on one line', () => {
+    expect(inlineHtml('FedRAMP and NIST 800-53')).toBe('FedRAMP and NIST <span class="nb">800-53</span>');
+  });
+
+  it('says something about remote changes for every package', () => {
+    for (const pkg of packages) expect(packageBrief(pkg)).toContain('- **Remote changes:** ');
+  });
+
+  it('keeps wrapped flags whole without changing the text that gets copied', () => {
+    const html = codeBlockHtml('npx skills add owner/repo --skill openctrl', 'bash');
+    expect(html).toContain('<span class="nb">--skill</span>');
+    expect(html.replace(/<[^>]+>/g, '')).toContain('npx skills add owner/repo --skill openctrl');
   });
 });

@@ -46,7 +46,7 @@ If an MCP server named `openctrl` is connected (`https://openctrl.tools/mcp`), u
   tokens. Pass secrets through environment variables or the tool's own prompt; never echo them, write
   them to files in the repository, or include them in commit messages or reports.
 - A package page states whether the tool is read-only against its target. When it says the tool can
-  change remote state — or says nothing — show the user the exact command and get a yes before you run it.
+  change remote state, or that this is not stated, show the user the exact command and get a yes before you run it.
 - Audit output often contains sensitive configuration. Keep it on the user's machine and out of
   version control unless they decide otherwise.
 - These are community tools, not vendor products. Their output is evidence to support an assessment;

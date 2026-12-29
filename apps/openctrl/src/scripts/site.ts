@@ -1,11 +1,11 @@
-// Everything interactive on the site, in one small module: copy buttons, theme, the hero loop, the Human/Agent view
+// Everything interactive on the site, in one small module: copy buttons, theme, motion, the Human/Agent view
 // switch, tabs, the catalog filter, and the WebMCP tools browser agents call.
 //
 // Deliberately imports nothing from ../lib/catalog — that module carries every README. The page
 // embeds (home) or fetches (elsewhere) a compact index instead.
 
 import { MCP_CLIENTS } from '../lib/clients';
-import { matchesFilters, searchCatalog, type SearchDoc, type SearchFilters } from '../lib/search';
+import { matchesFilters, searchCatalog, tokenize, type SearchDoc, type SearchFilters } from '../lib/search';
 import { CATEGORY_IDS, MCP_URL, OPENCTRL_SKILL, SITE_URL, START_PROMPT, skillInstallCommand } from '../lib/site';
 import { WEBMCP_TOOLS } from '../lib/tool-specs';
 
@@ -16,13 +16,13 @@ const $$ = <T extends Element = HTMLElement>(selector: string, scope: ParentNode
 // --- Toast -----------------------------------------------------------------------------------------
 
 let toastTimer: number | undefined;
-function toast(message: string) {
+function toast(message: string, duration = 2200) {
   const element = $('[data-toast]');
   if (!element) return;
   element.textContent = message;
   element.setAttribute('data-show', '');
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => element.removeAttribute('data-show'), 2200);
+  toastTimer = window.setTimeout(() => element.removeAttribute('data-show'), duration);
 }
 
 // --- Copy ------------------------------------------------------------------------------------------
@@ -48,24 +48,35 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** The label each button returns to, and the timer that returns it: a second click must not save "Copied" as the label. */
+const copyLabels = new WeakMap<Element, { original: string; timer?: number }>();
+
 document.addEventListener('click', async (event) => {
   const button = (event.target as Element).closest<HTMLElement>('[data-copy], [data-copy-target]');
   if (!button) return;
   const targetSelector = button.getAttribute('data-copy-target');
-  const text =
-    button.getAttribute('data-copy') ||
-    (targetSelector ? $(targetSelector)?.textContent : button.closest('.code')?.querySelector('pre')?.textContent) ||
-    '';
+  const source = targetSelector ? $(targetSelector) : (button.closest('.code')?.querySelector('pre') ?? button.closest('.prompt')?.querySelector('.prompt-text'));
+  const text = button.getAttribute('data-copy') || source?.textContent || '';
   if (!text) return;
   const ok = await copyText(text);
   const label = button.querySelector('[data-copy-label]') ?? button.querySelector('span:last-child');
-  const original = label?.textContent ?? '';
-  button.setAttribute('data-copied', '');
-  if (label) label.textContent = ok ? 'Copied' : 'Press ⌘C';
-  toast(ok ? (button.getAttribute('data-copied-label') ?? 'Copied to clipboard') : 'Copy failed — select the text and copy it manually');
-  window.setTimeout(() => {
+  const state = copyLabels.get(button) ?? { original: label?.textContent ?? '' };
+  copyLabels.set(button, state);
+  window.clearTimeout(state.timer);
+  button.toggleAttribute('data-copied', ok);
+  if (label) label.textContent = ok ? 'Copied' : 'Not copied';
+  if (ok) {
+    toast(button.getAttribute('data-copied-label') ?? 'Copied to clipboard');
+    if (hero?.contains(button)) handOver();
+  } else if (source) {
+    window.getSelection()?.selectAllChildren(source);
+    toast('This browser blocked copying. The text is selected, so you can copy it yourself.', 6000);
+  } else {
+    toast('This browser blocked copying. Open the package to select its prompt there.', 6000);
+  }
+  state.timer = window.setTimeout(() => {
     button.removeAttribute('data-copied');
-    if (label) label.textContent = original;
+    if (label) label.textContent = state.original;
   }, 1600);
 });
 
@@ -73,65 +84,71 @@ document.addEventListener('click', async (event) => {
 
 type ThemeChoice = 'light' | 'dark' | 'system';
 
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const themeColors = $$<HTMLMetaElement>('meta[name="theme-color"]').map((meta) => ({ meta, own: meta.content, dark: meta.media.includes('dark') }));
+
+/** What the page says about the theme: the button names what it does, and the browser's own bars match a chosen theme. */
+function showTheme() {
+  const dark = root.dataset.theme === 'dark';
+  $('[data-theme-toggle]')?.setAttribute('aria-label', `Switch to ${dark ? 'light' : 'dark'} theme`);
+  const chosen = root.dataset.themeChoice !== 'system' && themeColors.find((entry) => entry.dark === dark)?.own;
+  for (const entry of themeColors) entry.meta.content = chosen || entry.own;
+}
+
 function applyTheme(choice: ThemeChoice) {
-  const resolved = choice === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : choice;
+  const resolved = choice === 'system' ? (systemDark.matches ? 'dark' : 'light') : choice;
   root.dataset.theme = resolved;
   root.dataset.themeChoice = choice;
   try {
     if (choice === 'system') localStorage.removeItem('openctrl-theme');
     else localStorage.setItem('openctrl-theme', choice);
   } catch {}
+  showTheme();
   return resolved;
 }
 
-$('[data-theme-toggle]')?.addEventListener('click', () => applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+showTheme();
+$('[data-theme-toggle]')?.addEventListener('click', () => {
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  // Back to what the system already uses: follow the system again instead of pinning the same theme.
+  applyTheme(next === (systemDark.matches ? 'dark' : 'light') ? 'system' : next);
+});
+systemDark.addEventListener('change', () => {
   if (root.dataset.themeChoice === 'system') applyTheme('system');
 });
 
-// --- Hero animation --------------------------------------------------------------------------------
-// The hero drawing is a still. Where motion is welcome, a short silent loop of the same drawing
-// takes its place, in the clip that matches the theme. With reduced motion or data saving on,
-// nothing loads; without autoplay or support for either format, the still simply stays.
+// --- Motion ----------------------------------------------------------------------------------------
+// The hero moves a little: clouds drift, the keycap talks, the robot blinks. CSS does all of it, and leaves it out
+// for anyone who asked for reduced motion. The button in the hero stops it, and the browser remembers that.
 
-const heroVideo = $<HTMLVideoElement>('[data-hero-video]');
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const savingData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
-let heroInView = true;
+const hero = $('[data-hero]');
+const motionToggle = $('[data-motion-toggle]');
 
-function playHero() {
-  if (!heroVideo || savingData) return;
-  const frame = heroVideo.parentElement;
-  if (calm.matches || !heroInView) {
-    heroVideo.pause();
-    if (calm.matches) frame?.removeAttribute('data-playing');
-    return;
-  }
-  const theme = root.dataset.theme === 'dark' ? 'dark' : 'light';
-  if (heroVideo.dataset.theme !== theme) {
-    heroVideo.dataset.theme = theme;
-    frame?.removeAttribute('data-playing');
-    heroVideo.replaceChildren(
-      ...(['webm', 'mp4'] as const).map((format) => {
-        const source = document.createElement('source');
-        source.src = heroVideo.dataset[`${theme}${format === 'webm' ? 'Webm' : 'Mp4'}`] ?? '';
-        source.type = `video/${format}`;
-        return source;
-      }),
-    );
-    heroVideo.load();
-  }
-  void heroVideo.play().catch(() => {});
+function setMotion(on: boolean) {
+  if (on) delete root.dataset.motion;
+  else root.dataset.motion = 'off';
+  motionToggle?.setAttribute('aria-label', on ? 'Pause animation' : 'Play animation');
 }
 
-if (heroVideo) {
-  heroVideo.addEventListener('playing', () => heroVideo.parentElement?.setAttribute('data-playing', ''));
-  new MutationObserver(playHero).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  calm.addEventListener('change', playHero);
-  new IntersectionObserver(([entry]) => {
-    heroInView = entry?.isIntersecting ?? true;
-    playHero();
-  }).observe(heroVideo);
+try {
+  setMotion(localStorage.getItem('openctrl-motion') !== 'off');
+} catch {}
+
+motionToggle?.addEventListener('click', () => {
+  const on = root.dataset.motion === 'off';
+  setMotion(on);
+  try {
+    if (on) localStorage.removeItem('openctrl-motion');
+    else localStorage.setItem('openctrl-motion', 'off');
+  } catch {}
+});
+
+/** Copying the hero's prompt hands the robot its tools: they jump out of the box, and it is pleased. */
+let handoverTimer: number | undefined;
+function handOver() {
+  hero?.setAttribute('data-handover', '');
+  window.clearTimeout(handoverTimer);
+  handoverTimer = window.setTimeout(() => hero?.removeAttribute('data-handover'), 4200);
 }
 
 // --- Human / Agent view ------------------------------------------------------------------------------
@@ -141,6 +158,7 @@ let agentSourceLoaded = false;
 async function setView(view: 'human' | 'agent') {
   root.dataset.view = view;
   for (const button of $$('[data-view-button]')) button.setAttribute('aria-pressed', String(button.dataset.viewButton === view));
+  $('[data-skip]')?.setAttribute('href', view === 'agent' ? '#agent-view' : '#human-view');
   if (view !== 'agent' || agentSourceLoaded) return;
   const source = $('#agent-source');
   const path = root.dataset.markdown;
@@ -165,6 +183,13 @@ for (const button of $$('[data-view-button]')) {
   });
 }
 
+// A link to a section of this page has to show the view the section is in, or the click does nothing.
+document.addEventListener('click', (event) => {
+  const link = (event.target as Element).closest<HTMLAnchorElement>('a[href*="#"]');
+  if (!link || root.dataset.view !== 'agent' || link.origin !== location.origin || link.pathname !== location.pathname) return;
+  if (document.getElementById(decodeURIComponent(link.hash.slice(1)))?.closest('#human-view')) void setView('human');
+});
+
 // --- Tabs ------------------------------------------------------------------------------------------
 
 for (const tablist of $$('[role="tablist"]')) {
@@ -186,11 +211,20 @@ for (const tablist of $$('[role="tablist"]')) {
   tablist.addEventListener('keydown', (event) => {
     const current = tabs.indexOf(document.activeElement as HTMLElement);
     if (current < 0) return;
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const step = ['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : ['ArrowLeft', 'ArrowUp'].includes(event.key) ? -1 : 0;
     if (!step) return;
     event.preventDefault();
     select(tabs[(current + step + tabs.length) % tabs.length], true);
   });
+  // A link to a panel, such as /#mcp, opens it.
+  const openLinked = () => {
+    const tab = tabs.find((candidate) => `#${candidate.getAttribute('aria-controls')}` === location.hash);
+    if (!tab) return;
+    select(tab);
+    tablist.scrollIntoView({ block: 'start', behavior: 'instant' });
+  };
+  openLinked();
+  window.addEventListener('hashchange', openLinked);
 }
 
 // --- Catalog index ---------------------------------------------------------------------------------
@@ -223,7 +257,7 @@ const state: CatalogState = { query: '' };
 function readStateFromUrl() {
   const params = new URLSearchParams(location.search);
   state.query = params.get('q') ?? '';
-  state.category = params.get('category') || undefined;
+  state.category = CATEGORY_IDS.find((id) => id === params.get('category'));
   state.target = params.get('target') || undefined;
   state.framework = params.get('framework') || undefined;
 }
@@ -243,6 +277,12 @@ function rank(index: IndexEntry[], query: string, filters: SearchFilters): Index
   return searchCatalog(index, query, { ...filters, limit: 50 }).map((hit) => hit.item);
 }
 
+/** How many of the ranked results match every word; they come first, and the rest match only some. */
+function countFullMatches(index: IndexEntry[], query: string, filters: SearchFilters): number {
+  const words = tokenize(query).length;
+  return searchCatalog(index, query, { ...filters, limit: 50 }).filter((hit) => hit.matched.length === words).length;
+}
+
 async function renderCatalog(): Promise<IndexEntry[]> {
   const index = await loadIndex();
   const results = rank(index, state.query, state);
@@ -256,11 +296,20 @@ async function renderCatalog(): Promise<IndexEntry[]> {
   for (const card of $$('[data-card]', grid)) {
     const position = order.get(card.dataset.slug ?? '');
     card.hidden = position === undefined;
-    card.style.order = ranked && position !== undefined ? String(position) : '';
+    card.style.order = ranked && position !== undefined ? String(position * 2 + 1) : '';
     if (position !== undefined) shown.add(card.dataset.category ?? '');
   }
   grid.toggleAttribute('data-ranked', ranked);
   for (const head of $$('[data-group-head]', grid)) head.hidden = ranked || !shown.has(head.dataset.groupHead ?? '');
+
+  // Say where the full matches end: "okta fedramp" also lists tools that are only about FedRAMP.
+  const full = ranked ? countFullMatches(index, state.query, state) : results.length;
+  const note = $('[data-partial-note]', grid);
+  if (note) {
+    note.hidden = full === results.length;
+    note.style.order = String(full * 2);
+    note.textContent = full > 0 ? 'These match only some of the words' : 'Nothing matches every word. These match some of them';
+  }
 
   const queryInput = $<HTMLInputElement>('[data-catalog-query]', filtersForm);
   if (queryInput && queryInput.value !== state.query) queryInput.value = state.query;
@@ -273,15 +322,35 @@ async function renderCatalog(): Promise<IndexEntry[]> {
   }
 
   const count = $('[data-catalog-count]', filtersForm);
-  if (count) count.textContent = results.length === index.length ? `${index.length} packages` : `${results.length} of ${index.length} packages`;
+  if (count) {
+    count.textContent =
+      results.length === index.length ? `${index.length} packages`
+      : full > 0 && full < results.length ? `${full} of ${index.length} packages, ${results.length - full} partial`
+      : `${results.length} of ${index.length} packages`;
+  }
   const empty = $('[data-catalog-empty]');
   if (empty) empty.hidden = results.length > 0;
   writeStateToUrl();
   return results;
 }
 
+/**
+ * After a person changes a filter: the bar sticks, so they may be far down a list that just became short.
+ * Bring its first line back to just under the bar.
+ */
+async function filterChanged() {
+  await renderCatalog();
+  if (!filtersForm || !grid || getComputedStyle(filtersForm).position !== 'sticky') return;
+  const top = grid.getBoundingClientRect().top + window.scrollY;
+  const bar = filtersForm.offsetHeight + (Number.parseFloat(getComputedStyle(filtersForm).top) || 0);
+  if (window.scrollY > top - bar) window.scrollTo({ top: top - bar, behavior: 'instant' });
+}
+
 if (filtersForm && grid) {
   readStateFromUrl();
+  // A shared search opens at its results. Reloading or going back keeps the place the browser remembers.
+  const arrived = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate';
+  const filtered = Boolean(state.query.trim() || state.category || state.target || state.framework);
   // A select value that is not an option (hand-edited URL) would silently show "any"; drop it.
   for (const key of ['target', 'framework'] as const) {
     const select = $<HTMLSelectElement>(`[data-catalog-${key}]`, filtersForm);
@@ -289,31 +358,33 @@ if (filtersForm && grid) {
       select.append(new Option(state[key], state[key]));
     }
   }
-  void renderCatalog();
+  void renderCatalog().then(() => {
+    if (arrived && filtered && !location.hash) document.getElementById('catalog')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
 
   filtersForm.addEventListener('submit', (event) => event.preventDefault());
   $<HTMLInputElement>('[data-catalog-query]', filtersForm)?.addEventListener('input', (event) => {
     state.query = (event.target as HTMLInputElement).value;
-    void renderCatalog();
+    void filterChanged();
   });
   $<HTMLSelectElement>('[data-catalog-target]', filtersForm)?.addEventListener('change', (event) => {
     state.target = (event.target as HTMLSelectElement).value || undefined;
-    void renderCatalog();
+    void filterChanged();
   });
   $<HTMLSelectElement>('[data-catalog-framework]', filtersForm)?.addEventListener('change', (event) => {
     state.framework = (event.target as HTMLSelectElement).value || undefined;
-    void renderCatalog();
+    void filterChanged();
   });
   for (const button of $$('[data-catalog-category]', filtersForm)) {
     button.addEventListener('click', () => {
       state.category = button.dataset.catalogCategory || undefined;
-      void renderCatalog();
+      void filterChanged();
     });
   }
   $('[data-catalog-reset]')?.addEventListener('click', () => {
     state.query = '';
     state.category = state.target = state.framework = undefined;
-    void renderCatalog();
+    void filterChanged();
     $<HTMLInputElement>('[data-catalog-query]', filtersForm)?.focus();
   });
 
@@ -322,6 +393,7 @@ if (filtersForm && grid) {
     const active = document.activeElement;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) return;
     event.preventDefault();
+    if (root.dataset.view === 'agent') void setView('human');
     $<HTMLInputElement>('[data-catalog-query]', filtersForm)?.focus();
   });
 }
@@ -477,10 +549,8 @@ async function registerWebMcpTools() {
     (document as unknown as { modelContext?: ModelContext }).modelContext ??
     (navigator as unknown as { modelContext?: ModelContext }).modelContext;
 
-  if (!modelContext || typeof modelContext.registerTool !== 'function') {
-    if (status) status.textContent = 'No document.modelContext in this browser yet. The tools register automatically where it exists.';
-    return;
-  }
+  // Most browsers do not have it yet. That is not the visitor's problem, so the page says nothing.
+  if (!modelContext || typeof modelContext.registerTool !== 'function') return;
 
   const controller = new AbortController();
   window.addEventListener('pagehide', () => controller.abort(), { once: true });
@@ -513,6 +583,7 @@ async function registerWebMcpTools() {
   }
 
   if (status) {
+    status.hidden = false;
     status.dataset.state = registered > 0 ? 'on' : 'off';
     status.textContent = registered > 0 ? `${registered} tools registered with document.modelContext` : 'document.modelContext refused the tools; see the console.';
   }

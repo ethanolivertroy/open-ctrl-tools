@@ -60,11 +60,11 @@ const nav = [
     <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preload" href="/fonts/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/GeistVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/GeistMonoVariable.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0d0f0b" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" href="/fonts/Jersey10-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/PublicSansVariable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="#8fd0f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1c2052" media="(prefers-color-scheme: dark)" />
 
     <script is:inline>
       (() => {
@@ -77,16 +77,18 @@ const nav = [
         document.documentElement.dataset.themeChoice = stored === 'light' || stored === 'dark' ? stored : 'system';
       })();
     </script>
+    {/* Without JavaScript the tabs cannot switch, so show every panel. */}
+    <noscript><style is:inline>[role='tabpanel'][hidden] { display: grid !important; visibility: visible !important; } [role='tablist'] { display: none !important; }</style></noscript>
     {jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body>
-    <a class="skip" href="#human-view">Skip to content</a>
+    <a class="skip" href="#human-view" data-skip>Skip to content</a>
 
     <header class="site-header">
       <div class="wrap">
         <a class="brand" href="/" aria-label={`${SITE.name} home`}>
-          <span class="keymark"><Icon name="ctrl" /></span>
-          <span>open<b>ctrl</b><span class="tld">.tools</span></span>
+          <img class="logo" src="/favicon.svg" alt="" width="32" height="32" />
+          <span>openctrl<span class="tld">.tools</span></span>
         </a>
         <nav class="site-nav" aria-label="Primary">
           {nav.map((item) => <a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a>)}
@@ -97,8 +99,8 @@ const nav = [
             <button type="button" data-view-button="human" aria-pressed="true">Human</button>
             <button type="button" data-view-button="agent" aria-pressed="false">Agent</button>
           </div>
-          <button type="button" class="icon-button" data-theme-toggle aria-label="Switch color theme">
-            <Icon name="sun" /><Icon name="moon" />
+          <button type="button" class="icon-button" data-theme-toggle aria-label="Switch theme">
+            <Icon name="sun" class="theme-sun" /><Icon name="moon" class="theme-moon" />
           </button>
         </div>
       </div>
@@ -108,13 +110,17 @@ const nav = [
       <slot />
     </main>
 
-    <section id="agent-view" class="wrap" aria-label="This page as an agent receives it" aria-live="polite">
+    <section id="agent-view" class="wrap" aria-label="This page as an agent receives it">
       <div class="agent-bar">
+        {page === 'not-found' ? (
+          <span>There is no page here. This is the agent guide, <code class="mono">GET {markdown}</code>.</span>
+        ) : (
         <span>
-          What an agent gets from <code class="mono">GET {markdown}</code> — or from this URL with <code class="mono">Accept: text/markdown</code>.
+          What an agent gets from <code class="mono">GET {markdown}</code>, or from this URL with <code class="mono">Accept: text/markdown</code>.
         </span>
+        )}
         <span class="spacer"></span>
-        <span class="status-pill" id="agent-tokens"></span>
+        <span class="agent-size" id="agent-tokens" role="status"></span>
         <button type="button" class="copy" data-copy-target="#agent-source"><Icon name="copy" /><span>Copy</span></button>
         <a class="copy" href={markdown}>Open raw</a>
       </div>
@@ -122,12 +128,13 @@ const nav = [
     </section>
 
     <footer class="site-footer">
-      <div class="wrap">
+      <div class="footer-scene" aria-hidden="true"></div>
+      <div class="earth"><div class="wrap">
         <div class="footer-grid">
           <div class="footer-about">
             <a class="brand" href="/">
-              <span class="keymark"><Icon name="ctrl" /></span>
-              <span>open<b>ctrl</b><span class="tld">.tools</span></span>
+              <img class="logo" src="/favicon.svg" alt="" width="32" height="32" />
+              <span>openctrl<span class="tld">.tools</span></span>
             </a>
             <p>
               {packages.length} open-source GRC engineering packages in one {SITE.license}-licensed repository. Community tools: their output
@@ -162,19 +169,10 @@ const nav = [
           </div>
         </div>
         <div class="fine">
-          <span>{SITE.license} licensed{repo.updated ? ` · catalog built from the repository as of ${repo.updated}` : ''}</span>
+          <span>{SITE.license} licensed{repo.updated && <> · catalog built from the repository as of <span class="nb">{repo.updated}</span></>}</span>
           <span>No tracking. No cookies. Nothing to sign up for.</span>
         </div>
-      </div>
-      <div class="footer-scene" aria-hidden="true">
-        <span class="scene-fill"></span>
-        <span class="scene-ink"></span>
-        <span class="scene-day"></span>
-        <span class="scene-night"></span>
-        <span class="scene-night scene-twinkle-a"></span>
-        <span class="scene-night scene-twinkle-b"></span>
-        <i class="scene-blink"></i>
-      </div>
+      </div></div>
     </footer>
 
     <div class="toast" role="status" aria-live="polite" data-toast></div>
