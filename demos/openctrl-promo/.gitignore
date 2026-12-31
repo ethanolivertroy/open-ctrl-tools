@@ -1,0 +1,8 @@
+# Renders, and files render.sh rebuilds from what is committed.
+/out/
+/media/tall/
+/media/*.wav
+counts.json.new
+__pycache__/
+# An alternate music take the film does not use.
+/media/music_b.mp3

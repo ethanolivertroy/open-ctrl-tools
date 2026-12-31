@@ -1,0 +1,945 @@
+/// Open Control Tools promo. Thirty seconds: a desk in audit season, one key press, and the pixel world of openctrl.tools.
+///
+/// One film, two cuts. `--set VERTICAL=true` gives the 1080 x 1920 cut for phones. The package
+/// counts are parameters too (AUDITORS, CLIS, SKILLS, APPS, DEMOS; the total is their sum), so a
+/// new catalog needs new numbers and a render, not an edit here. `render.sh` does both.
+namespace bloodshot.openctrl_promo
+
+// Footage, fonts and sprites live beside this film; OCT_DIR points somewhere else when set.
+priv const DEFAULT_DIR: str = "/root/open-ctrl-tools/demos/openctrl-promo"
+
+// The site's own colours.
+priv const SKY: ui.Color = ui.Color.srgb(143u8, 208u8, 245u8, 1.0)
+priv const INK: ui.Color = ui.Color.srgb(27u8, 29u8, 58u8, 1.0)
+priv const KEY: ui.Color = ui.Color.srgb(255u8, 210u8, 74u8, 1.0)
+priv const FLOOD: ui.Color = ui.Color.srgb(251u8, 216u8, 98u8, 1.0)
+priv const WHITE: ui.Color = ui.Color.srgb(255u8, 255u8, 255u8, 1.0)
+priv const BLACK: ui.Color = ui.Color.srgb(0u8, 0u8, 0u8, 1.0)
+priv const LINK: ui.Color = ui.Color.srgb(42u8, 120u8, 196u8, 1.0)
+priv const GRASS: ui.Color = ui.Color.srgb(85u8, 181u8, 101u8, 1.0)
+priv const MUTED: ui.Color = ui.Color.srgb(66u8, 71u8, 108u8, 1.0)
+
+priv const F_JERSEY: u8 = 16u8
+priv const F_MONO: u8 = 17u8
+priv const F_SANS: u8 = 18u8
+
+// Image slots.
+priv const I_LAND: u32 = 1u32
+priv const I_SUN: u32 = 2u32
+priv const I_CLOUD_A: u32 = 3u32
+priv const I_CLOUD_B: u32 = 4u32
+priv const I_KEYCAP3: u32 = 5u32   // idle, blink, talk at 1.5 pt per art pixel
+priv const I_KEYCAP4: u32 = 8u32   // idle, blink, talk at 2 pt per art pixel
+priv const I_ROBOT: u32 = 11u32    // idle, blink, happy, lost
+priv const I_TOOLBOX: u32 = 15u32
+priv const I_ITEM2: u32 = 16u32    // auditors, tools, skills, apps, demos at 16 pt
+priv const I_ITEM4: u32 = 21u32    // the same five at 32 pt
+// The vertical cut's flat scenes, at 3 pt per art pixel.
+priv const I_LAND6: u32 = 26u32
+priv const I_KEYCAP6: u32 = 27u32  // idle, blink
+priv const I_ROBOT6: u32 = 29u32   // idle, blink, happy
+priv const I_TOOLBOX6: u32 = 32u32
+priv const EARTH: ui.Color = ui.Color.srgb(138u8, 88u8, 50u8, 1.0)
+
+// The cut list, in ms. The score runs at 120 BPM and lands its drop at 8 s and its last chord at 26 s.
+priv const CUT_KEY: u64 = 3500
+priv const CUT_WORLD: u64 = 8000
+priv const CUT_IDLE: u64 = 12000
+priv const CUT_BOX: u64 = 14000
+priv const CUT_SITE: u64 = 17000
+priv const CUT_RUN: u64 = 22000
+priv const CUT_END: u64 = 26000
+priv const TOTAL_MS: u64 = 30000
+
+// The finger bottoms out on frame 53 of the key shot; the shot starts five frames in so that lands on a
+// beat. Every plate is sampled half a frame late, so rounding can never repeat or skip a source frame.
+priv const PRESS_MS: u64 = 5500
+priv const COPY_MS: u64 = 19000
+
+priv fn since(t_ns: u64, start_ms: u64) -> u64 {
+    let s = bloodshot.ms(start_ms)
+    if t_ns <= s { 0 } else { t_ns - s }
+}
+
+priv fn up(t_ns: u64, start_ms: u64, dur_ms: u64) -> f32 {
+    bloodshot.ramp(t_ns, bloodshot.ms(start_ms), bloodshot.ms(dur_ms))
+}
+
+priv fn ease_out(u: f32) -> f32 {
+    let inv = 1.0 - ui.clamp01(u)
+    1.0 - inv * inv * inv
+}
+
+/// Eases to 1 with a small overshoot, for things that pop in.
+priv fn ease_back(u: f32) -> f32 {
+    let x = ui.clamp01(u) - 1.0
+    1.0 + 2.70158 * x * x * x + 1.70158 * x * x
+}
+
+priv fn with_alpha(c: ui.Color, a: f32) -> ui.Color {
+    ui.Color { r: c.r, g: c.g, b: c.b, a: ui.clamp01(c.a * a) }
+}
+
+/// The part of `text` typed so far, one character every `per_ms` from `start_ms`. ASCII only.
+priv fn typed(text: str, t_ns: u64, start_ms: u64, per_ms: u64) -> str {
+    let n = since(t_ns, start_ms) / bloodshot.ms(per_ms)
+    let end = if n > text.len() { text.len() } else { n }
+    if end == 0 { "" } else { text[0..end].clone() }
+}
+
+priv fn box(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32, fill: ui.Color, border: ui.Color, bw: f32) {
+    let _ = bloodshot.draw_panel(mut v, key, ui.Rect.new(x, y, w, h), bloodshot.PanelSpec { fill, border, border_w: bw })
+}
+
+/// A box with the site's hard pixel shadow.
+priv fn card(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32, fill: ui.Color, drop: f32) {
+    box(mut v, "${key}_s", x + drop, y + drop, w, h, INK, INK, 0.0)
+    box(mut v, key, x, y, w, h, fill, INK, 3.0)
+}
+
+/// The dialog box of an old console game: ink, with a white rule set in from the edge.
+priv fn hud(mut v: ui.View<bloodshot.PreviewMsg>, key: str, x: f32, y: f32, w: f32, h: f32) {
+    box(mut v, "${key}_o", x, y, w, h, INK, INK, 0.0)
+    box(mut v, "${key}_i", x + 5.0, y + 5.0, w - 10.0, h - 10.0, INK, WHITE, 2.0)
+}
+
+priv fn text(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, s: str, x: f32, y: f32, size: f32, face: u8, ink: ui.Color) {
+    if s.len() > 0 {
+        stage.type_line(mut v, key, s, bloodshot.StyledTextSpec { x, y, style: bloodshot.TypeStyle.new(size, face, ink) })
+    }
+}
+
+// Advance widths in em, read from the font files. The engine's own measure is wrong for these
+// faces on this host, so everything that is centred or boxed is laid out from these instead.
+priv const EM_OPEN: f32 = 1.7143
+priv const EM_CONTROL: f32 = 2.5714
+priv const EM_TOOLS: f32 = 1.7679
+priv const EM_SPACE: f32 = 0.2143
+priv const EM_COPY: f32 = 4.4464
+priv const EM_COPIED: f32 = 2.4643
+priv const EM_PICK: f32 = 3.3214
+priv const EM_RUN: f32 = 2.8929
+priv const EM_END1: f32 = 7.2857
+priv const EM_END2: f32 = 7.0714
+priv const EM_URL: f32 = 4.875
+priv const EM_END_A: f32 = 3.2143   // "GRC tools"
+priv const EM_END_B: f32 = 5.3571   // "your agent can"
+priv const EM_END_C: f32 = 5.5714   // "pick up and run."
+
+/// Width in em of `n` set in Jersey 10, whose digits do not share one advance.
+priv fn digits_em(n: u64) -> f32 {
+    let rest = n
+    let em = 0.0
+    while true {
+        let d = rest % 10
+        em = em + (if d == 1 { 0.2143 } else if d == 0 || d == 4 || d == 5 || d == 7 { 0.375 } else { 0.4286 })
+        rest = rest / 10
+        if rest == 0 { break }
+    }
+    em
+}
+
+/// Width of `chars` characters of Departure Mono, which gives every one the same advance.
+priv fn mono_w(chars: u64, size: f32) -> f32 {
+    chars.to_f32() * 0.63636 * size
+}
+
+/// Text with a hard offset shadow, the way the site sets its headings on the sky.
+priv fn stamp(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, s: str, x: f32, y: f32, size: f32, ink: ui.Color, under: ui.Color) {
+    let d = if size >= 60.0 { 4.0 } else { 2.0 }
+    text(mut v, mut stage, "${key}_u", s, x + d, y + d, size, F_JERSEY, under)
+    text(mut v, mut stage, key, s, x, y, size, F_JERSEY, ink)
+}
+
+/// Opens a layer that pops in about (cx, cy) as `u` runs from 0 to 1. Close it with `layer_end`.
+priv fn pop_begin(mut stage: bloodshot.Stage, v: ui.View<bloodshot.PreviewMsg>, u: f32, cx: f32, cy: f32) {
+    let s = 0.55 + 0.45 * ease_back(u)
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { sx: s, sy: s, anchor_x: cx, anchor_y: cy, opacity: ui.clamp01(u * 4.0) })
+}
+
+/// A full-frame wash of one colour, above everything drawn before it.
+priv fn wash(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, colour: ui.Color, a: f32) {
+    wash_sized(mut v, mut stage, key, colour, a, 960.0, 540.0)
+}
+
+priv fn wash_sized(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, colour: ui.Color, a: f32, w: f32, h: f32) {
+    if a > 0.004 {
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { opacity: ui.clamp01(a) })
+        box(mut v, key, 0.0, 0.0, w, h, colour, colour, 0.0)
+        stage.layer_end(v)
+    }
+}
+
+/// A footage plate filling the frame, scaled about the top centre.
+priv fn plate(mut stage: bloodshot.Stage, clip: bloodshot.VideoPlate, src_ns: u64, zoom: f32) {
+    let w = 960.0 * zoom
+    let h = 540.0 * zoom
+    let full = ui.Rect.new(0.0, 0.0, 960.0, 540.0)
+    stage.video_clipped(clip, src_ns, ui.Rect.new((960.0 - w) * 0.5, 0.0, w, h), full, 1.0, false)
+}
+
+/// The keycap blinks for 120 ms about every 2.6 s; `phase_ms` keeps two characters out of step.
+priv fn blinking(t_ns: u64, phase_ms: u64) -> bool {
+    ((t_ns / 1_000_000u64 + phase_ms) % 2600) < 120
+}
+
+// ---- The dialog box over the live-action shots ----------------------------------------------
+
+priv fn dialog(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let enter = ease_out(up(t, 650, 260))
+    let leave = ease_out(up(t, PRESS_MS + 150, 240))
+    if enter <= 0.0 || leave >= 1.0 { return }
+    let slide = (1.0 - enter) * 18.0 + leave * 18.0
+    let a = enter * (1.0 - leave)
+    let page2 = t >= bloodshot.ms(CUT_KEY)
+    let l1 = if page2 { typed("Your agent wants to help.", t, CUT_KEY + 120, 30) } else { typed("It's audit season.", t, 900, 34) }
+    let l2 = if page2 { typed("It just needs the right tools.", t, 4550, 28) } else { typed("And the evidence is due.", t, 2150, 30) }
+    let typing = if page2 {
+        (since(t, CUT_KEY + 120) > 0 && since(t, CUT_KEY + 120) < bloodshot.ms(750)) || (since(t, 4550) > 0 && since(t, 4550) < bloodshot.ms(840))
+    } else {
+        (since(t, 900) > 0 && since(t, 900) < bloodshot.ms(612)) || (since(t, 2150) > 0 && since(t, 2150) < bloodshot.ms(720))
+    }
+
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: slide, opacity: a })
+    hud(mut v, "dlg", 150.0, 410.0, 660.0, 106.0)
+    text(mut v, mut stage, "dlg_l1", l1, 270.0, 419.0, 40.0, F_JERSEY, WHITE)
+    text(mut v, mut stage, "dlg_l2", l2, 270.0, 461.0, 40.0, F_JERSEY, KEY)
+    stage.layer_end(v)
+
+    let talk = typing && ((t / 1_000_000u64) / 110) % 2 == 0
+    let face = if talk { I_KEYCAP3 + 2u32 } else if blinking(t, 700) { I_KEYCAP3 + 1u32 } else { I_KEYCAP3 }
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: slide, opacity: a })
+    stage.image(face, ui.Rect.new(166.0, 416.0, 90.0, 93.0), 1.0)
+    stage.layer_end(v)
+}
+
+// ---- Shots ----------------------------------------------------------------------------------
+
+priv fn shot_desk(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    // A slow push that also keeps the bottom edge of the monitor stand out of frame.
+    plate(mut stage, rig.desk, bloodshot.ms(1021) + t, 1.07 + 0.03 * up(t, 0, CUT_KEY))
+    dialog(mut v, mut stage, t)
+    wash(mut v, mut stage, "open_black", BLACK, 1.0 - up(t, 0, 700))
+}
+
+priv fn shot_key(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    plate(mut stage, rig.key, bloodshot.ms(229) + since(t, CUT_KEY), 1.0)
+    dialog(mut v, mut stage, t)
+    // The glow under the key takes the whole frame, and the world shot opens on the same gold.
+    let f = up(t, 7300, 700)
+    wash(mut v, mut stage, "flood", FLOOD, f * f)
+}
+
+priv fn title(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let size = 104.0
+    let x1 = (960.0 - (EM_OPEN + EM_CONTROL + EM_TOOLS + 2.0 * EM_SPACE) * size) * 0.5
+    let x2 = x1 + (EM_OPEN + EM_SPACE) * size
+    let x3 = x2 + (EM_CONTROL + EM_SPACE) * size
+    let y = 30.0
+    if t >= bloodshot.ms(10000) {
+        pop_begin(mut stage, v, up(t, 10000, 220), x1 + EM_OPEN * size * 0.5, y + 60.0)
+        stamp(mut v, mut stage, "ttl1", "Open", x1, y, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(10500) {
+        pop_begin(mut stage, v, up(t, 10500, 220), x2 + EM_CONTROL * size * 0.5, y + 60.0)
+        stamp(mut v, mut stage, "ttl2", "Control", x2, y, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(11000) {
+        pop_begin(mut stage, v, up(t, 11000, 220), x3 + EM_TOOLS * size * 0.5, y + 60.0)
+        stamp(mut v, mut stage, "ttl3", "Tools", x3, y, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(12500) {
+        let line = "Open-source GRC tools, documented for AI agents."
+        let w = mono_w(line.len(), 16.0) + 40.0
+        pop_begin(mut stage, v, up(t, 12500, 220), 480.0, 170.0)
+        box(mut v, "sub_bg", (960.0 - w) * 0.5, 153.0, w, 34.0, INK, INK, 0.0)
+        text(mut v, mut stage, "sub_tx", line, (960.0 - w) * 0.5 + 20.0, 160.0, 16.0, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+}
+
+priv fn shot_world(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    plate(mut stage, rig.world, bloodshot.ms(271) + since(t, CUT_WORLD), 1.0)
+    title(mut v, mut stage, t)
+}
+
+priv fn shot_idle(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    plate(mut stage, rig.idle, bloodshot.ms(21) + since(t, CUT_IDLE), 1.0)
+    title(mut v, mut stage, t)
+}
+
+priv fn kind(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, ix: u32, count: u32, label: str, x: f32) {
+    let at = 15000 + ix.to_u64() * 250
+    if t < bloodshot.ms(at) { return }
+    pop_begin(mut stage, v, up(t, at, 200), x + 46.0, 470.0)
+    stage.image(I_ITEM4 + ix, ui.Rect.new(x, 440.0, 32.0, 32.0), 1.0)
+    stage.layer_end(v)
+    pop_begin(mut stage, v, up(t, at, 200), x + 46.0, 470.0)
+    text(mut v, mut stage, "kind_n${ix}", "${count}", x + 40.0, 434.0, 40.0, F_JERSEY, WHITE)
+    text(mut v, mut stage, "kind_l${ix}", label, x, 480.0, 13.0, F_MONO, WHITE)
+    stage.layer_end(v)
+}
+
+/// The number the tally has counted up to at `t`.
+priv fn tally(rig: Promo, t: u64) -> u64 {
+    (rig.total().to_f32() * ease_out(up(t, 14550, 800)) + 0.5).to_u64()
+}
+
+priv fn shot_box(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    plate(mut stage, rig.toolbox, bloodshot.ms(21) + since(t, CUT_BOX), 1.0)
+    let enter = ease_out(up(t, 14450, 260))
+    if enter <= 0.0 { return }
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: (1.0 - enter) * 8.0, opacity: enter })
+    hud(mut v, "tally", 90.0, 418.0, 780.0, 98.0)
+    text(mut v, mut stage, "tally_n", "${tally(rig, t)}", 118.0, 412.0, 88.0, F_JERSEY, KEY)
+    let label_x = 134.0 + digits_em(rig.total().to_u64()) * 88.0
+    text(mut v, mut stage, "tally_l", "packages", label_x, 452.0, 36.0, F_JERSEY, WHITE)
+    stage.layer_end(v)
+    // The five kinds start after "packages" and close up when a longer total pushes them right.
+    let label_end = label_x + 3.3214 * 36.0 + 24.0
+    let x0 = if label_end > 336.0 { label_end } else { 336.0 }
+    let step = if (858.0 - x0) / 5.0 < 104.0 { (858.0 - x0) / 5.0 } else { 104.0 }
+    kind(mut v, mut stage, t, 0u32, rig.auditors, "auditors", x0)
+    kind(mut v, mut stage, t, 1u32, rig.clis, "CLIs", x0 + step)
+    kind(mut v, mut stage, t, 2u32, rig.skills, "skills", x0 + step * 2.0)
+    kind(mut v, mut stage, t, 3u32, rig.apps, "apps", x0 + step * 3.0)
+    kind(mut v, mut stage, t, 4u32, rig.demos, "demos", x0 + step * 4.0)
+}
+
+// Where the flat landscape starts. Its grass line, where the characters stand, is 102 pt lower
+// and its earth 120 pt lower.
+priv const LAND_Y: f32 = 360.0
+
+/// The site's sky and ground, drawn flat: sun, two drifting clouds and the hero landscape.
+priv fn backdrop(mut stage: bloodshot.Stage, t: u64, since_ms: u64) {
+    let s = since(t, since_ms).to_f32() / 1.0e9
+    stage.image(I_SUN, ui.Rect.new(858.0, 22.0, 57.0, 57.0), 1.0)
+    stage.image(I_CLOUD_A, ui.Rect.new(590.0 + 12.0 * s, LAND_Y - 34.0, 144.0, 51.0), 1.0)
+    stage.image(I_CLOUD_B, ui.Rect.new(8.0 + 8.0 * s, 8.0, 90.0, 39.0), 1.0)
+    // The landscape runs off the bottom of the frame, so it is clipped to the frame.
+    stage.image_clipped(I_LAND, ui.Rect.new(0.0, LAND_Y, 960.0, 216.0), ui.Rect.new(0.0, 0.0, 960.0, 540.0), 1.0, false)
+}
+
+/// A small hop that starts at `at_ms`, as a rise in points.
+priv fn hop(t: u64, at_ms: u64, height: f32) -> f32 {
+    let u = up(t, at_ms, 300)
+    if u <= 0.0 || u >= 1.0 { 0.0 } else { height * std.f32.sin(u * std.f32.PI) }
+}
+
+/// The keycap, the toolbox and the robot on the grass, starting at `x`. The robot cheers at `happy_ms`.
+priv fn cast(mut stage: bloodshot.Stage, t: u64, x: f32, happy_ms: u64) {
+    let keycap = if blinking(t, 0) { I_KEYCAP4 + 1u32 } else { I_KEYCAP4 }
+    let glad = t >= bloodshot.ms(happy_ms)
+    let robot = if glad { I_ROBOT + 2u32 } else if blinking(t, 1300) { I_ROBOT + 1u32 } else { I_ROBOT }
+    let lift = hop(t, happy_ms, 16.0) + hop(t, happy_ms + 500, 10.0)
+    // An idle bob of one art pixel, the two characters half a beat apart.
+    let ms = t / 1_000_000u64
+    let bob_k = if (ms / 500) % 2 == 0 { 0.0 } else { 2.0 }
+    let bob_r = if ((ms + 250) / 500) % 2 == 0 { 0.0 } else { 2.0 }
+    stage.image(keycap, ui.Rect.new(x, LAND_Y - 22.0 - bob_k, 120.0, 124.0), 1.0)
+    stage.image(I_TOOLBOX, ui.Rect.new(x + 132.0, LAND_Y + 22.0, 92.0, 80.0), 1.0)
+    stage.image(robot, ui.Rect.new(x + 238.0, LAND_Y - 6.0 - bob_r - lift, 88.0, 108.0), 1.0)
+}
+
+priv fn package(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, ix: u32, icon: u32, name: str, tags: str) {
+    let at = 19500 + ix.to_u64() * 250
+    if t < bloodshot.ms(at) { return }
+    let u = ease_out(up(t, at, 240))
+    let y = 48.0 + ix.to_f32() * 54.5
+    let dx = (1.0 - u) * 36.0
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { tx: dx, opacity: u })
+    card(mut v, "pkg${ix}", 600.0, y, 312.0, 44.0, WHITE, 4.0)
+    text(mut v, mut stage, "pkg_n${ix}", name, 650.0, y + 5.0, 15.0, F_MONO, INK)
+    text(mut v, mut stage, "pkg_t${ix}", tags, 650.0, y + 25.0, 11.5, F_SANS, MUTED)
+    stage.layer_end(v)
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { tx: dx, opacity: u })
+    stage.image(I_ITEM4 + icon, ui.Rect.new(609.0, y + 6.0, 32.0, 32.0), 1.0)
+    stage.layer_end(v)
+}
+
+priv fn shot_site(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    backdrop(mut stage, t, CUT_SITE)
+    cast(mut stage, t, 120.0, COPY_MS)
+
+    // The card from the home page, with the prompt the site really hands out.
+    pop_begin(mut stage, v, up(t, CUT_SITE + 60, 240), 310.0, 179.0)
+    card(mut v, "prompt", 50.0, 48.0, 520.0, 262.0, WHITE, 6.0)
+    text(mut v, mut stage, "prompt_h", "PASTE THIS INTO YOUR AGENT", 76.0, 66.0, 12.0, F_MONO, LINK)
+    let start = CUT_SITE + 350
+    text(mut v, mut stage, "prompt_1", typed("Read https://openctrl.tools/start.md,", t, start, 13), 76.0, 96.0, 19.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_2", typed("then help me find and run the right", t, start + 37 * 13, 13), 76.0, 126.0, 19.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_3", typed("Open Control Tools for what I'm", t, start + 72 * 13, 13), 76.0, 156.0, 19.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_4", typed("working on.", t, start + 103 * 13, 13), 76.0, 186.0, 19.0, F_MONO, INK)
+    let copied = t >= bloodshot.ms(COPY_MS)
+    let down = if copied && t < bloodshot.ms(COPY_MS + 170) { 4.0 } else { 0.0 }
+    box(mut v, "copy_s", 80.0, 258.0, 180.0, 38.0, INK, INK, 0.0)
+    box(mut v, "copy", 76.0 + down, 254.0 + down, 180.0, 38.0, if copied { GRASS } else { KEY }, INK, 3.0)
+    let label = if copied { "Copied!" } else { "Copy prompt" }
+    let label_w = (if copied { EM_COPIED } else { EM_COPY }) * 28.0
+    text(mut v, mut stage, "copy_t", label, 76.0 + down + (180.0 - label_w) * 0.5, 256.0 + down, 28.0, F_JERSEY, INK)
+    stage.layer_end(v)
+
+    package(mut v, mut stage, t, 0u32, 0u32, "okta-inspector-py", "Auditor  \u{00b7}  FedRAMP  \u{00b7}  NIST 800-53")
+    package(mut v, mut stage, t, 1u32, 0u32, "github-security-audit", "Auditor  \u{00b7}  SOC 2  \u{00b7}  NIST 800-161")
+    package(mut v, mut stage, t, 2u32, 1u32, "oscal-cli", "CLI  \u{00b7}  OSCAL")
+    package(mut v, mut stage, t, 3u32, 2u32, "nist-cybersecurity-skills", "Skill  \u{00b7}  NIST CSF  \u{00b7}  NIST 800-171")
+    package(mut v, mut stage, t, 4u32, 3u32, "selfgap", "App  \u{00b7}  CMMC  \u{00b7}  FedRAMP 20x")
+
+    if t >= bloodshot.ms(21000) {
+        let line = "Works in Grok Build, Grok Bot, T3 Code, Codex, Antigravity CLI, Copilot"
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: (1.0 - ease_out(up(t, 21000, 260))) * 10.0, opacity: up(t, 21000, 260) })
+        text(mut v, mut stage, "works_tx", line, (960.0 - mono_w(line.len(), 13.5)) * 0.5, LAND_Y + 139.0, 13.5, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+    wash(mut v, mut stage, "site_flash", WHITE, 0.7 * bloodshot.flash(t, bloodshot.ms(CUT_SITE), bloodshot.ms(260)))
+}
+
+priv fn shot_run(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    plate(mut stage, rig.run, bloodshot.ms(521) + since(t, CUT_RUN), 1.0)
+    let second = t >= bloodshot.ms(24000)
+    let line = if second { "And run." } else { "Pick it up." }
+    let at = if second { 24000 } else { 22450 }
+    if t >= bloodshot.ms(at) {
+        let w = (if second { EM_RUN } else { EM_PICK }) * 112.0
+        pop_begin(mut stage, v, up(t, at, 220), 480.0, 96.0)
+        stamp(mut v, mut stage, if second { "run2" } else { "run1" }, line, (960.0 - w) * 0.5, 30.0, 112.0, INK, KEY)
+        stage.layer_end(v)
+    }
+}
+
+priv fn shot_end(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    backdrop(mut stage, t, CUT_END)
+    cast(mut stage, t, 317.0, 27000)
+
+    pop_begin(mut stage, v, up(t, CUT_END, 240), 480.0, 100.0)
+    stamp(mut v, mut stage, "end1", "GRC tools your agent", (960.0 - EM_END1 * 80.0) * 0.5, 26.0, 80.0, INK, WHITE)
+    stamp(mut v, mut stage, "end2", "can pick up and run.", (960.0 - EM_END2 * 80.0) * 0.5, 96.0, 80.0, INK, WHITE)
+    stage.layer_end(v)
+
+    if t >= bloodshot.ms(27000) {
+        let w = EM_URL * 56.0 + 72.0
+        pop_begin(mut stage, v, up(t, 27000, 240), 480.0, 240.0)
+        card(mut v, "url", (960.0 - w) * 0.5, 208.0, w, 64.0, KEY, 6.0)
+        text(mut v, mut stage, "url_t", "openctrl.tools", (960.0 - w) * 0.5 + 36.0, 209.0, 56.0, F_JERSEY, INK)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(27700) {
+        // Two of the bytes in this line belong to the second halves of its middle dots.
+        let line = "Open source  \u{00b7}  MIT  \u{00b7}  github.com/ethanolivertroy/open-ctrl-tools"
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { opacity: up(t, 27700, 400) })
+        text(mut v, mut stage, "foot", line, (960.0 - mono_w(line.len() - 2, 13.5)) * 0.5, LAND_Y + 139.0, 13.5, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+    wash(mut v, mut stage, "end_flash", WHITE, 0.7 * bloodshot.flash(t, bloodshot.ms(CUT_END), bloodshot.ms(260)))
+}
+
+// ---- The vertical cut ------------------------------------------------------------------------
+//
+// 540 x 960 pt. Phone apps draw their own buttons over the bottom fifth and down the right edge,
+// so everything that has to be read sits between y 70 and 740 and left of x 472.
+
+priv const TW: f32 = 540.0
+priv const TH: f32 = 960.0
+
+/// A 16:9 plate filling the tall frame's height, with the point `focus` of the way across it centred.
+priv fn plate_tall(mut stage: bloodshot.Stage, clip: bloodshot.VideoPlate, src_ns: u64, focus: f32, zoom: f32) {
+    let h = TH * zoom
+    let w = h * 16.0 / 9.0
+    let want = TW * 0.5 - focus * w
+    let x = if want > 0.0 { 0.0 } else if want < TW - w { TW - w } else { want }
+    stage.video_clipped(clip, src_ns, ui.Rect.new(x, 0.0, w, h), ui.Rect.new(0.0, 0.0, TW, TH), 1.0, false)
+}
+
+/// One of the three wide shots that were extended to 3:4, filling the tall frame's height.
+priv fn plate_34(mut stage: bloodshot.Stage, clip: bloodshot.VideoPlate, src_ns: u64, focus: f32) {
+    let w = TH * 0.75
+    let want = TW * 0.5 - focus * w
+    let x = if want > 0.0 { 0.0 } else if want < TW - w { TW - w } else { want }
+    stage.video_clipped(clip, src_ns, ui.Rect.new(x, 0.0, w, TH), ui.Rect.new(0.0, 0.0, TW, TH), 1.0, false)
+}
+
+priv fn dialog_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let enter = ease_out(up(t, 650, 260))
+    let leave = ease_out(up(t, PRESS_MS + 150, 240))
+    if enter <= 0.0 || leave >= 1.0 { return }
+    let slide = -((1.0 - enter) * 18.0 + leave * 18.0)
+    let a = enter * (1.0 - leave)
+    let page2 = t >= bloodshot.ms(CUT_KEY)
+    let l1 = if page2 { typed("Your agent wants to help.", t, CUT_KEY + 120, 30) } else { typed("It's audit season.", t, 900, 34) }
+    let l2 = if page2 { typed("It just needs the right tools.", t, 4550, 28) } else { typed("And the evidence is due.", t, 2150, 30) }
+    let typing = if page2 {
+        (since(t, CUT_KEY + 120) > 0 && since(t, CUT_KEY + 120) < bloodshot.ms(750)) || (since(t, 4550) > 0 && since(t, 4550) < bloodshot.ms(840))
+    } else {
+        (since(t, 900) > 0 && since(t, 900) < bloodshot.ms(612)) || (since(t, 2150) > 0 && since(t, 2150) < bloodshot.ms(720))
+    }
+
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: slide, opacity: a })
+    hud(mut v, "dlg", 30.0, 168.0, 442.0, 104.0)
+    text(mut v, mut stage, "dlg_l1", l1, 50.0, 177.0, 38.0, F_JERSEY, WHITE)
+    text(mut v, mut stage, "dlg_l2", l2, 50.0, 217.0, 38.0, F_JERSEY, KEY)
+    stage.layer_end(v)
+
+    // The keycap stands on the box instead of inside it, which leaves the lines the full width.
+    let talk = typing && ((t / 1_000_000u64) / 110) % 2 == 0
+    let face = if talk { I_KEYCAP3 + 2u32 } else if blinking(t, 700) { I_KEYCAP3 + 1u32 } else { I_KEYCAP3 }
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: slide, opacity: a })
+    stage.image(face, ui.Rect.new(44.0, 82.0, 90.0, 93.0), 1.0)
+    stage.layer_end(v)
+}
+
+priv fn title_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let size = 100.0
+    if t >= bloodshot.ms(10000) {
+        pop_begin(mut stage, v, up(t, 10000, 220), 270.0, 126.0)
+        stamp(mut v, mut stage, "ttl1", "Open", (TW - EM_OPEN * size) * 0.5, 70.0, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(10500) {
+        pop_begin(mut stage, v, up(t, 10500, 220), 270.0, 208.0)
+        stamp(mut v, mut stage, "ttl2", "Control", (TW - EM_CONTROL * size) * 0.5, 152.0, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(11000) {
+        pop_begin(mut stage, v, up(t, 11000, 220), 270.0, 290.0)
+        stamp(mut v, mut stage, "ttl3", "Tools", (TW - EM_TOOLS * size) * 0.5, 234.0, size, INK, KEY)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(12500) {
+        let l1 = "Open-source GRC tools,"
+        let l2 = "documented for AI agents."
+        let w = mono_w(l2.len(), 17.0) + 36.0
+        pop_begin(mut stage, v, up(t, 12500, 220), 270.0, 374.0)
+        box(mut v, "sub_bg", (TW - w) * 0.5, 344.0, w, 60.0, INK, INK, 0.0)
+        text(mut v, mut stage, "sub_t1", l1, (TW - mono_w(l1.len(), 17.0)) * 0.5, 351.0, 17.0, F_MONO, WHITE)
+        text(mut v, mut stage, "sub_t2", l2, (TW - mono_w(l2.len(), 17.0)) * 0.5, 375.0, 17.0, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+}
+
+priv fn kind_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, ix: u32, count: u32, label: str) {
+    let at = 15000 + ix.to_u64() * 250
+    if t < bloodshot.ms(at) { return }
+    let x = 48.0 + ix.to_f32() * 84.0
+    pop_begin(mut stage, v, up(t, at, 200), x + 36.0, 216.0)
+    stage.image(I_ITEM4 + ix, ui.Rect.new(x, 184.0, 32.0, 32.0), 1.0)
+    stage.layer_end(v)
+    pop_begin(mut stage, v, up(t, at, 200), x + 36.0, 216.0)
+    text(mut v, mut stage, "kind_n${ix}", "${count}", x + 37.0, 180.0, 36.0, F_JERSEY, WHITE)
+    text(mut v, mut stage, "kind_l${ix}", label, x, 222.0, 12.0, F_MONO, WHITE)
+    stage.layer_end(v)
+}
+
+priv fn tally_tall(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let enter = ease_out(up(t, 14450, 260))
+    if enter <= 0.0 { return }
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: -(1.0 - enter) * 8.0, opacity: enter })
+    hud(mut v, "tally", 30.0, 84.0, 442.0, 166.0)
+    let total_w = digits_em(rig.total().to_u64()) * 96.0
+    let label_w = 3.3214 * 44.0
+    let x = (TW - total_w - 16.0 - label_w) * 0.5
+    text(mut v, mut stage, "tally_n", "${tally(rig, t)}", x, 76.0, 96.0, F_JERSEY, KEY)
+    text(mut v, mut stage, "tally_l", "packages", x + total_w + 16.0, 116.0, 44.0, F_JERSEY, WHITE)
+    stage.layer_end(v)
+    kind_tall(mut v, mut stage, t, 0u32, rig.auditors, "auditors")
+    kind_tall(mut v, mut stage, t, 1u32, rig.clis, "CLIs")
+    kind_tall(mut v, mut stage, t, 2u32, rig.skills, "skills")
+    kind_tall(mut v, mut stage, t, 3u32, rig.apps, "apps")
+    kind_tall(mut v, mut stage, t, 4u32, rig.demos, "demos")
+}
+
+// The flat landscape again, drawn half as large again. Grass line 153 pt down, earth 180 pt down.
+priv const TALL_LAND_Y: f32 = 560.0
+
+priv fn backdrop_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, since_ms: u64) {
+    let s = since(t, since_ms).to_f32() / 1.0e9
+    let frame = ui.Rect.new(0.0, 0.0, TW, TH)
+    stage.image(I_SUN, ui.Rect.new(452.0, 18.0, 57.0, 57.0), 1.0)
+    stage.image_clipped(I_CLOUD_A, ui.Rect.new(300.0 + 12.0 * s, TALL_LAND_Y - 42.0, 144.0, 51.0), frame, 1.0, false)
+    stage.image(I_CLOUD_B, ui.Rect.new(8.0 + 8.0 * s, 26.0, 90.0, 39.0), 1.0)
+    stage.image_clipped(I_LAND6, ui.Rect.new(-450.0, TALL_LAND_Y, 1440.0, 324.0), frame, 1.0, false)
+    // The landscape ends 76 pt above the bottom of the frame; the earth carries on.
+    box(mut v, "earth", 0.0, TALL_LAND_Y + 322.0, TW, TH - TALL_LAND_Y - 322.0, EARTH, EARTH, 0.0)
+}
+
+priv fn cast_tall(mut stage: bloodshot.Stage, t: u64, happy_ms: u64) {
+    let keycap = if blinking(t, 0) { I_KEYCAP6 + 1u32 } else { I_KEYCAP6 }
+    let glad = t >= bloodshot.ms(happy_ms)
+    let robot = if glad { I_ROBOT6 + 2u32 } else if blinking(t, 1300) { I_ROBOT6 + 1u32 } else { I_ROBOT6 }
+    let lift = hop(t, happy_ms, 24.0) + hop(t, happy_ms + 500, 15.0)
+    let ms = t / 1_000_000u64
+    let bob_k = if (ms / 500) % 2 == 0 { 0.0 } else { 3.0 }
+    let bob_r = if ((ms + 250) / 500) % 2 == 0 { 0.0 } else { 3.0 }
+    let ground = TALL_LAND_Y + 153.0
+    stage.image(keycap, ui.Rect.new(22.0, ground - 186.0 - bob_k, 180.0, 186.0), 1.0)
+    stage.image(I_TOOLBOX6, ui.Rect.new(194.0, ground - 120.0, 138.0, 120.0), 1.0)
+    stage.image(robot, ui.Rect.new(330.0, ground - 162.0 - bob_r - lift, 132.0, 162.0), 1.0)
+}
+
+priv fn package_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, ix: u32, icon: u32, name: str, tags: str) {
+    let at = 19500 + ix.to_u64() * 250
+    if t < bloodshot.ms(at) { return }
+    let u = ease_out(up(t, at, 240))
+    let y = 316.0 + ix.to_f32() * 41.0
+    let dx = (1.0 - u) * 36.0
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { tx: dx, opacity: u })
+    card(mut v, "pkg${ix}", 24.0, y, 444.0, 36.0, WHITE, 4.0)
+    text(mut v, mut stage, "pkg_n${ix}", name, 70.0, y + 3.0, 14.5, F_MONO, INK)
+    text(mut v, mut stage, "pkg_t${ix}", tags, 70.0, y + 20.0, 11.0, F_SANS, MUTED)
+    stage.layer_end(v)
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform { tx: dx, opacity: u })
+    stage.image(I_ITEM4 + icon, ui.Rect.new(31.0, y + 2.0, 32.0, 32.0), 1.0)
+    stage.layer_end(v)
+}
+
+priv fn shot_site_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    backdrop_tall(mut v, mut stage, t, CUT_SITE)
+    cast_tall(mut stage, t, COPY_MS)
+
+    pop_begin(mut stage, v, up(t, CUT_SITE + 60, 240), 250.0, 192.0)
+    card(mut v, "prompt", 24.0, 84.0, 444.0, 216.0, WHITE, 6.0)
+    text(mut v, mut stage, "prompt_h", "PASTE THIS INTO YOUR AGENT", 44.0, 99.0, 11.5, F_MONO, LINK)
+    let start = CUT_SITE + 350
+    text(mut v, mut stage, "prompt_1", typed("Read https://openctrl.tools/start.md,", t, start, 13), 44.0, 124.0, 17.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_2", typed("then help me find and run the right", t, start + 37 * 13, 13), 44.0, 151.0, 17.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_3", typed("Open Control Tools for what I'm", t, start + 72 * 13, 13), 44.0, 178.0, 17.0, F_MONO, INK)
+    text(mut v, mut stage, "prompt_4", typed("working on.", t, start + 103 * 13, 13), 44.0, 205.0, 17.0, F_MONO, INK)
+    let copied = t >= bloodshot.ms(COPY_MS)
+    let down = if copied && t < bloodshot.ms(COPY_MS + 170) { 4.0 } else { 0.0 }
+    box(mut v, "copy_s", 48.0, 250.0, 180.0, 38.0, INK, INK, 0.0)
+    box(mut v, "copy", 44.0 + down, 246.0 + down, 180.0, 38.0, if copied { GRASS } else { KEY }, INK, 3.0)
+    let label = if copied { "Copied!" } else { "Copy prompt" }
+    let label_w = (if copied { EM_COPIED } else { EM_COPY }) * 28.0
+    text(mut v, mut stage, "copy_t", label, 44.0 + down + (180.0 - label_w) * 0.5, 248.0 + down, 28.0, F_JERSEY, INK)
+    stage.layer_end(v)
+
+    package_tall(mut v, mut stage, t, 0u32, 0u32, "okta-inspector-py", "Auditor  \u{00b7}  FedRAMP  \u{00b7}  NIST 800-53")
+    package_tall(mut v, mut stage, t, 1u32, 0u32, "github-security-audit", "Auditor  \u{00b7}  SOC 2  \u{00b7}  NIST 800-161")
+    package_tall(mut v, mut stage, t, 2u32, 1u32, "oscal-cli", "CLI  \u{00b7}  OSCAL")
+    package_tall(mut v, mut stage, t, 3u32, 2u32, "nist-cybersecurity-skills", "Skill  \u{00b7}  NIST CSF  \u{00b7}  NIST 800-171")
+    package_tall(mut v, mut stage, t, 4u32, 3u32, "selfgap", "App  \u{00b7}  CMMC  \u{00b7}  FedRAMP 20x")
+
+    if t >= bloodshot.ms(21000) {
+        let l1 = "Works in Grok Build, Grok Bot, T3 Code,"
+        let l2 = "Codex, Antigravity CLI, Copilot"
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { ty: (1.0 - ease_out(up(t, 21000, 260))) * 10.0, opacity: up(t, 21000, 260) })
+        text(mut v, mut stage, "works_1", l1, (TW - mono_w(l1.len(), 13.0)) * 0.5, TALL_LAND_Y + 181.0, 13.0, F_MONO, WHITE)
+        text(mut v, mut stage, "works_2", l2, (TW - mono_w(l2.len(), 13.0)) * 0.5, TALL_LAND_Y + 199.0, 13.0, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+    wash_sized(mut v, mut stage, "site_flash", WHITE, 0.7 * bloodshot.flash(t, bloodshot.ms(CUT_SITE), bloodshot.ms(260)), TW, TH)
+}
+
+priv fn shot_run_tall(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    // This plate is already 9:16. Filling the frame's height with the running robot flashed too
+    // much of the picture for the WCAG check, so tall_plates.py sets it smaller under more sky.
+    let frame = ui.Rect.new(0.0, 0.0, TW, TH)
+    stage.video_clipped(rig.run, bloodshot.ms(521) + since(t, CUT_RUN), frame, frame, 1.0, false)
+    let second = t >= bloodshot.ms(24000)
+    let line = if second { "And run." } else { "Pick it up." }
+    let at = if second { 24000 } else { 22450 }
+    if t >= bloodshot.ms(at) {
+        let w = (if second { EM_RUN } else { EM_PICK }) * 124.0
+        pop_begin(mut stage, v, up(t, at, 220), 270.0, 200.0)
+        stamp(mut v, mut stage, if second { "run2" } else { "run1" }, line, (TW - w) * 0.5, 130.0, 124.0, INK, KEY)
+        stage.layer_end(v)
+    }
+}
+
+priv fn shot_end_tall(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    backdrop_tall(mut v, mut stage, t, CUT_END)
+    cast_tall(mut stage, t, 27000)
+
+    let size = 78.0
+    pop_begin(mut stage, v, up(t, CUT_END, 240), 270.0, 200.0)
+    stamp(mut v, mut stage, "end1", "GRC tools", (TW - EM_END_A * size) * 0.5, 92.0, size, INK, WHITE)
+    stamp(mut v, mut stage, "end2", "your agent can", (TW - EM_END_B * size) * 0.5, 160.0, size, INK, WHITE)
+    stamp(mut v, mut stage, "end3", "pick up and run.", (TW - EM_END_C * size) * 0.5, 228.0, size, INK, WHITE)
+    stage.layer_end(v)
+
+    if t >= bloodshot.ms(27000) {
+        let w = EM_URL * 60.0 + 72.0
+        pop_begin(mut stage, v, up(t, 27000, 240), 270.0, 382.0)
+        card(mut v, "url", (TW - w) * 0.5, 348.0, w, 68.0, KEY, 6.0)
+        text(mut v, mut stage, "url_t", "openctrl.tools", (TW - w) * 0.5 + 36.0, 349.0, 60.0, F_JERSEY, INK)
+        stage.layer_end(v)
+    }
+    if t >= bloodshot.ms(27700) {
+        let l1 = "Open source  \u{00b7}  MIT"
+        let l2 = "github.com/ethanolivertroy/open-ctrl-tools"
+        stage.layer_begin(v, bloodshot.gpu.LayerTransform { opacity: up(t, 27700, 400) })
+        // One byte of the first line is the second half of its middle dot.
+        text(mut v, mut stage, "foot1", l1, (TW - mono_w(l1.len() - 1, 13.0)) * 0.5, TALL_LAND_Y + 181.0, 13.0, F_MONO, WHITE)
+        text(mut v, mut stage, "foot2", l2, (TW - mono_w(l2.len(), 13.0)) * 0.5, TALL_LAND_Y + 199.0, 13.0, F_MONO, WHITE)
+        stage.layer_end(v)
+    }
+    wash_sized(mut v, mut stage, "end_flash", WHITE, 0.7 * bloodshot.flash(t, bloodshot.ms(CUT_END), bloodshot.ms(260)), TW, TH)
+}
+
+priv fn draw_tall(rig: Promo, mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    if t < bloodshot.ms(CUT_KEY) {
+        // Framed on the gold key at the left of the keyboard.
+        plate_tall(mut stage, rig.desk, bloodshot.ms(1021) + t, 0.42, 1.07 + 0.03 * up(t, 0, CUT_KEY))
+        dialog_tall(mut v, mut stage, t)
+        wash_sized(mut v, mut stage, "open_black", BLACK, 1.0 - up(t, 0, 700), TW, TH)
+    } else if t < bloodshot.ms(CUT_WORLD) {
+        plate_tall(mut stage, rig.key, bloodshot.ms(229) + since(t, CUT_KEY), 0.49, 1.0)
+        dialog_tall(mut v, mut stage, t)
+        let f = up(t, 7300, 700)
+        wash_sized(mut v, mut stage, "flood", FLOOD, f * f, TW, TH)
+    } else if t < bloodshot.ms(CUT_IDLE) {
+        plate_34(mut stage, rig.world, bloodshot.ms(271) + since(t, CUT_WORLD), 0.47)
+        title_tall(mut v, mut stage, t)
+        // The extended shot does not open on exactly the flood's gold, so the flood lets go over it.
+        wash_sized(mut v, mut stage, "flood_out", FLOOD, 1.0 - up(t, CUT_WORLD, 350), TW, TH)
+    } else if t < bloodshot.ms(CUT_BOX) {
+        plate_34(mut stage, rig.idle, bloodshot.ms(21) + since(t, CUT_IDLE), 0.47)
+        title_tall(mut v, mut stage, t)
+    } else if t < bloodshot.ms(CUT_SITE) {
+        plate_34(mut stage, rig.toolbox, bloodshot.ms(21) + since(t, CUT_BOX), 0.5)
+        tally_tall(rig, mut v, mut stage, t)
+    } else if t < bloodshot.ms(CUT_RUN) {
+        shot_site_tall(mut v, mut stage, t)
+    } else if t < bloodshot.ms(CUT_END) {
+        shot_run_tall(rig, mut v, mut stage, t)
+    } else {
+        shot_end_tall(mut v, mut stage, t)
+    }
+}
+
+// ---- The film --------------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct Promo {
+    pub desk: bloodshot.VideoPlate
+    pub key: bloodshot.VideoPlate
+    pub world: bloodshot.VideoPlate
+    pub idle: bloodshot.VideoPlate
+    pub toolbox: bloodshot.VideoPlate
+    pub run: bloodshot.VideoPlate
+    /// The 1080 x 1920 cut. Then world, idle and toolbox are the plates that were extended to 3:4.
+    pub tall: bool
+    pub auditors: u32
+    pub clis: u32
+    pub skills: u32
+    pub apps: u32
+    pub demos: u32
+}
+
+pub fn Promo.total(rig: Promo) -> u32 {
+    rig.auditors + rig.clis + rig.skills + rig.apps + rig.demos
+}
+
+impl bloodshot.Painter for Promo {
+    fn draw(rig: Promo, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let root_st = v.style(ui.Style { bg: .Some(SKY) })
+        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            if rig.tall {
+                draw_tall(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_KEY) {
+                shot_desk(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_WORLD) {
+                shot_key(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_IDLE) {
+                shot_world(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_BOX) {
+                shot_idle(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_SITE) {
+                shot_box(rig, mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_RUN) {
+                shot_site(mut v, mut stage, t)
+            } else if t < bloodshot.ms(CUT_END) {
+                shot_run(rig, mut v, mut stage, t)
+            } else {
+                shot_end(mut v, mut stage, t)
+            }
+        }
+    }
+}
+
+/// Small interface sounds under the score: dialog and prompt typing, the key, the pops, the copy click.
+priv fn synth_sfx_wav(path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let tr = audio.sfx.Track.new(bloodshot.ms(TOTAL_MS), 48000u32)
+    // Dialog typing, one tick for every other character.
+    for i in 0..9 { tr.key_tick(bloodshot.ms(900 + i * 68), -0.2, 0.36) }
+    for i in 0..12 { tr.key_tick(bloodshot.ms(2150 + i * 60), -0.2, 0.36) }
+    for i in 0..12 { tr.key_tick(bloodshot.ms(CUT_KEY + 120 + i * 60), -0.2, 0.36) }
+    for i in 0..15 { tr.key_tick(bloodshot.ms(4550 + i * 56), -0.2, 0.36) }
+    // The key goes down, and the air rises into the drop.
+    tr.stamp_thunk(bloodshot.ms(PRESS_MS), 0.0, 0.42)
+    tr.add_anticipation_riser(8.0, 1.6, -15.0)
+    // Title words.
+    tr.modal_pop(bloodshot.ms(10000), 1.0)
+    tr.modal_pop(bloodshot.ms(10500), 1.0)
+    tr.modal_pop(bloodshot.ms(11000), 1.1)
+    // The tally and its five kinds.
+    for i in 0..5 { tr.ticker_tick(bloodshot.ms(15000 + i * 250), 1.0 + 0.12 * i.to_f64(), 0.9) }
+    // The prompt types itself, then the button.
+    for i in 0..38 { tr.key_tick(bloodshot.ms(CUT_SITE + 350 + i * 39), 0.15, 0.55) }
+    tr.mouse_click(bloodshot.ms(COPY_MS), -0.3, 1.2)
+    for i in 0..5 { tr.ticker_tick(bloodshot.ms(19500 + i * 250), 1.0 + 0.12 * i.to_f64(), 0.9) }
+    tr.modal_pop(bloodshot.ms(21000), 0.9)
+    // The address.
+    tr.verify_chime(bloodshot.ms(27000), audio.sfx.FoleyLevel.Accent)
+    bloodshot.write_wav_i16(path, tr.to_buffer())?
+}
+
+priv fn build_scene(rig: Promo, dir: str, with_audio: bool, sfx_wav: str) -> bloodshot.Scene<Promo> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Desk")
+    seq.seek(bloodshot.ms(CUT_KEY))
+    let _ = seq.beat("Key")
+    seq.seek(bloodshot.ms(CUT_WORLD))
+    let _ = seq.beat("World")
+    seq.seek(bloodshot.ms(CUT_IDLE))
+    let _ = seq.beat("Title")
+    seq.seek(bloodshot.ms(CUT_BOX))
+    let _ = seq.beat("Toolbox")
+    seq.seek(bloodshot.ms(CUT_SITE))
+    let _ = seq.beat("Site")
+    seq.seek(bloodshot.ms(CUT_RUN))
+    let _ = seq.beat("Run")
+    seq.seek(bloodshot.ms(CUT_END))
+    let _ = seq.beat("EndCard")
+    seq.seek(bloodshot.ms(TOTAL_MS))
+
+    let clips: Vec<bloodshot.AudioClip> = if with_audio {
+        synth_sfx_wav(sfx_wav.clone())?
+        [
+            bloodshot.AudioClip {
+                id: bloodshot.ClipId { raw: 1u32 }, path: "${dir}/media/music_a.wav", start_ns: 0
+                gain_db: -3.0, src_out_ns: .Some(bloodshot.ms(TOTAL_MS))
+                fade_in_ns: bloodshot.ms(60), fade_out_ns: bloodshot.ms(1500)
+            },
+            bloodshot.AudioClip {
+                id: bloodshot.ClipId { raw: 2u32 }, path: sfx_wav.clone(), start_ns: 0
+                gain_db: -6.0, fade_in_ns: bloodshot.ms(20), fade_out_ns: bloodshot.ms(400)
+            }
+        ]
+    } else {
+        []
+    }
+
+    let art = "${dir}/assets/out"
+    bloodshot.Scene<Promo> {
+        title: "Open Control Tools"
+        duration_ns: bloodshot.ms(TOTAL_MS)
+        tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(if rig.tall { 1080u32 } else { 1920u32 })
+            height_px: bloodshot.EvenPx(if rig.tall { 1920u32 } else { 1080u32 })
+            fps: bloodshot.Fps(24u32)
+            deep: true
+            shutter_samples: bloodshot.SubSamples(1u8)
+            ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        rig
+        auto_glide: true
+        audio: clips
+        cuts: [
+            bloodshot.ms(CUT_KEY), bloodshot.ms(CUT_WORLD), bloodshot.ms(CUT_IDLE), bloodshot.ms(CUT_BOX),
+            bloodshot.ms(CUT_SITE), bloodshot.ms(CUT_RUN), bloodshot.ms(CUT_END)
+        ]
+        fonts: [
+            bloodshot.FontSpec { slot: F_JERSEY, spec: "${art}/Jersey10-Regular.ttf" },
+            bloodshot.FontSpec { slot: F_MONO, spec: "${art}/DepartureMono-Regular.ttf" },
+            bloodshot.FontSpec { slot: F_SANS, spec: "${art}/PublicSans-Medium.ttf" }
+        ]
+        images: [
+            bloodshot.ImageSpec { slot: I_LAND, path: "${art}/land.png" },
+            bloodshot.ImageSpec { slot: I_SUN, path: "${art}/sun-6.png" },
+            bloodshot.ImageSpec { slot: I_CLOUD_A, path: "${art}/cloud-a-day-6.png" },
+            bloodshot.ImageSpec { slot: I_CLOUD_B, path: "${art}/cloud-b-day-6.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP3, path: "${art}/keycap0-3.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP3 + 1u32, path: "${art}/keycap1-3.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP3 + 2u32, path: "${art}/keycap2-3.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP4, path: "${art}/keycap0-4.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP4 + 1u32, path: "${art}/keycap1-4.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP4 + 2u32, path: "${art}/keycap2-4.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT, path: "${art}/robot0-4.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT + 1u32, path: "${art}/robot1-4.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT + 2u32, path: "${art}/robot2-4.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT + 3u32, path: "${art}/robot3-4.png" },
+            bloodshot.ImageSpec { slot: I_TOOLBOX, path: "${art}/toolbox0-4.png" },
+            bloodshot.ImageSpec { slot: I_ITEM2, path: "${art}/item0-2.png" },
+            bloodshot.ImageSpec { slot: I_ITEM2 + 1u32, path: "${art}/item1-2.png" },
+            bloodshot.ImageSpec { slot: I_ITEM2 + 2u32, path: "${art}/item2-2.png" },
+            bloodshot.ImageSpec { slot: I_ITEM2 + 3u32, path: "${art}/item3-2.png" },
+            bloodshot.ImageSpec { slot: I_ITEM2 + 4u32, path: "${art}/item4-2.png" },
+            bloodshot.ImageSpec { slot: I_ITEM4, path: "${art}/item0-4.png" },
+            bloodshot.ImageSpec { slot: I_ITEM4 + 1u32, path: "${art}/item1-4.png" },
+            bloodshot.ImageSpec { slot: I_ITEM4 + 2u32, path: "${art}/item2-4.png" },
+            bloodshot.ImageSpec { slot: I_ITEM4 + 3u32, path: "${art}/item3-4.png" },
+            bloodshot.ImageSpec { slot: I_ITEM4 + 4u32, path: "${art}/item4-4.png" },
+            bloodshot.ImageSpec { slot: I_LAND6, path: "${art}/land-6.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP6, path: "${art}/keycap0-6.png" },
+            bloodshot.ImageSpec { slot: I_KEYCAP6 + 1u32, path: "${art}/keycap1-6.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT6, path: "${art}/robot0-6.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT6 + 1u32, path: "${art}/robot1-6.png" },
+            bloodshot.ImageSpec { slot: I_ROBOT6 + 2u32, path: "${art}/robot2-6.png" },
+            bloodshot.ImageSpec { slot: I_TOOLBOX6, path: "${art}/toolbox0-6.png" }
+        ]
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let tall = params.boolean(bloodshot.BoolParam { name: "VERTICAL", initial: false, help: "Render the 1080 x 1920 cut" })?
+        let auditors = params.integer(bloodshot.IntParam { name: "AUDITORS", initial: 10, min: 0, max: 999, help: "Auditors in the catalog" })?
+        let clis = params.integer(bloodshot.IntParam { name: "CLIS", initial: 11, min: 0, max: 999, help: "CLIs (the catalog's tools category)" })?
+        let skills = params.integer(bloodshot.IntParam { name: "SKILLS", initial: 4, min: 0, max: 999, help: "Agent skills in the catalog" })?
+        let apps = params.integer(bloodshot.IntParam { name: "APPS", initial: 6, min: 0, max: 999, help: "Apps in the catalog" })?
+        let demos = params.integer(bloodshot.IntParam { name: "DEMOS", initial: 10, min: 0, max: 999, help: "Demos in the catalog" })?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        let dir = match std.sys.Env.var("OCT_DIR") {
+            .Some(d) => if d.len() > 0 { d } else { DEFAULT_DIR }
+            .None => DEFAULT_DIR
+        }
+        let art = "${dir}/assets/out"
+        let _ = bloodshot.register_font_file("${art}/Jersey10-Regular.ttf", F_JERSEY)
+        let _ = bloodshot.register_font_file("${art}/DepartureMono-Regular.ttf", F_MONO)
+        let _ = bloodshot.register_font_file("${art}/PublicSans-Medium.ttf", F_SANS)
+
+        let desk = bloodshot.VideoSource.open("${dir}/media/v1_desk.mp4")?
+        defer desk.close()
+        let key = bloodshot.VideoSource.open("${dir}/media/v2_key.mp4")?
+        defer key.close()
+        let world = bloodshot.VideoSource.open(if tall { "${dir}/media/tall/v3_assemble.mp4" } else { "${dir}/media/v3_assemble.mp4" })?
+        defer world.close()
+        let idle = bloodshot.VideoSource.open(if tall { "${dir}/media/tall/v4_world.mp4" } else { "${dir}/media/v4_world.mp4" })?
+        defer idle.close()
+        let toolbox = bloodshot.VideoSource.open(if tall { "${dir}/media/tall/v5_toolbox.mp4" } else { "${dir}/media/v5_toolbox.mp4" })?
+        defer toolbox.close()
+        let running = bloodshot.VideoSource.open(if tall { "${dir}/media/tall/v6_run.mp4" } else { "${dir}/media/v6_run.mp4" })?
+        defer running.close()
+        let rig = Promo {
+            desk: desk.plate(), key: key.plate(), world: world.plate()
+            idle: idle.plate(), toolbox: toolbox.plate(), run: running.plate()
+            tall
+            auditors: auditors.to_u32(), clis: clis.to_u32(), skills: skills.to_u32()
+            apps: apps.to_u32(), demos: demos.to_u32()
+        }
+
+        let (pid, nonce) = std.sys.Fs.temp_seed("openctrl-promo")
+        let sfx_wav = std.path.join_in(std.path.host_flavor(), std.sys.temp_dir(), "openctrl-sfx-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(sfx_wav) ?? () }
+
+        bloodshot.run_scene_cli(build_scene(rig, dir, opts.uses_audio(), sfx_wav.clone())?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("Open Control Tools promo: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}
