@@ -117,10 +117,9 @@ esac
 
 body="$(cat "$fixture")"
 
-# Page 2 of an array endpoint is always empty: the fixtures are small enough to
-# fit on one page, and this is what the real API returns past the end.
-if [ "$page" -gt 1 ] && [ "${body:0:1}" = "[" ]; then
-  body="[]"
+# Array fixtures can span multiple 100-item pages.
+if [[ "$query" == *per_page=100* && "${body:0:1}" == "[" ]]; then
+  body=$(jq --argjson page "$page" '.[(($page-1)*100):($page*100)]' "$fixture")
 fi
 
 printf '%s\n%s' "$body" "$status"

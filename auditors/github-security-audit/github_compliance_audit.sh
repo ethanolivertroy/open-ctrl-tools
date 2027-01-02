@@ -280,7 +280,8 @@ api_call_paginated() {
     fi
 
     if [ "$page_count" -gt 0 ]; then
-      all_data=$(jq -n --slurpfile new "$page_file" --argjson acc "$all_data" '$acc + $new[0]')
+      # Large accumulated responses can exceed the OS limit for a single argument.
+      all_data=$(printf '%s\n' "$all_data" | jq --slurpfile new "$page_file" '. + $new[0]')
     fi
     rm -f "$page_file"
 
