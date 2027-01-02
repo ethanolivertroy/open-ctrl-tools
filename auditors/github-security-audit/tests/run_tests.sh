@@ -334,8 +334,13 @@ fi
 echo
 echo "== empty organization =="
 OUT_EMPTY="$WORK_DIR/audit-empty"
-run_audit empty-org all "$OUT_EMPTY" > "$WORK_DIR/empty.log" 2>&1
+# Exercise the shared paginator without running 101 individual repo audits.
+cp -R "$SCRIPT_DIR/fixtures/empty-org" "$WORK_DIR/large"
+jq -n '[range(101) | {id: ., padding: ("x" * 5000)}]' > "$WORK_DIR/large/orgs/empty-org/members.json"
+run_audit empty-org all "$OUT_EMPTY" MOCK_API_DIR="$WORK_DIR/large" > "$WORK_DIR/empty.log" 2>&1
 if [ -f "$OUT_EMPTY/summary.json" ]; then
+  assert_eq "large pages retain every member in order" "true" \
+    "$(jq 'map(.id) == [range(101)]' "$OUT_EMPTY/org_security/members.json")"
   assert_eq "empty org scores zero repositories" "0" \
     "$(jq -r '.repositories.total' "$OUT_EMPTY/summary.json")"
   assert_eq "empty org does not divide by zero" "0" \
